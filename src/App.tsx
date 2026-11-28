@@ -69,6 +69,10 @@ import {
   deleteFirestorePartyRoom,
   syncFirestoreFollow
 } from './services/firestoreService';
+import {
+  sendFirestoreLiveGiftEvent,
+  sendFirestoreRoomGiftEvent,
+} from './services/firestoreRealtimeService';
 import { liveAndRoomService } from './services/liveAndRoomService';
 import {
   processGiftTransaction,
@@ -563,6 +567,12 @@ export default function App() {
       return;
     }
 
+    // Suppress duplicate generic top gift banner while user is inside an active full-screen Party Room or Live Stream
+    // because the room's own Gift Animation + Layer 5 Banner already displays it cleanly once.
+    if (payload.type === 'gifts' && isInActiveBroadcastRef.current) {
+      return;
+    }
+
     setActivePushBanner(payload);
     void deliverOsDeviceNotification(payload, prefs);
   }, []);
@@ -779,8 +789,17 @@ export default function App() {
   const [incomingPKInvite, setIncomingPKInvite] = useState<PKMatchInvitation | null>(null);
   const [pkWinnerSession, setPkWinnerSession] = useState<PKMatchSession | null>(null);
 
-  // Active Live Gift Animation Event (deduplicated & queued by FullScreenGiftOverlay)
+  // Active Live Gift Animation Event (strictly room/stream scoped & cleared immediately on finish/exit)
   const [activeGiftCelebration, setActiveGiftCelebration] = useState<GiftCelebrationEvent | null>(null);
+  const isInActiveBroadcastRef = useRef<boolean>(false);
+
+  const handleGiftCelebrationFinished = useCallback((eventId: string) => {
+    setActiveGiftCelebration((curr) => (curr?.id === eventId ? null : curr));
+  }, []);
+
+  const handleDismissPushBanner = useCallback(() => {
+    setActivePushBanner(null);
+  }, []);
 
   // Deep-linking URL parameter & Android App Link listener (/u/:username, ?u=, ?user=)
   useEffect(() => {
@@ -2303,20 +2322,43 @@ export default function App() {
         console.warn('Level progression update error:', levelErr);
       }
 
-      // Shared idempotency eventId so sender's local animation and WebSocket broadcast never double-play
+      // Shared idempotency eventId so sender's local animation, WebSocket, and Firestore broadcast never double-play
       const giftEventId = `gift_${currentUser.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
-      // Record real-time gift event in live broadcast or party room (updates broadcaster ranking score + WS broadcast to all participants)
-      if (currentScreen === 'live_active' && activeLiveStream) {
+      const inActiveLive = Boolean(activeLiveStream && !isLiveStreamMinimized && currentScreen === 'live_active');
+      const inActivePartyRoom = Boolean(activeAudioRoom && !isAudioRoomMinimized && currentScreen === 'audio_room');
+      const inVideosScreen = currentScreen === 'videos';
+
+      // Broadcast real-time gift event over BOTH WebSocket AND Firestore subcollection
+      // so Host, Seated Guests, Audience Viewers, and Sender inside THIS room/stream all see it once in real time!
+      if (inActiveLive && activeLiveStream) {
         liveAndRoomService
           .recordLiveGift(activeLiveStream.id, currentUser, recipient, gift, quantity, giftEventId)
           .then(() => liveAndRoomService.fetchTopBroadcasters())
           .then(({ broadcasters }) => setTopBroadcasters(broadcasters))
           .catch(() => {});
-      } else if (currentScreen === 'audio_room' && activeAudioRoom) {
+        void sendFirestoreLiveGiftEvent(
+          activeLiveStream.id,
+          currentUser,
+          recipient,
+          gift,
+          quantity,
+          giftEventId,
+          currentUser.id === activeLiveStream.host.id
+        );
+      } else if (inActivePartyRoom && activeAudioRoom) {
         liveAndRoomService
           .recordRoomGift(activeAudioRoom.id, currentUser, recipient, gift, quantity, giftEventId)
           .catch(() => {});
+        void sendFirestoreRoomGiftEvent(
+          activeAudioRoom.id,
+          currentUser,
+          recipient,
+          gift,
+          quantity,
+          giftEventId,
+          currentUser.id === activeAudioRoom.host.id
+        );
       }
 
       // If in active PK Battle, broadcast authoritative score update to match
@@ -2349,7 +2391,7 @@ export default function App() {
         });
       }
 
-      // Trigger Full-Screen Gift Animation Engine immediately for sender (deduplicated against WS echo via giftEventId)
+      // Trigger Full-Screen Gift Animation Engine immediately for sender, strictly scoped to THIS room/stream/screen
       setActiveGiftCelebration({
         id: giftEventId,
         gift,
@@ -2360,6 +2402,13 @@ export default function App() {
         recipientId: recipient.id,
         quantity,
         timestamp: Date.now(),
+        ...(inActivePartyRoom && activeAudioRoom
+          ? { roomId: activeAudioRoom.id, screenScope: 'party_room' as const }
+          : inActiveLive && activeLiveStream
+            ? { streamId: activeLiveStream.id, screenScope: 'live_stream' as const }
+            : inVideosScreen
+              ? { screenScope: 'videos' as const }
+              : { screenScope: 'global' as const }),
       });
     }
   };
@@ -2570,6 +2619,7 @@ export default function App() {
 
   const isShowingFullLive = Boolean(activeLiveStream && !isLiveStreamMinimized && currentScreen === 'live_active');
   const isShowingFullAudioRoom = Boolean(activeAudioRoom && !isAudioRoomMinimized && currentScreen === 'audio_room');
+  isInActiveBroadcastRef.current = isShowingFullLive || isShowingFullAudioRoom;
 
   return (
     <div className="min-h-dvh-screen w-full bg-[#090611] text-white flex flex-col md:flex-row antialiased selection:bg-[#F328D5]/30">
@@ -2582,11 +2632,13 @@ export default function App() {
             currentUser={currentUser}
             isMinimized={!isShowingFullLive}
             onMinimize={() => {
+              setActiveGiftCelebration(null);
               setIsLiveStreamMinimized(true);
               setCurrentScreen('home');
             }}
             exitSignal={liveStreamExitSignal}
             onClose={() => {
+              setActiveGiftCelebration(null);
               setActiveLiveStream(null);
               setIsLiveStreamMinimized(false);
               setActivePKSession(null);
@@ -2599,6 +2651,7 @@ export default function App() {
               );
             }}
             onEndLive={(streamId) => {
+              setActiveGiftCelebration(null);
               setIsLiveStreamMinimized(false);
               handleEndLive(streamId);
             }}
@@ -2609,7 +2662,10 @@ export default function App() {
             }}
             onOpenPK={() => setIsPKInviteModalOpen(true)}
             onSelectUser={(u) => setViewingProfileUser(u)}
-            activeGiftCelebration={activeGiftCelebration}
+            activeGiftCelebration={
+              activeGiftCelebration?.streamId === activeLiveStream.id ? activeGiftCelebration : null
+            }
+            onGiftCelebrationFinished={handleGiftCelebrationFinished}
             activePKSession={activePKSession}
             onForfeitPK={handleForfeitPK}
             onRematchPK={() => setIsPKInviteModalOpen(true)}
@@ -2628,6 +2684,7 @@ export default function App() {
             currentUser={currentUser}
             isMinimized={!isShowingFullAudioRoom}
             onMinimize={() => {
+              setActiveGiftCelebration(null);
               setIsAudioRoomMinimized(true);
               setCurrentScreen('home');
             }}
@@ -2635,6 +2692,7 @@ export default function App() {
             exitSignal={audioRoomExitSignal}
             toggleMicSignal={audioRoomToggleMicSignal}
             onClose={() => {
+              setActiveGiftCelebration(null);
               setActiveAudioRoom(null);
               setIsAudioRoomMinimized(false);
               setCurrentScreen((prev) => (prev === 'audio_room' ? 'rooms' : prev));
@@ -2645,6 +2703,7 @@ export default function App() {
               setPartyRooms((prev) => prev.map((r) => (r.id === enforced.id ? enforced : r)));
             }}
             onCloseRoom={(roomId) => {
+              setActiveGiftCelebration(null);
               endedRoomIdsRef.current.add(roomId);
               backendRoomIdsRef.current.delete(roomId);
               setPartyRooms((prev) => prev.filter((r) => r.id !== roomId));
@@ -2662,7 +2721,10 @@ export default function App() {
             onOpenWallet={() => setIsWalletOpen(true)}
             onSelectUser={(u) => setViewingProfileUser(u)}
             onOpenPK={handleOpenPKFromNav}
-            activeGiftCelebration={activeGiftCelebration}
+            activeGiftCelebration={
+              activeGiftCelebration?.roomId === activeAudioRoom.id ? activeGiftCelebration : null
+            }
+            onGiftCelebrationFinished={handleGiftCelebrationFinished}
             blockedUserIds={blockedUserIds}
             blockedByUserIds={blockedByUserIds}
             activeRoomKicks={activeRoomKicks}
@@ -3042,7 +3104,10 @@ export default function App() {
               hasMoreVideos={hasMoreReels}
               isLoadingMore={isLoadingMoreReels}
               onLoadMoreVideos={handleLoadMoreReels}
-              activeGiftCelebration={activeGiftCelebration}
+              activeGiftCelebration={
+                activeGiftCelebration?.screenScope === 'videos' ? activeGiftCelebration : null
+              }
+              onGiftCelebrationFinished={handleGiftCelebrationFinished}
             />
           )}
 
@@ -3212,11 +3277,13 @@ export default function App() {
         onOpenWallet={() => setIsWalletOpen(true)}
       />
 
-      {/* Fallback Full-Screen Gift Overlay when sending gifts outside Party Room / Live / Reels */}
+      {/* Fallback Full-Screen Gift Overlay ONLY for gifts sent outside Party Room / Live / Reels */}
       {!isShowingFullAudioRoom && !isShowingFullLive && currentScreen !== 'videos' && (
         <FullScreenGiftOverlay
-          latestEvent={activeGiftCelebration}
+          latestEvent={activeGiftCelebration?.screenScope === 'global' ? activeGiftCelebration : null}
           positionMode="fixed"
+          scopeId="global"
+          onEventFinished={handleGiftCelebrationFinished}
         />
       )}
 
@@ -3484,7 +3551,7 @@ export default function App() {
       {/* Universal Heads-Up Push Notification Banner */}
       <PushNotificationBanner
         notification={activePushBanner}
-        onDismiss={() => setActivePushBanner(null)}
+        onDismiss={handleDismissPushBanner}
         onOpen={(notif) => handleNotificationDeepAction(notif)}
       />
     </div>

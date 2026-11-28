@@ -4851,17 +4851,18 @@ app.post('/api/rooms/:roomId/gift', (req: Request, res: Response) => {
   const { roomId } = req.params;
   const { sender, recipient, gift, quantity = 1, eventId: incomingEventId } = req.body;
   const room = partyRoomsMap.get(roomId);
-  if (!room) {
-    return res.status(404).json({ error: 'Room not found.' });
-  }
-  if (sender?.id && (isUserBlockedBy(room.host.id, sender.id) || (recipient?.id && isUserBlockedBy(recipient.id, sender.id)))) {
+  if (
+    sender?.id &&
+    ((room?.host?.id && isUserBlockedBy(room.host.id, sender.id)) ||
+      (recipient?.id && isUserBlockedBy(recipient.id, sender.id)))
+  ) {
     return res.status(403).json({ error: 'You cannot send gifts to a user who has blocked you.' });
   }
 
   const { eventId, isDuplicate } = registerGiftBroadcastEventId(incomingEventId);
   const qty = Math.max(1, Number(quantity) || 1);
   const totalCoins = Math.max(0, Number(gift?.coins || 0) * qty);
-  const targetHost = recipient?.id ? recipient : room.host;
+  const targetHost = recipient?.id ? recipient : room?.host || recipient;
 
   if (isDuplicate) {
     return res.json({
@@ -4878,12 +4879,16 @@ app.post('/api/rooms/:roomId/gift', (req: Request, res: Response) => {
     });
   }
 
-  room.giftsCoinValue += totalCoins;
+  if (room) {
+    room.giftsCoinValue += totalCoins;
+  }
 
-  const metric = ensureBroadcasterMetric(targetHost);
-  if (metric) {
-    metric.giftsCoinValue += totalCoins;
-    metric.giftsCount += qty;
+  if (targetHost?.id) {
+    const metric = ensureBroadcasterMetric(targetHost);
+    if (metric) {
+      metric.giftsCoinValue += totalCoins;
+      metric.giftsCount += qty;
+    }
   }
   if (sender?.id) {
     const cRec = contributorMetricsMap.get(sender.id) || {
@@ -4898,15 +4903,17 @@ app.post('/api/rooms/:roomId/gift', (req: Request, res: Response) => {
     cRec.lastActiveAt = Date.now();
     contributorMetricsMap.set(sender.id, cRec);
 
-    recordRankingEvent({
-      scope: 'party',
-      contextId: roomId,
-      type: 'gift',
-      actor: sender,
-      target: targetHost,
-      coins: totalCoins,
-      quantity: qty,
-    });
+    if (targetHost?.id) {
+      recordRankingEvent({
+        scope: 'party',
+        contextId: roomId,
+        type: 'gift',
+        actor: sender,
+        target: targetHost,
+        coins: totalCoins,
+        quantity: qty,
+      });
+    }
   }
 
   const eventPayload = {
@@ -6516,17 +6523,21 @@ app.post('/api/live/:streamId/gift', (req: Request, res: Response) => {
   const { streamId } = req.params;
   const { sender, recipient, gift, quantity = 1, eventId: incomingEventId } = req.body;
   const stream = liveStreamsMap.get(streamId);
-  if (!stream || !stream.isLive) {
+  if (stream && !stream.isLive) {
     return res.status(404).json({ error: 'Stream has ended.' });
   }
-  if (sender?.id && (isUserBlockedBy(stream.host.id, sender.id) || (recipient?.id && isUserBlockedBy(recipient.id, sender.id)))) {
+  if (
+    sender?.id &&
+    ((stream?.host?.id && isUserBlockedBy(stream.host.id, sender.id)) ||
+      (recipient?.id && isUserBlockedBy(recipient.id, sender.id)))
+  ) {
     return res.status(403).json({ error: 'You cannot send gifts to a user who has blocked you.' });
   }
 
   const { eventId, isDuplicate } = registerGiftBroadcastEventId(incomingEventId);
   const qty = Math.max(1, Number(quantity) || 1);
   const totalCoins = Math.max(0, Number(gift?.coins || 0) * qty);
-  const targetHost = recipient?.id ? recipient : stream.host;
+  const targetHost = recipient?.id ? recipient : stream?.host || recipient;
 
   if (isDuplicate) {
     return res.json({
@@ -6543,12 +6554,16 @@ app.post('/api/live/:streamId/gift', (req: Request, res: Response) => {
     });
   }
 
-  stream.giftsCoinValue += totalCoins;
+  if (stream) {
+    stream.giftsCoinValue += totalCoins;
+  }
 
-  const metric = ensureBroadcasterMetric(targetHost);
-  if (metric) {
-    metric.giftsCoinValue += totalCoins;
-    metric.giftsCount += qty;
+  if (targetHost?.id) {
+    const metric = ensureBroadcasterMetric(targetHost);
+    if (metric) {
+      metric.giftsCoinValue += totalCoins;
+      metric.giftsCount += qty;
+    }
   }
   if (sender?.id) {
     const cRec = contributorMetricsMap.get(sender.id) || {
@@ -6563,15 +6578,17 @@ app.post('/api/live/:streamId/gift', (req: Request, res: Response) => {
     cRec.lastActiveAt = Date.now();
     contributorMetricsMap.set(sender.id, cRec);
 
-    recordRankingEvent({
-      scope: 'solo',
-      contextId: streamId,
-      type: 'gift',
-      actor: sender,
-      target: targetHost,
-      coins: totalCoins,
-      quantity: qty,
-    });
+    if (targetHost?.id) {
+      recordRankingEvent({
+        scope: 'solo',
+        contextId: streamId,
+        type: 'gift',
+        actor: sender,
+        target: targetHost,
+        coins: totalCoins,
+        quantity: qty,
+      });
+    }
   }
 
   const eventPayload = {

@@ -20,6 +20,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return isSignedIn()
+        && ('email' in request.auth.token)
         && request.auth.token.email is string
         && request.auth.token.email.lower() in [
           'malikyaqobniazgudara@gmail.com',
@@ -27,8 +28,12 @@ service cloud.firestore {
           'saifkhokhar657@gmail.com'
         ]
         && (
-          request.auth.token.email_verified == true
-          || request.auth.token.firebase.sign_in_provider == 'password'
+          (('email_verified' in request.auth.token) && request.auth.token.email_verified == true)
+          || (
+            ('firebase' in request.auth.token)
+            && ('sign_in_provider' in request.auth.token.firebase)
+            && request.auth.token.firebase.sign_in_provider in ['password', 'google.com']
+          )
         );
     }
 
@@ -186,7 +191,7 @@ service cloud.firestore {
     match /users/{uid} {
       // Authenticated users can view creator profiles; list restricted to owner, active coin seller agency (for recipient lookup), or admin
       allow get: if isSignedIn() && isValidId(uid);
-      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin() || isActiveCoinSellerOwner());
+      allow list: if isAdmin() || (isSignedIn() && (resource.data.uid == request.auth.uid || isActiveCoinSellerOwner()));
 
       // Only the authenticated user can create their own profile document without privileged flags or preloaded coins
       allow create: if isOwner(uid)
@@ -750,8 +755,8 @@ service cloud.firestore {
     }
 
     match /wallets/{uid} {
-      allow get: if (isOwner(uid) || isAdmin() || isActiveCoinSellerOwner()) && isValidId(uid);
-      allow list: if (isOwner(uid) || isAdmin());
+      allow get: if (isAdmin() || isOwner(uid) || isActiveCoinSellerOwner()) && isValidId(uid);
+      allow list: if isAdmin() || isOwner(uid);
       allow create: if isValidId(uid)
                     && isValidWallet(incoming())
                     && (
@@ -812,7 +817,7 @@ service cloud.firestore {
     match /earnings/{uid} {
       // Signed-in get allowed for atomic gift credit runTransaction; list restricted to owner/admin
       allow get: if isSignedIn() && isValidId(uid);
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
 
       allow create: if isSignedIn() && isValidId(uid) && isValidEarnings(incoming()) && (
                       isAdmin()
@@ -862,8 +867,8 @@ service cloud.firestore {
     // 9. FINANCIAL TRANSACTIONS COLLECTIONS (IMMUTABLE AUDIT LOGS)
     // ========================================================
     match /wallet_transactions/{txId} {
-      allow get: if isSignedIn() && isValidId(txId) && (resource.data.userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && isValidId(txId) && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn()
                     && isValidId(txId)
                     && incoming().amount is number
@@ -884,8 +889,8 @@ service cloud.firestore {
     }
 
     match /earnings_transactions/{txId} {
-      allow get: if isSignedIn() && isValidId(txId) && (resource.data.userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && isValidId(txId) && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn()
                     && isValidId(txId)
                     && incoming().amount is number
@@ -898,8 +903,8 @@ service cloud.firestore {
     }
 
     match /commission_transactions/{txId} {
-      allow get: if isSignedIn() && isValidId(txId) && (resource.data.senderId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.senderId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && isValidId(txId) && (isAdmin() || resource.data.senderId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.senderId == request.auth.uid);
       allow create: if isSignedIn()
                     && isValidId(txId)
                     && (incoming().senderId == request.auth.uid || isAdmin())
@@ -920,8 +925,8 @@ service cloud.firestore {
     }
 
     match /withdrawal_requests/{reqId} {
-      allow get: if isSignedIn() && isValidId(reqId) && (resource.data.userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && isValidId(reqId) && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn()
                     && isValidId(reqId)
                     && incoming().userId == request.auth.uid
@@ -984,8 +989,8 @@ service cloud.firestore {
     }
 
     match /coin_seller_agencies/{agencyId} {
-      allow get: if isSignedIn() && isValidId(agencyId) && (resource.data.enabled == true || isAdmin());
-      allow list: if isSignedIn() && (resource.data.enabled == true || isAdmin());
+      allow get: if isSignedIn() && isValidId(agencyId) && (isAdmin() || resource.data.enabled == true);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.enabled == true);
       allow create, update: if isAdmin() && isValidId(agencyId) && isValidCoinSellerAgency(incoming());
       allow delete: if isAdmin() && isValidId(agencyId);
     }
@@ -1010,7 +1015,7 @@ service cloud.firestore {
 
     match /user_levels/{uid} {
       allow get: if isSignedIn() && isValidId(uid);
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isValidId(uid)
                     && isValidUserLevel(incoming())
                     && (isAdmin() || (isOwner(uid) && incoming().userId == request.auth.uid));
@@ -1153,8 +1158,8 @@ service cloud.firestore {
     }
 
     match /user_inventory/{itemId} {
-      allow get: if isSignedIn() && isValidId(itemId) && (resource.data.userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && isValidId(itemId) && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn()
                     && isValidId(itemId)
                     && isValidUserInventoryItem(incoming())
@@ -1176,8 +1181,8 @@ service cloud.firestore {
     }
 
     match /coin_transactions/{txId} {
-      allow get: if isSignedIn() && isValidId(txId) && (resource.data.userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && isValidId(txId) && (isAdmin() || resource.data.userId == request.auth.uid);
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn()
                     && isValidId(txId)
                     && isValidCoinTransaction(incoming())
@@ -1404,7 +1409,7 @@ service cloud.firestore {
     // ========================================================
     match /reel_likes/{likeId} {
       allow get: if isSignedIn() && isValidId(likeId);
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn()
                     && isValidId(likeId)
                     && incoming().userId == request.auth.uid
@@ -1489,9 +1494,9 @@ service cloud.firestore {
     match /reports/{reportId} {
       allow get: if isSignedIn()
                  && isValidId(reportId)
-                 && (resource.data.reporterUid == request.auth.uid || isAdmin());
-      allow list: if isSignedIn()
-                  && (resource.data.reporterUid == request.auth.uid || isAdmin());
+                 && (isAdmin() || resource.data.reporterUid == request.auth.uid);
+      allow list: if isAdmin()
+                  || (isSignedIn() && resource.data.reporterUid == request.auth.uid);
       allow create: if isSignedIn()
                     && isValidId(reportId)
                     && incoming().reporterUid == request.auth.uid
@@ -1963,16 +1968,18 @@ service cloud.firestore {
       allow get: if isSignedIn()
                  && isValidId(txId)
                  && (
-                   resource == null
+                   isAdmin()
+                   || resource == null
                    || resource.data.senderId == request.auth.uid
                    || resource.data.receiverId == request.auth.uid
-                   || isAdmin()
                  );
-      allow list: if isSignedIn()
-                  && (
-                    resource.data.senderId == request.auth.uid
-                    || resource.data.receiverId == request.auth.uid
-                    || isAdmin()
+      allow list: if isAdmin()
+                  || (
+                    isSignedIn()
+                    && (
+                      resource.data.senderId == request.auth.uid
+                      || resource.data.receiverId == request.auth.uid
+                    )
                   );
       allow create: if isSignedIn()
                     && isValidId(txId)
@@ -1992,11 +1999,11 @@ service cloud.firestore {
       allow get: if isSignedIn()
                  && isValidId(purchaseId)
                  && (
-                   resource == null
+                   isAdmin()
+                   || resource == null
                    || resource.data.userId == request.auth.uid
-                   || isAdmin()
                  );
-      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isSignedIn()
                     && isValidId(purchaseId)
                     && incoming().id == purchaseId
@@ -2016,15 +2023,17 @@ service cloud.firestore {
       allow get: if isSignedIn()
                  && isValidId(commissionId)
                  && (
-                   resource.data.agencyOwnerUid == request.auth.uid
+                   isAdmin()
+                   || resource.data.agencyOwnerUid == request.auth.uid
                    || resource.data.hostUid == request.auth.uid
-                   || isAdmin()
                  );
-      allow list: if isSignedIn()
-                  && (
-                    resource.data.agencyOwnerUid == request.auth.uid
-                    || resource.data.hostUid == request.auth.uid
-                    || isAdmin()
+      allow list: if isAdmin()
+                  || (
+                    isSignedIn()
+                    && (
+                      resource.data.agencyOwnerUid == request.auth.uid
+                      || resource.data.hostUid == request.auth.uid
+                    )
                   );
       allow create, update: if isAdmin() && isValidId(commissionId);
       allow delete: if false;
@@ -2033,9 +2042,9 @@ service cloud.firestore {
     match /agency_financial_records/{recordId} {
       allow get: if isSignedIn()
                  && isValidId(recordId)
-                 && (resource.data.agencyOwnerUid == request.auth.uid || isAdmin());
-      allow list: if isSignedIn()
-                  && (resource.data.agencyOwnerUid == request.auth.uid || isAdmin());
+                 && (isAdmin() || resource.data.agencyOwnerUid == request.auth.uid);
+      allow list: if isAdmin()
+                  || (isSignedIn() && resource.data.agencyOwnerUid == request.auth.uid);
       allow create, update: if isAdmin() && isValidId(recordId);
       allow delete: if false;
     }

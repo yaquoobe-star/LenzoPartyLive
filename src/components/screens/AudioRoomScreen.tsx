@@ -52,6 +52,7 @@ import {
 } from '../common/PartyBackgroundPickerModal';
 import { PartySofaSeat } from '../common/PartySofaSeat';
 import { FullScreenGiftOverlay } from '../common/FullScreenGiftOverlay';
+import { hydrateGiftMetadata } from '../../data/giftCatalog';
 import { LevelBadge } from '../common/LevelBadge';
 import { SuperVipTierBadge, VipTierBadge } from '../common/AvatarWithFrame';
 import {
@@ -165,6 +166,7 @@ interface AudioRoomScreenProps {
   onUpdateRoom?: (updatedRoom: PartyRoom) => void;
   onCloseRoom?: (roomId: string) => void;
   activeGiftCelebration?: GiftCelebrationEvent | null;
+  onGiftCelebrationFinished?: (eventId: string) => void;
   blockedUserIds?: string[];
   blockedByUserIds?: string[];
   activeRoomKicks?: RoomKickRecord[];
@@ -222,6 +224,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   onUpdateRoom,
   onCloseRoom,
   activeGiftCelebration,
+  onGiftCelebrationFinished,
   blockedUserIds = [],
   blockedByUserIds = [],
   activeRoomKicks = [],
@@ -1317,7 +1320,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       }
     });
 
-    // Cloud Firestore real-time room messages subscription (strictly post-entry messages + real-time deletions)
+    // Cloud Firestore real-time room messages & gift events subscription (strictly post-entry messages + real-time deletions)
+    setRoomGiftEvents([]);
+    const seenFsGiftMsgIds = new Set<string>();
     const unsubFsMessages = subscribeFirestoreRoomMessages(room.id, (fsMessages) => {
       if (!active) return;
 
@@ -1330,6 +1335,55 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           }
         });
         return;
+      }
+
+      // Extract newly arrived post-entry Firestore gift events for Host, Seated Guests, Viewers & Sender
+      const newFsGiftEvents: GiftCelebrationEvent[] = [];
+      fsMessages.forEach((m) => {
+        if (!m.gift) return;
+        if (preEntryMsgIdsRef.current.has(m.id) || seenFsGiftMsgIds.has(m.id)) return;
+        const isOptimisticOwn = optimisticSentMsgIdsRef.current.has(m.id);
+        if (
+          !isOptimisticOwn &&
+          typeof m.createdAtMillis === 'number' &&
+          m.createdAtMillis > 0 &&
+          m.createdAtMillis < roomEnteredAtRef.current - 5000
+        ) {
+          preEntryMsgIdsRef.current.add(m.id);
+          return;
+        }
+        if (isRoomHost && blockedUserIdsRef.current.has(m.senderId)) return;
+        seenFsGiftMsgIds.add(m.id);
+        const giftEvtId = m.gift.eventId || m.id;
+        newFsGiftEvents.push({
+          id: giftEvtId,
+          roomId: room.id,
+          screenScope: 'party_room',
+          gift: hydrateGiftMetadata({
+            id: m.gift.id,
+            name: m.gift.name,
+            icon: m.gift.icon,
+            coins: m.gift.coins,
+            thumbnailUrl: m.gift.thumbnailUrl,
+            videoUrl: m.gift.videoUrl,
+          }),
+          sender: m.senderName || 'Guest',
+          senderId: m.senderId,
+          senderAvatar: m.senderAvatar,
+          recipient: m.gift.recipientName || room.host.name,
+          recipientId: m.gift.recipientId,
+          quantity: Math.max(1, Number(m.gift.quantity || 1)),
+          timestamp: m.createdAtMillis || Date.now(),
+        });
+      });
+
+      if (newFsGiftEvents.length > 0) {
+        setRoomGiftEvents((prev) => {
+          const existing = new Set(prev.map((e) => e.id));
+          const toAdd = newFsGiftEvents.filter((e) => !existing.has(e.id));
+          if (!toAdd.length) return prev;
+          return [...prev, ...toAdd].slice(-20);
+        });
       }
 
       const fsIds = new Set(fsMessages.map((m) => m.id));
@@ -1353,6 +1407,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             return;
           }
           if (isRoomHost && blockedUserIdsRef.current.has(m.senderId)) return;
+
           if (!seen.has(m.id)) {
             seen.add(m.id);
             next.push({
@@ -1949,6 +2004,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           )
         );
       } else if (event === 'room:gift' && payload.gift) {
+        if (payload.roomId && payload.roomId !== room.id) return;
         const giftEvtId =
           typeof payload.eventId === 'string' && payload.eventId
             ? payload.eventId
@@ -1963,7 +2019,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             ...prev.slice(-19),
             {
               id: giftEvtId,
-              gift: payload.gift as GiftItem,
+              roomId: room.id,
+              screenScope: 'party_room',
+              gift: hydrateGiftMetadata(payload.gift as GiftItem),
               sender: senderName,
               senderId: payload.sender?.id,
               senderAvatar: payload.sender?.avatar,
@@ -1975,14 +2033,13 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           ];
         });
 
-        const giftActivityId = `act_gift_${giftEvtId}`;
         setActivities((prev) =>
-          prev.some((a) => a.id === giftActivityId)
+          prev.some((a) => a.id === giftEvtId)
             ? prev
             : [
                 ...prev,
                 {
-                  id: giftActivityId,
+                  id: giftEvtId,
                   userId: payload.sender?.id,
                   name: senderName,
                   avatar: payload.sender?.avatar || '',
@@ -4733,10 +4790,13 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
 
       {/* Layer 4 & Layer 5: Full-Screen Semi-Transparent Blended Gift Animation Engine */}
       <FullScreenGiftOverlay
-        latestEvent={activeGiftCelebration || null}
+        latestEvent={activeGiftCelebration && (!activeGiftCelebration.roomId || activeGiftCelebration.roomId === room.id) ? activeGiftCelebration : null}
         incomingEvents={roomGiftEvents}
         isAppMuted={isSpeakerMuted}
         positionMode="absolute"
+        scopeId={room.id}
+        isVisible={!isMinimized}
+        onEventFinished={onGiftCelebrationFinished}
       />
 
       {/* HEADER BAR */}

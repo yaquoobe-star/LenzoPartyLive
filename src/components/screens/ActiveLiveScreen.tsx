@@ -48,6 +48,7 @@ import { AvatarWithFrame } from '../common/AvatarWithFrame';
 import { LevelBadge } from '../common/LevelBadge';
 import { LiveLeaderboardModal } from '../common/LiveLeaderboardModal';
 import { FullScreenGiftOverlay } from '../common/FullScreenGiftOverlay';
+import { hydrateGiftMetadata } from '../../data/giftCatalog';
 import { pkService } from '../../utils/pkService';
 import { 
   acquireRealDeviceCamera, 
@@ -92,6 +93,7 @@ interface ActiveLiveScreenProps {
   onOpenPK: () => void;
   onSelectUser: (user: UserProfile) => void;
   activeGiftCelebration?: GiftCelebrationEvent | null;
+  onGiftCelebrationFinished?: (eventId: string) => void;
   activePKSession?: PKMatchSession | null;
   onForfeitPK?: () => void;
   onRematchPK?: () => void;
@@ -141,6 +143,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
   onOpenPK,
   onSelectUser,
   activeGiftCelebration,
+  onGiftCelebrationFinished,
   activePKSession,
   onForfeitPK,
   onRematchPK,
@@ -491,9 +494,81 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       }
     });
 
-    // Cloud Firestore real-time comments subscription
+    // Cloud Firestore real-time comments & gift events subscription
+    const streamEnteredAt = Date.now();
+    let fsCommentsBaselineCaptured = false;
+    const preEntryCommentIds = new Set<string>();
+    setLiveGiftEvents([]);
+
     const unsubFsComments = subscribeFirestoreLiveComments(stream.id, (fsComments) => {
-      if (!active || fsComments.length === 0) return;
+      if (!active) return;
+
+      if (!fsCommentsBaselineCaptured) {
+        fsCommentsBaselineCaptured = true;
+        fsComments.forEach((m) => preEntryCommentIds.add(m.id));
+        if (fsComments.length > 0) {
+          setMessages((prev) => {
+            const seen = new Set(prev.map((m) => m.id));
+            const merged = [...prev];
+            let changed = false;
+            fsComments.forEach((m) => {
+              if (isActualHost && blockedUserIdsRef.current.has(m.senderId)) return;
+              if (!seen.has(m.id)) {
+                seen.add(m.id);
+                merged.push(m);
+                changed = true;
+              }
+            });
+            return changed ? merged.slice(-80) : prev;
+          });
+        }
+        return;
+      }
+
+      if (fsComments.length === 0) return;
+
+      const newFsGiftEvents: GiftCelebrationEvent[] = [];
+      fsComments.forEach((m) => {
+        if (isActualHost && blockedUserIdsRef.current.has(m.senderId)) return;
+        if (
+          m.gift &&
+          !preEntryCommentIds.has(m.id) &&
+          (!m.createdAtMillis || m.createdAtMillis >= streamEnteredAt - 5000)
+        ) {
+          preEntryCommentIds.add(m.id);
+          const giftEvtId = m.gift.eventId || m.id;
+          newFsGiftEvents.push({
+            id: giftEvtId,
+            streamId: stream.id,
+            screenScope: 'live_stream',
+            gift: hydrateGiftMetadata({
+              id: m.gift.id,
+              name: m.gift.name,
+              icon: m.gift.icon,
+              coins: m.gift.coins,
+              thumbnailUrl: m.gift.thumbnailUrl,
+              videoUrl: m.gift.videoUrl,
+            }),
+            sender: m.senderName || 'Viewer',
+            senderId: m.senderId,
+            senderAvatar: m.senderAvatar,
+            recipient: m.gift.recipientName || stream.host.name,
+            recipientId: m.gift.recipientId,
+            quantity: Math.max(1, Number(m.gift.quantity || 1)),
+            timestamp: m.createdAtMillis || Date.now(),
+          });
+        }
+      });
+
+      if (newFsGiftEvents.length > 0) {
+        setLiveGiftEvents((prev) => {
+          const existing = new Set(prev.map((e) => e.id));
+          const toAdd = newFsGiftEvents.filter((e) => !existing.has(e.id));
+          if (!toAdd.length) return prev;
+          return [...prev, ...toAdd].slice(-20);
+        });
+      }
+
       setMessages((prev) => {
         const seen = new Set(prev.map((m) => m.id));
         const merged = [...prev];
@@ -674,6 +749,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
           setRemoteHostIsCameraOn(payload.isCameraOn);
         }
       } else if (event === 'live:gift') {
+        if (payload.streamId && payload.streamId !== stream.id) return;
         if (payload.gift) {
           const giftEvtId =
             typeof payload.eventId === 'string' && payload.eventId
@@ -689,7 +765,9 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
               ...prev.slice(-19),
               {
                 id: giftEvtId,
-                gift: payload.gift as GiftItem,
+                streamId: stream.id,
+                screenScope: 'live_stream',
+                gift: hydrateGiftMetadata(payload.gift as GiftItem),
                 sender: senderName,
                 senderId: payload.sender?.id,
                 senderAvatar: payload.sender?.avatar,
@@ -1677,10 +1755,13 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
     <div className="relative w-full h-dvh-screen bg-black overflow-hidden flex flex-col justify-between select-none animate-fade-in font-sans">
       {/* Full-Screen Semi-Transparent Blended Gift Animation Engine */}
       <FullScreenGiftOverlay
-        latestEvent={activeGiftCelebration || null}
+        latestEvent={activeGiftCelebration && (!activeGiftCelebration.streamId || activeGiftCelebration.streamId === stream.id) ? activeGiftCelebration : null}
         incomingEvents={liveGiftEvents}
         isAppMuted={isMuted}
         positionMode="absolute"
+        scopeId={stream.id}
+        isVisible={!isMinimized}
+        onEventFinished={onGiftCelebrationFinished}
       />
 
       {/* Toast Notification */}

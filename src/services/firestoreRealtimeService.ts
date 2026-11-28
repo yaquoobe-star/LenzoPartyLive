@@ -11,7 +11,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { ChatMessage, LiveViewerInfo, PartyMusicState, PartyMusicTrackMeta, SeatInviteEntry, UserProfile } from '../types';
+import { ChatMessage, GiftItem, LiveViewerInfo, PartyMusicState, PartyMusicTrackMeta, SeatInviteEntry, UserProfile } from '../types';
 import {
   clampPartyMaxSeatsForHostLevel,
   isSeatLockedByHostLevel,
@@ -384,6 +384,61 @@ export async function sendFirestoreLiveComment(
   }
 }
 
+export async function sendFirestoreLiveGiftEvent(
+  streamId: string,
+  sender: UserProfile,
+  recipient: UserProfile,
+  gift: GiftItem,
+  quantity: number,
+  eventId: string,
+  isHost: boolean
+): Promise<boolean> {
+  const uid = auth.currentUser?.uid;
+  if (!uid || !isValidFirestoreId(streamId)) return false;
+
+  const cleanId = isValidFirestoreId(eventId)
+    ? eventId
+    : `gift_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const qty = Math.max(1, Math.floor(quantity || 1));
+  const now = Date.now();
+  const recipientName = recipient?.name || 'Host';
+  const text = `sent ${qty}x ${gift.name} to ${recipientName}`.slice(0, 500);
+
+  try {
+    await setDoc(doc(db, 'live_streams', streamId, 'comments', cleanId), {
+      id: cleanId,
+      userId: uid,
+      senderId: uid,
+      senderName: sender.name || 'User',
+      senderAvatar: sender.avatar || '',
+      senderLevel: typeof sender.level === 'number' ? sender.level : 0,
+      senderVip: typeof sender.vipLevel === 'number' ? sender.vipLevel : 0,
+      senderSuperVip: typeof sender.superVipLevel === 'number' ? sender.superVipLevel : 0,
+      senderIsVip: Boolean(sender.isVIP || (sender.vipLevel || 0) > 0),
+      text,
+      timestamp: new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      isHost: Boolean(isHost),
+      createdAt: now,
+      gift: {
+        id: gift.id,
+        eventId: cleanId,
+        name: gift.name,
+        icon: gift.icon || '🎁',
+        coins: gift.coins,
+        quantity: qty,
+        recipientId: recipient?.id || '',
+        recipientName,
+        ...(gift.thumbnailUrl ? { thumbnailUrl: gift.thumbnailUrl } : {}),
+        ...(gift.videoUrl ? { videoUrl: gift.videoUrl } : {}),
+      },
+    });
+    return true;
+  } catch (err) {
+    console.warn('[Firestore Live] sendGiftEvent notice:', err);
+    return false;
+  }
+}
+
 export function subscribeFirestoreLiveComments(
   streamId: string,
   onUpdate: (messages: ChatMessage[]) => void
@@ -398,6 +453,21 @@ export function subscribeFirestoreLiveComments(
       const items = snap.docs
         .map((d) => {
           const data = d.data();
+          const rawGift = data.gift && typeof data.gift === 'object' ? data.gift : null;
+          const mappedGift = rawGift
+            ? {
+                ...(rawGift.id ? { id: String(rawGift.id) } : {}),
+                ...(rawGift.eventId ? { eventId: String(rawGift.eventId) } : {}),
+                name: String(rawGift.name || 'Gift'),
+                icon: String(rawGift.icon || '🎁'),
+                ...(typeof rawGift.coins === 'number' ? { coins: rawGift.coins } : {}),
+                quantity: Math.max(1, Number(rawGift.quantity || 1)),
+                ...(rawGift.recipientId ? { recipientId: String(rawGift.recipientId) } : {}),
+                ...(rawGift.recipientName ? { recipientName: String(rawGift.recipientName) } : {}),
+                ...(rawGift.thumbnailUrl ? { thumbnailUrl: String(rawGift.thumbnailUrl) } : {}),
+                ...(rawGift.videoUrl ? { videoUrl: String(rawGift.videoUrl) } : {}),
+              }
+            : undefined;
           return {
             createdAt: typeof data.createdAt === 'number' ? data.createdAt : 0,
             msg: {
@@ -407,12 +477,14 @@ export function subscribeFirestoreLiveComments(
               senderAvatar: String(data.senderAvatar || ''),
               text: String(data.text || ''),
               timestamp: String(data.timestamp || 'Now'),
+              createdAtMillis: typeof data.createdAt === 'number' ? data.createdAt : 0,
               isHost: Boolean(data.isHost),
               senderLevel: typeof data.senderLevel === 'number' ? data.senderLevel : typeof data.level === 'number' ? data.level : 0,
               senderVip: typeof data.senderVip === 'number' ? data.senderVip : typeof data.vipLevel === 'number' ? data.vipLevel : 0,
               senderSuperVip: typeof data.senderSuperVip === 'number' ? data.senderSuperVip : typeof data.superVipLevel === 'number' ? data.superVipLevel : 0,
               senderIsVip: Boolean(data.senderIsVip || data.isVIP || (typeof data.senderVip === 'number' && data.senderVip > 0)),
               isSystem: Boolean(data.isSystem),
+              ...(mappedGift ? { gift: mappedGift } : {}),
             } as ChatMessage,
           };
         })
@@ -696,6 +768,61 @@ export async function sendFirestoreRoomMessage(
   }
 }
 
+export async function sendFirestoreRoomGiftEvent(
+  roomId: string,
+  sender: UserProfile,
+  recipient: UserProfile,
+  gift: GiftItem,
+  quantity: number,
+  eventId: string,
+  isHost: boolean
+): Promise<boolean> {
+  const uid = auth.currentUser?.uid;
+  if (!uid || !isValidFirestoreId(roomId)) return false;
+
+  const cleanId = isValidFirestoreId(eventId)
+    ? eventId
+    : `gift_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const qty = Math.max(1, Math.floor(quantity || 1));
+  const now = Date.now();
+  const recipientName = recipient?.name || 'Host';
+  const text = `sent ${qty}x ${gift.name} to ${recipientName}`.slice(0, 500);
+
+  try {
+    await setDoc(doc(db, 'party_rooms', roomId, 'messages', cleanId), {
+      id: cleanId,
+      userId: uid,
+      senderId: uid,
+      senderName: sender.name || 'User',
+      senderAvatar: sender.avatar || '',
+      senderLevel: typeof sender.level === 'number' ? sender.level : 0,
+      senderVip: typeof sender.vipLevel === 'number' ? sender.vipLevel : 0,
+      senderSuperVip: typeof sender.superVipLevel === 'number' ? sender.superVipLevel : 0,
+      senderIsVip: Boolean(sender.isVIP || (sender.vipLevel || 0) > 0),
+      text,
+      timestamp: new Date(now).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      isHost: Boolean(isHost),
+      createdAt: now,
+      gift: {
+        id: gift.id,
+        eventId: cleanId,
+        name: gift.name,
+        icon: gift.icon || '🎁',
+        coins: gift.coins,
+        quantity: qty,
+        recipientId: recipient?.id || '',
+        recipientName,
+        ...(gift.thumbnailUrl ? { thumbnailUrl: gift.thumbnailUrl } : {}),
+        ...(gift.videoUrl ? { videoUrl: gift.videoUrl } : {}),
+      },
+    });
+    return true;
+  } catch (err) {
+    console.warn('[Firestore Room] sendGiftEvent notice:', err);
+    return false;
+  }
+}
+
 export async function editFirestoreRoomMessage(
   roomId: string,
   messageId: string,
@@ -781,6 +908,21 @@ export function subscribeFirestoreRoomMessages(
                 text: String(rawReply?.text || data.replyToText || ''),
               }
             : undefined;
+          const rawGift = data.gift && typeof data.gift === 'object' ? data.gift : null;
+          const mappedGift = rawGift
+            ? {
+                ...(rawGift.id ? { id: String(rawGift.id) } : {}),
+                ...(rawGift.eventId ? { eventId: String(rawGift.eventId) } : {}),
+                name: String(rawGift.name || 'Gift'),
+                icon: String(rawGift.icon || '🎁'),
+                ...(typeof rawGift.coins === 'number' ? { coins: rawGift.coins } : {}),
+                quantity: Math.max(1, Number(rawGift.quantity || 1)),
+                ...(rawGift.recipientId ? { recipientId: String(rawGift.recipientId) } : {}),
+                ...(rawGift.recipientName ? { recipientName: String(rawGift.recipientName) } : {}),
+                ...(rawGift.thumbnailUrl ? { thumbnailUrl: String(rawGift.thumbnailUrl) } : {}),
+                ...(rawGift.videoUrl ? { videoUrl: String(rawGift.videoUrl) } : {}),
+              }
+            : undefined;
           return {
             createdAt: typeof data.createdAt === 'number' ? data.createdAt : 0,
             msg: {
@@ -799,6 +941,7 @@ export function subscribeFirestoreRoomMessages(
               isSystem: Boolean(data.isSystem),
               isEdited: Boolean(data.isEdited),
               ...(replyTo ? { replyTo } : {}),
+              ...(mappedGift ? { gift: mappedGift } : {}),
             } as ChatMessage,
           };
         })

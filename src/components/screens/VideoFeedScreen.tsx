@@ -44,6 +44,7 @@ interface VideoFeedScreenProps {
   isLoadingMore?: boolean;
   onLoadMoreVideos?: () => void;
   activeGiftCelebration?: GiftCelebrationEvent | null;
+  onGiftCelebrationFinished?: (eventId: string) => void;
 }
 
 interface FloatingHeart {
@@ -85,6 +86,7 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
   isLoadingMore = false,
   onLoadMoreVideos,
   activeGiftCelebration,
+  onGiftCelebrationFinished,
 }) => {
   const [feedVideos, setFeedVideos] = useState<VideoItem[]>(videos);
   const [activeTab, setActiveTab] = useState<'foryou' | 'following'>('foryou');
@@ -638,6 +640,8 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
       <FullScreenGiftOverlay
         latestEvent={activeGiftCelebration || null}
         positionMode="absolute"
+        scopeId="videos"
+        onEventFinished={onGiftCelebrationFinished}
       />
 
       {/* Top Header */}

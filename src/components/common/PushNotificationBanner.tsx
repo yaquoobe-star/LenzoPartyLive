@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Bell,
   Building2,
@@ -92,12 +92,20 @@ export const PushNotificationBanner: React.FC<PushNotificationBannerProps> = ({
   onDismiss,
   onOpen,
 }) => {
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+
+  const notificationId = notification?.id ?? null;
+  const notificationPriority = notification?.priority ?? 'normal';
+
   useEffect(() => {
-    if (!notification) return;
-    const duration = notification.priority === 'urgent' ? 8000 : 5200;
-    const timer = window.setTimeout(onDismiss, duration);
+    if (!notificationId) return;
+    const duration = notificationPriority === 'urgent' ? 6500 : 4500;
+    const timer = window.setTimeout(() => {
+      onDismissRef.current();
+    }, duration);
     return () => window.clearTimeout(timer);
-  }, [notification, onDismiss]);
+  }, [notificationId, notificationPriority]);
 
   if (!notification) return null;
 

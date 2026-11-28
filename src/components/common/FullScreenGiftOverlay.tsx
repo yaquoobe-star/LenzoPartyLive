@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { GiftCelebrationEvent } from '../../types';
 import { hydrateGiftMetadata } from '../../data/giftCatalog';
+import { GiftSoundHandle, playGiftSound } from '../../utils/giftSoundEngine';
 
 interface FullScreenGiftOverlayProps {
   /** Single incoming event (e.g. from local optimistic send or WS) — deduplicated automatically by event.id */
@@ -15,14 +16,33 @@ interface FullScreenGiftOverlayProps {
   loopPreview?: boolean;
   /** Container positioning mode (absolute inside room root or fixed on viewport) */
   positionMode?: 'absolute' | 'fixed';
+  /** Room / stream / screen identifier so switching rooms immediately clears playback and prevents cross-room replay */
+  scopeId?: string;
+  /** When false (e.g. minimized room), suppresses playback and stops active video/sound immediately */
+  isVisible?: boolean;
   /** Optional callback when an event finishes playing */
   onEventFinished?: (eventId: string) => void;
 }
 
 const MAX_QUEUE_SIZE = 20;
-const SEEN_ID_LIMIT = 150;
+const GLOBAL_SEEN_ID_LIMIT = 400;
 const EMOJI_GIFT_DURATION_MS = 3800;
-const VIDEO_SAFETY_TIMEOUT_MS = 18000;
+const VIDEO_SAFETY_TIMEOUT_MS = 14000;
+
+/**
+ * Module-level registry of consumed gift event IDs across ALL FullScreenGiftOverlay mounts.
+ * Guarantees that a gift sent in Room A can NEVER replay when exiting to Home or entering Room B.
+ */
+const globalPlayedGiftEventIds = new Set<string>();
+
+function markGiftEventConsumed(eventId: string) {
+  if (!eventId) return;
+  globalPlayedGiftEventIds.add(eventId);
+  if (globalPlayedGiftEventIds.size > GLOBAL_SEEN_ID_LIMIT) {
+    const oldest = globalPlayedGiftEventIds.values().next().value;
+    if (oldest) globalPlayedGiftEventIds.delete(oldest);
+  }
+}
 
 /**
  * Production Full-Screen Semi-Transparent Blended Gift Animation Engine
@@ -41,6 +61,8 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
   previewEvent = null,
   loopPreview = false,
   positionMode = 'absolute',
+  scopeId,
+  isVisible = true,
   onEventFinished,
 }) => {
   const [queue, setQueue] = useState<GiftCelebrationEvent[]>([]);
@@ -58,10 +80,15 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const seenIdsRef = useRef<Set<string>>(new Set());
+  const soundHandleRef = useRef<GiftSoundHandle | null>(null);
   const finishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const finishedEventIdRef = useRef<string | null>(null);
+  const onEventFinishedRef = useRef(onEventFinished);
+  onEventFinishedRef.current = onEventFinished;
+
+  const isVisibleRef = useRef(isVisible);
+  isVisibleRef.current = isVisible;
 
   // Track container dimensions dynamically for aspect-preserving cover/contain scaling
   useEffect(() => {
@@ -85,70 +112,15 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     return () => window.removeEventListener('resize', updateSize);
   }, []);
 
-  const enqueueEvents = useCallback((items: GiftCelebrationEvent[]) => {
-    if (!items.length) return;
-    const fresh: GiftCelebrationEvent[] = [];
-
-    for (const raw of items) {
-      if (!raw || !raw.id) continue;
-      if (seenIdsRef.current.has(raw.id)) continue;
-
-      seenIdsRef.current.add(raw.id);
-      if (seenIdsRef.current.size > SEEN_ID_LIMIT) {
-        const oldest = seenIdsRef.current.values().next().value;
-        if (oldest) seenIdsRef.current.delete(oldest);
-      }
-
-      fresh.push({
-        ...raw,
-        gift: hydrateGiftMetadata(raw.gift),
-      });
+  const stopGiftSound = useCallback(() => {
+    if (soundHandleRef.current) {
+      soundHandleRef.current.stop();
+      soundHandleRef.current = null;
     }
-
-    if (!fresh.length) return;
-    setQueue((prev) => [...prev, ...fresh].slice(-MAX_QUEUE_SIZE));
   }, []);
 
-  // Ingest latestEvent (deduplicated)
-  useEffect(() => {
-    if (latestEvent) {
-      enqueueEvents([latestEvent]);
-    }
-  }, [latestEvent, enqueueEvents]);
-
-  // Ingest incomingEvents batch (deduplicated)
-  useEffect(() => {
-    if (incomingEvents && incomingEvents.length > 0) {
-      enqueueEvents(incomingEvents);
-    }
-  }, [incomingEvents, enqueueEvents]);
-
-  // Promote next queued item when idle (ignored in preview mode)
-  useEffect(() => {
-    if (previewEvent) return;
-    if (!activeEvent && queue.length > 0) {
-      const [next, ...rest] = queue;
-      setQueue(rest);
-      setVideoReady(false);
-      setIsFadingOut(false);
-      finishedEventIdRef.current = null;
-      setActiveEvent(next);
-    }
-  }, [activeEvent, queue, previewEvent]);
-
-  const currentEvent: GiftCelebrationEvent | null = useMemo(() => {
-    if (previewEvent) {
-      return {
-        ...previewEvent,
-        gift: hydrateGiftMetadata(previewEvent.gift),
-      };
-    }
-    return activeEvent;
-  }, [previewEvent, activeEvent]);
-
-  const hasVideo = Boolean(currentEvent?.gift?.videoUrl);
-
   const releaseVideoResources = useCallback(() => {
+    stopGiftSound();
     const vid = videoRef.current;
     if (!vid) return;
     try {
@@ -158,7 +130,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     } catch {
       // ignore cleanup errors on detached elements
     }
-  }, []);
+  }, [stopGiftSound]);
 
   const clearTimers = useCallback(() => {
     if (finishTimerRef.current) {
@@ -171,12 +143,128 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     }
   }, []);
 
+  // Immediately clear any in-flight animation, sound & queue if the room/stream scope changes or visibility drops
+  useEffect(() => {
+    if (previewEvent) return;
+    if (!isVisible) {
+      clearTimers();
+      releaseVideoResources();
+      setVideoReady(false);
+      setIsFadingOut(false);
+      setActiveEvent((curr) => {
+        if (curr?.id) {
+          markGiftEventConsumed(curr.id);
+          onEventFinishedRef.current?.(curr.id);
+        }
+        return null;
+      });
+      setQueue((prev) => {
+        prev.forEach((item) => {
+          if (item?.id) markGiftEventConsumed(item.id);
+        });
+        return [];
+      });
+    }
+  }, [isVisible, previewEvent, clearTimers, releaseVideoResources]);
+
+  useEffect(() => {
+    if (previewEvent) return;
+    clearTimers();
+    releaseVideoResources();
+    setVideoReady(false);
+    setIsFadingOut(false);
+    setActiveEvent((curr) => {
+      if (curr?.id) {
+        markGiftEventConsumed(curr.id);
+        onEventFinishedRef.current?.(curr.id);
+      }
+      return null;
+    });
+    setQueue((prev) => {
+      prev.forEach((item) => {
+        if (item?.id) markGiftEventConsumed(item.id);
+      });
+      return [];
+    });
+  }, [scopeId, previewEvent, clearTimers, releaseVideoResources]);
+
+  const enqueueEvents = useCallback(
+    (items: GiftCelebrationEvent[]) => {
+      if (!items.length || previewEvent) return;
+      const fresh: GiftCelebrationEvent[] = [];
+
+      for (const raw of items) {
+        if (!raw || !raw.id) continue;
+        if (globalPlayedGiftEventIds.has(raw.id)) continue;
+
+        // Always mark globally consumed immediately so no other mounted overlay can ever replay it
+        markGiftEventConsumed(raw.id);
+
+        // If this room/stream overlay is currently hidden (minimized), consume silently and do not play
+        if (!isVisibleRef.current) {
+          onEventFinishedRef.current?.(raw.id);
+          continue;
+        }
+
+        fresh.push({
+          ...raw,
+          gift: hydrateGiftMetadata(raw.gift),
+        });
+      }
+
+      if (!fresh.length) return;
+      setQueue((prev) => [...prev, ...fresh].slice(-MAX_QUEUE_SIZE));
+    },
+    [previewEvent]
+  );
+
+  // Ingest latestEvent (globally deduplicated)
+  useEffect(() => {
+    if (latestEvent) {
+      enqueueEvents([latestEvent]);
+    }
+  }, [latestEvent, enqueueEvents]);
+
+  // Ingest incomingEvents batch (globally deduplicated)
+  useEffect(() => {
+    if (incomingEvents && incomingEvents.length > 0) {
+      enqueueEvents(incomingEvents);
+    }
+  }, [incomingEvents, enqueueEvents]);
+
+  // Promote next queued item when idle (ignored in preview mode or when hidden)
+  useEffect(() => {
+    if (previewEvent || !isVisible) return;
+    if (!activeEvent && queue.length > 0) {
+      const [next, ...rest] = queue;
+      setQueue(rest);
+      setVideoReady(false);
+      setIsFadingOut(false);
+      finishedEventIdRef.current = null;
+      setActiveEvent(next);
+    }
+  }, [activeEvent, queue, previewEvent, isVisible]);
+
+  const currentEvent: GiftCelebrationEvent | null = useMemo(() => {
+    if (previewEvent) {
+      return {
+        ...previewEvent,
+        gift: hydrateGiftMetadata(previewEvent.gift),
+      };
+    }
+    if (!isVisible) return null;
+    return activeEvent;
+  }, [previewEvent, activeEvent, isVisible]);
+
+  const hasVideo = Boolean(currentEvent?.gift?.videoUrl);
+
   const completeCurrentEvent = useCallback(
     (eventId: string) => {
       if (previewEvent) return;
       if (finishedEventIdRef.current === eventId) return;
       finishedEventIdRef.current = eventId;
       clearTimers();
+      stopGiftSound();
       setIsFadingOut(true);
 
       fadeTimerRef.current = setTimeout(() => {
@@ -184,13 +272,13 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
         setVideoReady(false);
         setIsFadingOut(false);
         setActiveEvent((curr) => (curr?.id === eventId ? null : curr));
-        onEventFinished?.(eventId);
-      }, 340);
+        onEventFinishedRef.current?.(eventId);
+      }, 320);
     },
-    [previewEvent, clearTimers, releaseVideoResources, onEventFinished]
+    [previewEvent, clearTimers, stopGiftSound, releaseVideoResources]
   );
 
-  // Lifecycle & playback control for active event
+  // Lifecycle & playback watchdog for active event (stable dependencies — never reset by parent re-renders)
   useEffect(() => {
     clearTimers();
     if (!currentEvent) {
@@ -200,7 +288,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
 
     const eventId = currentEvent.id;
 
-    // Non-video emoji gift celebration timer
+    // Non-video gift celebration timer
     if (!currentEvent.gift.videoUrl) {
       if (!previewEvent) {
         finishTimerRef.current = setTimeout(() => {
@@ -209,10 +297,11 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       }
       return () => {
         clearTimers();
+        stopGiftSound();
       };
     }
 
-    // Video gift safety watchdog (prevents stuck overlay if codec stalls on slow network)
+    // Video gift safety watchdog (tightened once loadedmetadata reports true video duration)
     if (!previewEvent) {
       finishTimerRef.current = setTimeout(() => {
         completeCurrentEvent(eventId);
@@ -223,27 +312,78 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       clearTimers();
       releaseVideoResources();
     };
-  }, [currentEvent?.id, currentEvent?.gift.videoUrl, previewEvent, clearTimers, releaseVideoResources, completeCurrentEvent]);
+  }, [currentEvent?.id, currentEvent?.gift.videoUrl, Boolean(previewEvent), clearTimers, releaseVideoResources, stopGiftSound, completeCurrentEvent]);
 
-  // Sync original video audio volume & mute state dynamically (without disturbing Agora voice audio)
+  // Synchronized Gift Sound Playback (native audio when present, Web Audio soundscape when VP9 is video-only)
   useEffect(() => {
-    const vid = videoRef.current;
-    if (!vid || !currentEvent?.gift.videoUrl) return;
+    if (!currentEvent) {
+      stopGiftSound();
+      return;
+    }
 
-    const soundEnabled = currentEvent.gift.soundEnabled !== false;
-    const rawVol = typeof currentEvent.gift.volume === 'number' ? currentEvent.gift.volume : 0.85;
+    const gift = currentEvent.gift;
+    const soundEnabled = gift.soundEnabled !== false;
+    const rawVol = typeof gift.volume === 'number' ? gift.volume : 0.85;
     const clampedVol = Math.max(0, Math.min(1, rawVol));
     const shouldMute = Boolean(isAppMuted || !soundEnabled || clampedVol <= 0);
 
-    vid.volume = clampedVol;
-    vid.muted = shouldMute;
+    // 1. Update native <video> audio volume/mute if present
+    const vid = videoRef.current;
+    if (vid && gift.videoUrl) {
+      vid.volume = clampedVol;
+      vid.muted = shouldMute;
+    }
+
+    // 2. For video-only WebM animations (hasNativeAudio !== true) or non-video gifts, drive our synchronized Web Audio engine
+    if (!gift.hasNativeAudio) {
+      if (shouldMute) {
+        stopGiftSound();
+      } else if (!soundHandleRef.current) {
+        const estDuration =
+          vid && Number.isFinite(vid.duration) && vid.duration > 0.8 ? vid.duration : 5.5;
+        soundHandleRef.current = playGiftSound(gift.id || gift.name, {
+          volume: clampedVol,
+          durationSec: estDuration,
+        });
+      } else {
+        soundHandleRef.current.setVolume(clampedVol);
+      }
+    }
   }, [
-    isAppMuted,
     currentEvent?.id,
+    currentEvent?.gift.id,
+    currentEvent?.gift.name,
+    currentEvent?.gift.hasNativeAudio,
     currentEvent?.gift.soundEnabled,
     currentEvent?.gift.volume,
     currentEvent?.gift.videoUrl,
+    isAppMuted,
+    stopGiftSound,
   ]);
+
+  // Restart synthesized sound cleanly when a new event starts
+  useEffect(() => {
+    stopGiftSound();
+    if (!currentEvent) return;
+    const gift = currentEvent.gift;
+    if (gift.hasNativeAudio) return;
+
+    const soundEnabled = gift.soundEnabled !== false;
+    const rawVol = typeof gift.volume === 'number' ? gift.volume : 0.85;
+    const clampedVol = Math.max(0, Math.min(1, rawVol));
+    if (isAppMuted || !soundEnabled || clampedVol <= 0) return;
+
+    soundHandleRef.current = playGiftSound(gift.id || gift.name, {
+      volume: clampedVol,
+      durationSec: 5.5,
+    });
+
+    return () => {
+      stopGiftSound();
+    };
+    // Trigger strictly on event switch
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentEvent?.id]);
 
   // Trigger hardware-accelerated playback once video mounts or URL changes
   useEffect(() => {
@@ -257,7 +397,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     const shouldMute = Boolean(isAppMuted || !soundEnabled || clampedVol <= 0);
 
     vid.volume = clampedVol;
-    vid.muted = shouldMute;
+    vid.muted = currentEvent.gift.hasNativeAudio ? shouldMute : true;
     vid.currentTime = 0;
 
     const startPlayback = async () => {
@@ -281,9 +421,10 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentEvent?.id, currentEvent?.gift.videoUrl]);
 
-  // Clean up on unmount
+  // Clean up everything on unmount
   useEffect(() => {
     return () => {
       clearTimers();
@@ -388,6 +529,16 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                     if (v.videoWidth > 0 && v.videoHeight > 0) {
                       setVideoDimensions({ width: v.videoWidth, height: v.videoHeight });
                     }
+                    // Tighten safety watchdog to actual video duration + 1.5s so overlay & top banner can never hang
+                    if (!previewEvent && Number.isFinite(v.duration) && v.duration > 0.5) {
+                      if (finishTimerRef.current) {
+                        clearTimeout(finishTimerRef.current);
+                      }
+                      const eventId = currentEvent.id;
+                      finishTimerRef.current = setTimeout(() => {
+                        completeCurrentEvent(eventId);
+                      }, Math.min(VIDEO_SAFETY_TIMEOUT_MS, Math.ceil(v.duration * 1000) + 1500));
+                    }
                   }}
                   onCanPlay={() => setVideoReady(true)}
                   onPlaying={() => setVideoReady(true)}
@@ -422,7 +573,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
               </div>
             </div>
           ) : (
-            /* Fallback non-video gift visual (500+ classic emoji gifts) */
+            /* Fallback non-video gift visual */
             <div
               className={`absolute inset-0 flex flex-col items-center justify-center bg-black/35 backdrop-blur-[2px] transition-opacity duration-300 ${
                 isFadingOut ? 'opacity-0' : 'opacity-100'
@@ -485,7 +636,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                     🪙 {(gift.coins * currentEvent.quantity).toLocaleString()} Coins
                   </span>
                   <div className="flex items-center gap-1.5">
-                    {hasVideo && gift.hasNativeAudio && (
+                    {hasVideo && (
                       <span className="text-[#C8B9E6]">
                         {isAppMuted || gift.soundEnabled === false ? (
                           <VolumeX className="w-3 h-3" />

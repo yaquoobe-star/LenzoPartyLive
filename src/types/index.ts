@@ -395,6 +395,9 @@ export interface GiftCelebrationEvent {
   recipientId?: string;
   quantity: number;
   timestamp?: number;
+  roomId?: string;
+  streamId?: string;
+  screenScope?: 'party_room' | 'live_stream' | 'videos' | 'global';
 }
 
 export interface MessageReaction {
@@ -458,9 +461,16 @@ export interface ChatMessage {
     note?: string;
   };
   gift?: {
+    id?: string;
+    eventId?: string;
     name: string;
     icon: string;
+    coins?: number;
     quantity: number;
+    recipientId?: string;
+    recipientName?: string;
+    thumbnailUrl?: string;
+    videoUrl?: string;
   };
 }
 
