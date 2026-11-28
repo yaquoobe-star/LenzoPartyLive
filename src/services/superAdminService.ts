@@ -10,7 +10,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { isAuthorizedAdminEmail, SUPER_ADMIN_EMAIL } from '../utils/adminAuth';
+import { getFirebaseUserEmail, isAuthorizedAdminEmail, isVerifiedAdminSession } from '../utils/adminAuth';
 import { apiFetch } from '../utils/apiConfig';
 import { ALL_500_GIFTS } from '../data/giftCatalog';
 import { GiftItem } from '../types';
@@ -225,12 +225,9 @@ export const DEFAULT_APP_SETTINGS: AppSettingsConfig = {
 
 function assertVerifiedSuperAdmin(): { uid: string; email: string } {
   const user = auth.currentUser;
-  const email = (user?.email || '').trim().toLowerCase();
-  if (!user || !isAuthorizedAdminEmail(email)) {
-    throw new Error(`Access denied: Only verified Super Admin (${SUPER_ADMIN_EMAIL}) can perform this action.`);
-  }
-  if (!user.emailVerified) {
-    throw new Error('Super Admin email must be verified in Firebase Authentication before saving changes.');
+  const email = getFirebaseUserEmail(user);
+  if (!user || !isAuthorizedAdminEmail(email) || !isVerifiedAdminSession()) {
+    throw new Error('Access denied: Only authorized Super Admin accounts can perform this action.');
   }
   return { uid: user.uid, email };
 }

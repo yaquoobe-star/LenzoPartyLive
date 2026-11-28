@@ -43,7 +43,7 @@ import { AvatarWithFrame, SuperVipTierBadge, VipTierBadge } from '../common/Avat
 import { LevelBadge } from '../common/LevelBadge';
 import { LevelEmblemBadge } from '../common/LevelEmblemBadge';
 import { VerifiedNameTag } from '../common/VerifiedBadge';
-import { isAuthorizedAdminEmail } from '../../utils/adminAuth';
+import { isCurrentAuthAdmin } from '../../utils/adminAuth';
 import { AchievementBadgeEmblem } from '../common/AchievementBadgeArt';
 import { getUserLevelProgress } from '../../utils/levelSystem';
 import {
@@ -89,6 +89,7 @@ interface ProfileScreenProps {
   onOpenWallet: () => void;
   onOpenVIP: () => void;
   onOpenLevelVIP?: (tab?: ProgressionModalTab) => void;
+  isAdmin?: boolean;
   onOpenAdminPanel?: () => void;
   userVideos?: VideoItem[];
   onSelectVideo?: (video: VideoItem) => void;
@@ -116,6 +117,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onOpenWallet,
   onOpenVIP,
   onOpenLevelVIP,
+  isAdmin = false,
   onOpenAdminPanel,
   userVideos = [],
   onOpenUploadVideo,
@@ -128,6 +130,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 }) => {
   const isOwner = !viewingUser || viewingUser.id === currentUser.id;
   const activeUser = isOwner ? currentUser : viewingUser;
+  const canOpenAdminPanel = Boolean(
+    isOwner &&
+    onOpenAdminPanel &&
+    (isAdmin || isCurrentAuthAdmin(currentUser.email))
+  );
 
   // Content Tab State (5 Tabs: Public, Private, Saved, Posts, Liked)
   const [activeTab, setActiveTab] = useState<ProfileContentTab>('public');
@@ -1079,6 +1086,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   </button>
                 )}
 
+                {canOpenAdminPanel && (
+                  <button
+                    type="button"
+                    onClick={onOpenAdminPanel}
+                    aria-label="Open Super Admin Panel"
+                    title="Super Admin Panel"
+                    className="h-9 sm:h-10 px-2.5 sm:px-3 rounded-full bg-gradient-to-r from-[#FFC84A] to-[#F59E0B] text-[#090611] border border-amber-300/60 shadow-md shadow-amber-500/30 flex items-center gap-1.5 text-xs font-black active:scale-95 transition-all shrink-0"
+                  >
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Admin</span>
+                  </button>
+                )}
+
                 {isOwner && (
                   <button
                     onClick={() => onNavigate('settings')}
@@ -1162,13 +1182,25 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             {/* Header Action Buttons */}
             <div className="flex items-center gap-2 pb-1 flex-wrap justify-end">
               {isOwner ? (
-                <button
-                  onClick={() => setIsEditModalOpen(true)}
-                  className="h-10 px-4 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] hover:opacity-95 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-[#8B20FF]/25 whitespace-nowrap active:scale-95 transition-all"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Edit Profile</span>
-                </button>
+                <>
+                  {canOpenAdminPanel && (
+                    <button
+                      type="button"
+                      onClick={onOpenAdminPanel}
+                      className="h-10 px-3.5 rounded-xl bg-gradient-to-r from-[#FFC84A] to-[#F59E0B] hover:opacity-95 text-[#090611] text-xs font-black flex items-center gap-1.5 shadow-lg shadow-amber-500/25 whitespace-nowrap active:scale-95 transition-all"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Super Admin</span>
+                    </button>
+                  )}
+                  <button
+                    onClick={() => setIsEditModalOpen(true)}
+                    className="h-10 px-4 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] hover:opacity-95 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-lg shadow-[#8B20FF]/25 whitespace-nowrap active:scale-95 transition-all"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Edit Profile</span>
+                  </button>
+                </>
               ) : (
                 <>
                   {!isInteractionBlocked && (
@@ -1634,7 +1666,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </div>
 
             {/* Admin-Only Administration Console Card (Strictly Visible Only to Authorized Admins) */}
-            {isOwner && isAuthorizedAdminEmail(currentUser.email) && onOpenAdminPanel && (
+            {canOpenAdminPanel && (
               <button
                 type="button"
                 onClick={onOpenAdminPanel}

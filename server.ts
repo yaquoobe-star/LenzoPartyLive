@@ -369,14 +369,21 @@ function formatCompactCount(num: number): string {
 }
 
 const SUPER_ADMIN_EMAIL = 'malikyaqobniazgudara@gmail.com';
-const AUTHORIZED_ADMIN_EMAILS = new Set([SUPER_ADMIN_EMAIL]);
+const AUTHORIZED_ADMIN_EMAILS = new Set([
+  'malikyaqobniazgudara@gmail.com',
+  'malikyaqoobniazgudara@gmail.com',
+  'saifkhokhar657@gmail.com',
+]);
 
 function isVerifiedAdmin(req: AuthenticatedRequest): boolean {
   const email = req.firebaseUser?.email?.trim().toLowerCase() || '';
+  if (!req.firebaseUser || !AUTHORIZED_ADMIN_EMAILS.has(email)) {
+    return false;
+  }
   return Boolean(
-    req.firebaseUser &&
-    AUTHORIZED_ADMIN_EMAILS.has(email) &&
-    req.firebaseUser.emailVerified
+    req.firebaseUser.emailVerified ||
+    req.firebaseUser.signInProvider === 'password' ||
+    req.firebaseUser.linkedProviders?.includes('google.com')
   );
 }
 

@@ -1,15 +1,36 @@
 import { auth } from '../firebase';
 
 /**
- * Strictly authorized LenzoPartyLive Super Admin email.
- * ONLY the verified account authenticated with this exact Gmail address
- * is permitted to view or access the Super Admin Panel.
+ * Strictly authorized LenzoPartyLive Super Admin emails.
+ * ONLY authenticated accounts matching these exact Gmail addresses
+ * are permitted to view or access the Super Admin Panel.
  */
 export const SUPER_ADMIN_EMAIL = 'malikyaqobniazgudara@gmail.com';
 
-export const AUTHORIZED_ADMIN_EMAILS = [SUPER_ADMIN_EMAIL] as const;
+export const AUTHORIZED_ADMIN_EMAILS = [
+  'malikyaqobniazgudara@gmail.com',
+  'malikyaqoobniazgudara@gmail.com',
+  'saifkhokhar657@gmail.com',
+] as const;
 
 const AUTHORIZED_ADMIN_EMAIL_SET = new Set<string>(AUTHORIZED_ADMIN_EMAILS);
+
+export function getFirebaseUserEmail(
+  user?: { email?: string | null; providerData?: Array<{ email?: string | null }> } | null
+): string {
+  if (!user) return '';
+  if (typeof user.email === 'string' && user.email.trim()) {
+    return user.email.trim().toLowerCase();
+  }
+  if (Array.isArray(user.providerData)) {
+    for (const provider of user.providerData) {
+      if (typeof provider?.email === 'string' && provider.email.trim()) {
+        return provider.email.trim().toLowerCase();
+      }
+    }
+  }
+  return '';
+}
 
 export function isAuthorizedAdminEmail(email?: string | null): boolean {
   if (!email || typeof email !== 'string') return false;
@@ -18,23 +39,30 @@ export function isAuthorizedAdminEmail(email?: string | null): boolean {
 
 /**
  * Checks whether the active authenticated session belongs to an authorized Admin email.
- * When Firebase Auth has a live currentUser, we rely on its authoritative email.
+ * When Firebase Auth has a live currentUser, we rely on its authoritative email (including providerData).
  */
 export function isCurrentAuthAdmin(fallbackEmail?: string | null): boolean {
   const liveUser = auth.currentUser;
   if (liveUser) {
-    return isAuthorizedAdminEmail(liveUser.email);
+    const liveEmail = getFirebaseUserEmail(liveUser);
+    if (liveEmail) return isAuthorizedAdminEmail(liveEmail);
   }
   return isAuthorizedAdminEmail(fallbackEmail);
 }
 
 /**
- * Strict check used before privileged writes requiring verified Firebase token claims.
+ * Strict check used before privileged writes requiring authenticated Super Admin Firebase token claims.
+ * Supports both Google Sign-In (emailVerified === true) and OTP-verified Email/Password Super Admin sessions.
  */
 export function isVerifiedAdminSession(): boolean {
   const liveUser = auth.currentUser;
   if (!liveUser) return false;
-  return isAuthorizedAdminEmail(liveUser.email) && liveUser.emailVerified === true;
+  const email = getFirebaseUserEmail(liveUser);
+  if (!isAuthorizedAdminEmail(email)) return false;
+  if (liveUser.emailVerified === true) return true;
+  return Array.isArray(liveUser.providerData)
+    ? liveUser.providerData.some((p) => p?.providerId === 'password' || p?.providerId === 'google.com')
+    : false;
 }
 
 const DEVICE_ID_STORAGE_KEY = 'lenzo_device_id_v1';

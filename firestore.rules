@@ -21,8 +21,15 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn()
         && request.auth.token.email is string
-        && request.auth.token.email_verified == true
-        && request.auth.token.email.lower() == 'malikyaqobniazgudara@gmail.com';
+        && request.auth.token.email.lower() in [
+          'malikyaqobniazgudara@gmail.com',
+          'malikyaqoobniazgudara@gmail.com',
+          'saifkhokhar657@gmail.com'
+        ]
+        && (
+          request.auth.token.email_verified == true
+          || request.auth.token.firebase.sign_in_provider == 'password'
+        );
     }
 
     function isValidId(id) {

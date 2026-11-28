@@ -778,13 +778,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </div>
                 <div>
                   <span className="text-sm font-black text-white flex items-center gap-1.5">
-                    ADMIN PROGRESSION PANEL
+                    SUPER ADMIN PANEL
                     <span className="text-[9px] px-1.5 py-0.5 rounded bg-[#FFC84A]/20 text-[#FFC84A] font-mono">
-                      100 LV · VIP · SVIP
+                      FULL CONTROL
                     </span>
                   </span>
                   <span className="text-[10px] text-[#C5B9DE] block">
-                    Inspect 100 levels, edit VIP/Super VIP/badges &amp; audit logs
+                    Live dashboard, users, coins, gifts, live rooms, agencies, reports &amp; settings
                   </span>
                 </div>
               </div>

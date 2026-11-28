@@ -11,7 +11,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { ALL_100_LEVELS } from '../utils/levelAndVipConfig';
-import { isAuthorizedAdminEmail } from '../utils/adminAuth';
+import { getFirebaseUserEmail, isAuthorizedAdminEmail, isVerifiedAdminSession } from '../utils/adminAuth';
 import { VerificationTier } from '../types';
 import { sendPushNotification } from './pushNotificationService';
 
@@ -78,14 +78,9 @@ export interface AdminAuditLogRecord {
 
 function assertAuthorizedAdmin(): { uid: string; email: string } {
   const user = auth.currentUser;
-  const email = (user?.email || '').trim().toLowerCase();
-  if (!user || !isAuthorizedAdminEmail(email)) {
+  const email = getFirebaseUserEmail(user);
+  if (!user || !isAuthorizedAdminEmail(email) || !isVerifiedAdminSession()) {
     throw new Error('Access denied: Only authorized Lenzo Party administrators can perform this action.');
-  }
-  if (!user.emailVerified) {
-    throw new Error(
-      'Your admin email must be verified in Firebase Auth (sign in with Google or verify your email) to write administration changes.'
-    );
   }
   return { uid: user.uid, email };
 }

@@ -96,7 +96,7 @@ import {
   enforcePartyRoomSeatPolicy,
   isSeatLockedByHostLevel,
 } from './utils/partySeatRules';
-import { getOrCreateDeviceId, isAuthorizedAdminEmail } from './utils/adminAuth';
+import { getFirebaseUserEmail, getOrCreateDeviceId, isAuthorizedAdminEmail } from './utils/adminAuth';
 import { BannedDeviceRecord, subscribeDeviceBanStatus } from './services/adminService';
 
 // Common Components
@@ -331,10 +331,17 @@ export default function App() {
   const [activeDeviceBan, setActiveDeviceBan] = useState<BannedDeviceRecord | null>(null);
   const currentDeviceId = getOrCreateDeviceId();
   const [authenticatedUid, setAuthenticatedUid] = useState<string | null>(auth.currentUser?.uid || null);
+  const [authenticatedEmail, setAuthenticatedEmail] = useState<string>(
+    getFirebaseUserEmail(auth.currentUser)
+  );
+  const liveAuthEmail =
+    getFirebaseUserEmail(auth.currentUser) ||
+    authenticatedEmail ||
+    currentUser.email ||
+    '';
   const isAuthorizedAdmin = Boolean(
-    authenticatedUid &&
-    auth.currentUser &&
-    isAuthorizedAdminEmail(auth.currentUser.email)
+    (authenticatedUid || auth.currentUser?.uid) &&
+    isAuthorizedAdminEmail(liveAuthEmail)
   );
 
   // Strict /admin URL route guard: ONLY the verified Super Admin may open /admin;
@@ -1039,6 +1046,7 @@ export default function App() {
       }
 
       setAuthenticatedUid(nextUid);
+      setAuthenticatedEmail(getFirebaseUserEmail(firebaseUser));
       if (firebaseUser) {
         liveAndRoomService.setCurrentUser(firebaseUser.uid);
         setAuthScreenMode('login');
@@ -1353,11 +1361,16 @@ export default function App() {
       (snap) => {
         if (snap.exists()) {
           const mapped = mapFirestoreUserToProfile(snap.data() as FirestoreUserData, auth.currentUser);
+          const resolvedEmail = getFirebaseUserEmail(auth.currentUser) || mapped.email || '';
+          if (resolvedEmail) {
+            setAuthenticatedEmail((prev) => (prev === resolvedEmail ? prev : resolvedEmail));
+          }
           setCurrentUser((prev) => {
             const merged = {
               ...prev,
               ...mapped,
-              isAdmin: isAuthorizedAdminEmail(auth.currentUser?.email || mapped.email),
+              email: resolvedEmail || prev.email,
+              isAdmin: isAuthorizedAdminEmail(resolvedEmail),
             };
             saveStoredUserProfile(merged);
             return merged;
@@ -1725,14 +1738,23 @@ export default function App() {
 
   // Handler: Auth Success
   const handleAuthSuccess = (profile: UserProfile) => {
+    const uid = auth.currentUser?.uid || profile.id || null;
+    const email = getFirebaseUserEmail(auth.currentUser) || (profile.email || '').trim().toLowerCase();
+    if (uid) setAuthenticatedUid(uid);
+    if (email) setAuthenticatedEmail(email);
     setAuthScreenMode('login');
     setAuthPrefillEmail(undefined);
-    setCurrentUser(profile);
-    saveStoredUserProfile(profile);
-    liveAndRoomService.setCurrentUser(profile.id);
-    liveAndRoomService.syncUser(profile);
+    const enrichedProfile: UserProfile = {
+      ...profile,
+      email: email || profile.email,
+      isAdmin: isAuthorizedAdminEmail(email || profile.email),
+    };
+    setCurrentUser(enrichedProfile);
+    saveStoredUserProfile(enrichedProfile);
+    liveAndRoomService.setCurrentUser(enrichedProfile.id);
+    liveAndRoomService.syncUser(enrichedProfile);
     setCurrentScreen('home');
-    maybePromptGooglePasswordLink(auth.currentUser, profile);
+    maybePromptGooglePasswordLink(auth.currentUser, enrichedProfile);
   };
 
   // Handler: Logout (preserves device saved accounts for Welcome Back & Account Switcher; clears active session state)
@@ -1745,6 +1767,7 @@ export default function App() {
     resetUserScopedTransientState();
     dismissedPasswordPromptUidsRef.current.clear();
     setAuthenticatedUid(null);
+    setAuthenticatedEmail('');
     liveAndRoomService.setCurrentUser(null);
     setCurrentUser(CURRENT_USER);
     try {
@@ -2825,6 +2848,8 @@ export default function App() {
         onOpenPKModal={handleOpenPKFromNav}
         onOpenVIP={() => setIsVIPOpen(true)}
         onLogout={handleLogout}
+        isAdmin={isAuthorizedAdmin}
+        onOpenAdminPanel={() => setIsAdminProgressionOpen(true)}
         unreadMessagesCount={unreadMessagesCount}
       />
 
@@ -3082,6 +3107,7 @@ export default function App() {
                 setLevelVIPInitialTab(tab || 'roadmap');
                 setIsLevelVIPOpen(true);
               }}
+              isAdmin={isAuthorizedAdmin}
               onOpenAdminPanel={() => setIsAdminProgressionOpen(true)}
               userVideos={visibleVideos}
               onSelectVideo={(_v) => setCurrentScreen('videos')}
@@ -3301,7 +3327,7 @@ export default function App() {
                 // ignore
               }
             }}
-            currentUserEmail={auth.currentUser?.email || currentUser.email}
+            currentUserEmail={liveAuthEmail || currentUser.email}
           />
         </Suspense>
       )}

@@ -14,7 +14,8 @@ import {
   PlusCircle, 
   Coins, 
   Crown,
-  LogOut
+  LogOut,
+  ShieldCheck
 } from 'lucide-react';
 import { LenzoLogo } from './LenzoLogo';
 import { ScreenType, UserProfile } from '../../types';
@@ -33,6 +34,8 @@ interface DesktopSidebarProps {
   onOpenPKModal: () => void;
   onOpenVIP: () => void;
   onLogout: () => void;
+  isAdmin?: boolean;
+  onOpenAdminPanel?: () => void;
   unreadMessagesCount?: number;
 }
 
@@ -47,6 +50,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onOpenPKModal,
   onOpenVIP,
   onLogout,
+  isAdmin = false,
+  onOpenAdminPanel,
   unreadMessagesCount = 0,
 }) => {
   const mainNavItems = [
@@ -179,6 +184,22 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
               </button>
             );
           })}
+
+          {isAdmin && onOpenAdminPanel && (
+            <button
+              type="button"
+              onClick={onOpenAdminPanel}
+              className="mt-1 flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-black bg-gradient-to-r from-[#FFC84A]/20 via-amber-500/15 to-[#F59E0B]/20 hover:from-[#FFC84A]/30 hover:to-[#F59E0B]/30 text-[#FFC84A] border border-[#FFC84A]/50 shadow-md shadow-amber-500/10 transition-all"
+            >
+              <div className="flex items-center gap-3">
+                <ShieldCheck className="w-4 h-4 text-[#FFC84A]" />
+                <span>Super Admin Panel</span>
+              </div>
+              <span className="text-[10px] font-black bg-[#FFC84A] text-[#090611] px-1.5 py-0.5 rounded">
+                ADMIN
+              </span>
+            </button>
+          )}
 
           <div className="text-[10px] font-bold tracking-wider text-[#B9AECF]/60 uppercase px-3 mt-3 mb-1">
             Entertainment

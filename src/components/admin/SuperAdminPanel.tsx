@@ -16,10 +16,13 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
 import { auth } from '../../firebase';
 import {
   SUPER_ADMIN_EMAIL,
+  getFirebaseUserEmail,
   isAuthorizedAdminEmail,
+  isVerifiedAdminSession,
 } from '../../utils/adminAuth';
 import {
   AdminAuditLogRecord,
@@ -160,10 +163,18 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
   const [banners, setBanners] = useState<AdminAppBannerRecord[]>([]);
   const [refreshingLive, setRefreshingLive] = useState(false);
 
-  const liveAuthUser = auth.currentUser;
-  const activeEmail = (liveAuthUser?.email || currentUserEmail || '').trim().toLowerCase();
+  const [liveAuthUser, setLiveAuthUser] = useState<FirebaseUser | null>(() => auth.currentUser);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => {
+      setLiveAuthUser(u);
+    });
+    return () => unsub();
+  }, []);
+
+  const activeEmail = (getFirebaseUserEmail(liveAuthUser) || currentUserEmail || '').trim().toLowerCase();
   const isAuthorized = Boolean(liveAuthUser && isAuthorizedAdminEmail(activeEmail));
-  const isEmailVerified = Boolean(liveAuthUser?.emailVerified === true);
+  const isSessionWriteReady = Boolean(liveAuthUser && isVerifiedAdminSession());
 
   const notify = useCallback((msg: string) => {
     setErrorMsg(null);
@@ -511,11 +522,11 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
         <main className="flex-1 overflow-y-auto p-4 sm:p-6">
           <div className="max-w-7xl mx-auto space-y-4">
             {/* Verification / Feedback Alerts */}
-            {!isEmailVerified && (
+            {!isSessionWriteReady && (
               <div className="px-4 py-3 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs flex items-center gap-2.5">
                 <AlertCircle className="w-4 h-4 shrink-0 text-amber-400" />
                 <span>
-                  Your Super Admin email (<span className="font-mono">{SUPER_ADMIN_EMAIL}</span>) is not yet marked verified in Firebase Authentication. Sign in with Google or complete email verification to unlock live Firestore &amp; backend admin writes.
+                  Your Super Admin email (<span className="font-mono">{activeEmail || SUPER_ADMIN_EMAIL}</span>) is not yet marked verified in Firebase Authentication. Sign in with Google or Email &amp; Password to unlock live Firestore &amp; backend admin writes.
                 </span>
               </div>
             )}
