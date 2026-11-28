@@ -1,0 +1,511 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { GiftCelebrationEvent } from '../../types';
+import { hydrateGiftMetadata } from '../../data/giftCatalog';
+
+interface FullScreenGiftOverlayProps {
+  /** Single incoming event (e.g. from local optimistic send or WS) — deduplicated automatically by event.id */
+  latestEvent?: GiftCelebrationEvent | null;
+  /** Optional batch/list of incoming events — deduplicated automatically by event.id */
+  incomingEvents?: GiftCelebrationEvent[];
+  /** Respects room/stream speaker mute without affecting Agora voice audio */
+  isAppMuted?: boolean;
+  /** Preview mode for Super Admin live configuration testing */
+  previewEvent?: GiftCelebrationEvent | null;
+  loopPreview?: boolean;
+  /** Container positioning mode (absolute inside room root or fixed on viewport) */
+  positionMode?: 'absolute' | 'fixed';
+  /** Optional callback when an event finishes playing */
+  onEventFinished?: (eventId: string) => void;
+}
+
+const MAX_QUEUE_SIZE = 20;
+const SEEN_ID_LIMIT = 150;
+const EMOJI_GIFT_DURATION_MS = 3800;
+const VIDEO_SAFETY_TIMEOUT_MS = 18000;
+
+/**
+ * Production Full-Screen Semi-Transparent Blended Gift Animation Engine
+ *
+ * Layering contract (inside Party Room / Live Stream):
+ *   Layer 1: Party Room Background
+ *   Layer 2: Host & Audience Seats
+ *   Layer 3: Party Room UI (z-10 .. z-30)
+ *   Layer 4: Full-Screen Gift Animation Video (z-[42], pointer-events-none)
+ *   Layer 5: Gift Name, Thumbnail & Sender -> Receiver Banner (z-[45], pointer-events-none)
+ */
+export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
+  latestEvent = null,
+  incomingEvents,
+  isAppMuted = false,
+  previewEvent = null,
+  loopPreview = false,
+  positionMode = 'absolute',
+  onEventFinished,
+}) => {
+  const [queue, setQueue] = useState<GiftCelebrationEvent[]>([]);
+  const [activeEvent, setActiveEvent] = useState<GiftCelebrationEvent | null>(null);
+  const [videoReady, setVideoReady] = useState(false);
+  const [isFadingOut, setIsFadingOut] = useState(false);
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
+    width: typeof window !== 'undefined' ? window.innerWidth : 390,
+    height: typeof window !== 'undefined' ? window.innerHeight : 844,
+  });
+  const [videoDimensions, setVideoDimensions] = useState<{ width: number; height: number }>({
+    width: 480,
+    height: 880,
+  });
+
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const seenIdsRef = useRef<Set<string>>(new Set());
+  const finishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishedEventIdRef = useRef<string | null>(null);
+
+  // Track container dimensions dynamically for aspect-preserving cover/contain scaling
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setContainerSize({ width: rect.width, height: rect.height });
+      }
+    };
+    updateSize();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(updateSize);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }
+    window.addEventListener('resize', updateSize);
+    return () => window.removeEventListener('resize', updateSize);
+  }, []);
+
+  const enqueueEvents = useCallback((items: GiftCelebrationEvent[]) => {
+    if (!items.length) return;
+    const fresh: GiftCelebrationEvent[] = [];
+
+    for (const raw of items) {
+      if (!raw || !raw.id) continue;
+      if (seenIdsRef.current.has(raw.id)) continue;
+
+      seenIdsRef.current.add(raw.id);
+      if (seenIdsRef.current.size > SEEN_ID_LIMIT) {
+        const oldest = seenIdsRef.current.values().next().value;
+        if (oldest) seenIdsRef.current.delete(oldest);
+      }
+
+      fresh.push({
+        ...raw,
+        gift: hydrateGiftMetadata(raw.gift),
+      });
+    }
+
+    if (!fresh.length) return;
+    setQueue((prev) => [...prev, ...fresh].slice(-MAX_QUEUE_SIZE));
+  }, []);
+
+  // Ingest latestEvent (deduplicated)
+  useEffect(() => {
+    if (latestEvent) {
+      enqueueEvents([latestEvent]);
+    }
+  }, [latestEvent, enqueueEvents]);
+
+  // Ingest incomingEvents batch (deduplicated)
+  useEffect(() => {
+    if (incomingEvents && incomingEvents.length > 0) {
+      enqueueEvents(incomingEvents);
+    }
+  }, [incomingEvents, enqueueEvents]);
+
+  // Promote next queued item when idle (ignored in preview mode)
+  useEffect(() => {
+    if (previewEvent) return;
+    if (!activeEvent && queue.length > 0) {
+      const [next, ...rest] = queue;
+      setQueue(rest);
+      setVideoReady(false);
+      setIsFadingOut(false);
+      finishedEventIdRef.current = null;
+      setActiveEvent(next);
+    }
+  }, [activeEvent, queue, previewEvent]);
+
+  const currentEvent: GiftCelebrationEvent | null = useMemo(() => {
+    if (previewEvent) {
+      return {
+        ...previewEvent,
+        gift: hydrateGiftMetadata(previewEvent.gift),
+      };
+    }
+    return activeEvent;
+  }, [previewEvent, activeEvent]);
+
+  const hasVideo = Boolean(currentEvent?.gift?.videoUrl);
+
+  const releaseVideoResources = useCallback(() => {
+    const vid = videoRef.current;
+    if (!vid) return;
+    try {
+      vid.pause();
+      vid.removeAttribute('src');
+      vid.load();
+    } catch {
+      // ignore cleanup errors on detached elements
+    }
+  }, []);
+
+  const clearTimers = useCallback(() => {
+    if (finishTimerRef.current) {
+      clearTimeout(finishTimerRef.current);
+      finishTimerRef.current = null;
+    }
+    if (fadeTimerRef.current) {
+      clearTimeout(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+  }, []);
+
+  const completeCurrentEvent = useCallback(
+    (eventId: string) => {
+      if (previewEvent) return;
+      if (finishedEventIdRef.current === eventId) return;
+      finishedEventIdRef.current = eventId;
+      clearTimers();
+      setIsFadingOut(true);
+
+      fadeTimerRef.current = setTimeout(() => {
+        releaseVideoResources();
+        setVideoReady(false);
+        setIsFadingOut(false);
+        setActiveEvent((curr) => (curr?.id === eventId ? null : curr));
+        onEventFinished?.(eventId);
+      }, 340);
+    },
+    [previewEvent, clearTimers, releaseVideoResources, onEventFinished]
+  );
+
+  // Lifecycle & playback control for active event
+  useEffect(() => {
+    clearTimers();
+    if (!currentEvent) {
+      releaseVideoResources();
+      return;
+    }
+
+    const eventId = currentEvent.id;
+
+    // Non-video emoji gift celebration timer
+    if (!currentEvent.gift.videoUrl) {
+      if (!previewEvent) {
+        finishTimerRef.current = setTimeout(() => {
+          completeCurrentEvent(eventId);
+        }, EMOJI_GIFT_DURATION_MS);
+      }
+      return () => {
+        clearTimers();
+      };
+    }
+
+    // Video gift safety watchdog (prevents stuck overlay if codec stalls on slow network)
+    if (!previewEvent) {
+      finishTimerRef.current = setTimeout(() => {
+        completeCurrentEvent(eventId);
+      }, VIDEO_SAFETY_TIMEOUT_MS);
+    }
+
+    return () => {
+      clearTimers();
+      releaseVideoResources();
+    };
+  }, [currentEvent?.id, currentEvent?.gift.videoUrl, previewEvent, clearTimers, releaseVideoResources, completeCurrentEvent]);
+
+  // Sync original video audio volume & mute state dynamically (without disturbing Agora voice audio)
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid || !currentEvent?.gift.videoUrl) return;
+
+    const soundEnabled = currentEvent.gift.soundEnabled !== false;
+    const rawVol = typeof currentEvent.gift.volume === 'number' ? currentEvent.gift.volume : 0.85;
+    const clampedVol = Math.max(0, Math.min(1, rawVol));
+    const shouldMute = Boolean(isAppMuted || !soundEnabled || clampedVol <= 0);
+
+    vid.volume = clampedVol;
+    vid.muted = shouldMute;
+  }, [
+    isAppMuted,
+    currentEvent?.id,
+    currentEvent?.gift.soundEnabled,
+    currentEvent?.gift.volume,
+    currentEvent?.gift.videoUrl,
+  ]);
+
+  // Trigger hardware-accelerated playback once video mounts or URL changes
+  useEffect(() => {
+    const vid = videoRef.current;
+    if (!vid || !currentEvent?.gift.videoUrl) return;
+
+    let cancelled = false;
+    const soundEnabled = currentEvent.gift.soundEnabled !== false;
+    const rawVol = typeof currentEvent.gift.volume === 'number' ? currentEvent.gift.volume : 0.85;
+    const clampedVol = Math.max(0, Math.min(1, rawVol));
+    const shouldMute = Boolean(isAppMuted || !soundEnabled || clampedVol <= 0);
+
+    vid.volume = clampedVol;
+    vid.muted = shouldMute;
+    vid.currentTime = 0;
+
+    const startPlayback = async () => {
+      try {
+        await vid.play();
+      } catch {
+        // Fallback to muted playback if browser autoplay policy blocks unmuted media
+        if (cancelled) return;
+        try {
+          vid.muted = true;
+          await vid.play();
+        } catch {
+          if (!cancelled && !previewEvent) {
+            completeCurrentEvent(currentEvent.id);
+          }
+        }
+      }
+    };
+
+    void startPlayback();
+    return () => {
+      cancelled = true;
+    };
+  }, [currentEvent?.id, currentEvent?.gift.videoUrl]);
+
+  // Clean up on unmount
+  useEffect(() => {
+    return () => {
+      clearTimers();
+      releaseVideoResources();
+    };
+  }, [clearTimers, releaseVideoResources]);
+
+  const posClass = positionMode === 'fixed' ? 'fixed' : 'absolute';
+
+  // Compute responsive scaling strategy so portrait WebM (480x880 / 480x864) fills mobile screens cleanly
+  // without stretching, distortion, or black bars — and blends organically on wide desktop screens too.
+  const containerAspect = containerSize.width / Math.max(1, containerSize.height);
+  const videoAspect = videoDimensions.width / Math.max(1, videoDimensions.height);
+  const isWideViewport = containerAspect > videoAspect * 1.42;
+
+  const gift = currentEvent?.gift;
+  const opacity = Math.max(0.35, Math.min(1, typeof gift?.opacity === 'number' ? gift.opacity : 0.84));
+  const blendMode = gift?.blendMode || 'normal';
+  const featherEdges = gift?.featherEdges !== false;
+
+  // Multi-stop elliptical radial mask removes all hard rectangular video boundaries
+  // while preserving razor-sharp clarity across the central subject.
+  const featheredMaskStyle: React.CSSProperties = featherEdges
+    ? isWideViewport
+      ? {
+          WebkitMaskImage:
+            'radial-gradient(ellipse 68% 88% at 50% 50%, rgba(0,0,0,1) 46%, rgba(0,0,0,0.85) 64%, rgba(0,0,0,0.35) 82%, rgba(0,0,0,0) 100%)',
+          maskImage:
+            'radial-gradient(ellipse 68% 88% at 50% 50%, rgba(0,0,0,1) 46%, rgba(0,0,0,0.85) 64%, rgba(0,0,0,0.35) 82%, rgba(0,0,0,0) 100%)',
+          WebkitMaskRepeat: 'no-repeat',
+          maskRepeat: 'no-repeat',
+          WebkitMaskSize: '100% 100%',
+          maskSize: '100% 100%',
+        }
+      : {
+          WebkitMaskImage:
+            'radial-gradient(ellipse 88% 86% at 50% 50%, rgba(0,0,0,1) 56%, rgba(0,0,0,0.88) 72%, rgba(0,0,0,0.42) 86%, rgba(0,0,0,0) 100%)',
+          maskImage:
+            'radial-gradient(ellipse 88% 86% at 50% 50%, rgba(0,0,0,1) 56%, rgba(0,0,0,0.88) 72%, rgba(0,0,0,0.42) 86%, rgba(0,0,0,0) 100%)',
+          WebkitMaskRepeat: 'no-repeat',
+          maskRepeat: 'no-repeat',
+          WebkitMaskSize: '100% 100%',
+          maskSize: '100% 100%',
+        }
+    : {};
+
+  return (
+    <div
+      ref={containerRef}
+      className={`${posClass} inset-0 z-[42] pointer-events-none overflow-hidden select-none`}
+      aria-hidden="true"
+    >
+      {currentEvent && gift && (
+        <>
+          {/* LAYER 4: FULL-SCREEN SEMI-TRANSPARENT BLENDED VIDEO ANIMATION */}
+          {hasVideo && gift.videoUrl ? (
+            <div
+              className="absolute inset-0 flex items-center justify-center transition-opacity duration-300 ease-out"
+              style={{
+                opacity: !videoReady || isFadingOut ? 0 : opacity,
+                mixBlendMode: blendMode,
+              }}
+            >
+              {/* Subtle soft outer ambient aura that blends edges into Party Room background */}
+              {featherEdges && (
+                <div
+                  className={`absolute inset-0 bg-gradient-to-b ${gift.imageColor} opacity-20 blur-3xl scale-110`}
+                />
+              )}
+
+              {/* Masked full-screen aspect-preserving video frame */}
+              <div
+                className={
+                  isWideViewport
+                    ? 'relative h-full flex items-center justify-center overflow-hidden'
+                    : 'relative w-full h-full flex items-center justify-center overflow-hidden'
+                }
+                style={{
+                  ...(isWideViewport
+                    ? {
+                        width: `${Math.min(
+                          containerSize.width,
+                          Math.round(containerSize.height * videoAspect * 1.18)
+                        )}px`,
+                      }
+                    : {}),
+                  ...featheredMaskStyle,
+                }}
+              >
+                <video
+                  key={`${currentEvent.id}:${gift.videoUrl}`}
+                  ref={videoRef}
+                  src={gift.videoUrl}
+                  playsInline
+                  autoPlay
+                  loop={Boolean(previewEvent && loopPreview)}
+                  preload="auto"
+                  disablePictureInPicture
+                  controlsList="nodownload nofullscreen noremoteplayback"
+                  onLoadedMetadata={(e) => {
+                    const v = e.currentTarget;
+                    if (v.videoWidth > 0 && v.videoHeight > 0) {
+                      setVideoDimensions({ width: v.videoWidth, height: v.videoHeight });
+                    }
+                  }}
+                  onCanPlay={() => setVideoReady(true)}
+                  onPlaying={() => setVideoReady(true)}
+                  onTimeUpdate={(e) => {
+                    if (previewEvent) return;
+                    const v = e.currentTarget;
+                    if (
+                      Number.isFinite(v.duration) &&
+                      v.duration > 1 &&
+                      v.duration - v.currentTime <= 0.35 &&
+                      !isFadingOut
+                    ) {
+                      setIsFadingOut(true);
+                    }
+                  }}
+                  onEnded={() => {
+                    if (!previewEvent) {
+                      completeCurrentEvent(currentEvent.id);
+                    }
+                  }}
+                  onError={() => {
+                    if (!previewEvent) {
+                      completeCurrentEvent(currentEvent.id);
+                    }
+                  }}
+                  className={
+                    isWideViewport
+                      ? 'h-full w-full object-cover will-change-transform'
+                      : 'w-full h-full object-cover will-change-transform'
+                  }
+                />
+              </div>
+            </div>
+          ) : (
+            /* Fallback non-video gift visual (500+ classic emoji gifts) */
+            <div
+              className={`absolute inset-0 flex flex-col items-center justify-center bg-black/35 backdrop-blur-[2px] transition-opacity duration-300 ${
+                isFadingOut ? 'opacity-0' : 'opacity-100'
+              }`}
+            >
+              <div className="flex flex-col items-center animate-bounce">
+                <span className="text-7xl sm:text-8xl filter drop-shadow-[0_0_32px_rgba(243,40,213,0.9)] mb-3">
+                  {gift.icon}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* LAYER 5: GIFT NAME, THUMBNAIL & SENDER -> RECEIVER BANNER (FLOATING CLEANLY ABOVE OVERLAY) */}
+          <div
+            className={`absolute left-1/2 -translate-x-1/2 z-[45] w-[92%] max-w-sm transition-all duration-300 ${
+              hasVideo ? 'top-[calc(var(--safe-top,0px)+4.5rem)]' : 'bottom-[26%]'
+            } ${isFadingOut ? 'opacity-0 -translate-y-2 scale-95' : 'opacity-100 translate-y-0 scale-100'}`}
+          >
+            <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#120722]/85 backdrop-blur-xl border border-white/20 shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
+              {/* Gift PNG Thumbnail or Emoji Icon */}
+              <div
+                className={`w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-white/25 bg-gradient-to-br ${gift.imageColor} flex items-center justify-center shadow-lg`}
+              >
+                {gift.thumbnailUrl ? (
+                  <img
+                    src={gift.thumbnailUrl}
+                    alt={gift.name}
+                    className="w-full h-full object-cover object-top"
+                  />
+                ) : (
+                  <span className="text-2xl">{gift.icon}</span>
+                )}
+              </div>
+
+              {/* Sender -> Receiver & Gift Info */}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-black text-white truncate max-w-[140px]">
+                    {currentEvent.sender}
+                  </span>
+                  <span className="text-[10px] text-[#C8B9E6]">sent to</span>
+                  <span className="text-xs font-bold text-[#FFC84A] truncate max-w-[120px]">
+                    {currentEvent.recipient}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <Sparkles className="w-3 h-3 text-[#F328D5] shrink-0" />
+                  <span className="text-xs font-extrabold text-white truncate">
+                    {gift.name}
+                  </span>
+                  <span className="px-1.5 py-0.5 rounded-md bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-[10px] font-black text-white font-mono">
+                    x{currentEvent.quantity}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 mt-0.5">
+                  <span className="text-[10px] font-bold text-[#FFC84A] font-mono">
+                    🪙 {(gift.coins * currentEvent.quantity).toLocaleString()} Coins
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {hasVideo && gift.hasNativeAudio && (
+                      <span className="text-[#C8B9E6]">
+                        {isAppMuted || gift.soundEnabled === false ? (
+                          <VolumeX className="w-3 h-3" />
+                        ) : (
+                          <Volume2 className="w-3 h-3 text-emerald-400" />
+                        )}
+                      </span>
+                    )}
+                    {!previewEvent && queue.length > 0 && (
+                      <span className="text-[10px] font-bold text-[#00F0FF] font-mono">
+                        +{queue.length} queued
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};

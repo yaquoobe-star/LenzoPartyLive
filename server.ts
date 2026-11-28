@@ -4820,9 +4820,29 @@ app.post('/api/rooms/:roomId/heart', (req: Request, res: Response) => {
   res.json({ success: true, likesCount: room.likesCount, delta });
 });
 
+const processedGiftBroadcastIds = new Map<string, number>();
+
+function registerGiftBroadcastEventId(rawId?: unknown): { eventId: string; isDuplicate: boolean } {
+  const now = Date.now();
+  if (processedGiftBroadcastIds.size > 2000) {
+    for (const [k, ts] of processedGiftBroadcastIds.entries()) {
+      if (now - ts > 5 * 60 * 1000) processedGiftBroadcastIds.delete(k);
+    }
+  }
+  const cleanId =
+    typeof rawId === 'string' && rawId.trim().length > 0
+      ? rawId.trim().slice(0, 128)
+      : `gift_evt_${now}_${Math.random().toString(36).slice(2, 8)}`;
+  if (processedGiftBroadcastIds.has(cleanId)) {
+    return { eventId: cleanId, isDuplicate: true };
+  }
+  processedGiftBroadcastIds.set(cleanId, now);
+  return { eventId: cleanId, isDuplicate: false };
+}
+
 app.post('/api/rooms/:roomId/gift', (req: Request, res: Response) => {
   const { roomId } = req.params;
-  const { sender, recipient, gift, quantity = 1 } = req.body;
+  const { sender, recipient, gift, quantity = 1, eventId: incomingEventId } = req.body;
   const room = partyRoomsMap.get(roomId);
   if (!room) {
     return res.status(404).json({ error: 'Room not found.' });
@@ -4830,11 +4850,29 @@ app.post('/api/rooms/:roomId/gift', (req: Request, res: Response) => {
   if (sender?.id && (isUserBlockedBy(room.host.id, sender.id) || (recipient?.id && isUserBlockedBy(recipient.id, sender.id)))) {
     return res.status(403).json({ error: 'You cannot send gifts to a user who has blocked you.' });
   }
+
+  const { eventId, isDuplicate } = registerGiftBroadcastEventId(incomingEventId);
   const qty = Math.max(1, Number(quantity) || 1);
   const totalCoins = Math.max(0, Number(gift?.coins || 0) * qty);
+  const targetHost = recipient?.id ? recipient : room.host;
+
+  if (isDuplicate) {
+    return res.json({
+      success: true,
+      duplicate: true,
+      eventId,
+      roomId,
+      sender,
+      recipient: targetHost,
+      gift,
+      quantity: qty,
+      totalCoins,
+      timestamp: Date.now(),
+    });
+  }
+
   room.giftsCoinValue += totalCoins;
 
-  const targetHost = recipient?.id ? recipient : room.host;
   const metric = ensureBroadcasterMetric(targetHost);
   if (metric) {
     metric.giftsCoinValue += totalCoins;
@@ -4865,6 +4903,7 @@ app.post('/api/rooms/:roomId/gift', (req: Request, res: Response) => {
   }
 
   const eventPayload = {
+    eventId,
     roomId,
     sender,
     recipient: targetHost,
@@ -6468,7 +6507,7 @@ app.post('/api/live/:streamId/heart', (req: Request, res: Response) => {
 
 app.post('/api/live/:streamId/gift', (req: Request, res: Response) => {
   const { streamId } = req.params;
-  const { sender, recipient, gift, quantity = 1 } = req.body;
+  const { sender, recipient, gift, quantity = 1, eventId: incomingEventId } = req.body;
   const stream = liveStreamsMap.get(streamId);
   if (!stream || !stream.isLive) {
     return res.status(404).json({ error: 'Stream has ended.' });
@@ -6476,11 +6515,29 @@ app.post('/api/live/:streamId/gift', (req: Request, res: Response) => {
   if (sender?.id && (isUserBlockedBy(stream.host.id, sender.id) || (recipient?.id && isUserBlockedBy(recipient.id, sender.id)))) {
     return res.status(403).json({ error: 'You cannot send gifts to a user who has blocked you.' });
   }
+
+  const { eventId, isDuplicate } = registerGiftBroadcastEventId(incomingEventId);
   const qty = Math.max(1, Number(quantity) || 1);
   const totalCoins = Math.max(0, Number(gift?.coins || 0) * qty);
+  const targetHost = recipient?.id ? recipient : stream.host;
+
+  if (isDuplicate) {
+    return res.json({
+      success: true,
+      duplicate: true,
+      eventId,
+      streamId,
+      sender,
+      recipient: targetHost,
+      gift,
+      quantity: qty,
+      totalCoins,
+      timestamp: Date.now(),
+    });
+  }
+
   stream.giftsCoinValue += totalCoins;
 
-  const targetHost = recipient?.id ? recipient : stream.host;
   const metric = ensureBroadcasterMetric(targetHost);
   if (metric) {
     metric.giftsCoinValue += totalCoins;
@@ -6511,6 +6568,7 @@ app.post('/api/live/:streamId/gift', (req: Request, res: Response) => {
   }
 
   const eventPayload = {
+    eventId,
     streamId,
     sender,
     recipient: targetHost,

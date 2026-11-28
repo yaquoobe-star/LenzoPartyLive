@@ -40,12 +40,14 @@ import {
   ChatMessage, 
   UserProfile, 
   GiftItem, 
+  GiftCelebrationEvent,
   PKMatchSession, 
   LiveViewerInfo
 } from '../../types';
 import { AvatarWithFrame } from '../common/AvatarWithFrame';
 import { LevelBadge } from '../common/LevelBadge';
 import { LiveLeaderboardModal } from '../common/LiveLeaderboardModal';
+import { FullScreenGiftOverlay } from '../common/FullScreenGiftOverlay';
 import { pkService } from '../../utils/pkService';
 import { 
   acquireRealDeviceCamera, 
@@ -89,12 +91,7 @@ interface ActiveLiveScreenProps {
   onOpenGiftShop: (recipient: UserProfile) => void;
   onOpenPK: () => void;
   onSelectUser: (user: UserProfile) => void;
-  activeGiftCelebration?: {
-    gift: GiftItem;
-    sender: string;
-    recipient: string;
-    quantity: number;
-  } | null;
+  activeGiftCelebration?: GiftCelebrationEvent | null;
   activePKSession?: PKMatchSession | null;
   onForfeitPK?: () => void;
   onRematchPK?: () => void;
@@ -226,6 +223,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
   const [burstHearts, setBurstHearts] = useState<BurstHeart[]>([]);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [liveGiftEvents, setLiveGiftEvents] = useState<GiftCelebrationEvent[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [showForfeitConfirm, setShowForfeitConfirm] = useState(false);
   const [showLeaderboardModal, setShowLeaderboardModal] = useState(false);
@@ -676,6 +674,33 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
           setRemoteHostIsCameraOn(payload.isCameraOn);
         }
       } else if (event === 'live:gift') {
+        if (payload.gift) {
+          const giftEvtId =
+            typeof payload.eventId === 'string' && payload.eventId
+              ? payload.eventId
+              : `ws_live_gift_${payload.timestamp || Date.now()}_${payload.sender?.id || 'u'}_${payload.gift?.id || 'g'}`;
+          const senderName = payload.sender?.name || 'Viewer';
+          const recipientName = payload.recipient?.name || stream.host.name;
+          const qty = Math.max(1, Number(payload.quantity || 1));
+
+          setLiveGiftEvents((prev) => {
+            if (prev.some((e) => e.id === giftEvtId)) return prev;
+            return [
+              ...prev.slice(-19),
+              {
+                id: giftEvtId,
+                gift: payload.gift as GiftItem,
+                sender: senderName,
+                senderId: payload.sender?.id,
+                senderAvatar: payload.sender?.avatar,
+                recipient: recipientName,
+                recipientId: payload.recipient?.id,
+                quantity: qty,
+                timestamp: typeof payload.timestamp === 'number' ? payload.timestamp : Date.now(),
+              },
+            ];
+          });
+        }
         if (payload.message) {
           const giftMsg: ChatMessage = payload.message;
           setMessages((prev) =>
@@ -1650,6 +1675,14 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
 
   return (
     <div className="relative w-full h-dvh-screen bg-black overflow-hidden flex flex-col justify-between select-none animate-fade-in font-sans">
+      {/* Full-Screen Semi-Transparent Blended Gift Animation Engine */}
+      <FullScreenGiftOverlay
+        latestEvent={activeGiftCelebration || null}
+        incomingEvents={liveGiftEvents}
+        isAppMuted={isMuted}
+        positionMode="absolute"
+      />
+
       {/* Toast Notification */}
       {toastMessage && (
         <div className="absolute top-[calc(var(--safe-top)+6.25rem)] left-1/2 -translate-x-1/2 z-50 bg-[#8B20FF] text-white text-xs font-bold py-2 px-4 rounded-full shadow-lg shadow-[#8B20FF]/50 animate-fade-in pointer-events-none flex items-center gap-1.5 border border-white/20 max-w-[90vw] text-center">

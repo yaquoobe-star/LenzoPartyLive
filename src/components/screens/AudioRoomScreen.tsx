@@ -51,6 +51,7 @@ import {
   PartyBackgroundSelection,
 } from '../common/PartyBackgroundPickerModal';
 import { PartySofaSeat } from '../common/PartySofaSeat';
+import { FullScreenGiftOverlay } from '../common/FullScreenGiftOverlay';
 import { LevelBadge } from '../common/LevelBadge';
 import { SuperVipTierBadge, VipTierBadge } from '../common/AvatarWithFrame';
 import {
@@ -70,6 +71,7 @@ import {
   RoomKickRecord,
   UserProfile,
   GiftItem,
+  GiftCelebrationEvent,
   SeatRequest,
   SeatInvitation,
   SeatInviteEntry,
@@ -162,12 +164,7 @@ interface AudioRoomScreenProps {
   onOpenPK?: () => void;
   onUpdateRoom?: (updatedRoom: PartyRoom) => void;
   onCloseRoom?: (roomId: string) => void;
-  activeGiftCelebration?: {
-    gift: GiftItem;
-    sender: string;
-    recipient: string;
-    quantity: number;
-  } | null;
+  activeGiftCelebration?: GiftCelebrationEvent | null;
   blockedUserIds?: string[];
   blockedByUserIds?: string[];
   activeRoomKicks?: RoomKickRecord[];
@@ -416,6 +413,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   // Microphone, Speaker & Real Speaking States (NO simulated Math.random intervals)
   const [isMicMuted, setIsMicMuted] = useState(false);
   const [isSpeakerMuted, setIsSpeakerMuted] = useState(false);
+  const [roomGiftEvents, setRoomGiftEvents] = useState<GiftCelebrationEvent[]>([]);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [micPermissionDenied, setMicPermissionDenied] = useState(false);
   const [partyEntryNotice, setPartyEntryNotice] = useState<{
@@ -1950,6 +1948,55 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               : a
           )
         );
+      } else if (event === 'room:gift' && payload.gift) {
+        const giftEvtId =
+          typeof payload.eventId === 'string' && payload.eventId
+            ? payload.eventId
+            : `ws_room_gift_${payload.timestamp || Date.now()}_${payload.sender?.id || 'u'}_${payload.gift?.id || 'g'}`;
+        const senderName = payload.sender?.name || 'Guest';
+        const recipientName = payload.recipient?.name || room.host.name;
+        const qty = Math.max(1, Number(payload.quantity || 1));
+
+        setRoomGiftEvents((prev) => {
+          if (prev.some((e) => e.id === giftEvtId)) return prev;
+          return [
+            ...prev.slice(-19),
+            {
+              id: giftEvtId,
+              gift: payload.gift as GiftItem,
+              sender: senderName,
+              senderId: payload.sender?.id,
+              senderAvatar: payload.sender?.avatar,
+              recipient: recipientName,
+              recipientId: payload.recipient?.id,
+              quantity: qty,
+              timestamp: typeof payload.timestamp === 'number' ? payload.timestamp : Date.now(),
+            },
+          ];
+        });
+
+        const giftActivityId = `act_gift_${giftEvtId}`;
+        setActivities((prev) =>
+          prev.some((a) => a.id === giftActivityId)
+            ? prev
+            : [
+                ...prev,
+                {
+                  id: giftActivityId,
+                  userId: payload.sender?.id,
+                  name: senderName,
+                  avatar: payload.sender?.avatar || '',
+                  text: `sent ${qty}x ${payload.gift?.name || 'Gift'} to ${recipientName}`,
+                  level: payload.sender?.level || 0,
+                  vipLevel: payload.sender?.vipLevel || 0,
+                  superVipLevel: payload.sender?.superVipLevel || 0,
+                  isVIP: Boolean(payload.sender?.isVIP || (payload.sender?.vipLevel || 0) > 0),
+                  isHost: payload.sender?.id === room.host.id,
+                  type: 'gift',
+                },
+              ]
+        );
+        setTimeout(() => activityBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
       } else if (event === 'room:closed') {
         if (!isRoomHost || payload.autoClosed) {
           showToast(
@@ -4684,25 +4731,13 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         </div>
       )}
 
-      {/* Global Gift Celebration Overlay */}
-      {activeGiftCelebration && (
-        <div className="absolute inset-0 z-50 pointer-events-none flex flex-col items-center justify-center bg-black/55 backdrop-blur-sm animate-fade-in">
-          <div className="flex flex-col items-center animate-bounce">
-            <span className="text-7xl filter drop-shadow-[0_0_35px_#FA26A0] mb-3">
-              {activeGiftCelebration.gift.icon}
-            </span>
-            <div className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-[#200A38] to-[#450E63] border-2 border-[#FA26A0] text-center shadow-2xl">
-              <span className="text-sm font-black text-white block">
-                {activeGiftCelebration.sender} sent {activeGiftCelebration.quantity}x{' '}
-                {activeGiftCelebration.gift.name} to {activeGiftCelebration.recipient}
-              </span>
-              <span className="text-xs text-[#FFDF00] font-bold">
-                +{(activeGiftCelebration.gift.coins * activeGiftCelebration.quantity).toLocaleString()} Coins
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Layer 4 & Layer 5: Full-Screen Semi-Transparent Blended Gift Animation Engine */}
+      <FullScreenGiftOverlay
+        latestEvent={activeGiftCelebration || null}
+        incomingEvents={roomGiftEvents}
+        isAppMuted={isSpeakerMuted}
+        positionMode="absolute"
+      />
 
       {/* HEADER BAR */}
       <header className="relative z-30 flex items-center justify-between gap-2 px-3 safe-pt-2.5 pb-2">

@@ -2072,7 +2072,17 @@ service cloud.firestore {
         && data.enabled is bool
         && (!('imageColor' in data) || (data.imageColor is string && data.imageColor.size() <= 120))
         && (!('animationUrl' in data) || (data.animationUrl is string && data.animationUrl.size() <= 1500))
+        && (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 1500))
         && (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 1500))
+        && (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 1500))
+        && (!('isFullScreenVideo' in data) || data.isFullScreenVideo is bool)
+        && (!('opacity' in data) || (data.opacity is number && data.opacity >= 0.35 && data.opacity <= 1.0))
+        && (!('blendMode' in data) || data.blendMode in ['normal', 'screen', 'lighten'])
+        && (!('featherEdges' in data) || data.featherEdges is bool)
+        && (!('soundEnabled' in data) || data.soundEnabled is bool)
+        && (!('volume' in data) || (data.volume is number && data.volume >= 0.0 && data.volume <= 1.0))
+        && (!('hasNativeAlpha' in data) || data.hasNativeAlpha is bool)
+        && (!('hasNativeAudio' in data) || data.hasNativeAudio is bool)
         && (!('sortOrder' in data) || (data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000));
     }
 

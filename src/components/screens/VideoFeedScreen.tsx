@@ -15,8 +15,9 @@ import {
   Loader2,
   RefreshCw,
 } from 'lucide-react';
-import { VideoItem, UserProfile, GiftItem, VideoComment } from '../../types';
+import { VideoItem, UserProfile, GiftCelebrationEvent, VideoComment } from '../../types';
 import { AvatarWithFrame } from '../common/AvatarWithFrame';
+import { FullScreenGiftOverlay } from '../common/FullScreenGiftOverlay';
 import {
   toggleReelLike,
   subscribeReelComments,
@@ -42,12 +43,7 @@ interface VideoFeedScreenProps {
   hasMoreVideos?: boolean;
   isLoadingMore?: boolean;
   onLoadMoreVideos?: () => void;
-  activeGiftCelebration?: {
-    gift: GiftItem;
-    sender: string;
-    recipient: string;
-    quantity: number;
-  } | null;
+  activeGiftCelebration?: GiftCelebrationEvent | null;
 }
 
 interface FloatingHeart {
@@ -638,24 +634,11 @@ export const VideoFeedScreen: React.FC<VideoFeedScreenProps> = ({
         </div>
       )}
 
-      {/* Gift Celebration Banner on Video */}
-      {activeGiftCelebration && (
-        <div className="absolute inset-0 z-50 pointer-events-none flex flex-col items-center justify-center bg-black/50 backdrop-blur-sm animate-fade-in">
-          <div className="flex flex-col items-center animate-bounce">
-            <span className="text-7xl filter drop-shadow-[0_0_35px_#F328D5] mb-3">
-              {activeGiftCelebration.gift.icon}
-            </span>
-            <div className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-[#190C2B] to-[#2D0F47] border border-[#F328D5] text-center shadow-2xl">
-              <span className="text-sm font-black text-white block">
-                {activeGiftCelebration.sender} sent {activeGiftCelebration.quantity}x {activeGiftCelebration.gift.name}!
-              </span>
-              <span className="text-xs text-[#FFC84A] font-bold">
-                +{activeGiftCelebration.gift.coins * activeGiftCelebration.quantity} Coins Gift Support
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Full-Screen Semi-Transparent Blended Gift Animation Engine */}
+      <FullScreenGiftOverlay
+        latestEvent={activeGiftCelebration || null}
+        positionMode="absolute"
+      />
 
       {/* Top Header */}
       <div className="absolute top-0 left-0 right-0 z-30 flex items-center justify-between gap-2 px-3 sm:px-4 pb-3 safe-pt-3 pointer-events-auto">

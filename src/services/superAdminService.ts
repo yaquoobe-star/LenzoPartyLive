@@ -92,9 +92,19 @@ export interface AdminGiftCatalogRecord {
   coins: number;
   icon: string;
   iconUrl?: string;
+  thumbnailUrl?: string;
   imageColor: string;
   animationType: 'pop' | 'glow' | 'float' | 'blast';
   animationUrl?: string;
+  videoUrl?: string;
+  isFullScreenVideo?: boolean;
+  opacity?: number;
+  blendMode?: 'normal' | 'screen' | 'lighten';
+  featherEdges?: boolean;
+  soundEnabled?: boolean;
+  volume?: number;
+  hasNativeAlpha?: boolean;
+  hasNativeAudio?: boolean;
   enabled: boolean;
   sortOrder: number;
   isCustom?: boolean;
@@ -568,11 +578,21 @@ export function subscribeGiftCatalogOverrides(
             coins: Math.max(1, Math.floor(Number(data.coins || 1))),
             icon: String(data.icon || '🎁'),
             iconUrl: String(data.iconUrl || ''),
+            thumbnailUrl: String(data.thumbnailUrl || data.iconUrl || ''),
             imageColor: String(data.imageColor || 'from-[#8B20FF] to-[#F328D5]'),
             animationType: (['pop', 'glow', 'float', 'blast'].includes(data.animationType)
               ? data.animationType
               : 'glow') as 'pop' | 'glow' | 'float' | 'blast',
             animationUrl: String(data.animationUrl || ''),
+            videoUrl: String(data.videoUrl || data.animationUrl || ''),
+            isFullScreenVideo: Boolean(data.isFullScreenVideo || data.videoUrl || (typeof data.animationUrl === 'string' && data.animationUrl.endsWith('.webm'))),
+            opacity: typeof data.opacity === 'number' && Number.isFinite(data.opacity) ? Math.max(0.35, Math.min(1, data.opacity)) : undefined,
+            blendMode: (['normal', 'screen', 'lighten'].includes(data.blendMode) ? data.blendMode : undefined) as 'normal' | 'screen' | 'lighten' | undefined,
+            featherEdges: typeof data.featherEdges === 'boolean' ? data.featherEdges : undefined,
+            soundEnabled: typeof data.soundEnabled === 'boolean' ? data.soundEnabled : undefined,
+            volume: typeof data.volume === 'number' && Number.isFinite(data.volume) ? Math.max(0, Math.min(1, data.volume)) : undefined,
+            hasNativeAlpha: typeof data.hasNativeAlpha === 'boolean' ? data.hasNativeAlpha : undefined,
+            hasNativeAudio: typeof data.hasNativeAudio === 'boolean' ? data.hasNativeAudio : undefined,
             enabled: data.enabled !== false,
             sortOrder: Number(data.sortOrder ?? 100),
             isCustom: Boolean(data.isCustom),
@@ -606,6 +626,8 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
   overrides
     .filter((item) => !baseIds.has(item.id) && item.enabled)
     .forEach((item) => {
+      const videoUrl = item.videoUrl || item.animationUrl || undefined;
+      const thumbnailUrl = item.thumbnailUrl || item.iconUrl || undefined;
       merged.push({
         id: item.id,
         name: item.name,
@@ -614,10 +636,20 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
         icon: item.icon,
         imageColor: item.imageColor || 'from-[#8B20FF] to-[#F328D5]',
         animationType: item.animationType,
+        thumbnailUrl,
+        videoUrl,
+        isFullScreenVideo: Boolean(item.isFullScreenVideo || videoUrl),
+        opacity: item.opacity ?? 0.84,
+        blendMode: item.blendMode ?? 'normal',
+        featherEdges: item.featherEdges ?? true,
+        soundEnabled: item.soundEnabled ?? true,
+        volume: item.volume ?? 0.85,
+        hasNativeAlpha: item.hasNativeAlpha ?? false,
+        hasNativeAudio: item.hasNativeAudio ?? false,
       });
     });
 
-  // 2. Base gifts with any Super Admin overrides (price, name, icon, animation, disabled)
+  // 2. Base gifts (including the 7 Premium Full-Screen Animated Gifts) with Super Admin overrides
   ALL_500_GIFTS.forEach((base) => {
     const ov = overrideMap.get(base.id);
     if (!ov) {
@@ -625,6 +657,8 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
       return;
     }
     if (!ov.enabled) return;
+    const videoUrl = ov.videoUrl || ov.animationUrl || base.videoUrl;
+    const thumbnailUrl = ov.thumbnailUrl || ov.iconUrl || base.thumbnailUrl;
     merged.push({
       ...base,
       name: ov.name,
@@ -633,6 +667,16 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
       icon: ov.icon,
       imageColor: ov.imageColor || base.imageColor,
       animationType: ov.animationType,
+      thumbnailUrl,
+      videoUrl,
+      isFullScreenVideo: Boolean(ov.isFullScreenVideo ?? base.isFullScreenVideo ?? videoUrl),
+      opacity: ov.opacity ?? base.opacity,
+      blendMode: ov.blendMode ?? base.blendMode,
+      featherEdges: ov.featherEdges ?? base.featherEdges,
+      soundEnabled: ov.soundEnabled ?? base.soundEnabled,
+      volume: ov.volume ?? base.volume,
+      hasNativeAlpha: ov.hasNativeAlpha ?? base.hasNativeAlpha,
+      hasNativeAudio: ov.hasNativeAudio ?? base.hasNativeAudio,
     });
   });
 
@@ -668,7 +712,23 @@ export async function adminSaveGiftCatalogItem(
       updatedBy: admin.email,
     };
     if (item.iconUrl?.trim()) payload.iconUrl = item.iconUrl.trim().slice(0, 1500);
+    if (item.thumbnailUrl?.trim()) payload.thumbnailUrl = item.thumbnailUrl.trim().slice(0, 1500);
     if (item.animationUrl?.trim()) payload.animationUrl = item.animationUrl.trim().slice(0, 1500);
+    if (item.videoUrl?.trim()) payload.videoUrl = item.videoUrl.trim().slice(0, 1500);
+    if (typeof item.isFullScreenVideo === 'boolean') payload.isFullScreenVideo = item.isFullScreenVideo;
+    if (typeof item.opacity === 'number' && Number.isFinite(item.opacity)) {
+      payload.opacity = Math.round(Math.max(0.35, Math.min(1, item.opacity)) * 100) / 100;
+    }
+    if (item.blendMode && ['normal', 'screen', 'lighten'].includes(item.blendMode)) {
+      payload.blendMode = item.blendMode;
+    }
+    if (typeof item.featherEdges === 'boolean') payload.featherEdges = item.featherEdges;
+    if (typeof item.soundEnabled === 'boolean') payload.soundEnabled = item.soundEnabled;
+    if (typeof item.volume === 'number' && Number.isFinite(item.volume)) {
+      payload.volume = Math.round(Math.max(0, Math.min(1, item.volume)) * 100) / 100;
+    }
+    if (typeof item.hasNativeAlpha === 'boolean') payload.hasNativeAlpha = item.hasNativeAlpha;
+    if (typeof item.hasNativeAudio === 'boolean') payload.hasNativeAudio = item.hasNativeAudio;
 
     await setDoc(doc(db, 'gift_catalog', cleanId), payload);
 

@@ -338,11 +338,12 @@ class LiveAndRoomService {
     sender: UserProfile,
     recipient: UserProfile,
     gift: GiftItem,
-    quantity: number
+    quantity: number,
+    eventId?: string
   ): Promise<void> {
     await apiFetch(`/api/live/${encodeURIComponent(streamId)}/gift`, {
       method: 'POST',
-      body: JSON.stringify({ sender, recipient, gift, quantity }),
+      body: JSON.stringify({ sender, recipient, gift, quantity, eventId }),
     }).catch(() => {});
   }
 
@@ -568,11 +569,12 @@ class LiveAndRoomService {
     sender: UserProfile,
     recipient: UserProfile,
     gift: GiftItem,
-    quantity: number
+    quantity: number,
+    eventId?: string
   ): Promise<void> {
     await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/gift`, {
       method: 'POST',
-      body: JSON.stringify({ sender, recipient, gift, quantity }),
+      body: JSON.stringify({ sender, recipient, gift, quantity, eventId }),
     }).catch(() => {});
   }
 

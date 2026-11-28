@@ -363,6 +363,8 @@ export interface SeatInvitation {
   sentAt: number;
 }
 
+export type GiftBlendMode = 'normal' | 'screen' | 'lighten';
+
 export interface GiftItem {
   id: string;
   name: string;
@@ -371,6 +373,28 @@ export interface GiftItem {
   icon: string;
   imageColor: string;
   animationType: 'pop' | 'glow' | 'float' | 'blast';
+  thumbnailUrl?: string;
+  videoUrl?: string;
+  isFullScreenVideo?: boolean;
+  opacity?: number;
+  blendMode?: GiftBlendMode;
+  featherEdges?: boolean;
+  soundEnabled?: boolean;
+  volume?: number;
+  hasNativeAlpha?: boolean;
+  hasNativeAudio?: boolean;
+}
+
+export interface GiftCelebrationEvent {
+  id: string;
+  gift: GiftItem;
+  sender: string;
+  senderId?: string;
+  senderAvatar?: string;
+  recipient: string;
+  recipientId?: string;
+  quantity: number;
+  timestamp?: number;
 }
 
 export interface MessageReaction {

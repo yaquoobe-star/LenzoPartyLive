@@ -5,7 +5,8 @@ import {
   UserProfile, 
   LiveStream, 
   PartyRoom, 
-  GiftItem, 
+  GiftItem,
+  GiftCelebrationEvent,
   Conversation,
   PlatformViewMode,
   PKMatchSession,
@@ -20,10 +21,9 @@ import {
   NotificationPreferences,
   DEFAULT_NOTIFICATION_PREFERENCES,
 } from './types';
-import { 
-  CURRENT_USER, 
-  MOCK_GIFTS 
-} from './data/mockData';
+import { CURRENT_USER } from './data/mockData';
+import { ALL_500_GIFTS } from './data/giftCatalog';
+import { FullScreenGiftOverlay } from './components/common/FullScreenGiftOverlay';
 import { getInitialUserProfile, saveStoredUserProfile } from './utils/storage';
 import { pkService } from './utils/pkService';
 import { profileService } from './utils/profileService';
@@ -213,7 +213,7 @@ export default function App() {
   const backendRoomIdsRef = useRef<Set<string>>(new Set());
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [gifts] = useState<GiftItem[]>(MOCK_GIFTS);
+  const [gifts] = useState<GiftItem[]>(ALL_500_GIFTS);
 
   // Active Broadcast State
   const [activeLiveStream, setActiveLiveStream] = useState<LiveStream | null>(null);
@@ -772,13 +772,8 @@ export default function App() {
   const [incomingPKInvite, setIncomingPKInvite] = useState<PKMatchInvitation | null>(null);
   const [pkWinnerSession, setPkWinnerSession] = useState<PKMatchSession | null>(null);
 
-  // Active Live Gift Animation Overlay
-  const [activeGiftCelebration, setActiveGiftCelebration] = useState<{
-    gift: GiftItem;
-    sender: string;
-    recipient: string;
-    quantity: number;
-  } | null>(null);
+  // Active Live Gift Animation Event (deduplicated & queued by FullScreenGiftOverlay)
+  const [activeGiftCelebration, setActiveGiftCelebration] = useState<GiftCelebrationEvent | null>(null);
 
   // Deep-linking URL parameter & Android App Link listener (/u/:username, ?u=, ?user=)
   useEffect(() => {
@@ -2285,16 +2280,19 @@ export default function App() {
         console.warn('Level progression update error:', levelErr);
       }
 
-      // Record real-time gift event in live broadcast or party room (updates broadcaster ranking score)
+      // Shared idempotency eventId so sender's local animation and WebSocket broadcast never double-play
+      const giftEventId = `gift_${currentUser.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+      // Record real-time gift event in live broadcast or party room (updates broadcaster ranking score + WS broadcast to all participants)
       if (currentScreen === 'live_active' && activeLiveStream) {
         liveAndRoomService
-          .recordLiveGift(activeLiveStream.id, currentUser, recipient, gift, quantity)
+          .recordLiveGift(activeLiveStream.id, currentUser, recipient, gift, quantity, giftEventId)
           .then(() => liveAndRoomService.fetchTopBroadcasters())
           .then(({ broadcasters }) => setTopBroadcasters(broadcasters))
           .catch(() => {});
       } else if (currentScreen === 'audio_room' && activeAudioRoom) {
         liveAndRoomService
-          .recordRoomGift(activeAudioRoom.id, currentUser, recipient, gift, quantity)
+          .recordRoomGift(activeAudioRoom.id, currentUser, recipient, gift, quantity, giftEventId)
           .catch(() => {});
       }
 
@@ -2328,17 +2326,18 @@ export default function App() {
         });
       }
 
-      // Trigger Celebration Banner
+      // Trigger Full-Screen Gift Animation Engine immediately for sender (deduplicated against WS echo via giftEventId)
       setActiveGiftCelebration({
+        id: giftEventId,
         gift,
         sender: currentUser.name,
+        senderId: currentUser.id,
+        senderAvatar: currentUser.avatar,
         recipient: recipient.name,
+        recipientId: recipient.id,
         quantity,
+        timestamp: Date.now(),
       });
-
-      setTimeout(() => {
-        setActiveGiftCelebration(null);
-      }, 4000);
     }
   };
 
@@ -3186,6 +3185,14 @@ export default function App() {
         onSendGift={handleSendGift}
         onOpenWallet={() => setIsWalletOpen(true)}
       />
+
+      {/* Fallback Full-Screen Gift Overlay when sending gifts outside Party Room / Live / Reels */}
+      {!isShowingFullAudioRoom && !isShowingFullLive && currentScreen !== 'videos' && (
+        <FullScreenGiftOverlay
+          latestEvent={activeGiftCelebration}
+          positionMode="fixed"
+        />
+      )}
 
       {/* 3. PK Battle Arena Modal */}
       <PKBattleModal

@@ -10,6 +10,7 @@ import {
   NotificationItem,
   ChatMessage
 } from '../types';
+import { PREMIUM_ANIMATED_GIFTS } from './giftCatalog';
 
 export const CURRENT_USER: UserProfile = {
   id: 'guest',
@@ -45,134 +46,7 @@ export const MOCK_LIVE_STREAMS: LiveStream[] = [];
 
 export const MOCK_PARTY_ROOMS: PartyRoom[] = [];
 
-export const MOCK_GIFTS: GiftItem[] = [
-  {
-    id: 'gift_rose',
-    name: 'Rose',
-    category: 'Popular',
-    coins: 5,
-    icon: '🌹',
-    imageColor: 'from-rose-500 to-red-600',
-    animationType: 'pop',
-  },
-  {
-    id: 'gift_heart',
-    name: 'Heart',
-    category: 'Popular',
-    coins: 10,
-    icon: '💖',
-    imageColor: 'from-pink-500 to-rose-600',
-    animationType: 'pop',
-  },
-  {
-    id: 'gift_crown',
-    name: 'Crown',
-    category: 'Popular',
-    coins: 20,
-    icon: '👑',
-    imageColor: 'from-amber-400 to-yellow-600',
-    animationType: 'glow',
-  },
-  {
-    id: 'gift_teddy',
-    name: 'Teddy Bear',
-    category: 'Animated',
-    coins: 30,
-    icon: '🧸',
-    imageColor: 'from-amber-600 to-orange-700',
-    animationType: 'pop',
-  },
-  {
-    id: 'gift_yacht',
-    name: 'Yacht',
-    category: 'Animated',
-    coins: 50,
-    icon: '🛥️',
-    imageColor: 'from-sky-400 to-blue-600',
-    animationType: 'float',
-  },
-  {
-    id: 'gift_diamond',
-    name: 'Diamond',
-    category: 'Animated',
-    coins: 100,
-    icon: '💎',
-    imageColor: 'from-cyan-400 to-blue-600',
-    animationType: 'glow',
-  },
-  {
-    id: 'gift_rocket',
-    name: 'Rocket',
-    category: 'Luxury',
-    coins: 200,
-    icon: '🚀',
-    imageColor: 'from-indigo-500 to-purple-600',
-    animationType: 'float',
-  },
-  {
-    id: 'gift_castle',
-    name: 'Castle',
-    category: 'Luxury',
-    coins: 500,
-    icon: '🏰',
-    imageColor: 'from-purple-400 to-pink-600',
-    animationType: 'glow',
-  },
-  {
-    id: 'gift_car',
-    name: 'Sports Car',
-    category: 'Luxury',
-    coins: 1000,
-    icon: '🏎️',
-    imageColor: 'from-red-500 to-rose-700',
-    animationType: 'float',
-  },
-  {
-    id: 'gift_dragon',
-    name: 'Dragon',
-    category: 'Special',
-    coins: 10000,
-    icon: '🐉',
-    imageColor: 'from-amber-500 to-orange-700',
-    animationType: 'blast',
-  },
-  {
-    id: 'gift_love',
-    name: 'Love',
-    category: 'Love',
-    coins: 20000,
-    icon: '💖',
-    imageColor: 'from-pink-500 to-fuchsia-700',
-    animationType: 'blast',
-  },
-  {
-    id: 'gift_fireworks',
-    name: 'Fireworks',
-    category: 'Special',
-    coins: 50000,
-    icon: '🎆',
-    imageColor: 'from-fuchsia-500 via-purple-500 to-amber-400',
-    animationType: 'blast',
-  },
-  {
-    id: 'gift_galaxy',
-    name: 'Galaxy',
-    category: 'Exclusive',
-    coins: 80000,
-    icon: '🌌',
-    imageColor: 'from-indigo-500 via-purple-600 to-pink-500',
-    animationType: 'blast',
-  },
-  {
-    id: 'gift_sports_car',
-    name: 'Supercar',
-    category: 'Exclusive',
-    coins: 100000,
-    icon: '🚀',
-    imageColor: 'from-yellow-400 via-red-500 to-pink-600',
-    animationType: 'blast',
-  }
-];
+export const MOCK_GIFTS: GiftItem[] = [...PREMIUM_ANIMATED_GIFTS];
 
 export const MOCK_CONVERSATIONS: Conversation[] = [];
 

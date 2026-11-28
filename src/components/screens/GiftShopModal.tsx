@@ -1,18 +1,15 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { 
-  X, 
-  ArrowLeft, 
-  Plus, 
-  Sparkles, 
-  AlertCircle, 
-  Check, 
+import {
+  X,
+  Plus,
+  Sparkles,
+  AlertCircle,
+  Check,
   Send,
   Search,
-  Filter
 } from 'lucide-react';
 import { GiftItem, UserProfile } from '../../types';
-import { COIN_CONFIG } from '../../utils/coinConfig';
-import { ALL_500_GIFTS, GIFT_CATEGORIES } from '../../data/giftCatalog';
+import { ALL_500_GIFTS, GIFT_CATEGORIES, PREMIUM_ANIMATED_GIFTS } from '../../data/giftCatalog';
 import {
   AdminGiftCatalogRecord,
   mergeEffectiveGiftCatalog,
@@ -34,58 +31,71 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
   onClose,
   currentUser,
   recipientUser,
-  gifts = ALL_500_GIFTS,
   onSendGift,
   onOpenWallet,
 }) => {
-  const [activeCategory, setActiveCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [catalogOverrides, setCatalogOverrides] = useState<AdminGiftCatalogRecord[]>([]);
   const effectiveGifts = useMemo(
-    () => (catalogOverrides.length > 0 ? mergeEffectiveGiftCatalog(catalogOverrides) : gifts),
-    [catalogOverrides, gifts]
+    () => mergeEffectiveGiftCatalog(catalogOverrides),
+    [catalogOverrides]
   );
-  const [selectedGift, setSelectedGift] = useState<GiftItem>(effectiveGifts[0] || ALL_500_GIFTS[0]);
+  const [selectedGiftId, setSelectedGiftId] = useState<string>(
+    PREMIUM_ANIMATED_GIFTS[0]?.id || ALL_500_GIFTS[0].id
+  );
   const [quantity, setQuantity] = useState<number>(1);
   const [insufficientBalance, setInsufficientBalance] = useState(false);
 
+  const selectedGift = useMemo(
+    () => effectiveGifts.find((g) => g.id === selectedGiftId) || effectiveGifts[0] || ALL_500_GIFTS[0],
+    [effectiveGifts, selectedGiftId]
+  );
+
+  // Subscribe to live Super Admin gift catalog overrides (prices, enable/disable, opacity/blend)
   useEffect(() => {
     if (!isOpen) return;
     const unsub = subscribeGiftCatalogOverrides((items) => setCatalogOverrides(items));
     return () => unsub();
   }, [isOpen]);
 
-  // Filter gifts by Category and Search, with lazy limit for maximum performance
+  // Preload lightweight PNG thumbnails when Gift Drawer opens (keep WebM videos lazy until sent)
+  useEffect(() => {
+    if (!isOpen) return;
+    const preloaded: HTMLImageElement[] = [];
+    effectiveGifts.forEach((g) => {
+      if (g.thumbnailUrl) {
+        const img = new Image();
+        img.src = g.thumbnailUrl;
+        preloaded.push(img);
+      }
+    });
+    return () => {
+      preloaded.length = 0;
+    };
+  }, [isOpen, effectiveGifts]);
+
+  useEffect(() => {
+    if (insufficientBalance) setInsufficientBalance(false);
+  }, [selectedGiftId, quantity]);
+
   const filteredGifts = useMemo(() => {
     let list = effectiveGifts;
-    if (activeCategory !== 'All') {
-      list = list.filter((g) => {
-        if (activeCategory === 'Flowers') return ['Rose', 'Tulip', 'Bouquet', 'Sunflower', 'Lily', 'Orchid', 'Jasmine', 'Lavender', 'Lotus', 'Blossom'].some(k => g.name.includes(k));
-        if (activeCategory === 'Love' || activeCategory === 'Hearts') return g.category === 'Love' || g.name.includes('Heart') || g.name.includes('Love');
-        if (activeCategory === 'Cute' || activeCategory === 'Animals') return ['Teddy', 'Kitty', 'Cat', 'Dog', 'Puppy', 'Panda', 'Lion', 'Unicorn', 'Dolphin', 'Eagle', 'Chick', 'Bunny'].some(k => g.name.includes(k));
-        if (activeCategory === 'Luxury') return g.category === 'Luxury' || g.coins >= 1000;
-        if (activeCategory === 'Cars' || activeCategory === 'Bikes') return ['Car', 'Bike', 'Racer', 'Drift', 'SUV', 'GT', 'Falcon'].some(k => g.name.includes(k));
-        if (activeCategory === 'Royal') return ['Crown', 'Castle', 'Dragon', 'Imperial', 'King', 'Queen', 'Excalibur', 'Palace'].some(k => g.name.includes(k));
-        if (activeCategory === 'Animated' || activeCategory === 'Special') return g.animationType === 'blast' || g.animationType === 'glow';
-        return g.category === activeCategory;
-      });
-    }
-
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       list = list.filter((g) => g.name.toLowerCase().includes(q) || g.coins.toString().includes(q));
     }
-
-    return list.slice(0, 120); // Performant chunk display
-  }, [activeCategory, searchQuery, effectiveGifts]);
+    return list;
+  }, [searchQuery, effectiveGifts]);
 
   if (!isOpen) return null;
 
   const targetRecipient = recipientUser || currentUser;
   const totalCost = (selectedGift?.coins || 0) * quantity;
+  const canAfford = currentUser.coins >= totalCost;
 
   const handleSend = () => {
-    if (currentUser.coins < totalCost) {
+    if (!selectedGift) return;
+    if (!canAfford) {
       setInsufficientBalance(true);
       return;
     }
@@ -95,8 +105,11 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in select-none">
-      <div 
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in select-none"
+    >
+      <div
         className="w-full max-w-lg bg-[#160C25] border-t sm:border border-white/10 rounded-t-3xl sm:rounded-3xl flex flex-col max-h-[90vh] shadow-2xl relative overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
@@ -111,7 +124,10 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
             </div>
             <h3 className="text-lg font-bold text-white font-display mb-1">Insufficient Coins</h3>
             <p className="text-xs text-[#B9AECF] mb-4 max-w-xs">
-              You need <span className="text-[#FFC84A] font-bold font-mono">{totalCost.toLocaleString()} coins</span> to send this gift, but your balance is <span className="text-white font-bold font-mono">{currentUser.coins.toLocaleString()}</span>.
+              You need{' '}
+              <span className="text-[#FFC84A] font-bold font-mono">{totalCost.toLocaleString()} coins</span> to send{' '}
+              <span className="text-white font-bold">{selectedGift?.name}</span>, but your balance is{' '}
+              <span className="text-white font-bold font-mono">{currentUser.coins.toLocaleString()}</span>.
             </p>
             <div className="flex gap-2.5 w-full max-w-xs">
               <button
@@ -144,7 +160,7 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
               <h3 className="text-sm font-bold text-white font-display leading-tight">
                 Gift Shop
                 <span className="ml-1.5 text-[10px] text-[#FFC84A] font-mono font-semibold">
-                  (500+ Gifts)
+                  ({effectiveGifts.length} Gifts)
                 </span>
               </h3>
               <span className="text-[10px] text-[#B9AECF]">
@@ -154,8 +170,8 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Coin Balance Pill with '+' */}
-            <div 
+            {/* Live Coin Balance with '+' */}
+            <div
               onClick={() => {
                 onClose();
                 onOpenWallet();
@@ -169,36 +185,35 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
               <Plus className="w-3.5 h-3.5 text-[#FFC84A] stroke-[3]" />
             </div>
 
-            <button onClick={onClose} className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white">
+            <button
+              onClick={onClose}
+              className="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white"
+            >
               <X className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Category Tabs (500 gift organized categories) */}
-        <div className="flex items-center gap-1.5 px-3 py-2 overflow-x-auto no-scrollbar border-b border-white/[0.06] bg-[#090611]/40">
+        {/* Single Category Bar: All Only */}
+        <div className="flex items-center gap-1.5 px-3 py-2 border-b border-white/[0.06] bg-[#090611]/40">
           {GIFT_CATEGORIES.map((cat) => (
             <button
               key={cat}
-              onClick={() => setActiveCategory(cat)}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-all ${
-                activeCategory === cat
-                  ? 'bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white shadow-md shadow-[#F328D5]/30'
-                  : 'bg-[#211333] text-[#B9AECF] hover:text-white'
-              }`}
+              type="button"
+              className="px-3.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white shadow-md shadow-[#F328D5]/30"
             >
               {cat}
             </button>
           ))}
         </div>
 
-        {/* Search input inside gift shop */}
+        {/* Search input */}
         <div className="px-3 py-1.5 bg-[#160C25] border-b border-white/[0.04]">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-[#B9AECF] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
-              placeholder="Search 500+ animated gifts..."
+              placeholder="Search animated gifts..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-black/40 border border-white/10 rounded-full pl-8 pr-3 py-1 text-xs text-white placeholder-[#B9AECF]/50 outline-none focus:border-[#F328D5]"
@@ -206,27 +221,41 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
           </div>
         </div>
 
-        {/* 500-Gift Grid (3 columns, responsive, lazy loaded) */}
+        {/* Animated Gift Cards Grid */}
         <div className="p-3 overflow-y-auto no-scrollbar flex-1 grid grid-cols-3 sm:grid-cols-4 gap-2.5">
           {filteredGifts.map((gift) => {
             const isSelected = selectedGift?.id === gift.id;
+
             return (
               <div
                 key={gift.id}
-                onClick={() => setSelectedGift(gift)}
-                className={`flex flex-col items-center justify-center p-2.5 rounded-2xl cursor-pointer transition-all active:scale-95 text-center relative ${
+                onClick={() => setSelectedGiftId(gift.id)}
+                className={`flex flex-col items-center justify-between p-2 rounded-2xl cursor-pointer transition-all active:scale-95 text-center relative overflow-hidden ${
                   isSelected
                     ? 'bg-gradient-to-b from-[#2d1747] to-[#3a1b5d] border-2 border-[#F328D5] shadow-lg shadow-[#F328D5]/25'
-                    : 'bg-[#211333]/80 hover:bg-[#28173e] border border-white/5'
+                    : 'bg-gradient-to-b from-[#24133a] to-[#1a0d2b] hover:from-[#2c1747] border border-[#F328D5]/25'
                 }`}
               >
-                <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl mb-1 transition-transform ${
-                  isSelected ? 'scale-110 drop-shadow-[0_0_10px_rgba(243,40,213,0.7)]' : ''
-                }`}>
-                  {gift.icon}
-                </div>
+                {/* Gift PNG Thumbnail */}
+                {gift.thumbnailUrl ? (
+                  <div className="relative w-full h-24 rounded-xl overflow-hidden mb-1.5 bg-[#0c0618] border border-white/15 shrink-0">
+                    <img
+                      src={gift.thumbnailUrl}
+                      alt={gift.name}
+                      loading="eager"
+                      className={`w-full h-full object-cover object-top origin-top transition-transform duration-300 ${
+                        isSelected ? 'scale-[1.18]' : 'scale-[1.12]'
+                      }`}
+                    />
+                    <div className="absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t from-[#120820] via-[#120820]/60 to-transparent" />
+                  </div>
+                ) : (
+                  <div className="w-12 h-12 rounded-xl flex items-center justify-center text-2xl my-1">
+                    {gift.icon}
+                  </div>
+                )}
 
-                <span className="text-[11px] font-bold text-white truncate max-w-full mb-0.5">
+                <span className="text-[11px] font-bold text-white leading-tight line-clamp-1 w-full mb-0.5">
                   {gift.name}
                 </span>
 
@@ -236,8 +265,8 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
                 </div>
 
                 {isSelected && (
-                  <span className="absolute top-1.5 right-1.5 w-3.5 h-3.5 rounded-full bg-[#F328D5] text-white flex items-center justify-center shadow">
-                    <Check className="w-2 h-2 stroke-[3]" />
+                  <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-[#F328D5] text-white flex items-center justify-center shadow">
+                    <Check className="w-2.5 h-2.5 stroke-[3]" />
                   </span>
                 )}
               </div>
@@ -245,8 +274,8 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
           })}
         </div>
 
-        {/* Bottom Bar: Quantity Selector, Reference Pricing, and Send Action */}
-        <div className="p-3 bg-[#0c0717] border-t border-white/[0.08] flex items-center justify-between gap-3">
+        {/* Bottom Bar: Quantity Selector, Cost & Send Gift Action */}
+        <div className="p-3 bg-[#0c0717] border-t border-white/[0.08] flex items-center justify-between gap-2.5">
           {/* Quantity multipliers */}
           <div className="flex items-center gap-1">
             {[1, 5, 10, 66, 99].map((q) => (
@@ -266,20 +295,28 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
 
           <div className="flex items-center gap-2">
             <div className="text-right">
-              <span className="block text-xs font-black text-[#FFC84A] font-mono">
+              <span
+                className={`block text-xs font-black font-mono ${
+                  canAfford ? 'text-[#FFC84A]' : 'text-rose-400'
+                }`}
+              >
                 🪙 {totalCost.toLocaleString()}
               </span>
               <span className="block text-[9px] text-[#B9AECF]">
-                ≈ PKR {(totalCost * 2).toLocaleString()}
+                {canAfford ? `Bal: ${currentUser.coins.toLocaleString()}` : 'Insufficient Coins'}
               </span>
             </div>
 
             <button
               onClick={handleSend}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B20FF] via-[#F328D5] to-[#FFC84A] text-white text-xs font-black shadow-lg shadow-[#F328D5]/30 active:scale-95 transition-all flex items-center gap-1.5"
+              className={`px-4 py-2 rounded-xl text-xs font-black shadow-lg active:scale-95 transition-all flex items-center gap-1.5 ${
+                canAfford
+                  ? 'bg-gradient-to-r from-[#8B20FF] via-[#F328D5] to-[#FFC84A] text-white shadow-[#F328D5]/30'
+                  : 'bg-white/10 text-white/60 border border-rose-500/40'
+              }`}
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Send</span>
+              <span>Send Gift</span>
             </button>
           </div>
         </div>
