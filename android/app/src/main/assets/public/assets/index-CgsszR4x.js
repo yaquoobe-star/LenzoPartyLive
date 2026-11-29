@@ -1,15 +1,15 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-Bx6iJv81.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-CHKi8cuh.js","assets/firebase-DU4Q1OWm.js","assets/vendor-firebase-AVvshUH2.js","assets/vendor-motion-DZIyW98f.js","assets/CreateRoomScreen-BLK3FfWH.js","assets/partySeatRules-Dp183NTR.js","assets/RankingsScreen-Bz5ZmoY-.js","assets/adminAuth-CA_CaX0H.js","assets/StoreScreen-CPQaVCcY.js","assets/StoreAssetPreview-C2l2UpG_.js","assets/pushNotificationService-DPPQ6TBI.js","assets/apiConfig-D9DfPH8k.js","assets/SettingsScreen-F5G8iQuX.js","assets/UploadVideoScreen-DSyOgXx5.js","assets/WalletModal-Ba_JaKqP.js","assets/LevelAndVIPModal-BsGkyqDg.js","assets/AdminProgressionModal-CkUHWZRv.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-DXiQHEcL.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-BXssHoVP.js","assets/firebase-BV68CmUS.js","assets/vendor-firebase-_tDaDBCl.js","assets/vendor-motion-CEJgnENi.js","assets/CreateRoomScreen-S3DfqfOR.js","assets/partySeatRules-Dp183NTR.js","assets/RankingsScreen-uJqIcfE_.js","assets/adminAuth-GqPSeXqN.js","assets/StoreScreen-DrrRj4hQ.js","assets/StoreAssetPreview-oYEtRK6J.js","assets/pushNotificationService-CWBIdoGu.js","assets/apiConfig-BWu2Bdxu.js","assets/SettingsScreen-Cmd0p-fi.js","assets/UploadVideoScreen-C4ytiHjk.js","assets/WalletModal-CQojT_bU.js","assets/LevelAndVIPModal-CRTg-psz.js","assets/AdminProgressionModal-Cp_hyvUl.js"])))=>i.map(i=>d[i]);
 import { a as __toESM, t as __commonJSMin } from "./rolldown-runtime-DQp2zzRu.js";
-import { t as require_client } from "./vendor-react-C2tz-gpH.js";
-import { $t as FileAudio, A as Sparkles, An as CameraOff, B as ShieldCheck, Bn as Award, Bt as Headphones, C as Timer, Cn as ChevronRight, Ct as LogOut, Dn as CheckCheck, Dt as Link2, E as Swords, En as Check, Et as LoaderCircle, F as SkipForward, Fn as Bell, G as Search, Gn as ArrowLeft, H as Share2, Ht as Globe, I as SkipBack, In as BellRing, It as House, J as Reply, Jn as require_react, Jt as Flag, K as Save, L as ShoppingBag, Ln as BellOff, Lt as History, M as Smartphone, Mn as Building2, Mt as KeyRound, N as SlidersHorizontal, Nn as Bookmark, Nt as Info, O as Star, On as ChartColumn, Ot as LayoutGrid, Pn as BookmarkCheck, Pt as Image$1, Q as Radio, R as Shield, Rn as Ban, Rt as Hexagon, S as Trash2, Sn as ChevronUp, St as Mail, Tn as ChevronDown, Tt as LockOpen, U as Settings, Un as ArrowRight, Ut as Gift, V as ShieldAlert, Vn as AtSign, Vt as Hash, W as Send, Wn as ArrowRightLeft, Wt as Gem, X as RefreshCw, Xt as FileText, Y as Repeat2, Yt as Film, Z as Receipt, _ as Upload, _n as CircleX, _t as MessageCircle, at as Pen, b as TriangleAlert, bn as CircleArrowDown, bt as Maximize2, c as VolumeX, ct as Paperclip, dn as CornerUpLeft, en as Eye, et as Plus, f as Users, fn as Copy, g as UserCheck, gn as ClipboardPaste, gt as MessageSquare, h as UserPlus, hn as Clock, ht as MicOff, i as X, in as Ellipsis, it as Percent, j as Smile, jn as Calendar, k as Square, kn as Camera, l as Volume2, ln as Crown, lt as Palette, m as UserX, mn as Coins, mt as Mic, n as Zap, nn as ExternalLink, nt as Pin, o as WifiOff, ot as PenLine, p as User, pn as Compass, pt as Minimize2, q as RotateCcw, qt as Flame, r as Youtube, rn as Eraser, rt as Phone, s as Wallet, st as Pause, t as ZoomIn, tn as EyeOff, tt as Play, u as Video, un as Crop, ut as Music, w as Target, wn as ChevronLeft, wt as Lock, x as TrendingUp, xn as CircleAlert, y as Trophy, yn as CircleCheck, z as ShieldOff, zn as BadgeCheck, zt as Heart } from "./vendor-icons-CHKi8cuh.js";
-import { _ as subscribeRealTimeNotifications, a as getPushPermissionState, b as DEFAULT_NOTIFICATION_PREFERENCES, c as markNotificationAsRead, d as notifyFollowersOfLiveOrRoom, f as registerDeviceForPushNotifications, g as subscribeGlobalPushAnnouncements, i as deliverOsDeviceNotification, l as normalizeNotificationCategory, m as sendPushNotification, n as clearAllNotifications, o as isCategoryEnabledForUser, r as deleteSingleNotification, s as markAllNotificationsAsRead, t as bindNotificationClickListener, u as notifyAdminsOfEvent, y as __vitePreload } from "./pushNotificationService-DPPQ6TBI.js";
-import { a as getWsUrl, i as getApiBaseUrl, n as apiFetch, o as resolveMediaUrl, r as apiUrl, t as DEFAULT_BACKEND_API_ORIGIN } from "./apiConfig-D9DfPH8k.js";
-import { $ as signOut, B as getRedirectResult, C as startAfter, D as Timestamp, E as writeBatch, F as GoogleAuthProvider, G as reauthenticateWithPopup, H as linkWithPopup, I as browserLocalPersistence, J as setPersistence, K as sendEmailVerification, L as browserSessionPersistence, N as serverTimestamp, O as collection, P as EmailAuthProvider, Q as signInWithRedirect, R as createUserWithEmailAndPassword, S as setDoc, T as where, U as onAuthStateChanged, V as linkWithCredential, W as reauthenticateWithCredential, X as signInWithEmailAndPassword, Y as signInWithCredential, Z as signInWithPopup, b as query, d as addDoc, et as updateProfile, f as deleteDoc, g as limit, h as getDocs, j as increment, k as doc, l as ref, m as getDocFromServer, o as deleteObject, p as getDoc, q as sendPasswordResetEmail, s as getDownloadURL, u as uploadBytesResumable, v as onSnapshot, w as updateDoc, x as runTransaction, y as orderBy } from "./vendor-firebase-AVvshUH2.js";
-import { a as handleFirestoreError, i as db, n as OperationType, o as storage, r as auth, s as firebase_applet_config_default, t as FIREBASE_RUNTIME_INFO } from "./firebase-DU4Q1OWm.js";
-import { n as AnimatePresence, r as require_jsx_runtime, t as motion } from "./vendor-motion-DZIyW98f.js";
+import { t as require_client } from "./vendor-react-kWOzVqbC.js";
+import { $t as FileAudio, A as Sparkles, An as Camera, B as ShieldCheck, Bn as BadgeCheck, Bt as Headphones, C as Timer, Cn as ChevronUp, Ct as LogOut, Dn as Check, Dt as Link2, E as Swords, En as ChevronDown, Et as LoaderCircle, F as SkipForward, Fn as BookmarkCheck, G as Search, Gn as ArrowRightLeft, H as Share2, Hn as AtSign, Ht as Globe, I as SkipBack, In as Bell, It as House, J as Reply, Jt as Flag, K as Save, Kn as ArrowLeft, L as ShoppingBag, Ln as BellRing, Lt as History, M as Smartphone, Mn as Calendar, Mt as KeyRound, N as SlidersHorizontal, Nn as Building2, Nt as Info, O as Star, On as CheckCheck, Ot as LayoutGrid, Pn as Bookmark, Pt as Image$1, Q as Radio, R as Shield, Rn as BellOff, Rt as Hexagon, S as Trash2, Sn as CircleAlert, St as Mail, Tn as ChevronLeft, Tt as LockOpen, U as Settings, Ut as Gift, V as ShieldAlert, Vn as Award, Vt as Hash, W as Send, Wn as ArrowRight, Wt as Gem, X as RefreshCw, Xt as FileText, Y as Repeat2, Yn as require_react, Yt as Film, Z as Receipt, _ as Upload, _n as ClipboardPaste, _t as MessageCircle, an as EllipsisVertical, at as Pen, b as TriangleAlert, bn as CircleCheck, bt as Maximize2, c as VolumeX, ct as Paperclip, dn as Crop, en as Eye, et as Plus, f as Users, fn as CornerUpLeft, g as UserCheck, gn as Clock, gt as MessageSquare, h as UserPlus, hn as Coins, ht as MicOff, i as X, in as Ellipsis, it as Percent, j as Smile, jn as CameraOff, k as Square, kn as ChartColumn, l as Volume2, lt as Palette, m as UserX, mn as Compass, mt as Mic, n as Zap, nn as ExternalLink, nt as Pin, o as WifiOff, ot as PenLine, p as User, pn as Copy, pt as Minimize2, q as RotateCcw, qt as Flame, r as Youtube, rn as Eraser, rt as Phone, s as Wallet, st as Pause, t as ZoomIn, tn as EyeOff, tt as Play, u as Video, un as Crown, ut as Music, vn as CircleX, w as Target, wn as ChevronRight, wt as Lock, x as TrendingUp, xn as CircleArrowDown, y as Trophy, z as ShieldOff, zn as Ban, zt as Heart } from "./vendor-icons-BXssHoVP.js";
+import { _ as subscribeRealTimeNotifications, a as getPushPermissionState, b as DEFAULT_NOTIFICATION_PREFERENCES, c as markNotificationAsRead, d as notifyFollowersOfLiveOrRoom, f as registerDeviceForPushNotifications, g as subscribeGlobalPushAnnouncements, i as deliverOsDeviceNotification, l as normalizeNotificationCategory, m as sendPushNotification, n as clearAllNotifications, o as isCategoryEnabledForUser, r as deleteSingleNotification, s as markAllNotificationsAsRead, t as bindNotificationClickListener, u as notifyAdminsOfEvent, y as __vitePreload } from "./pushNotificationService-CWBIdoGu.js";
+import { a as getWsUrl, i as getApiBaseUrl, n as apiFetch, o as resolveMediaUrl, r as apiUrl, t as DEFAULT_BACKEND_API_ORIGIN } from "./apiConfig-BWu2Bdxu.js";
+import { $ as signInWithEmailAndPassword, A as collection, B as browserSessionPersistence, C as startAfter, D as Timestamp, E as writeBatch, G as linkWithPopup, I as serverTimestamp, J as reauthenticateWithPopup, K as onAuthStateChanged, L as EmailAuthProvider, M as doc, O as arrayRemove, P as increment, Q as signInWithCredential, R as GoogleAuthProvider, S as setDoc, T as where, U as getRedirectResult, V as createUserWithEmailAndPassword, W as linkWithCredential, X as sendPasswordResetEmail, Y as sendEmailVerification, Z as setPersistence, b as query, d as addDoc, et as signInWithPopup, f as deleteDoc, g as limit, h as getDocs, j as deleteField, k as arrayUnion, l as ref, m as getDocFromServer, nt as signOut, o as deleteObject, p as getDoc, q as reauthenticateWithCredential, rt as updateProfile, s as getDownloadURL, tt as signInWithRedirect, u as uploadBytesResumable, v as onSnapshot, w as updateDoc, x as runTransaction, y as orderBy, z as browserLocalPersistence } from "./vendor-firebase-_tDaDBCl.js";
+import { a as handleFirestoreError, i as db, n as OperationType, o as storage, r as auth, s as firebase_applet_config_default, t as FIREBASE_RUNTIME_INFO } from "./firebase-BV68CmUS.js";
+import { n as AnimatePresence, r as require_jsx_runtime, t as motion } from "./vendor-motion-CEJgnENi.js";
 import { i as registerPlugin, n as CapacitorHttp, t as Capacitor } from "./dist-ChHZ0Ezz.js";
-import { a as isAuthorizedAdminEmail, i as getOrCreateDeviceId, n as getDeviceSummaryLabel, o as isCurrentAuthAdmin, r as getFirebaseUserEmail, s as isVerifiedAdminSession } from "./adminAuth-CA_CaX0H.js";
 import { a as enforcePartyRoomSeatPolicy, c as isSeatIndexAllowedForRoom, d as normalizePartyMaxSeats, f as sanitizePartySeatsForHostLevel, i as deduplicatePartySeats, l as isSeatLockedByHostLevel, n as clampPartyMaxSeatsForHostLevel, o as getActiveSeatCapacity, p as sanitizeUserLevel, r as countActiveOccupiedSeats, t as PARTY_SEAT_TIERS, u as isSeatModeUnlockedForLevel } from "./partySeatRules-Dp183NTR.js";
+import { a as isAuthorizedAdminEmail, i as getOrCreateDeviceId, n as getDeviceSummaryLabel, o as isCurrentAuthAdmin, r as getFirebaseUserEmail, s as isVerifiedAdminSession } from "./adminAuth-GqPSeXqN.js";
 import { t as require_AgoraRTC_N_production } from "./vendor-agora-wey2stzM.js";
 // \0vite/modulepreload-polyfill.js
 (function polyfill() {
@@ -7242,6 +7242,971 @@ var PKService = class {
 	}
 };
 var pkService = new PKService();
+// src/services/firestoreService.ts
+/**
+* 1. REAL POSTS / VIDEOS FIRESTORE SERVICE
+*/
+async function fetchFirestoreVideos() {
+	const collPath = "posts";
+	try {
+		const q = query(collection(db, collPath), orderBy("createdAt", "desc"), limit(50));
+		return (await getDocs(q)).docs.map((d) => {
+			const data = d.data();
+			return {
+				id: d.id,
+				creator: data.creator || data.user || {
+					id: data.userId || "unknown",
+					name: "Creator",
+					avatar: "",
+					level: 1,
+					fansCount: "0",
+					followingCount: 0,
+					likesCount: "0",
+					coins: 0,
+					diamonds: 0,
+					vipLevel: 0,
+					isVIP: false,
+					bio: "",
+					displayId: ""
+				},
+				videoUrl: data.videoUrl,
+				thumbnailUrl: data.thumbnailUrl || data.videoUrl,
+				description: data.description || "",
+				musicTitle: data.musicTitle || "Original Sound - Lenzo Party Live",
+				hashtags: data.hashtags || ["#viral", "#lenzo"],
+				likesCount: data.likesCount || 0,
+				commentsCount: data.commentsCount || 0,
+				sharesCount: data.sharesCount || 0,
+				repostsCount: data.repostsCount || 0,
+				isLiked: false,
+				isSaved: false,
+				isPrivate: data.isPrivate || false,
+				createdAt: data.createdAt ? data.createdAt.toDate().toISOString() : (/* @__PURE__ */ new Date()).toISOString()
+			};
+		});
+	} catch (err) {
+		handleFirestoreError(err, OperationType.LIST, collPath);
+		return [];
+	}
+}
+function subscribeFirestoreVideos(onUpdate) {
+	const collPath = "posts";
+	const q = query(collection(db, collPath), orderBy("createdAt", "desc"), limit(50));
+	return onSnapshot(q, (snap) => {
+		onUpdate(snap.docs.map((d) => {
+			const data = d.data();
+			return {
+				id: d.id,
+				creator: data.creator || data.user || {
+					id: data.userId || "unknown",
+					name: "Creator",
+					avatar: "",
+					level: 1,
+					fansCount: "0",
+					followingCount: 0,
+					likesCount: "0",
+					coins: 0,
+					diamonds: 0,
+					vipLevel: 0,
+					isVIP: false,
+					bio: "",
+					displayId: ""
+				},
+				videoUrl: data.videoUrl,
+				thumbnailUrl: data.thumbnailUrl || data.videoUrl,
+				description: data.description || "",
+				musicTitle: data.musicTitle || "Original Sound - Lenzo Party Live",
+				hashtags: data.hashtags || ["#viral", "#lenzo"],
+				likesCount: data.likesCount || 0,
+				commentsCount: data.commentsCount || 0,
+				sharesCount: data.sharesCount || 0,
+				repostsCount: data.repostsCount || 0,
+				isLiked: false,
+				isSaved: false,
+				isPrivate: data.isPrivate || false,
+				createdAt: data.createdAt ? data.createdAt.toDate().toISOString() : (/* @__PURE__ */ new Date()).toISOString()
+			};
+		}));
+	}, (err) => {
+		handleFirestoreError(err, OperationType.LIST, collPath);
+	});
+}
+async function toggleLikeVideo(videoId, isLiked) {
+	const docRef = doc(db, "posts", videoId);
+	try {
+		await updateDoc(docRef, { likesCount: increment(isLiked ? 1 : -1) });
+	} catch (err) {
+		handleFirestoreError(err, OperationType.UPDATE, `posts/${videoId}`);
+	}
+}
+/**
+* Deep-sanitize payloads before writing to Cloud Firestore.
+* - Removes all `undefined` object keys (Firestore rejects `undefined` with INVALID_ARGUMENT).
+* - Converts `undefined` array elements to `null`.
+* - Preserves Firestore FieldValue / Timestamp sentinel objects intact.
+*/
+var VALID_DOC_ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
+function isFirestoreSentinelOrTimestamp(val) {
+	if (!val || typeof val !== "object") return false;
+	if (val instanceof Timestamp) return true;
+	if (typeof val._methodName === "string") return true;
+	if (typeof val.toDate === "function" && typeof val.seconds === "number") return true;
+	return false;
+}
+function stripUndefinedDeep(value) {
+	if (value === void 0) return null;
+	if (value === null || typeof value !== "object") {
+		if (typeof value === "number" && !Number.isFinite(value)) return 0;
+		return value;
+	}
+	if (isFirestoreSentinelOrTimestamp(value)) return value;
+	if (Array.isArray(value)) return value.map((item) => item === void 0 ? null : stripUndefinedDeep(item));
+	const out = {};
+	for (const [k, v] of Object.entries(value)) {
+		if (v === void 0) continue;
+		out[k] = stripUndefinedDeep(v);
+	}
+	return out;
+}
+function safeImageUrlForCard(url, maxBytes = 16e4) {
+	if (!url || typeof url !== "string") return "";
+	const trimmed = url.trim();
+	if (!trimmed) return "";
+	if (trimmed.startsWith("data:") && trimmed.length > maxBytes) return "";
+	return trimmed;
+}
+function sanitizeFirestoreUserCard(user, forcedUid) {
+	const uid = forcedUid || user?.id || auth.currentUser?.uid || "unknown";
+	const card = {
+		id: String(uid),
+		name: String(user?.name || auth.currentUser?.displayName || "Lenzo User").slice(0, 80),
+		username: String(user?.username || `@${String(uid).slice(0, 8)}`).slice(0, 60),
+		displayId: String(user?.displayId || String(uid).slice(0, 8)),
+		avatar: safeImageUrlForCard(user?.avatar || auth.currentUser?.photoURL || ""),
+		level: typeof user?.level === "number" && Number.isFinite(user.level) ? user.level : 0,
+		fansCount: String(user?.fansCount ?? "0"),
+		followingCount: typeof user?.followingCount === "number" ? user.followingCount : 0,
+		likesCount: String(user?.likesCount ?? "0"),
+		coins: typeof user?.coins === "number" ? user.coins : 0,
+		diamonds: typeof user?.diamonds === "number" ? user.diamonds : 0,
+		vipLevel: typeof user?.vipLevel === "number" ? user.vipLevel : 0,
+		isVIP: Boolean(user?.isVIP),
+		superVipLevel: typeof user?.superVipLevel === "number" ? user.superVipLevel : 0,
+		isSuperVIP: Boolean(user?.isSuperVIP),
+		bio: String(user?.bio || "").slice(0, 200),
+		isOnline: true
+	};
+	const safeCover = safeImageUrlForCard(user?.coverImage, 12e4);
+	if (safeCover) card.coverImage = safeCover;
+	if (typeof user?.isVerified === "boolean") card.isVerified = user.isVerified;
+	if (user?.verificationTier) card.verificationTier = user.verificationTier;
+	if (user?.country) card.country = user.country;
+	if (user?.activeFrameType) card.activeFrameType = user.activeFrameType;
+	if (typeof user?.equippedVipFrame === "number") card.equippedVipFrame = user.equippedVipFrame;
+	if (typeof user?.equippedSuperVipFrame === "number") card.equippedSuperVipFrame = user.equippedSuperVipFrame;
+	if (Array.isArray(user?.equippedBadges) && user.equippedBadges.length > 0) card.equippedBadges = user.equippedBadges.slice(0, 6);
+	return card;
+}
+function toMillis(val, fallback = Date.now()) {
+	if (typeof val === "number" && Number.isFinite(val)) return val;
+	if (val && typeof val.toMillis === "function") return val.toMillis();
+	if (val && typeof val.seconds === "number") return val.seconds * 1e3;
+	return fallback;
+}
+var FIRESTORE_STALE_SESSION_TTL_MS = 3e5;
+var FIRESTORE_EMPTY_ROOM_GRACE_MS = 5e3;
+function isFirestoreRoomStillVisible(data, now = Date.now()) {
+	if (!data) return false;
+	if (data.status === "closed" || data.status === "ended") return false;
+	if (data.status === "empty") {
+		if (typeof data.closesAt === "number" && data.closesAt <= now) return false;
+		const emptyBase = toMillis(data.emptySince ?? data.updatedAt ?? data.startTime, 0);
+		if (emptyBase > 0 && now - emptyBase >= FIRESTORE_EMPTY_ROOM_GRACE_MS) return false;
+	}
+	const lastActivity = toMillis(data.hostLastSeen ?? data.updatedAt ?? data.startTime ?? data.createdAt, 0);
+	if (lastActivity > 0 && now - lastActivity >= FIRESTORE_STALE_SESSION_TTL_MS) return false;
+	return true;
+}
+function isFirestoreStreamStillVisible(data, now = Date.now()) {
+	if (!data) return false;
+	if (data.isLive !== true) return false;
+	if (data.status === "closed" || data.status === "ended" || data.status === "empty") return false;
+	if (data.hostPresent === false) return false;
+	if (typeof data.closesAt === "number" && data.closesAt <= now) return false;
+	const lastActivity = toMillis(data.hostLastSeen ?? data.updatedAt ?? data.startTime ?? data.createdAt, 0);
+	if (lastActivity > 0 && now - lastActivity >= FIRESTORE_STALE_SESSION_TTL_MS) return false;
+	return true;
+}
+function normalizeFirestorePartyRoom(id, data) {
+	const hostCard = sanitizeFirestoreUserCard(data?.host);
+	const hostLevel = sanitizeUserLevel(hostCard.level);
+	const rawSeats = Array.isArray(data?.seats) ? data.seats : [];
+	const requestedMaxSeats = typeof data?.maxSeats === "number" && data.maxSeats > 0 ? data.maxSeats : rawSeats.length || 8;
+	const maxSeats = Math.max(clampPartyMaxSeatsForHostLevel(requestedMaxSeats, hostLevel), requestedMaxSeats === 8 || requestedMaxSeats === 16 ? requestedMaxSeats : 5, rawSeats.length);
+	const seats = Array(maxSeats).fill(null);
+	for (let i = 0; i < Math.min(maxSeats, rawSeats.length); i++) seats[i] = rawSeats[i] ? sanitizeFirestoreUserCard(rawSeats[i]) : null;
+	const seatedCount = seats.filter(Boolean).length;
+	const numericParticipants = typeof data?.numericParticipants === "number" ? Math.max(0, Math.floor(data.numericParticipants)) : typeof data?.viewersCount === "number" ? Math.max(0, Math.floor(data.viewersCount)) : seatedCount;
+	const hostPresent = typeof data?.hostPresent === "boolean" ? data.hostPresent : typeof data?.isOwnerPresent === "boolean" ? data.isOwnerPresent : seats.some((s) => s?.id === hostCard.id);
+	const normalizedStatus = data?.status === "closed" || data?.status === "ended" ? "closed" : data?.status === "empty" ? "empty" : "active";
+	return {
+		id,
+		displayId: String(data?.displayId || id.replace(/[^0-9]/g, "").slice(-5) || "10001"),
+		title: String(data?.title || "Party Voice Room"),
+		category: data?.category || "Party",
+		host: hostCard,
+		coverImage: String(data?.coverImage || data?.host?.avatar || ""),
+		iconType: data?.iconType || "heart",
+		participantCount: String(numericParticipants),
+		numericParticipants,
+		isAudioRoom: true,
+		maxSeats,
+		roomType: data?.roomType === "private" ? "private" : "public",
+		...data?.password ? { password: String(data.password) } : {},
+		announcement: String(data?.announcement || "Welcome to my party voice room!"),
+		seats,
+		mutedSeatIndices: Array.isArray(data?.mutedSeatIndices) ? data.mutedSeatIndices : [],
+		seatRequests: Array.isArray(data?.seatRequests) ? data.seatRequests : [],
+		isLocked: Boolean(data?.isLocked),
+		allowJoin: data?.allowJoin !== false,
+		isOwnerPresent: hostPresent,
+		hostPresent,
+		hostLastSeen: toMillis(data?.hostLastSeen ?? data?.updatedAt ?? data?.startTime ?? data?.createdAt),
+		updatedAt: toMillis(data?.updatedAt ?? data?.hostLastSeen ?? data?.startTime ?? data?.createdAt),
+		status: normalizedStatus,
+		emptySince: typeof data?.emptySince === "number" ? data.emptySince : null,
+		closesAt: typeof data?.closesAt === "number" ? data.closesAt : null,
+		startTime: toMillis(data?.startTime ?? data?.createdAt),
+		likesCount: typeof data?.likesCount === "number" ? data.likesCount : 0,
+		backgroundType: data?.backgroundType === "host_dp" || data?.backgroundType === "custom" ? data.backgroundType : "preset",
+		backgroundId: typeof data?.backgroundId === "string" && data.backgroundId.trim() ? data.backgroundId : "royal_castle",
+		backgroundImage: typeof data?.backgroundImage === "string" ? data.backgroundImage : "",
+		seatTheme: data?.seatTheme === "gold" || data?.seatTheme === "green" ? data.seatTheme : "default",
+		seatDesign: data?.seatDesign === "crystal" || data?.seatDesign === "cyber" ? data.seatDesign : "throne"
+	};
+}
+function normalizeFirestoreLiveStream(id, data) {
+	const numericViewers = typeof data?.numericViewers === "number" ? Math.max(0, Math.floor(data.numericViewers)) : typeof data?.viewersCount === "number" ? Math.max(0, Math.floor(data.viewersCount)) : 0;
+	const normalizedStatus = data?.status === "closed" || data?.status === "ended" || data?.isLive === false ? "closed" : data?.status === "empty" ? "empty" : "active";
+	const hostPresent = typeof data?.hostPresent === "boolean" ? data.hostPresent : normalizedStatus !== "empty" && normalizedStatus !== "closed";
+	return {
+		id,
+		title: String(data?.title || "Live Broadcast"),
+		category: String(data?.category || "Live"),
+		host: sanitizeFirestoreUserCard(data?.host),
+		coverImage: String(data?.coverImage || data?.host?.avatar || ""),
+		viewerCount: String(numericViewers),
+		numericViewers,
+		isLive: data?.isLive !== false && normalizedStatus !== "closed",
+		status: normalizedStatus,
+		hostPresent,
+		hostLastSeen: toMillis(data?.hostLastSeen ?? data?.updatedAt ?? data?.startTime ?? data?.createdAt),
+		updatedAt: toMillis(data?.updatedAt ?? data?.hostLastSeen ?? data?.startTime ?? data?.createdAt),
+		emptySince: typeof data?.emptySince === "number" ? data.emptySince : null,
+		closesAt: typeof data?.closesAt === "number" ? data.closesAt : null,
+		streamType: data?.streamType === "pk" ? "pk" : data?.streamType === "live" ? "live" : "solo",
+		tags: Array.isArray(data?.tags) ? data.tags : [String(data?.category || "Live")],
+		guests: Array.isArray(data?.guests) ? data.guests : [],
+		likesCount: typeof data?.likesCount === "number" ? data.likesCount : 0,
+		commentsCount: typeof data?.commentsCount === "number" ? data.commentsCount : 0,
+		startTime: toMillis(data?.startTime ?? data?.createdAt),
+		allowGuests: data?.allowGuests !== false,
+		isPrivate: Boolean(data?.isPrivate)
+	};
+}
+/**
+* 2. REAL PARTY ROOMS FIRESTORE SERVICE
+*/
+function dedupePartyRoomsByHost(rooms) {
+	const sorted = [...rooms].sort((a, b) => (b.hostLastSeen || b.updatedAt || b.startTime || 0) - (a.hostLastSeen || a.updatedAt || a.startTime || 0) || (b.startTime || 0) - (a.startTime || 0));
+	const byHost = /* @__PURE__ */ new Map();
+	for (const room of sorted) {
+		const hostKey = room.host?.id || room.id;
+		if (!byHost.has(hostKey)) byHost.set(hostKey, room);
+	}
+	return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+}
+function subscribeFirestorePartyRooms(onUpdate) {
+	const q = query(collection(db, "party_rooms"), limit(100));
+	return onSnapshot(q, (snap) => {
+		const now = Date.now();
+		onUpdate(dedupePartyRoomsByHost(snap.docs.filter((d) => isFirestoreRoomStillVisible(d.data(), now)).map((d) => normalizeFirestorePartyRoom(d.id, d.data()))));
+	}, (err) => {
+		console.warn("[Firestore] subscribeFirestorePartyRooms notice:", err);
+	});
+}
+async function createFirestorePartyRoom(room) {
+	const collPath = "party_rooms";
+	const uid = auth.currentUser?.uid;
+	if (!uid) throw new Error("Authentication required to create a party room.");
+	try {
+		const rawId = "id" in room && room.id ? String(room.id) : `party_${uid}`;
+		const safeId = VALID_DOC_ID_REGEX.test(rawId) ? rawId : `party_${uid}`;
+		const safeHost = sanitizeFirestoreUserCard(room.host, uid);
+		const maxSeats = clampPartyMaxSeatsForHostLevel(room.maxSeats, safeHost.level);
+		const rawSeats = Array.isArray(room.seats) ? room.seats : Array(maxSeats).fill(null);
+		const safeSeats = Array(maxSeats).fill(null);
+		for (let i = 0; i < Math.min(maxSeats, rawSeats.length); i++) {
+			const occupant = rawSeats[i];
+			if (occupant && !isSeatLockedByHostLevel(i, safeHost.level)) {
+				const isHostOccupant = i === 0 || occupant.id === room.host?.id || occupant.id === uid;
+				safeSeats[i] = sanitizeFirestoreUserCard(occupant, isHostOccupant ? uid : occupant.id);
+			}
+		}
+		try {
+			const existingSnap = await getDocs(query(collection(db, collPath), limit(100)));
+			const staleDeletes = [];
+			existingSnap.docs.forEach((docSnap) => {
+				const data = docSnap.data();
+				if (docSnap.id !== safeId && data?.host?.id === uid) staleDeletes.push(deleteDoc(doc(db, collPath, docSnap.id)).catch(() => {}));
+			});
+			if (staleDeletes.length > 0) await Promise.all(staleDeletes);
+		} catch {}
+		const now = Date.now();
+		const payload = stripUndefinedDeep({
+			id: safeId,
+			displayId: room.displayId || String(Math.floor(1e4 + Math.random() * 9e4)),
+			title: String(room.title || "Party Voice Room").trim().slice(0, 100),
+			category: String(room.category || "Party"),
+			host: safeHost,
+			coverImage: safeImageUrlForCard(room.coverImage, 16e4) || safeHost.avatar || "",
+			iconType: room.iconType || "heart",
+			participantCount: String(room.participantCount || `1/${getActiveSeatCapacity(maxSeats, safeHost.level)}`),
+			numericParticipants: typeof room.numericParticipants === "number" ? room.numericParticipants : 1,
+			viewersCount: typeof room.numericParticipants === "number" ? room.numericParticipants : 1,
+			isAudioRoom: true,
+			maxSeats,
+			roomType: room.roomType === "private" ? "private" : "public",
+			announcement: String(room.announcement || "Welcome to my party voice room!").slice(0, 200),
+			seats: safeSeats,
+			mutedSeatIndices: Array.isArray(room.mutedSeatIndices) ? room.mutedSeatIndices : [],
+			seatRequests: [],
+			isLocked: Boolean(room.isLocked),
+			allowJoin: room.allowJoin !== false,
+			startTime: typeof room.startTime === "number" ? room.startTime : now,
+			updatedAt: now,
+			hostLastSeen: now,
+			likesCount: typeof room.likesCount === "number" ? room.likesCount : 0,
+			backgroundType: room.backgroundType === "host_dp" || room.backgroundType === "custom" ? room.backgroundType : "preset",
+			backgroundId: typeof room.backgroundId === "string" && room.backgroundId.trim() ? room.backgroundId.trim().slice(0, 48) : "royal_castle",
+			backgroundImage: room.backgroundType === "host_dp" ? safeImageUrlForCard(room.backgroundImage || safeHost.avatar, 16e4) || "" : room.backgroundType === "custom" ? safeImageUrlForCard(room.backgroundImage, 16e4) || "" : "",
+			seatTheme: room.seatTheme === "gold" || room.seatTheme === "green" ? room.seatTheme : "default",
+			seatDesign: room.seatDesign === "crystal" || room.seatDesign === "cyber" ? room.seatDesign : "throne",
+			status: "active",
+			hostPresent: true,
+			isOwnerPresent: true,
+			emptySince: null,
+			closesAt: null
+		});
+		if (room.roomType === "private" && room.password && room.password.trim()) payload.password = room.password.trim();
+		await setDoc(doc(db, collPath, safeId), {
+			...payload,
+			createdAt: serverTimestamp()
+		});
+		return safeId;
+	} catch (err) {
+		handleFirestoreError(err, OperationType.CREATE, collPath);
+		throw err;
+	}
+}
+async function deleteFirestorePartyRoom(roomId) {
+	if (!auth.currentUser || !VALID_DOC_ID_REGEX.test(roomId)) return;
+	const docRef = doc(db, "party_rooms", roomId);
+	try {
+		await deleteDoc(docRef);
+	} catch (err) {
+		console.warn(`[Firestore] deleteFirestorePartyRoom (${roomId}) notice:`, err);
+	}
+}
+/**
+* 3. REAL LIVE STREAMS FIRESTORE SERVICE
+*/
+function dedupeStreamsByHost(streams) {
+	const sorted = [...streams].sort((a, b) => (b.startTime || 0) - (a.startTime || 0) || (b.numericViewers || 0) - (a.numericViewers || 0));
+	const byHost = /* @__PURE__ */ new Map();
+	for (const stream of sorted) {
+		const hostKey = stream.host?.id || stream.id;
+		if (!byHost.has(hostKey)) byHost.set(hostKey, stream);
+	}
+	return Array.from(byHost.values()).sort((a, b) => (b.numericViewers || 0) - (a.numericViewers || 0) || (b.startTime || 0) - (a.startTime || 0));
+}
+function subscribeFirestoreLiveStreams(onUpdate) {
+	const q = query(collection(db, "live_streams"), limit(100));
+	return onSnapshot(q, (snap) => {
+		const now = Date.now();
+		onUpdate(dedupeStreamsByHost(snap.docs.filter((d) => isFirestoreStreamStillVisible(d.data(), now)).map((d) => normalizeFirestoreLiveStream(d.id, d.data()))));
+	}, (err) => {
+		console.warn("[Firestore] subscribeFirestoreLiveStreams notice:", err);
+	});
+}
+async function createFirestoreLiveStream(stream) {
+	const collPath = "live_streams";
+	const uid = auth.currentUser?.uid;
+	if (!uid) throw new Error("Authentication required to start a live stream.");
+	try {
+		const rawId = "id" in stream && stream.id ? String(stream.id) : `live_${Date.now()}`;
+		const safeId = VALID_DOC_ID_REGEX.test(rawId) ? rawId : `live_${Date.now()}`;
+		const safeHost = sanitizeFirestoreUserCard(stream.host, uid);
+		try {
+			const existingSnap = await getDocs(query(collection(db, collPath), limit(100)));
+			const staleDeletes = [];
+			existingSnap.docs.forEach((docSnap) => {
+				const data = docSnap.data();
+				if (docSnap.id !== safeId && data?.host?.id === uid) staleDeletes.push(deleteDoc(doc(db, collPath, docSnap.id)).catch(() => {}));
+			});
+			if (staleDeletes.length > 0) await Promise.all(staleDeletes);
+		} catch {}
+		const now = Date.now();
+		const payload = stripUndefinedDeep({
+			id: safeId,
+			title: String(stream.title || "Live Broadcast").trim().slice(0, 120),
+			category: String(stream.category || "Live"),
+			host: safeHost,
+			coverImage: safeImageUrlForCard(stream.coverImage, 16e4) || safeHost.coverImage || safeHost.avatar || "",
+			viewerCount: String(stream.viewerCount ?? "0"),
+			numericViewers: typeof stream.numericViewers === "number" ? stream.numericViewers : 0,
+			viewersCount: typeof stream.numericViewers === "number" ? stream.numericViewers : 0,
+			isLive: true,
+			status: "active",
+			hostPresent: true,
+			emptySince: null,
+			closesAt: null,
+			streamType: "solo",
+			tags: Array.isArray(stream.tags) ? stream.tags.slice(0, 8) : [String(stream.category || "Live"), "Live"],
+			guests: [],
+			likesCount: typeof stream.likesCount === "number" ? stream.likesCount : 0,
+			commentsCount: typeof stream.commentsCount === "number" ? stream.commentsCount : 0,
+			startTime: typeof stream.startTime === "number" ? stream.startTime : now,
+			updatedAt: now,
+			hostLastSeen: now,
+			allowGuests: stream.allowGuests !== false,
+			isPrivate: Boolean(stream.isPrivate)
+		});
+		await setDoc(doc(db, collPath, safeId), {
+			...payload,
+			createdAt: serverTimestamp()
+		});
+		return safeId;
+	} catch (err) {
+		handleFirestoreError(err, OperationType.CREATE, collPath);
+		throw err;
+	}
+}
+async function endFirestoreLiveStream(streamId) {
+	if (!auth.currentUser || !VALID_DOC_ID_REGEX.test(streamId)) return;
+	const docRef = doc(db, "live_streams", streamId);
+	try {
+		await deleteDoc(docRef);
+	} catch (err) {
+		console.warn(`[Firestore] endFirestoreLiveStream (${streamId}) notice:`, err);
+	}
+}
+/**
+* Clean up any abandoned, expired, or duplicate Party Rooms / Solo Live docs belonging to this user
+* (e.g., if they force-closed the app or stayed away >5 minutes in an earlier session).
+*/
+async function cleanupStaleOwnFirestoreSessions(activeRoomId, activeStreamId) {
+	const uid = auth.currentUser?.uid;
+	if (!uid) return;
+	const now = Date.now();
+	try {
+		const [roomsSnap, streamsSnap] = await Promise.all([getDocs(query(collection(db, "party_rooms"), limit(100))), getDocs(query(collection(db, "live_streams"), limit(100)))]);
+		const deletes = [];
+		roomsSnap.docs.filter((d) => d.data()?.host?.id === uid).forEach((docSnap) => {
+			if (activeRoomId && docSnap.id === activeRoomId) return;
+			if (!isFirestoreRoomStillVisible(docSnap.data(), now) || !activeRoomId) deletes.push(deleteDoc(doc(db, "party_rooms", docSnap.id)).catch(() => {}));
+		});
+		streamsSnap.docs.filter((d) => d.data()?.host?.id === uid).forEach((docSnap) => {
+			if (activeStreamId && docSnap.id === activeStreamId) return;
+			if (!isFirestoreStreamStillVisible(docSnap.data(), now) || !activeStreamId) deletes.push(deleteDoc(doc(db, "live_streams", docSnap.id)).catch(() => {}));
+		});
+		if (deletes.length > 0) await Promise.all(deletes);
+	} catch {}
+}
+async function syncFirestoreFollow(followerId, followingId, follow) {
+	if (!auth.currentUser || !followerId || !followingId || followerId === followingId) return;
+	const followId = `${followerId}_${followingId}`;
+	const ref = doc(db, "follows", followId);
+	try {
+		if (follow) await setDoc(ref, {
+			followerId,
+			followingId,
+			createdAt: (/* @__PURE__ */ new Date()).toISOString()
+		});
+		else await deleteDoc(ref);
+	} catch (err) {
+		handleFirestoreError(err, follow ? OperationType.CREATE : OperationType.DELETE, `follows/${followId}`);
+	}
+}
+/**
+* 6. REAL MESSAGING & WHATSAPP-STYLE FIRESTORE SERVICE
+*/
+function buildDirectChatId(uidA, uidB) {
+	const a = String(uidA || "").trim();
+	const b = String(uidB || "").trim();
+	if (!a || !b) return `conv_${b || a}`;
+	const sorted = [a, b].sort();
+	return `dm_${sorted[0]}_${sorted[1]}`;
+}
+async function syncPublicProfile(user) {
+	const uid = String(user.uid || user.id || "").trim();
+	if (!uid || uid === "user_current_01" || uid.length > 128) return;
+	if (!auth.currentUser || auth.currentUser.uid !== uid) return;
+	const displayId = String(user.displayId || `LP${uid.slice(0, 6).toUpperCase()}`).trim().slice(0, 32);
+	const name = String(user.name || user.fullName || "Lenzo User").trim().slice(0, 80);
+	const rawUsername = String(user.username || `@${displayId.toLowerCase()}`).trim().slice(0, 50);
+	const avatar = String(user.avatar || user.profileImage || "").trim().slice(0, 195e3);
+	const level = Math.max(0, Math.min(100, Math.floor(Number(user.level || 0))));
+	const vipLevel = Math.max(0, Math.min(12, Math.floor(Number(user.vipLevel || 0))));
+	try {
+		await setDoc(doc(db, "public_profiles", uid), {
+			uid,
+			displayId: displayId || `LP${uid.slice(0, 6).toUpperCase()}`,
+			name: name || "Lenzo User",
+			username: rawUsername || `@${displayId.toLowerCase()}`,
+			avatar,
+			level,
+			vipLevel,
+			isOnline: user.isOnline !== false,
+			updatedAtMillis: Date.now()
+		}, { merge: true });
+	} catch {}
+}
+function buildPublicUserProfile(raw, fallbackUid) {
+	const uid = String(raw.uid || raw.id || fallbackUid || "").trim();
+	if (!uid) return null;
+	const displayId = String(raw.displayId || `LP${uid.slice(0, 6).toUpperCase()}`).trim();
+	const name = String(raw.name || raw.fullName || "Lenzo User").trim();
+	const usernameRaw = String(raw.username || "").trim();
+	const username = usernameRaw ? usernameRaw.startsWith("@") ? usernameRaw : `@${usernameRaw}` : `@${displayId.toLowerCase()}`;
+	const avatar = String(raw.avatar || raw.profileImage || "").trim() || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=8B20FF&color=fff`;
+	const level = Math.max(0, Math.min(100, Math.floor(Number(raw.level || 0))));
+	const vipLevel = Math.max(0, Math.min(12, Math.floor(Number(raw.vipLevel || 0))));
+	return {
+		id: uid,
+		displayId,
+		name,
+		username,
+		avatar,
+		bio: "",
+		level,
+		vipLevel,
+		isVIP: Boolean(raw.isVIP || vipLevel > 0),
+		coins: 0,
+		diamonds: 0,
+		followersCount: Number(raw.followersCount || 0),
+		followingCount: Number(raw.followingCount || 0),
+		fansCount: String(raw.fansCount || "0"),
+		likesCount: String(raw.likesCount || "0")
+	};
+}
+async function searchUsersForChat(queryText, currentUserId, seedUsers = []) {
+	const rawQuery = String(queryText || "").trim();
+	if (!rawQuery) return [];
+	const lower = rawQuery.toLowerCase();
+	const cleanHandle = lower.replace(/^@/, "");
+	const candidates = /* @__PURE__ */ new Map();
+	const addCandidate = (u) => {
+		if (!u || !u.id || u.id === currentUserId) return;
+		const existing = candidates.get(u.id);
+		if (!existing) candidates.set(u.id, u);
+		else candidates.set(u.id, {
+			...existing,
+			name: existing.name && existing.name !== "Lenzo User" ? existing.name : u.name,
+			displayId: existing.displayId || u.displayId,
+			username: existing.username || u.username,
+			avatar: existing.avatar || u.avatar,
+			level: Math.max(existing.level || 0, u.level || 0),
+			vipLevel: Math.max(existing.vipLevel || 0, u.vipLevel || 0),
+			isVIP: Boolean(existing.isVIP || u.isVIP)
+		});
+	};
+	seedUsers.forEach((u) => addCandidate(u));
+	const tasks = [];
+	tasks.push((async () => {
+		try {
+			(await getDocs(query(collection(db, "public_profiles"), limit(200)))).forEach((d) => {
+				addCandidate(buildPublicUserProfile(d.data(), d.id));
+			});
+		} catch {}
+	})());
+	tasks.push((async () => {
+		try {
+			const res = await apiFetch(`/api/users/search?q=${encodeURIComponent(rawQuery)}`);
+			if (res.ok) {
+				const data = await res.json();
+				(Array.isArray(data?.users) ? data.users : []).forEach((u) => addCandidate(buildPublicUserProfile(u, String(u?.id || ""))));
+			}
+		} catch {}
+	})());
+	tasks.push((async () => {
+		try {
+			const [roomsSnap, liveSnap] = await Promise.all([getDocs(query(collection(db, "party_rooms"), limit(60))), getDocs(query(collection(db, "live_streams"), limit(60)))]);
+			roomsSnap.forEach((d) => {
+				const r = d.data();
+				if (r?.host && typeof r.host === "object") addCandidate(buildPublicUserProfile(r.host, String(r.host.id || r.hostId || "")));
+				else if (r?.hostId) addCandidate(buildPublicUserProfile({
+					id: r.hostId,
+					name: r.hostName || "Host",
+					avatar: r.hostAvatar || "",
+					displayId: r.hostDisplayId || ""
+				}, String(r.hostId)));
+			});
+			liveSnap.forEach((d) => {
+				const l = d.data();
+				if (l?.host && typeof l.host === "object") addCandidate(buildPublicUserProfile(l.host, String(l.host.id || l.hostId || "")));
+			});
+		} catch {}
+	})());
+	if (/^[a-zA-Z0-9_-]{18,128}$/.test(rawQuery)) tasks.push((async () => {
+		try {
+			const snap = await getDoc(doc(db, "users", rawQuery));
+			if (snap.exists()) addCandidate(buildPublicUserProfile(snap.data(), snap.id));
+		} catch {}
+	})());
+	tasks.push((async () => {
+		try {
+			(await getDocs(query(collection(db, "users"), limit(150)))).forEach((d) => {
+				addCandidate(buildPublicUserProfile(d.data(), d.id));
+			});
+		} catch {}
+	})());
+	await Promise.all(tasks);
+	const matched = Array.from(candidates.values()).filter((u) => {
+		const nameL = (u.name || "").toLowerCase();
+		const handleL = (u.username || "").toLowerCase().replace(/^@/, "");
+		const dispL = (u.displayId || "").toLowerCase();
+		const idL = (u.id || "").toLowerCase();
+		return nameL.includes(lower) || handleL.includes(cleanHandle) || dispL.includes(lower) || idL.includes(lower);
+	});
+	matched.sort((a, b) => {
+		const score = (u) => {
+			const dispL = (u.displayId || "").toLowerCase();
+			const nameL = (u.name || "").toLowerCase();
+			const handleL = (u.username || "").toLowerCase().replace(/^@/, "");
+			if (dispL === lower || u.id.toLowerCase() === lower) return 100;
+			if (dispL.startsWith(lower)) return 80;
+			if (nameL === lower || handleL === cleanHandle) return 70;
+			if (nameL.startsWith(lower) || handleL.startsWith(cleanHandle)) return 50;
+			return 10;
+		};
+		return score(b) - score(a);
+	});
+	return matched.slice(0, 25);
+}
+function subscribeChatClearedAt(chatId, userId, onUpdate) {
+	if (!chatId || !userId) {
+		onUpdate(0);
+		return () => {};
+	}
+	const chatRef = doc(db, "chats", chatId);
+	return onSnapshot(chatRef, (snap) => {
+		if (!snap.exists()) {
+			onUpdate(0);
+			return;
+		}
+		const data = snap.data();
+		const clearedAt = Number(data?.clearedAtByUser?.[userId] || 0);
+		onUpdate(Number.isFinite(clearedAt) ? clearedAt : 0);
+	}, () => {
+		onUpdate(0);
+	});
+}
+function subscribeUserDirectConversations(currentUserId, onUpdate) {
+	if (!currentUserId) {
+		onUpdate([]);
+		return () => {};
+	}
+	const q = query(collection(db, "chats"), where("participantIds", "array-contains", currentUserId));
+	return onSnapshot(q, (snap) => {
+		onUpdate(snap.docs.map((d) => {
+			const data = d.data();
+			const updatedAtMillis = Number(data.updatedAtMillis || 0);
+			const clearedAtMillis = Number(data.clearedAtByUser?.[currentUserId] || 0);
+			if ((Array.isArray(data.deletedForUsers) ? data.deletedForUsers : []).includes(currentUserId) && updatedAtMillis <= clearedAtMillis) return null;
+			const otherUid = (Array.isArray(data.participantIds) ? data.participantIds : []).find((uid) => uid !== currentUserId) || data.lastMessageSenderId || d.id;
+			const otherMeta = (data.participants && typeof data.participants === "object" ? data.participants : {})[otherUid] || {};
+			const formattedTime = updatedAtMillis ? new Date(updatedAtMillis).toLocaleTimeString([], {
+				hour: "2-digit",
+				minute: "2-digit"
+			}) : "Recent";
+			const otherUser = {
+				id: otherUid,
+				displayId: String(otherMeta.displayId || `LP${otherUid.slice(0, 6).toUpperCase()}`),
+				name: String(otherMeta.name || "Lenzo User"),
+				username: String(otherMeta.username || `@${String(otherMeta.displayId || otherUid.slice(0, 6)).toLowerCase()}`),
+				avatar: String(otherMeta.avatar || "") || `https://ui-avatars.com/api/?name=${encodeURIComponent(String(otherMeta.name || "User"))}&background=8B20FF&color=fff`,
+				bio: "",
+				level: Number(otherMeta.level || 1),
+				vipLevel: Number(otherMeta.vipLevel || 0),
+				isVIP: Number(otherMeta.vipLevel || 0) > 0,
+				coins: 0,
+				diamonds: 0,
+				followersCount: 0,
+				followingCount: 0,
+				fansCount: "0",
+				likesCount: "0"
+			};
+			return {
+				id: d.id,
+				user: otherUser,
+				lastMessage: String(data.lastMessage || "Started conversation"),
+				timestamp: formattedTime,
+				unreadCount: data.lastMessageSenderId && data.lastMessageSenderId !== currentUserId ? 1 : 0,
+				isOnline: true,
+				type: "direct",
+				clearedAtMillis,
+				_updatedAtMillis: updatedAtMillis
+			};
+		}).filter((item) => item !== null).sort((a, b) => (b._updatedAtMillis || 0) - (a._updatedAtMillis || 0)).map(({ _updatedAtMillis: _ignored, ...conv }) => conv));
+	}, (err) => {
+		console.warn("Direct conversations subscription notice:", err);
+		onUpdate([]);
+	});
+}
+function subscribeChatMessages(chatId, onUpdate) {
+	const collPath = `chats/${chatId}/messages`;
+	const q = query(collection(db, collPath), orderBy("createdAtMillis", "asc"), limit(150));
+	return onSnapshot(q, (snap) => {
+		onUpdate(snap.docs.map((d) => {
+			const data = d.data();
+			return {
+				id: d.id,
+				senderId: data.senderId,
+				senderName: data.senderName || "User",
+				senderAvatar: data.senderAvatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
+				senderVip: data.senderVip || 0,
+				isHost: data.isHost || false,
+				isPinned: data.isPinned || false,
+				text: data.text || "",
+				timestamp: data.timestamp || (data.createdAt ? data.createdAt.toDate().toLocaleTimeString([], {
+					hour: "2-digit",
+					minute: "2-digit"
+				}) : "Now"),
+				createdAtMillis: data.createdAtMillis || Date.now(),
+				status: data.status || "read",
+				type: data.type || "text",
+				mediaUrl: data.mediaUrl,
+				mediaName: data.mediaName,
+				mediaSize: data.mediaSize,
+				voiceDuration: data.voiceDuration,
+				voiceWaveform: data.voiceWaveform,
+				replyTo: data.replyTo,
+				reactions: data.reactions || [],
+				mentions: data.mentions || [],
+				isEdited: data.isEdited || false,
+				isStarred: data.isStarred || false,
+				isForwarded: data.isForwarded || false,
+				deletedForEveryone: data.deletedForEveryone || false,
+				deletedForUsers: data.deletedForUsers || [],
+				roomInvite: data.roomInvite,
+				coinRequest: data.coinRequest,
+				gift: data.gift
+			};
+		}));
+	}, (err) => {
+		handleFirestoreError(err, OperationType.LIST, collPath);
+	});
+}
+async function sendChatMessage(chatId, message) {
+	const collPath = `chats/${chatId}/messages`;
+	try {
+		const cleanPayload = {
+			...message,
+			status: "sent",
+			createdAt: serverTimestamp(),
+			createdAtMillis: Date.now(),
+			timestamp: (/* @__PURE__ */ new Date()).toLocaleTimeString([], {
+				hour: "2-digit",
+				minute: "2-digit"
+			}),
+			reactions: [],
+			deletedForEveryone: false,
+			deletedForUsers: []
+		};
+		if (!cleanPayload.recipientId) delete cleanPayload.recipientId;
+		delete cleanPayload.recipientName;
+		delete cleanPayload.recipientAvatar;
+		delete cleanPayload.recipientDisplayId;
+		delete cleanPayload.senderDisplayId;
+		if (!cleanPayload.coinRequest) delete cleanPayload.coinRequest;
+		const docRef = await addDoc(collection(db, collPath), cleanPayload);
+		const chatRef = doc(db, "chats", chatId);
+		const chatMeta = {
+			lastMessage: message.type === "voice" ? "🎤 Voice message" : message.type === "image" ? "📷 Payment Slip / Photo" : message.type === "room_invite" ? "🎉 Room invitation" : message.type === "coin_request" && message.coinRequest ? `🪙 Coin Request: ${message.coinRequest.coins.toLocaleString()} Coins` : message.text,
+			lastMessageType: message.type || "text",
+			lastMessageStatus: "sent",
+			lastMessageSenderId: message.senderId,
+			updatedAt: serverTimestamp(),
+			updatedAtMillis: Date.now()
+		};
+		if (message.recipientId) {
+			chatMeta.participantIds = Array.from(/* @__PURE__ */ new Set([message.senderId, message.recipientId]));
+			chatMeta.deletedForUsers = arrayRemove(message.senderId, message.recipientId);
+			chatMeta.participants = {
+				[message.senderId]: {
+					id: message.senderId,
+					name: message.senderName || "User",
+					avatar: message.senderAvatar || "",
+					displayId: message.senderDisplayId || `LP${message.senderId.slice(0, 6).toUpperCase()}`
+				},
+				[message.recipientId]: {
+					id: message.recipientId,
+					name: message.recipientName || "User",
+					avatar: message.recipientAvatar || "",
+					displayId: message.recipientDisplayId || `LP${message.recipientId.slice(0, 6).toUpperCase()}`
+				}
+			};
+		} else chatMeta.deletedForUsers = arrayRemove(message.senderId);
+		await setDoc(chatRef, chatMeta, { merge: true });
+		if (message.recipientId && message.recipientId !== message.senderId) {
+			const senderLabel = message.senderName || "Someone";
+			const isRoomInvite = message.type === "room_invite";
+			const isCoinReq = message.type === "coin_request";
+			sendPushNotification({
+				targetUserId: message.recipientId,
+				type: isRoomInvite ? "rooms" : isCoinReq ? "wallet" : "messages",
+				title: isRoomInvite ? `🎉 ${senderLabel} invited you to a Room` : isCoinReq ? `🪙 Coin Request from ${senderLabel}` : `💬 ${senderLabel}`,
+				message: String(chatMeta.lastMessage || "Sent you a message").slice(0, 180),
+				avatar: message.senderAvatar || void 0,
+				senderId: message.senderId,
+				senderName: senderLabel,
+				actionType: "open_chat",
+				targetId: message.senderId,
+				priority: isRoomInvite || isCoinReq ? "high" : "normal",
+				eventKey: "dm_msg"
+			});
+		}
+		return docRef.id;
+	} catch (err) {
+		handleFirestoreError(err, OperationType.CREATE, collPath);
+		return "";
+	}
+}
+async function editChatMessage(chatId, messageId, newText) {
+	const docPath = `chats/${chatId}/messages/${messageId}`;
+	try {
+		await updateDoc(doc(db, "chats", chatId, "messages", messageId), {
+			text: newText,
+			isEdited: true,
+			editedAt: serverTimestamp()
+		});
+	} catch (err) {
+		handleFirestoreError(err, OperationType.UPDATE, docPath);
+	}
+}
+async function deleteChatMessage(chatId, messageId, mode, userId) {
+	const docPath = `chats/${chatId}/messages/${messageId}`;
+	if (!chatId || !messageId || /^(m_|v_|inv_|img_|coinreq_)\d+$/.test(messageId)) return { success: true };
+	try {
+		const msgRef = doc(db, "chats", chatId, "messages", messageId);
+		if (mode === "for_everyone") {
+			await updateDoc(msgRef, {
+				deletedForEveryone: true,
+				text: "🚫 This message was deleted",
+				type: "text",
+				isPinned: false,
+				mediaUrl: deleteField(),
+				voiceWaveform: deleteField(),
+				voiceDuration: deleteField(),
+				coinRequest: deleteField(),
+				roomInvite: deleteField()
+			});
+			try {
+				const latestSnap = await getDocs(query(collection(db, `chats/${chatId}/messages`), orderBy("createdAtMillis", "desc"), limit(1)));
+				if (!latestSnap.empty && latestSnap.docs[0].id === messageId) await setDoc(doc(db, "chats", chatId), {
+					lastMessage: "🚫 This message was deleted",
+					lastMessageType: "text"
+				}, { merge: true });
+			} catch {}
+		} else await updateDoc(msgRef, { deletedForUsers: arrayUnion(userId) });
+		return { success: true };
+	} catch (err) {
+		handleFirestoreError(err, OperationType.UPDATE, docPath);
+		return {
+			success: false,
+			error: err?.message || "Failed to delete message"
+		};
+	}
+}
+async function deleteChatForUser(chatId, userId, partnerId) {
+	const now = Date.now();
+	if (!chatId || !userId) return {
+		success: false,
+		clearedAtMillis: now,
+		error: "Invalid chat or user"
+	};
+	const docPath = `chats/${chatId}`;
+	try {
+		const chatRef = doc(db, "chats", chatId);
+		const payload = {
+			deletedForUsers: arrayUnion(userId),
+			clearedAtByUser: { [userId]: now }
+		};
+		if (partnerId && partnerId !== userId) payload.participantIds = arrayUnion(userId, partnerId);
+		await setDoc(chatRef, payload, { merge: true });
+		return {
+			success: true,
+			clearedAtMillis: now
+		};
+	} catch (err) {
+		handleFirestoreError(err, OperationType.UPDATE, docPath);
+		return {
+			success: false,
+			clearedAtMillis: now,
+			error: err?.message || "Failed to delete chat"
+		};
+	}
+}
+async function reactToChatMessage(chatId, messageId, emoji, userId, userName) {
+	const docPath = `chats/${chatId}/messages/${messageId}`;
+	try {
+		const msgRef = doc(db, "chats", chatId, "messages", messageId);
+		const snap = await getDoc(msgRef);
+		if (!snap.exists()) return;
+		let reactions = snap.data().reactions || [];
+		const existingIndex = reactions.findIndex((r) => r.userId === userId);
+		if (existingIndex >= 0) {
+			if (reactions[existingIndex].emoji === emoji) reactions.splice(existingIndex, 1);
+			else reactions[existingIndex].emoji = emoji;
+		} else reactions.push({
+			emoji,
+			userId,
+			userName
+		});
+		await updateDoc(msgRef, { reactions });
+		const msgSenderId = String(snap.data()?.senderId || "");
+		if (msgSenderId && msgSenderId !== userId && existingIndex < 0) sendPushNotification({
+			targetUserId: msgSenderId,
+			type: "messages",
+			title: `${emoji} ${userName} reacted to your message`,
+			message: String(snap.data()?.text || "New message reaction").slice(0, 120),
+			senderId: userId,
+			senderName: userName,
+			actionType: "open_chat",
+			targetId: userId,
+			eventKey: "dm_react"
+		});
+	} catch (err) {
+		handleFirestoreError(err, OperationType.UPDATE, docPath);
+	}
+}
+async function pinChatMessage(chatId, messageId, isPinned) {
+	const docPath = `chats/${chatId}/messages/${messageId}`;
+	try {
+		await updateDoc(doc(db, "chats", chatId, "messages", messageId), { isPinned });
+	} catch (err) {
+		handleFirestoreError(err, OperationType.UPDATE, docPath);
+	}
+}
+async function starChatMessage(chatId, messageId, isStarred) {
+	const docPath = `chats/${chatId}/messages/${messageId}`;
+	try {
+		await updateDoc(doc(db, "chats", chatId, "messages", messageId), { isStarred });
+	} catch (err) {
+		handleFirestoreError(err, OperationType.UPDATE, docPath);
+	}
+}
 // src/services/accountSwitcherService.ts
 var MAX_SAVED_ACCOUNTS = 5;
 var STORAGE_KEY_SAVED_ACCOUNTS = "lenzo_party_device_accounts_v1";
@@ -7594,10 +8559,21 @@ async function syncUserInFirestore(user, authProvider, extra) {
 			if (extra?.profileImage && !existingAvatar) updatePayload.profileImage = extra.profileImage.slice(0, 18e4);
 			if (extra?.emailOtpVerified === true && !existingData.emailOtpVerified) updatePayload.emailOtpVerified = true;
 			await updateDoc(userRef, updatePayload);
-			return {
+			const mergedProfile = {
 				...existingData,
 				...updatePayload
 			};
+			syncPublicProfile({
+				uid: user.uid,
+				displayId: mergedProfile.displayId,
+				fullName: mergedProfile.fullName,
+				username: mergedProfile.username,
+				profileImage: mergedProfile.profileImage,
+				level: mergedProfile.level,
+				vipLevel: mergedProfile.vipLevel,
+				isOnline: true
+			});
+			return mergedProfile;
 		} else {
 			const safeFullName = normalizeDisplayName(extra?.fullName || user.displayName, "Lenzo User");
 			const generatedUsername = `@${(user.email || "user").split("@")[0].replace(/[^a-zA-Z0-9_]/g, "").toLowerCase() || "lenzouser"}`;
@@ -7630,6 +8606,16 @@ async function syncUserInFirestore(user, authProvider, extra) {
 				lastDeviceInfo: getDeviceSummaryLabel()
 			};
 			await setDoc(userRef, newUserData);
+			syncPublicProfile({
+				uid: user.uid,
+				displayId: newUserData.displayId,
+				fullName: newUserData.fullName,
+				username: newUserData.username,
+				profileImage: newUserData.profileImage,
+				level: newUserData.level,
+				vipLevel: newUserData.vipLevel,
+				isOnline: true
+			});
 			return newUserData;
 		}
 	} catch (err) {
@@ -8312,762 +9298,6 @@ function getLinkedAuthProviders() {
 	const user = auth.currentUser;
 	if (!user) return [];
 	return Array.from(new Set(user.providerData.map((p) => p.providerId).filter(Boolean)));
-}
-// src/services/firestoreService.ts
-/**
-* 1. REAL POSTS / VIDEOS FIRESTORE SERVICE
-*/
-async function fetchFirestoreVideos() {
-	const collPath = "posts";
-	try {
-		const q = query(collection(db, collPath), orderBy("createdAt", "desc"), limit(50));
-		return (await getDocs(q)).docs.map((d) => {
-			const data = d.data();
-			return {
-				id: d.id,
-				creator: data.creator || data.user || {
-					id: data.userId || "unknown",
-					name: "Creator",
-					avatar: "",
-					level: 1,
-					fansCount: "0",
-					followingCount: 0,
-					likesCount: "0",
-					coins: 0,
-					diamonds: 0,
-					vipLevel: 0,
-					isVIP: false,
-					bio: "",
-					displayId: ""
-				},
-				videoUrl: data.videoUrl,
-				thumbnailUrl: data.thumbnailUrl || data.videoUrl,
-				description: data.description || "",
-				musicTitle: data.musicTitle || "Original Sound - Lenzo Party Live",
-				hashtags: data.hashtags || ["#viral", "#lenzo"],
-				likesCount: data.likesCount || 0,
-				commentsCount: data.commentsCount || 0,
-				sharesCount: data.sharesCount || 0,
-				repostsCount: data.repostsCount || 0,
-				isLiked: false,
-				isSaved: false,
-				isPrivate: data.isPrivate || false,
-				createdAt: data.createdAt ? data.createdAt.toDate().toISOString() : (/* @__PURE__ */ new Date()).toISOString()
-			};
-		});
-	} catch (err) {
-		handleFirestoreError(err, OperationType.LIST, collPath);
-		return [];
-	}
-}
-function subscribeFirestoreVideos(onUpdate) {
-	const collPath = "posts";
-	const q = query(collection(db, collPath), orderBy("createdAt", "desc"), limit(50));
-	return onSnapshot(q, (snap) => {
-		onUpdate(snap.docs.map((d) => {
-			const data = d.data();
-			return {
-				id: d.id,
-				creator: data.creator || data.user || {
-					id: data.userId || "unknown",
-					name: "Creator",
-					avatar: "",
-					level: 1,
-					fansCount: "0",
-					followingCount: 0,
-					likesCount: "0",
-					coins: 0,
-					diamonds: 0,
-					vipLevel: 0,
-					isVIP: false,
-					bio: "",
-					displayId: ""
-				},
-				videoUrl: data.videoUrl,
-				thumbnailUrl: data.thumbnailUrl || data.videoUrl,
-				description: data.description || "",
-				musicTitle: data.musicTitle || "Original Sound - Lenzo Party Live",
-				hashtags: data.hashtags || ["#viral", "#lenzo"],
-				likesCount: data.likesCount || 0,
-				commentsCount: data.commentsCount || 0,
-				sharesCount: data.sharesCount || 0,
-				repostsCount: data.repostsCount || 0,
-				isLiked: false,
-				isSaved: false,
-				isPrivate: data.isPrivate || false,
-				createdAt: data.createdAt ? data.createdAt.toDate().toISOString() : (/* @__PURE__ */ new Date()).toISOString()
-			};
-		}));
-	}, (err) => {
-		handleFirestoreError(err, OperationType.LIST, collPath);
-	});
-}
-async function toggleLikeVideo(videoId, isLiked) {
-	const docRef = doc(db, "posts", videoId);
-	try {
-		await updateDoc(docRef, { likesCount: increment(isLiked ? 1 : -1) });
-	} catch (err) {
-		handleFirestoreError(err, OperationType.UPDATE, `posts/${videoId}`);
-	}
-}
-/**
-* Deep-sanitize payloads before writing to Cloud Firestore.
-* - Removes all `undefined` object keys (Firestore rejects `undefined` with INVALID_ARGUMENT).
-* - Converts `undefined` array elements to `null`.
-* - Preserves Firestore FieldValue / Timestamp sentinel objects intact.
-*/
-var VALID_DOC_ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
-function isFirestoreSentinelOrTimestamp(val) {
-	if (!val || typeof val !== "object") return false;
-	if (val instanceof Timestamp) return true;
-	if (typeof val._methodName === "string") return true;
-	if (typeof val.toDate === "function" && typeof val.seconds === "number") return true;
-	return false;
-}
-function stripUndefinedDeep(value) {
-	if (value === void 0) return null;
-	if (value === null || typeof value !== "object") {
-		if (typeof value === "number" && !Number.isFinite(value)) return 0;
-		return value;
-	}
-	if (isFirestoreSentinelOrTimestamp(value)) return value;
-	if (Array.isArray(value)) return value.map((item) => item === void 0 ? null : stripUndefinedDeep(item));
-	const out = {};
-	for (const [k, v] of Object.entries(value)) {
-		if (v === void 0) continue;
-		out[k] = stripUndefinedDeep(v);
-	}
-	return out;
-}
-function safeImageUrlForCard(url, maxBytes = 16e4) {
-	if (!url || typeof url !== "string") return "";
-	const trimmed = url.trim();
-	if (!trimmed) return "";
-	if (trimmed.startsWith("data:") && trimmed.length > maxBytes) return "";
-	return trimmed;
-}
-function sanitizeFirestoreUserCard(user, forcedUid) {
-	const uid = forcedUid || user?.id || auth.currentUser?.uid || "unknown";
-	const card = {
-		id: String(uid),
-		name: String(user?.name || auth.currentUser?.displayName || "Lenzo User").slice(0, 80),
-		username: String(user?.username || `@${String(uid).slice(0, 8)}`).slice(0, 60),
-		displayId: String(user?.displayId || String(uid).slice(0, 8)),
-		avatar: safeImageUrlForCard(user?.avatar || auth.currentUser?.photoURL || ""),
-		level: typeof user?.level === "number" && Number.isFinite(user.level) ? user.level : 0,
-		fansCount: String(user?.fansCount ?? "0"),
-		followingCount: typeof user?.followingCount === "number" ? user.followingCount : 0,
-		likesCount: String(user?.likesCount ?? "0"),
-		coins: typeof user?.coins === "number" ? user.coins : 0,
-		diamonds: typeof user?.diamonds === "number" ? user.diamonds : 0,
-		vipLevel: typeof user?.vipLevel === "number" ? user.vipLevel : 0,
-		isVIP: Boolean(user?.isVIP),
-		superVipLevel: typeof user?.superVipLevel === "number" ? user.superVipLevel : 0,
-		isSuperVIP: Boolean(user?.isSuperVIP),
-		bio: String(user?.bio || "").slice(0, 200),
-		isOnline: true
-	};
-	const safeCover = safeImageUrlForCard(user?.coverImage, 12e4);
-	if (safeCover) card.coverImage = safeCover;
-	if (typeof user?.isVerified === "boolean") card.isVerified = user.isVerified;
-	if (user?.verificationTier) card.verificationTier = user.verificationTier;
-	if (user?.country) card.country = user.country;
-	if (user?.activeFrameType) card.activeFrameType = user.activeFrameType;
-	if (typeof user?.equippedVipFrame === "number") card.equippedVipFrame = user.equippedVipFrame;
-	if (typeof user?.equippedSuperVipFrame === "number") card.equippedSuperVipFrame = user.equippedSuperVipFrame;
-	if (Array.isArray(user?.equippedBadges) && user.equippedBadges.length > 0) card.equippedBadges = user.equippedBadges.slice(0, 6);
-	return card;
-}
-function toMillis(val, fallback = Date.now()) {
-	if (typeof val === "number" && Number.isFinite(val)) return val;
-	if (val && typeof val.toMillis === "function") return val.toMillis();
-	if (val && typeof val.seconds === "number") return val.seconds * 1e3;
-	return fallback;
-}
-var FIRESTORE_STALE_SESSION_TTL_MS = 3e5;
-var FIRESTORE_EMPTY_ROOM_GRACE_MS = 5e3;
-function isFirestoreRoomStillVisible(data, now = Date.now()) {
-	if (!data) return false;
-	if (data.status === "closed" || data.status === "ended") return false;
-	if (data.status === "empty") {
-		if (typeof data.closesAt === "number" && data.closesAt <= now) return false;
-		const emptyBase = toMillis(data.emptySince ?? data.updatedAt ?? data.startTime, 0);
-		if (emptyBase > 0 && now - emptyBase >= FIRESTORE_EMPTY_ROOM_GRACE_MS) return false;
-	}
-	const lastActivity = toMillis(data.hostLastSeen ?? data.updatedAt ?? data.startTime ?? data.createdAt, 0);
-	if (lastActivity > 0 && now - lastActivity >= FIRESTORE_STALE_SESSION_TTL_MS) return false;
-	return true;
-}
-function isFirestoreStreamStillVisible(data, now = Date.now()) {
-	if (!data) return false;
-	if (data.isLive !== true) return false;
-	if (data.status === "closed" || data.status === "ended" || data.status === "empty") return false;
-	if (data.hostPresent === false) return false;
-	if (typeof data.closesAt === "number" && data.closesAt <= now) return false;
-	const lastActivity = toMillis(data.hostLastSeen ?? data.updatedAt ?? data.startTime ?? data.createdAt, 0);
-	if (lastActivity > 0 && now - lastActivity >= FIRESTORE_STALE_SESSION_TTL_MS) return false;
-	return true;
-}
-function normalizeFirestorePartyRoom(id, data) {
-	const hostCard = sanitizeFirestoreUserCard(data?.host);
-	const hostLevel = sanitizeUserLevel(hostCard.level);
-	const rawSeats = Array.isArray(data?.seats) ? data.seats : [];
-	const requestedMaxSeats = typeof data?.maxSeats === "number" && data.maxSeats > 0 ? data.maxSeats : rawSeats.length || 8;
-	const maxSeats = Math.max(clampPartyMaxSeatsForHostLevel(requestedMaxSeats, hostLevel), requestedMaxSeats === 8 || requestedMaxSeats === 16 ? requestedMaxSeats : 5, rawSeats.length);
-	const seats = Array(maxSeats).fill(null);
-	for (let i = 0; i < Math.min(maxSeats, rawSeats.length); i++) seats[i] = rawSeats[i] ? sanitizeFirestoreUserCard(rawSeats[i]) : null;
-	const seatedCount = seats.filter(Boolean).length;
-	const numericParticipants = typeof data?.numericParticipants === "number" ? Math.max(0, Math.floor(data.numericParticipants)) : typeof data?.viewersCount === "number" ? Math.max(0, Math.floor(data.viewersCount)) : seatedCount;
-	const hostPresent = typeof data?.hostPresent === "boolean" ? data.hostPresent : typeof data?.isOwnerPresent === "boolean" ? data.isOwnerPresent : seats.some((s) => s?.id === hostCard.id);
-	const normalizedStatus = data?.status === "closed" || data?.status === "ended" ? "closed" : data?.status === "empty" ? "empty" : "active";
-	return {
-		id,
-		displayId: String(data?.displayId || id.replace(/[^0-9]/g, "").slice(-5) || "10001"),
-		title: String(data?.title || "Party Voice Room"),
-		category: data?.category || "Party",
-		host: hostCard,
-		coverImage: String(data?.coverImage || data?.host?.avatar || ""),
-		iconType: data?.iconType || "heart",
-		participantCount: String(numericParticipants),
-		numericParticipants,
-		isAudioRoom: true,
-		maxSeats,
-		roomType: data?.roomType === "private" ? "private" : "public",
-		...data?.password ? { password: String(data.password) } : {},
-		announcement: String(data?.announcement || "Welcome to my party voice room!"),
-		seats,
-		mutedSeatIndices: Array.isArray(data?.mutedSeatIndices) ? data.mutedSeatIndices : [],
-		seatRequests: Array.isArray(data?.seatRequests) ? data.seatRequests : [],
-		isLocked: Boolean(data?.isLocked),
-		allowJoin: data?.allowJoin !== false,
-		isOwnerPresent: hostPresent,
-		hostPresent,
-		hostLastSeen: toMillis(data?.hostLastSeen ?? data?.updatedAt ?? data?.startTime ?? data?.createdAt),
-		updatedAt: toMillis(data?.updatedAt ?? data?.hostLastSeen ?? data?.startTime ?? data?.createdAt),
-		status: normalizedStatus,
-		emptySince: typeof data?.emptySince === "number" ? data.emptySince : null,
-		closesAt: typeof data?.closesAt === "number" ? data.closesAt : null,
-		startTime: toMillis(data?.startTime ?? data?.createdAt),
-		likesCount: typeof data?.likesCount === "number" ? data.likesCount : 0,
-		backgroundType: data?.backgroundType === "host_dp" || data?.backgroundType === "custom" ? data.backgroundType : "preset",
-		backgroundId: typeof data?.backgroundId === "string" && data.backgroundId.trim() ? data.backgroundId : "royal_castle",
-		backgroundImage: typeof data?.backgroundImage === "string" ? data.backgroundImage : "",
-		seatTheme: data?.seatTheme === "gold" || data?.seatTheme === "green" ? data.seatTheme : "default",
-		seatDesign: data?.seatDesign === "crystal" || data?.seatDesign === "cyber" ? data.seatDesign : "throne"
-	};
-}
-function normalizeFirestoreLiveStream(id, data) {
-	const numericViewers = typeof data?.numericViewers === "number" ? Math.max(0, Math.floor(data.numericViewers)) : typeof data?.viewersCount === "number" ? Math.max(0, Math.floor(data.viewersCount)) : 0;
-	const normalizedStatus = data?.status === "closed" || data?.status === "ended" || data?.isLive === false ? "closed" : data?.status === "empty" ? "empty" : "active";
-	const hostPresent = typeof data?.hostPresent === "boolean" ? data.hostPresent : normalizedStatus !== "empty" && normalizedStatus !== "closed";
-	return {
-		id,
-		title: String(data?.title || "Live Broadcast"),
-		category: String(data?.category || "Live"),
-		host: sanitizeFirestoreUserCard(data?.host),
-		coverImage: String(data?.coverImage || data?.host?.avatar || ""),
-		viewerCount: String(numericViewers),
-		numericViewers,
-		isLive: data?.isLive !== false && normalizedStatus !== "closed",
-		status: normalizedStatus,
-		hostPresent,
-		hostLastSeen: toMillis(data?.hostLastSeen ?? data?.updatedAt ?? data?.startTime ?? data?.createdAt),
-		updatedAt: toMillis(data?.updatedAt ?? data?.hostLastSeen ?? data?.startTime ?? data?.createdAt),
-		emptySince: typeof data?.emptySince === "number" ? data.emptySince : null,
-		closesAt: typeof data?.closesAt === "number" ? data.closesAt : null,
-		streamType: data?.streamType === "pk" ? "pk" : data?.streamType === "live" ? "live" : "solo",
-		tags: Array.isArray(data?.tags) ? data.tags : [String(data?.category || "Live")],
-		guests: Array.isArray(data?.guests) ? data.guests : [],
-		likesCount: typeof data?.likesCount === "number" ? data.likesCount : 0,
-		commentsCount: typeof data?.commentsCount === "number" ? data.commentsCount : 0,
-		startTime: toMillis(data?.startTime ?? data?.createdAt),
-		allowGuests: data?.allowGuests !== false,
-		isPrivate: Boolean(data?.isPrivate)
-	};
-}
-/**
-* 2. REAL PARTY ROOMS FIRESTORE SERVICE
-*/
-function dedupePartyRoomsByHost(rooms) {
-	const sorted = [...rooms].sort((a, b) => (b.hostLastSeen || b.updatedAt || b.startTime || 0) - (a.hostLastSeen || a.updatedAt || a.startTime || 0) || (b.startTime || 0) - (a.startTime || 0));
-	const byHost = /* @__PURE__ */ new Map();
-	for (const room of sorted) {
-		const hostKey = room.host?.id || room.id;
-		if (!byHost.has(hostKey)) byHost.set(hostKey, room);
-	}
-	return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
-}
-function subscribeFirestorePartyRooms(onUpdate) {
-	const q = query(collection(db, "party_rooms"), limit(100));
-	return onSnapshot(q, (snap) => {
-		const now = Date.now();
-		onUpdate(dedupePartyRoomsByHost(snap.docs.filter((d) => isFirestoreRoomStillVisible(d.data(), now)).map((d) => normalizeFirestorePartyRoom(d.id, d.data()))));
-	}, (err) => {
-		console.warn("[Firestore] subscribeFirestorePartyRooms notice:", err);
-	});
-}
-async function createFirestorePartyRoom(room) {
-	const collPath = "party_rooms";
-	const uid = auth.currentUser?.uid;
-	if (!uid) throw new Error("Authentication required to create a party room.");
-	try {
-		const rawId = "id" in room && room.id ? String(room.id) : `party_${uid}`;
-		const safeId = VALID_DOC_ID_REGEX.test(rawId) ? rawId : `party_${uid}`;
-		const safeHost = sanitizeFirestoreUserCard(room.host, uid);
-		const maxSeats = clampPartyMaxSeatsForHostLevel(room.maxSeats, safeHost.level);
-		const rawSeats = Array.isArray(room.seats) ? room.seats : Array(maxSeats).fill(null);
-		const safeSeats = Array(maxSeats).fill(null);
-		for (let i = 0; i < Math.min(maxSeats, rawSeats.length); i++) {
-			const occupant = rawSeats[i];
-			if (occupant && !isSeatLockedByHostLevel(i, safeHost.level)) {
-				const isHostOccupant = i === 0 || occupant.id === room.host?.id || occupant.id === uid;
-				safeSeats[i] = sanitizeFirestoreUserCard(occupant, isHostOccupant ? uid : occupant.id);
-			}
-		}
-		try {
-			const existingSnap = await getDocs(query(collection(db, collPath), limit(100)));
-			const staleDeletes = [];
-			existingSnap.docs.forEach((docSnap) => {
-				const data = docSnap.data();
-				if (docSnap.id !== safeId && data?.host?.id === uid) staleDeletes.push(deleteDoc(doc(db, collPath, docSnap.id)).catch(() => {}));
-			});
-			if (staleDeletes.length > 0) await Promise.all(staleDeletes);
-		} catch {}
-		const now = Date.now();
-		const payload = stripUndefinedDeep({
-			id: safeId,
-			displayId: room.displayId || String(Math.floor(1e4 + Math.random() * 9e4)),
-			title: String(room.title || "Party Voice Room").trim().slice(0, 100),
-			category: String(room.category || "Party"),
-			host: safeHost,
-			coverImage: safeImageUrlForCard(room.coverImage, 16e4) || safeHost.avatar || "",
-			iconType: room.iconType || "heart",
-			participantCount: String(room.participantCount || `1/${getActiveSeatCapacity(maxSeats, safeHost.level)}`),
-			numericParticipants: typeof room.numericParticipants === "number" ? room.numericParticipants : 1,
-			viewersCount: typeof room.numericParticipants === "number" ? room.numericParticipants : 1,
-			isAudioRoom: true,
-			maxSeats,
-			roomType: room.roomType === "private" ? "private" : "public",
-			announcement: String(room.announcement || "Welcome to my party voice room!").slice(0, 200),
-			seats: safeSeats,
-			mutedSeatIndices: Array.isArray(room.mutedSeatIndices) ? room.mutedSeatIndices : [],
-			seatRequests: [],
-			isLocked: Boolean(room.isLocked),
-			allowJoin: room.allowJoin !== false,
-			startTime: typeof room.startTime === "number" ? room.startTime : now,
-			updatedAt: now,
-			hostLastSeen: now,
-			likesCount: typeof room.likesCount === "number" ? room.likesCount : 0,
-			backgroundType: room.backgroundType === "host_dp" || room.backgroundType === "custom" ? room.backgroundType : "preset",
-			backgroundId: typeof room.backgroundId === "string" && room.backgroundId.trim() ? room.backgroundId.trim().slice(0, 48) : "royal_castle",
-			backgroundImage: room.backgroundType === "host_dp" ? safeImageUrlForCard(room.backgroundImage || safeHost.avatar, 16e4) || "" : room.backgroundType === "custom" ? safeImageUrlForCard(room.backgroundImage, 16e4) || "" : "",
-			seatTheme: room.seatTheme === "gold" || room.seatTheme === "green" ? room.seatTheme : "default",
-			seatDesign: room.seatDesign === "crystal" || room.seatDesign === "cyber" ? room.seatDesign : "throne",
-			status: "active",
-			hostPresent: true,
-			isOwnerPresent: true,
-			emptySince: null,
-			closesAt: null
-		});
-		if (room.roomType === "private" && room.password && room.password.trim()) payload.password = room.password.trim();
-		await setDoc(doc(db, collPath, safeId), {
-			...payload,
-			createdAt: serverTimestamp()
-		});
-		return safeId;
-	} catch (err) {
-		handleFirestoreError(err, OperationType.CREATE, collPath);
-		throw err;
-	}
-}
-async function deleteFirestorePartyRoom(roomId) {
-	if (!auth.currentUser || !VALID_DOC_ID_REGEX.test(roomId)) return;
-	const docRef = doc(db, "party_rooms", roomId);
-	try {
-		await deleteDoc(docRef);
-	} catch (err) {
-		console.warn(`[Firestore] deleteFirestorePartyRoom (${roomId}) notice:`, err);
-	}
-}
-/**
-* 3. REAL LIVE STREAMS FIRESTORE SERVICE
-*/
-function dedupeStreamsByHost(streams) {
-	const sorted = [...streams].sort((a, b) => (b.startTime || 0) - (a.startTime || 0) || (b.numericViewers || 0) - (a.numericViewers || 0));
-	const byHost = /* @__PURE__ */ new Map();
-	for (const stream of sorted) {
-		const hostKey = stream.host?.id || stream.id;
-		if (!byHost.has(hostKey)) byHost.set(hostKey, stream);
-	}
-	return Array.from(byHost.values()).sort((a, b) => (b.numericViewers || 0) - (a.numericViewers || 0) || (b.startTime || 0) - (a.startTime || 0));
-}
-function subscribeFirestoreLiveStreams(onUpdate) {
-	const q = query(collection(db, "live_streams"), limit(100));
-	return onSnapshot(q, (snap) => {
-		const now = Date.now();
-		onUpdate(dedupeStreamsByHost(snap.docs.filter((d) => isFirestoreStreamStillVisible(d.data(), now)).map((d) => normalizeFirestoreLiveStream(d.id, d.data()))));
-	}, (err) => {
-		console.warn("[Firestore] subscribeFirestoreLiveStreams notice:", err);
-	});
-}
-async function createFirestoreLiveStream(stream) {
-	const collPath = "live_streams";
-	const uid = auth.currentUser?.uid;
-	if (!uid) throw new Error("Authentication required to start a live stream.");
-	try {
-		const rawId = "id" in stream && stream.id ? String(stream.id) : `live_${Date.now()}`;
-		const safeId = VALID_DOC_ID_REGEX.test(rawId) ? rawId : `live_${Date.now()}`;
-		const safeHost = sanitizeFirestoreUserCard(stream.host, uid);
-		try {
-			const existingSnap = await getDocs(query(collection(db, collPath), limit(100)));
-			const staleDeletes = [];
-			existingSnap.docs.forEach((docSnap) => {
-				const data = docSnap.data();
-				if (docSnap.id !== safeId && data?.host?.id === uid) staleDeletes.push(deleteDoc(doc(db, collPath, docSnap.id)).catch(() => {}));
-			});
-			if (staleDeletes.length > 0) await Promise.all(staleDeletes);
-		} catch {}
-		const now = Date.now();
-		const payload = stripUndefinedDeep({
-			id: safeId,
-			title: String(stream.title || "Live Broadcast").trim().slice(0, 120),
-			category: String(stream.category || "Live"),
-			host: safeHost,
-			coverImage: safeImageUrlForCard(stream.coverImage, 16e4) || safeHost.coverImage || safeHost.avatar || "",
-			viewerCount: String(stream.viewerCount ?? "0"),
-			numericViewers: typeof stream.numericViewers === "number" ? stream.numericViewers : 0,
-			viewersCount: typeof stream.numericViewers === "number" ? stream.numericViewers : 0,
-			isLive: true,
-			status: "active",
-			hostPresent: true,
-			emptySince: null,
-			closesAt: null,
-			streamType: "solo",
-			tags: Array.isArray(stream.tags) ? stream.tags.slice(0, 8) : [String(stream.category || "Live"), "Live"],
-			guests: [],
-			likesCount: typeof stream.likesCount === "number" ? stream.likesCount : 0,
-			commentsCount: typeof stream.commentsCount === "number" ? stream.commentsCount : 0,
-			startTime: typeof stream.startTime === "number" ? stream.startTime : now,
-			updatedAt: now,
-			hostLastSeen: now,
-			allowGuests: stream.allowGuests !== false,
-			isPrivate: Boolean(stream.isPrivate)
-		});
-		await setDoc(doc(db, collPath, safeId), {
-			...payload,
-			createdAt: serverTimestamp()
-		});
-		return safeId;
-	} catch (err) {
-		handleFirestoreError(err, OperationType.CREATE, collPath);
-		throw err;
-	}
-}
-async function endFirestoreLiveStream(streamId) {
-	if (!auth.currentUser || !VALID_DOC_ID_REGEX.test(streamId)) return;
-	const docRef = doc(db, "live_streams", streamId);
-	try {
-		await deleteDoc(docRef);
-	} catch (err) {
-		console.warn(`[Firestore] endFirestoreLiveStream (${streamId}) notice:`, err);
-	}
-}
-/**
-* Clean up any abandoned, expired, or duplicate Party Rooms / Solo Live docs belonging to this user
-* (e.g., if they force-closed the app or stayed away >5 minutes in an earlier session).
-*/
-async function cleanupStaleOwnFirestoreSessions(activeRoomId, activeStreamId) {
-	const uid = auth.currentUser?.uid;
-	if (!uid) return;
-	const now = Date.now();
-	try {
-		const [roomsSnap, streamsSnap] = await Promise.all([getDocs(query(collection(db, "party_rooms"), limit(100))), getDocs(query(collection(db, "live_streams"), limit(100)))]);
-		const deletes = [];
-		roomsSnap.docs.filter((d) => d.data()?.host?.id === uid).forEach((docSnap) => {
-			if (activeRoomId && docSnap.id === activeRoomId) return;
-			if (!isFirestoreRoomStillVisible(docSnap.data(), now) || !activeRoomId) deletes.push(deleteDoc(doc(db, "party_rooms", docSnap.id)).catch(() => {}));
-		});
-		streamsSnap.docs.filter((d) => d.data()?.host?.id === uid).forEach((docSnap) => {
-			if (activeStreamId && docSnap.id === activeStreamId) return;
-			if (!isFirestoreStreamStillVisible(docSnap.data(), now) || !activeStreamId) deletes.push(deleteDoc(doc(db, "live_streams", docSnap.id)).catch(() => {}));
-		});
-		if (deletes.length > 0) await Promise.all(deletes);
-	} catch {}
-}
-async function syncFirestoreFollow(followerId, followingId, follow) {
-	if (!auth.currentUser || !followerId || !followingId || followerId === followingId) return;
-	const followId = `${followerId}_${followingId}`;
-	const ref = doc(db, "follows", followId);
-	try {
-		if (follow) await setDoc(ref, {
-			followerId,
-			followingId,
-			createdAt: (/* @__PURE__ */ new Date()).toISOString()
-		});
-		else await deleteDoc(ref);
-	} catch (err) {
-		handleFirestoreError(err, follow ? OperationType.CREATE : OperationType.DELETE, `follows/${followId}`);
-	}
-}
-/**
-* 6. REAL MESSAGING & WHATSAPP-STYLE FIRESTORE SERVICE
-*/
-function buildDirectChatId(uidA, uidB) {
-	const a = String(uidA || "").trim();
-	const b = String(uidB || "").trim();
-	if (!a || !b) return `conv_${b || a}`;
-	const sorted = [a, b].sort();
-	return `dm_${sorted[0]}_${sorted[1]}`;
-}
-function subscribeUserDirectConversations(currentUserId, onUpdate) {
-	if (!currentUserId) {
-		onUpdate([]);
-		return () => {};
-	}
-	const q = query(collection(db, "chats"), where("participantIds", "array-contains", currentUserId));
-	return onSnapshot(q, (snap) => {
-		onUpdate(snap.docs.map((d) => {
-			const data = d.data();
-			const otherUid = (Array.isArray(data.participantIds) ? data.participantIds : []).find((uid) => uid !== currentUserId) || data.lastMessageSenderId || d.id;
-			const otherMeta = (data.participants && typeof data.participants === "object" ? data.participants : {})[otherUid] || {};
-			const updatedAtMillis = Number(data.updatedAtMillis || 0);
-			const formattedTime = updatedAtMillis ? new Date(updatedAtMillis).toLocaleTimeString([], {
-				hour: "2-digit",
-				minute: "2-digit"
-			}) : "Recent";
-			const otherUser = {
-				id: otherUid,
-				displayId: String(otherMeta.displayId || otherUid.slice(0, 8)),
-				name: String(otherMeta.name || "Lenzo User"),
-				username: String(otherMeta.username || `@${String(otherMeta.displayId || otherUid.slice(0, 6)).toLowerCase()}`),
-				avatar: String(otherMeta.avatar || "") || `https://ui-avatars.com/api/?name=${encodeURIComponent(String(otherMeta.name || "User"))}&background=8B20FF&color=fff`,
-				bio: "",
-				level: Number(otherMeta.level || 1),
-				vipLevel: Number(otherMeta.vipLevel || 0),
-				isVIP: Number(otherMeta.vipLevel || 0) > 0,
-				coins: 0,
-				diamonds: 0,
-				followersCount: 0,
-				followingCount: 0,
-				fansCount: "0",
-				likesCount: "0"
-			};
-			return {
-				id: d.id,
-				user: otherUser,
-				lastMessage: String(data.lastMessage || "Started conversation"),
-				timestamp: formattedTime,
-				unreadCount: data.lastMessageSenderId && data.lastMessageSenderId !== currentUserId ? 1 : 0,
-				isOnline: true,
-				type: "direct",
-				_updatedAtMillis: updatedAtMillis
-			};
-		}).sort((a, b) => (b._updatedAtMillis || 0) - (a._updatedAtMillis || 0)).map(({ _updatedAtMillis: _ignored, ...conv }) => conv));
-	}, (err) => {
-		console.warn("Direct conversations subscription notice:", err);
-		onUpdate([]);
-	});
-}
-function subscribeChatMessages(chatId, onUpdate) {
-	const collPath = `chats/${chatId}/messages`;
-	const q = query(collection(db, collPath), orderBy("createdAtMillis", "asc"), limit(150));
-	return onSnapshot(q, (snap) => {
-		onUpdate(snap.docs.map((d) => {
-			const data = d.data();
-			return {
-				id: d.id,
-				senderId: data.senderId,
-				senderName: data.senderName || "User",
-				senderAvatar: data.senderAvatar || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
-				senderVip: data.senderVip || 0,
-				isHost: data.isHost || false,
-				isPinned: data.isPinned || false,
-				text: data.text || "",
-				timestamp: data.timestamp || (data.createdAt ? data.createdAt.toDate().toLocaleTimeString([], {
-					hour: "2-digit",
-					minute: "2-digit"
-				}) : "Now"),
-				createdAtMillis: data.createdAtMillis || Date.now(),
-				status: data.status || "read",
-				type: data.type || "text",
-				mediaUrl: data.mediaUrl,
-				mediaName: data.mediaName,
-				mediaSize: data.mediaSize,
-				voiceDuration: data.voiceDuration,
-				voiceWaveform: data.voiceWaveform,
-				replyTo: data.replyTo,
-				reactions: data.reactions || [],
-				mentions: data.mentions || [],
-				isEdited: data.isEdited || false,
-				isStarred: data.isStarred || false,
-				isForwarded: data.isForwarded || false,
-				deletedForEveryone: data.deletedForEveryone || false,
-				deletedForUsers: data.deletedForUsers || [],
-				roomInvite: data.roomInvite,
-				coinRequest: data.coinRequest,
-				gift: data.gift
-			};
-		}));
-	}, (err) => {
-		handleFirestoreError(err, OperationType.LIST, collPath);
-	});
-}
-async function sendChatMessage(chatId, message) {
-	const collPath = `chats/${chatId}/messages`;
-	try {
-		const cleanPayload = {
-			...message,
-			status: "sent",
-			createdAt: serverTimestamp(),
-			createdAtMillis: Date.now(),
-			timestamp: (/* @__PURE__ */ new Date()).toLocaleTimeString([], {
-				hour: "2-digit",
-				minute: "2-digit"
-			}),
-			reactions: [],
-			deletedForEveryone: false,
-			deletedForUsers: []
-		};
-		if (!cleanPayload.recipientId) delete cleanPayload.recipientId;
-		delete cleanPayload.recipientName;
-		delete cleanPayload.recipientAvatar;
-		delete cleanPayload.recipientDisplayId;
-		delete cleanPayload.senderDisplayId;
-		if (!cleanPayload.coinRequest) delete cleanPayload.coinRequest;
-		const docRef = await addDoc(collection(db, collPath), cleanPayload);
-		const chatRef = doc(db, "chats", chatId);
-		const chatMeta = {
-			lastMessage: message.type === "voice" ? "🎤 Voice message" : message.type === "image" ? "📷 Payment Slip / Photo" : message.type === "room_invite" ? "🎉 Room invitation" : message.type === "coin_request" && message.coinRequest ? `🪙 Coin Request: ${message.coinRequest.coins.toLocaleString()} Coins` : message.text,
-			lastMessageType: message.type || "text",
-			lastMessageStatus: "sent",
-			lastMessageSenderId: message.senderId,
-			updatedAt: serverTimestamp(),
-			updatedAtMillis: Date.now()
-		};
-		if (message.recipientId) {
-			chatMeta.participantIds = Array.from(/* @__PURE__ */ new Set([message.senderId, message.recipientId]));
-			chatMeta.participants = {
-				[message.senderId]: {
-					id: message.senderId,
-					name: message.senderName || "User",
-					avatar: message.senderAvatar || "",
-					displayId: message.senderDisplayId || message.senderId.slice(0, 8)
-				},
-				[message.recipientId]: {
-					id: message.recipientId,
-					name: message.recipientName || "User",
-					avatar: message.recipientAvatar || "",
-					displayId: message.recipientDisplayId || message.recipientId.slice(0, 8)
-				}
-			};
-		}
-		await setDoc(chatRef, chatMeta, { merge: true });
-		if (message.recipientId && message.recipientId !== message.senderId) {
-			const senderLabel = message.senderName || "Someone";
-			const isRoomInvite = message.type === "room_invite";
-			const isCoinReq = message.type === "coin_request";
-			sendPushNotification({
-				targetUserId: message.recipientId,
-				type: isRoomInvite ? "rooms" : isCoinReq ? "wallet" : "messages",
-				title: isRoomInvite ? `🎉 ${senderLabel} invited you to a Room` : isCoinReq ? `🪙 Coin Request from ${senderLabel}` : `💬 ${senderLabel}`,
-				message: String(chatMeta.lastMessage || "Sent you a message").slice(0, 180),
-				avatar: message.senderAvatar || void 0,
-				senderId: message.senderId,
-				senderName: senderLabel,
-				actionType: "open_chat",
-				targetId: message.senderId,
-				priority: isRoomInvite || isCoinReq ? "high" : "normal",
-				eventKey: "dm_msg"
-			});
-		}
-		return docRef.id;
-	} catch (err) {
-		handleFirestoreError(err, OperationType.CREATE, collPath);
-		return "";
-	}
-}
-async function editChatMessage(chatId, messageId, newText) {
-	const docPath = `chats/${chatId}/messages/${messageId}`;
-	try {
-		await updateDoc(doc(db, "chats", chatId, "messages", messageId), {
-			text: newText,
-			isEdited: true,
-			editedAt: serverTimestamp()
-		});
-	} catch (err) {
-		handleFirestoreError(err, OperationType.UPDATE, docPath);
-	}
-}
-async function deleteChatMessage(chatId, messageId, mode, userId) {
-	const docPath = `chats/${chatId}/messages/${messageId}`;
-	try {
-		if (mode === "for_everyone") await updateDoc(doc(db, "chats", chatId, "messages", messageId), {
-			deletedForEveryone: true,
-			text: "🚫 This message was deleted"
-		});
-		else {
-			const msgRef = doc(db, "chats", chatId, "messages", messageId);
-			const snap = await getDoc(msgRef);
-			if (snap.exists()) {
-				const deletedForUsers = snap.data().deletedForUsers || [];
-				if (!deletedForUsers.includes(userId)) {
-					deletedForUsers.push(userId);
-					await updateDoc(msgRef, { deletedForUsers });
-				}
-			}
-		}
-	} catch (err) {
-		handleFirestoreError(err, OperationType.UPDATE, docPath);
-	}
-}
-async function reactToChatMessage(chatId, messageId, emoji, userId, userName) {
-	const docPath = `chats/${chatId}/messages/${messageId}`;
-	try {
-		const msgRef = doc(db, "chats", chatId, "messages", messageId);
-		const snap = await getDoc(msgRef);
-		if (!snap.exists()) return;
-		let reactions = snap.data().reactions || [];
-		const existingIndex = reactions.findIndex((r) => r.userId === userId);
-		if (existingIndex >= 0) {
-			if (reactions[existingIndex].emoji === emoji) reactions.splice(existingIndex, 1);
-			else reactions[existingIndex].emoji = emoji;
-		} else reactions.push({
-			emoji,
-			userId,
-			userName
-		});
-		await updateDoc(msgRef, { reactions });
-		const msgSenderId = String(snap.data()?.senderId || "");
-		if (msgSenderId && msgSenderId !== userId && existingIndex < 0) sendPushNotification({
-			targetUserId: msgSenderId,
-			type: "messages",
-			title: `${emoji} ${userName} reacted to your message`,
-			message: String(snap.data()?.text || "New message reaction").slice(0, 120),
-			senderId: userId,
-			senderName: userName,
-			actionType: "open_chat",
-			targetId: userId,
-			eventKey: "dm_react"
-		});
-	} catch (err) {
-		handleFirestoreError(err, OperationType.UPDATE, docPath);
-	}
-}
-async function pinChatMessage(chatId, messageId, isPinned) {
-	const docPath = `chats/${chatId}/messages/${messageId}`;
-	try {
-		await updateDoc(doc(db, "chats", chatId, "messages", messageId), { isPinned });
-	} catch (err) {
-		handleFirestoreError(err, OperationType.UPDATE, docPath);
-	}
-}
-async function starChatMessage(chatId, messageId, isStarred) {
-	const docPath = `chats/${chatId}/messages/${messageId}`;
-	try {
-		await updateDoc(doc(db, "chats", chatId, "messages", messageId), { isStarred });
-	} catch (err) {
-		handleFirestoreError(err, OperationType.UPDATE, docPath);
-	}
 }
 // src/utils/profileService.ts
 var LOCAL_STORAGE_PROFILE_KEY = "lenzo_party_user_profile_v3";
@@ -13991,6 +14221,7 @@ var LiveAndRoomService = class {
 	}
 	async syncUser(user) {
 		if (!user?.id) return;
+		syncPublicProfile(user);
 		await apiFetch("/api/users/sync", {
 			method: "POST",
 			body: JSON.stringify({ user })
@@ -40875,6 +41106,7 @@ var AGENCY_COIN_CARDS = [
 var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavigate, onSelectUser, onOpenGiftShop, activeChatUser: initialActiveUser, onCloseChat, blockedUsers: persistedBlockedRecords = [], blockedByUserIds = [], onBlockUser, onUnblockUser }) => {
 	const [activeTab, setActiveTab] = (0, import_react.useState)("all");
 	const [callToast, setCallToast] = (0, import_react.useState)(null);
+	const [inboxToast, setInboxToast] = (0, import_react.useState)(null);
 	const [conversationsList, setConversationsList] = (0, import_react.useState)(() => initialConversations.map((c) => ({
 		...c,
 		type: c.type || "direct"
@@ -40922,6 +41154,7 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 	initialConversationsRef.current = initialConversations;
 	(0, import_react.useEffect)(() => {
 		if (!currentUser?.id || currentUser.id === "user_current_01") return;
+		syncPublicProfile(currentUser);
 		const unsubAgencies = subscribeActiveAgencies("coin_seller", setCoinSellerAgencies);
 		const unsubDirectConvs = subscribeUserDirectConversations(currentUser.id, (liveConvs) => {
 			setConversationsList((prev) => {
@@ -40945,17 +41178,29 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 		};
 	}, [currentUser.id]);
 	const [searchQuery, setSearchQuery] = (0, import_react.useState)("");
+	const searchInputRef = (0, import_react.useRef)(null);
+	const [searchedUsers, setSearchedUsers] = (0, import_react.useState)([]);
+	const [isSearchingUsers, setIsSearchingUsers] = (0, import_react.useState)(false);
 	const [messages, setMessages] = (0, import_react.useState)([]);
+	const [activeChatClearedAt, setActiveChatClearedAt] = (0, import_react.useState)(0);
 	(0, import_react.useEffect)(() => {
 		if (!selectedConversation) {
 			setMessages([]);
+			setActiveChatClearedAt(0);
 			return;
 		}
-		const unsubscribe = subscribeChatMessages(selectedConversation.id, (firestoreMsgs) => {
+		setActiveChatClearedAt(selectedConversation.clearedAtMillis || 0);
+		const unsubscribeMsgs = subscribeChatMessages(selectedConversation.id, (firestoreMsgs) => {
 			setMessages(firestoreMsgs);
 		});
-		return () => unsubscribe();
-	}, [selectedConversation?.id]);
+		const unsubscribeClearedAt = selectedConversation.type !== "group" && currentUser?.id ? subscribeChatClearedAt(selectedConversation.id, currentUser.id, (clearedAt) => {
+			setActiveChatClearedAt(clearedAt);
+		}) : () => {};
+		return () => {
+			unsubscribeMsgs();
+			unsubscribeClearedAt();
+		};
+	}, [selectedConversation?.id, currentUser.id]);
 	const [inputText, setInputText] = (0, import_react.useState)("");
 	const [replyingTo, setReplyingTo] = (0, import_react.useState)(null);
 	const [editingMessageId, setEditingMessageId] = (0, import_react.useState)(null);
@@ -40963,6 +41208,9 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 	const [isAttachmentOpen, setIsAttachmentOpen] = (0, import_react.useState)(false);
 	const [activeMessageActionId, setActiveMessageActionId] = (0, import_react.useState)(null);
 	const [deleteConfirmModal, setDeleteConfirmModal] = (0, import_react.useState)(null);
+	const [isDeletingMessage, setIsDeletingMessage] = (0, import_react.useState)(false);
+	const [deleteChatConfirmModal, setDeleteChatConfirmModal] = (0, import_react.useState)(null);
+	const [isDeletingChat, setIsDeletingChat] = (0, import_react.useState)(false);
 	const [isRecordingVoice, setIsRecordingVoice] = (0, import_react.useState)(false);
 	const [recordingSeconds, setRecordingSeconds] = (0, import_react.useState)(0);
 	const recordingTimerRef = (0, import_react.useRef)(null);
@@ -40987,6 +41235,89 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 	const scrollToBottom = () => {
 		messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
 	};
+	const showTransientToast = (text) => {
+		if (selectedConversation) {
+			setCallToast(text);
+			setTimeout(() => setCallToast(null), 2600);
+		} else {
+			setInboxToast(text);
+			setTimeout(() => setInboxToast(null), 2600);
+		}
+	};
+	(0, import_react.useEffect)(() => {
+		const trimmed = searchQuery.trim();
+		if (!trimmed) {
+			setSearchedUsers([]);
+			setIsSearchingUsers(false);
+			return;
+		}
+		let cancelled = false;
+		setIsSearchingUsers(true);
+		const timer = setTimeout(async () => {
+			try {
+				const seedUsers = [];
+				conversationsList.forEach((c) => {
+					if (c.type !== "group" && c.user?.id) seedUsers.push(c.user);
+				});
+				coinSellerAgencies.forEach((a) => {
+					if (!a.ownerUid) return;
+					seedUsers.push({
+						id: a.ownerUid,
+						displayId: a.ownerDisplayId || a.agencyCode || `LP${a.ownerUid.slice(0, 6).toUpperCase()}`,
+						name: a.name || a.ownerName || "Coin Seller Agency",
+						username: `@${String(a.agencyCode || a.ownerUid.slice(0, 6)).toLowerCase()}`,
+						avatar: a.ownerAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(a.name || "Agency")}&background=8B20FF&color=fff`,
+						bio: "",
+						level: 10,
+						vipLevel: 0,
+						isVIP: false,
+						coins: 0,
+						diamonds: 0,
+						followersCount: 0,
+						followingCount: 0,
+						fansCount: "0",
+						likesCount: "0"
+					});
+				});
+				const results = await searchUsersForChat(trimmed, currentUser.id, seedUsers);
+				if (cancelled) return;
+				const filtered = results.filter((u) => !blockedUserIdSet.has(u.id) && !blockedByIdSet.has(u.id));
+				setSearchedUsers(filtered);
+			} catch {
+				if (!cancelled) setSearchedUsers([]);
+			} finally {
+				if (!cancelled) setIsSearchingUsers(false);
+			}
+		}, 220);
+		return () => {
+			cancelled = true;
+			clearTimeout(timer);
+		};
+	}, [
+		searchQuery,
+		currentUser.id,
+		conversationsList.length,
+		coinSellerAgencies.length
+	]);
+	const handleStartChatWithUser = (targetUser) => {
+		if (!targetUser?.id || targetUser.id === currentUser.id) return;
+		const chatId = buildDirectChatId(currentUser.id, targetUser.id);
+		const convToOpen = conversationsList.find((c) => c.id === chatId) || {
+			id: chatId,
+			type: "direct",
+			user: {
+				...targetUser,
+				displayId: targetUser.displayId || `LP${targetUser.id.slice(0, 6).toUpperCase()}`
+			},
+			lastMessage: "Start chatting now",
+			timestamp: "Just now",
+			unreadCount: 0,
+			isOnline: true
+		};
+		setSearchQuery("");
+		setSearchedUsers([]);
+		setSelectedConversation(convToOpen);
+	};
 	(0, import_react.useEffect)(() => {
 		if (selectedConversation) scrollToBottom();
 	}, [messages, selectedConversation]);
@@ -41009,8 +41340,9 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 			setInputText("");
 			return;
 		}
+		const tempMsgId = `m_${Date.now()}`;
 		const newMsg = {
-			id: `m_${Date.now()}`,
+			id: tempMsgId,
 			senderId: currentUser.id,
 			senderName: currentUser.name,
 			senderAvatar: currentUser.avatar,
@@ -41028,25 +41360,36 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 		setMessages((prev) => [...prev, newMsg]);
 		setInputText("");
 		setReplyingTo(null);
-		await sendChatMessage(selectedConversation.id, {
+		const savedDocId = await sendChatMessage(selectedConversation.id, {
 			text: newMsg.text,
 			senderId: currentUser.id,
 			senderName: currentUser.name,
 			senderAvatar: currentUser.avatar,
-			senderDisplayId: currentUser.displayId || currentUser.id.slice(0, 8),
+			senderDisplayId: currentUser.displayId || `LP${currentUser.id.slice(0, 6).toUpperCase()}`,
 			senderVip: currentUser.vipLevel,
 			recipientId: activeDirectUserId || void 0,
 			recipientName: activeChatAgency?.name || selectedConversation.user.name,
 			recipientAvatar: activeChatAgency?.ownerAvatar || selectedConversation.user.avatar,
-			recipientDisplayId: selectedConversation.user.displayId || selectedConversation.user.id.slice(0, 8),
+			recipientDisplayId: selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`,
 			type: "text",
 			replyTo: replyingTo || void 0
 		});
-		setConversationsList((prev) => prev.map((c) => c.id === selectedConversation.id ? {
-			...c,
-			lastMessage: newMsg.text,
-			timestamp: "Just now"
-		} : c));
+		if (savedDocId) setMessages((prev) => prev.map((m) => m.id === tempMsgId ? {
+			...m,
+			id: savedDocId
+		} : m));
+		setConversationsList((prev) => {
+			if (prev.some((c) => c.id === selectedConversation.id)) return prev.map((c) => c.id === selectedConversation.id ? {
+				...c,
+				lastMessage: newMsg.text,
+				timestamp: "Just now"
+			} : c);
+			return [{
+				...selectedConversation,
+				lastMessage: newMsg.text,
+				timestamp: "Just now"
+			}, ...prev];
+		});
 	};
 	const handleSendCoinRequestCard = async (coinsCount, customNote) => {
 		if (!selectedConversation || !activeChatAgency || isSelectedChatBlocked) return;
@@ -41180,8 +41523,9 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 		try {
 			const uploadedUrl = await uploadUserImage(file, "payment_slips");
 			const caption = activeChatAgency ? "📷 Payment Slip Screenshot" : "📷 Photo";
+			const tempImgId = `img_${Date.now()}`;
 			const msg = {
-				id: `img_${Date.now()}`,
+				id: tempImgId,
 				senderId: currentUser.id,
 				senderName: currentUser.name,
 				senderAvatar: currentUser.avatar,
@@ -41196,19 +41540,23 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 				mediaUrl: uploadedUrl
 			};
 			setMessages((prev) => [...prev, msg]);
-			await sendChatMessage(selectedConversation.id, {
+			const savedImgId = await sendChatMessage(selectedConversation.id, {
 				text: caption,
 				senderId: currentUser.id,
 				senderName: currentUser.name,
 				senderAvatar: currentUser.avatar,
-				senderDisplayId: currentUser.displayId || currentUser.id.slice(0, 8),
+				senderDisplayId: currentUser.displayId || `LP${currentUser.id.slice(0, 6).toUpperCase()}`,
 				recipientId: activeDirectUserId || void 0,
 				recipientName: activeChatAgency?.name || selectedConversation.user.name,
 				recipientAvatar: activeChatAgency?.ownerAvatar || selectedConversation.user.avatar,
-				recipientDisplayId: selectedConversation.user.displayId || selectedConversation.user.id.slice(0, 8),
+				recipientDisplayId: selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`,
 				type: "image",
 				mediaUrl: uploadedUrl
 			});
+			if (savedImgId) setMessages((prev) => prev.map((m) => m.id === tempImgId ? {
+				...m,
+				id: savedImgId
+			} : m));
 		} catch (err) {
 			setCallToast(err?.message || "Failed to upload image. Please try again.");
 			setTimeout(() => setCallToast(null), 2800);
@@ -41231,8 +41579,9 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 		if (!selectedConversation || isSelectedChatBlocked) return;
 		const duration = Math.max(recordingSeconds, 2);
 		const waveform = Array.from({ length: 16 }, () => Math.floor(Math.random() * 65) + 35);
+		const tempVoiceId = `v_${Date.now()}`;
 		const voiceMsg = {
-			id: `v_${Date.now()}`,
+			id: tempVoiceId,
 			senderId: currentUser.id,
 			senderName: currentUser.name,
 			senderAvatar: currentUser.avatar,
@@ -41248,16 +41597,24 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 			voiceWaveform: waveform
 		};
 		setMessages((prev) => [...prev, voiceMsg]);
-		await sendChatMessage(selectedConversation.id, {
+		const savedVoiceId = await sendChatMessage(selectedConversation.id, {
 			text: "🎤 Voice message",
 			senderId: currentUser.id,
 			senderName: currentUser.name,
 			senderAvatar: currentUser.avatar,
+			senderDisplayId: currentUser.displayId || `LP${currentUser.id.slice(0, 6).toUpperCase()}`,
 			recipientId: activeDirectUserId || void 0,
+			recipientName: activeChatAgency?.name || selectedConversation.user.name,
+			recipientAvatar: activeChatAgency?.ownerAvatar || selectedConversation.user.avatar,
+			recipientDisplayId: selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`,
 			type: "voice",
 			voiceDuration: duration,
 			voiceWaveform: waveform
 		});
+		if (savedVoiceId) setMessages((prev) => prev.map((m) => m.id === tempVoiceId ? {
+			...m,
+			id: savedVoiceId
+		} : m));
 	};
 	const handleCancelVoiceRecord = () => {
 		if (recordingTimerRef.current) clearInterval(recordingTimerRef.current);
@@ -41270,8 +41627,9 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 		let mediaUrl = "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=600&auto=format&fit=crop&q=80";
 		let text = "📷 Photo";
 		if (type === "room_invite") {
+			const tempInvId = `inv_${Date.now()}`;
 			const inviteMsg = {
-				id: `inv_${Date.now()}`,
+				id: tempInvId,
 				senderId: currentUser.id,
 				senderName: currentUser.name,
 				senderAvatar: currentUser.avatar,
@@ -41292,19 +41650,28 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 				}
 			};
 			setMessages((prev) => [...prev, inviteMsg]);
-			await sendChatMessage(selectedConversation.id, {
+			const savedInvId = await sendChatMessage(selectedConversation.id, {
 				text: "🎉 Party Room Invitation",
 				senderId: currentUser.id,
 				senderName: currentUser.name,
 				senderAvatar: currentUser.avatar,
+				senderDisplayId: currentUser.displayId || `LP${currentUser.id.slice(0, 6).toUpperCase()}`,
 				recipientId: activeDirectUserId || void 0,
+				recipientName: activeChatAgency?.name || selectedConversation.user.name,
+				recipientAvatar: activeChatAgency?.ownerAvatar || selectedConversation.user.avatar,
+				recipientDisplayId: selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`,
 				type: "room_invite",
 				roomInvite: inviteMsg.roomInvite
 			});
+			if (savedInvId) setMessages((prev) => prev.map((m) => m.id === tempInvId ? {
+				...m,
+				id: savedInvId
+			} : m));
 			return;
 		}
+		const tempMediaId = `m_${Date.now()}`;
 		const msg = {
-			id: `m_${Date.now()}`,
+			id: tempMediaId,
 			senderId: currentUser.id,
 			senderName: currentUser.name,
 			senderAvatar: currentUser.avatar,
@@ -41319,15 +41686,23 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 			mediaUrl
 		};
 		setMessages((prev) => [...prev, msg]);
-		await sendChatMessage(selectedConversation.id, {
+		const savedMediaId = await sendChatMessage(selectedConversation.id, {
 			text,
 			senderId: currentUser.id,
 			senderName: currentUser.name,
 			senderAvatar: currentUser.avatar,
+			senderDisplayId: currentUser.displayId || `LP${currentUser.id.slice(0, 6).toUpperCase()}`,
 			recipientId: activeDirectUserId || void 0,
+			recipientName: activeChatAgency?.name || selectedConversation.user.name,
+			recipientAvatar: activeChatAgency?.ownerAvatar || selectedConversation.user.avatar,
+			recipientDisplayId: selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`,
 			type,
 			mediaUrl
 		});
+		if (savedMediaId) setMessages((prev) => prev.map((m) => m.id === tempMediaId ? {
+			...m,
+			id: savedMediaId
+		} : m));
 	};
 	const handleReactToMessage = async (msgId, emoji) => {
 		if (!selectedConversation) return;
@@ -41356,16 +41731,68 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 		await reactToChatMessage(selectedConversation.id, msgId, emoji, currentUser.id, currentUser.name);
 	};
 	const handleDeleteMessage = async (mode) => {
-		if (!selectedConversation || !deleteConfirmModal) return;
+		if (!selectedConversation || !deleteConfirmModal || isDeletingMessage) return;
 		const msgId = deleteConfirmModal.id;
+		const chatId = selectedConversation.id;
+		setIsDeletingMessage(true);
 		if (mode === "for_everyone") setMessages((prev) => prev.map((m) => m.id === msgId ? {
 			...m,
 			text: "🚫 This message was deleted",
-			deletedForEveryone: true
+			type: "text",
+			deletedForEveryone: true,
+			isPinned: false,
+			mediaUrl: void 0,
+			voiceWaveform: void 0,
+			voiceDuration: void 0,
+			coinRequest: void 0,
+			roomInvite: void 0
 		} : m));
-		else setMessages((prev) => prev.filter((m) => m.id !== msgId));
-		await deleteChatMessage(selectedConversation.id, msgId, mode, currentUser.id);
+		else setMessages((prev) => prev.map((m) => m.id === msgId ? {
+			...m,
+			deletedForUsers: [...m.deletedForUsers || [], currentUser.id]
+		} : m));
+		const res = await deleteChatMessage(chatId, msgId, mode, currentUser.id);
+		setIsDeletingMessage(false);
 		setDeleteConfirmModal(null);
+		if (res.success) {
+			if (mode === "for_everyone") setConversationsList((prev) => prev.map((c) => c.id === chatId ? {
+				...c,
+				lastMessage: "🚫 This message was deleted"
+			} : c));
+			showTransientToast(mode === "for_everyone" ? "Message deleted for everyone" : "Message deleted for you");
+		} else showTransientToast(res.error || "Could not delete message. Please try again.");
+	};
+	const handleConfirmDeleteChat = async () => {
+		if (!deleteChatConfirmModal || isDeletingChat) return;
+		const targetConv = deleteChatConfirmModal;
+		setIsDeletingChat(true);
+		if (targetConv.type === "group") {
+			setConversationsList((prev) => prev.filter((c) => c.id !== targetConv.id));
+			if (selectedConversation?.id === targetConv.id) {
+				setSelectedConversation(null);
+				setMessages([]);
+				if (onCloseChat) onCloseChat();
+			}
+			setIsDeletingChat(false);
+			setDeleteChatConfirmModal(null);
+			setInboxToast("Group chat deleted");
+			setTimeout(() => setInboxToast(null), 2600);
+			return;
+		}
+		const res = await deleteChatForUser(targetConv.id, currentUser.id, targetConv.user?.id);
+		setIsDeletingChat(false);
+		setDeleteChatConfirmModal(null);
+		if (res.success) {
+			setConversationsList((prev) => prev.filter((c) => c.id !== targetConv.id));
+			if (selectedConversation?.id === targetConv.id) {
+				setActiveChatClearedAt(res.clearedAtMillis);
+				setSelectedConversation(null);
+				setMessages([]);
+				if (onCloseChat) onCloseChat();
+			}
+			setInboxToast(`Chat with ${targetConv.user.name} deleted`);
+			setTimeout(() => setInboxToast(null), 2600);
+		} else showTransientToast(res.error || "Could not delete chat. Please try again.");
 	};
 	const handleTogglePin = async (msg) => {
 		if (!selectedConversation) return;
@@ -41454,7 +41881,9 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 				const uid = conv.user?.id;
 				if (uid && (blockedUserIdSet.has(uid) || blockedByIdSet.has(uid))) return false;
 			}
-			if (!(!searchQuery || (conv.type === "group" ? conv.group?.name.toLowerCase().includes(searchQuery.toLowerCase()) : conv.user.name.toLowerCase().includes(searchQuery.toLowerCase())))) return false;
+			const qLower = searchQuery.trim().toLowerCase();
+			const qHandle = qLower.replace(/^@/, "");
+			if (!(!qLower || (conv.type === "group" ? (conv.group?.name || "").toLowerCase().includes(qLower) : (conv.user.name || "").toLowerCase().includes(qLower) || (conv.user.displayId || "").toLowerCase().includes(qLower) || (conv.user.username || "").toLowerCase().replace(/^@/, "").includes(qHandle) || (conv.user.id || "").toLowerCase().includes(qLower)))) return false;
 			if (activeTab === "all") return !conv.isArchived;
 			if (activeTab === "personal") return conv.type !== "group" && !conv.isArchived;
 			if (activeTab === "groups") return conv.type === "group" && !conv.isArchived;
@@ -41462,7 +41891,12 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 			return true;
 		});
 	};
-	const pinnedMessage = messages.find((m) => m.isPinned);
+	const visibleMessages = messages.filter((m) => {
+		if (m.deletedForUsers?.includes(currentUser.id)) return false;
+		if (activeChatClearedAt > 0 && (m.createdAtMillis || 0) <= activeChatClearedAt) return false;
+		return true;
+	});
+	const pinnedMessage = visibleMessages.find((m) => m.isPinned && !m.deletedForEveryone);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "w-full min-h-dvh-screen bg-[#080511] text-white pb-24 md:pb-8 flex flex-col",
 		children: [
@@ -41486,32 +41920,58 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 									className: "text-[11px] text-[#A59AB8]",
 									children: "Instant WhatsApp-style real-time messaging"
 								})] })]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex items-center gap-2",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => {
+										searchInputRef.current?.focus();
+										searchInputRef.current?.scrollIntoView({
+											behavior: "smooth",
+											block: "center"
+										});
+									},
+									"aria-label": "Search user by name or ID",
+									title: "Search user by name or ID",
+									className: "w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-white active:scale-95 transition-all",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-4 h-4 text-[#F328D5]" })
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									onClick: () => setIsCreateGroupOpen(true),
-									className: "flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-xs font-bold shadow-[0_4px_12px_rgba(243,40,213,0.35)] active:scale-95 transition-all",
+									className: "flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-xs font-bold shadow-[0_4px_12px_rgba(243,40,213,0.35)] active:scale-95 transition-all",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "New Group" })]
-								})
+								})]
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "relative",
 							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8e82a3]" }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => searchInputRef.current?.focus(),
+									"aria-label": "Focus chat search",
+									className: "absolute left-3 top-1/2 -translate-y-1/2 p-1 text-[#A59AB8] hover:text-[#F328D5] transition-colors",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-4 h-4" })
+								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									ref: searchInputRef,
 									type: "text",
 									value: searchQuery,
 									onChange: (e) => setSearchQuery(e.target.value),
-									placeholder: "Search conversations, friends, and groups...",
-									className: "w-full bg-[#140b25] border border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#786c8f] focus:outline-none focus:border-[#F328D5] transition-colors"
+									placeholder: "Search user by name, @username, or ID to message...",
+									className: "w-full bg-[#140b25] border border-white/15 rounded-2xl pl-10 pr-10 py-2.5 text-xs text-white placeholder-[#8e82a3] focus:outline-none focus:border-[#F328D5] transition-colors"
 								}),
 								searchQuery && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
 									onClick: () => setSearchQuery(""),
-									className: "absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
+									"aria-label": "Clear search",
+									className: "absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-white",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
 								})
 							]
+						}),
+						inboxToast && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "px-3.5 py-2 rounded-xl bg-[#8B20FF]/25 border border-[#F328D5]/35 text-[11px] font-bold text-white text-center",
+							children: inboxToast
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1",
@@ -41615,8 +42075,15 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 												children: activeChatAgency.agencyCode
 											})]
 										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-[10px] text-[#A59AB8] truncate",
-											children: selectedConversation.type === "group" ? `${selectedConversation.group?.membersCount || 10} members` : selectedConversation.isOnline ? "Online • Lenzo Direct Inbox" : "Last seen recently"
+											className: "text-[10px] text-[#A59AB8] truncate flex items-center gap-1.5",
+											children: selectedConversation.type === "group" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [selectedConversation.group?.membersCount || 10, " members"] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "font-mono text-[#FFC84A] font-semibold",
+													children: ["ID: ", selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "•" }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: selectedConversation.isOnline ? "Online" : "Offline" })
+											] })
 										})]
 									})]
 								})]
@@ -41677,6 +42144,14 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 										className: `p-2 rounded-xl transition-colors ${isSelectedBlockedByMe ? "bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30" : "bg-rose-500/15 text-rose-300 hover:bg-rose-500/25"}`,
 										title: isSelectedBlockedByMe ? "Unblock User" : "Block User",
 										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserX, { className: "w-4 h-4" })
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setDeleteChatConfirmModal(selectedConversation),
+										className: "p-2 rounded-xl bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 transition-colors",
+										title: "Delete Chat",
+										"aria-label": "Delete Chat",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-4 h-4" })
 									})
 								]
 							})]
@@ -41707,258 +42182,298 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							onClick: () => {
+								if (activeMessageActionId) setActiveMessageActionId(null);
+							},
 							className: "flex-1 overflow-y-auto p-4 space-y-3.5 bg-gradient-to-b from-[#100720] via-[#120a22] to-[#0c0617]",
-							children: [messages.map((msg) => {
-								const isMe = msg.senderId === currentUser.id;
-								const isDeleted = msg.deletedForEveryone;
-								return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: `flex flex-col group ${isMe ? "items-end" : "items-start"}`,
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "relative max-w-[85%] sm:max-w-[75%]",
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-												onClick: () => setActiveMessageActionId(activeMessageActionId === msg.id ? null : msg.id),
-												className: `absolute top-1 ${isMe ? "-left-6" : "-right-6"} opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-white transition-opacity`,
-												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, { className: "w-3.5 h-3.5" })
-											}),
-											activeMessageActionId === msg.id && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: `absolute top-7 ${isMe ? "right-0" : "left-0"} z-30 w-48 rounded-2xl bg-[#1d1033] border border-white/15 p-1.5 shadow-2xl space-y-1 animate-in fade-in`,
-												children: [
-													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-														className: "flex items-center justify-between px-2 py-1 border-b border-white/10",
-														children: QUICK_EMOJIS.map((em) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-															onClick: () => handleReactToMessage(msg.id, em),
-															className: "hover:scale-125 transition-transform text-sm",
-															children: em
-														}, em))
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-														onClick: () => {
-															setReplyingTo({
-																id: msg.id,
-																senderName: msg.senderName,
-																text: msg.text,
-																type: msg.type
-															});
-															setActiveMessageActionId(null);
-														},
-														className: "w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs text-white",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CornerUpLeft, { className: "w-3.5 h-3.5 text-blue-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reply" })]
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-														onClick: () => handleCopyText(msg.text),
-														className: "w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs text-white",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, { className: "w-3.5 h-3.5 text-emerald-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Copy Text" })]
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-														onClick: () => handleToggleStar(msg),
-														className: "w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs text-white",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Star, { className: `w-3.5 h-3.5 ${msg.isStarred ? "text-amber-400 fill-amber-400" : "text-amber-400"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: msg.isStarred ? "Unstar" : "Star Message" })]
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-														onClick: () => handleTogglePin(msg),
-														className: "w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs text-white",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pin, { className: "w-3.5 h-3.5 text-[#F328D5]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: msg.isPinned ? "Unpin" : "Pin Message" })]
-													}),
-													isMe && !isDeleted && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-														onClick: () => {
-															setEditingMessageId(msg.id);
-															setInputText(msg.text);
-															setActiveMessageActionId(null);
-														},
-														className: "w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs text-white",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PenLine, { className: "w-3.5 h-3.5 text-cyan-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Edit Message" })]
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							children: [
+								visibleMessages.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "h-full flex flex-col items-center justify-center text-center py-12 text-[#8e82a3]",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageCircle, { className: "w-10 h-10 opacity-35 mb-2 text-[#F328D5]" }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-xs font-bold text-white/80",
+											children: "No messages yet"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+											className: "text-[11px] mt-1",
+											children: "Send a message to start chatting!"
+										})
+									]
+								}),
+								visibleMessages.map((msg) => {
+									const isMe = msg.senderId === currentUser.id;
+									const isDeleted = Boolean(msg.deletedForEveryone);
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: `flex flex-col group ${isMe ? "items-end" : "items-start"}`,
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: `relative max-w-[85%] sm:max-w-[75%] flex items-start gap-1.5 ${isMe ? "flex-row-reverse" : "flex-row"}`,
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													onClick: (e) => {
+														e.stopPropagation();
+														if (msg.type === "text" || isDeleted) setActiveMessageActionId(activeMessageActionId === msg.id ? null : msg.id);
+													},
+													className: `rounded-2xl p-3 shadow-md cursor-pointer ${isMe ? "bg-gradient-to-tr from-[#6918c7] to-[#b3149d] text-white rounded-br-xs" : "bg-[#1e1335] border border-white/10 text-white rounded-bl-xs"}`,
+													children: [
+														selectedConversation.type === "group" && !isMe && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "text-[10px] font-black text-[#F328D5] mb-1",
+															children: msg.senderName
+														}),
+														!isDeleted && msg.replyTo && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "mb-2 p-2 rounded-xl bg-black/30 border-l-2 border-[#F328D5] text-[11px]",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																className: "font-bold text-[#F328D5]",
+																children: msg.replyTo.senderName
+															}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																className: "text-[#d8cfeb] truncate",
+																children: msg.replyTo.text
+															})]
+														}),
+														isDeleted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+															className: "text-xs md:text-sm leading-relaxed italic text-white/55",
+															children: "🚫 This message was deleted"
+														}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+															msg.type === "voice" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "flex items-center gap-3 py-1 min-w-[200px]",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+																	onClick: () => setPlayingAudioId(playingAudioId === msg.id ? null : msg.id),
+																	className: "w-8 h-8 rounded-full bg-white text-[#6918c7] flex items-center justify-center hover:scale-105 transition-transform",
+																	children: playingAudioId === msg.id ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, { className: "w-4 h-4 fill-current" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "w-4 h-4 fill-current ml-0.5" })
+																}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																	className: "flex-1 space-y-1",
+																	children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+																		className: "flex items-center gap-1 h-6",
+																		children: (msg.voiceWaveform || [
+																			40,
+																			70,
+																			90,
+																			60,
+																			80,
+																			50,
+																			95,
+																			70,
+																			45,
+																			80
+																		]).map((h, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																			style: { height: `${h}%` },
+																			className: `w-1 rounded-full transition-all ${playingAudioId === msg.id ? "bg-amber-300 animate-pulse" : "bg-white/60"}`
+																		}, i))
+																	}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																		className: "text-[9px] text-white/70",
+																		children: ["0:", msg.voiceDuration || 12]
+																	})]
+																})]
+															}),
+															msg.type === "image" && msg.mediaUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "rounded-xl overflow-hidden mb-1.5",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+																	src: msg.mediaUrl,
+																	alt: msg.text || "attachment",
+																	onClick: () => setImageLightboxUrl(msg.mediaUrl || null),
+																	className: "w-full max-h-60 object-cover rounded-xl cursor-pointer hover:opacity-95 transition-opacity"
+																}), msg.text && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+																	className: "text-[11px] text-white/85 mt-1",
+																	children: msg.text
+																})]
+															}),
+															msg.type === "coin_request" && msg.coinRequest && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "p-3 rounded-2xl bg-gradient-to-br from-[#2B1749] via-[#1B0D33] to-[#2F1538] border border-amber-400/55 space-y-2 min-w-[215px]",
+																children: [
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																		className: "flex items-center justify-between gap-2",
+																		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+																			className: "inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/45 text-[#FFC84A] text-[9px] font-black uppercase tracking-wider",
+																			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Coins, { className: "w-3 h-3" }), "Coin Request Card"]
+																		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																			className: "text-[10px] font-mono font-bold text-emerald-300",
+																			children: msg.coinRequest.agencyCode
+																		})]
+																	}),
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																		className: "py-1",
+																		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																			className: "text-xl font-black font-mono text-[#FFC84A] tabular-nums leading-none",
+																			children: [Number(msg.coinRequest.coins || 0).toLocaleString(), " Coins"]
+																		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+																			className: "text-[10px] text-[#D8CEE8] mt-1 font-mono",
+																			children: ["Buyer ID: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+																				className: "text-white",
+																				children: msg.coinRequest.buyerDisplayId
+																			})]
+																		})]
+																	}),
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+																		className: "text-[11px] text-white/90 leading-snug",
+																		children: msg.coinRequest.note || msg.text
+																	}),
+																	activeChatAgency && isMe && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+																		type: "button",
+																		onClick: () => setIsSlipModalOpen(true),
+																		className: "w-full py-1.5 px-2.5 rounded-xl bg-gradient-to-r from-[#FFC84A] to-[#F59E0B] text-[#090611] text-[11px] font-black flex items-center justify-center gap-1.5 shadow active:scale-95 transition-transform",
+																		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Receipt, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Send Payment Slip" })]
+																	}),
+																	myOwnedCoinAgency && !isMe && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+																		type: "button",
+																		onClick: () => {
+																			setOwnerSendAmount(String(msg.coinRequest?.coins || ""));
+																			setShowOwnerQuickSend(true);
+																		},
+																		className: "w-full py-2 px-2.5 rounded-xl bg-emerald-500 text-black text-[11px] font-black flex items-center justify-center gap-1.5 shadow active:scale-95 transition-transform",
+																		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+																			"Send ",
+																			Number(msg.coinRequest.coins || 0).toLocaleString(),
+																			" Coins Now"
+																		] })]
+																	})
+																]
+															}),
+															msg.type === "room_invite" && msg.roomInvite && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																className: "p-3 rounded-2xl bg-black/40 border border-purple-500/40 space-y-2.5",
+																children: [
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																		className: "flex items-center gap-2",
+																		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Radio, { className: "w-4 h-4 text-[#F328D5] animate-pulse" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																			className: "text-[10px] font-extrabold uppercase text-[#F328D5] tracking-wide",
+																			children: "Party Room Invitation"
+																		})]
+																	}),
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																		className: "flex items-center gap-2.5",
+																		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+																			src: msg.roomInvite.hostAvatar,
+																			alt: msg.roomInvite.hostName,
+																			className: "w-8 h-8 rounded-full border border-white/20"
+																		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																			className: "min-w-0",
+																			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
+																				className: "text-xs font-bold text-white truncate",
+																				children: msg.roomInvite.title
+																			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+																				className: "text-[10px] text-gray-300",
+																				children: ["Host: ", msg.roomInvite.hostName]
+																			})]
+																		})]
+																	}),
+																	/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+																		onClick: () => onNavigate("rooms"),
+																		className: "w-full py-1.5 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-xs font-bold shadow-md hover:opacity-90 active:scale-95 transition-all",
+																		children: "Join Stage"
+																	})
+																]
+															}),
+															msg.type === "text" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+																className: "text-xs md:text-sm leading-relaxed text-white",
+																children: msg.text
+															})
+														] }),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+															className: "flex items-center justify-end gap-1 mt-1 text-[9px] text-white/70",
+															children: [
+																msg.isStarred && !isDeleted && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Star, { className: "w-2.5 h-2.5 text-amber-300 fill-amber-300" }),
+																msg.isEdited && !isDeleted && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																	className: "text-[8px] italic",
+																	children: "edited"
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: msg.timestamp }),
+																isMe && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																	className: "ml-0.5",
+																	children: msg.status === "read" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CheckCheck, { className: "w-3 h-3 text-cyan-300 stroke-[2.5]" }) : msg.status === "delivered" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CheckCheck, { className: "w-3 h-3 text-white/70" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3 h-3 text-white/60" })
+																})
+															]
+														})
+													]
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: (e) => {
+														e.stopPropagation();
+														setActiveMessageActionId(activeMessageActionId === msg.id ? null : msg.id);
+													},
+													"aria-label": "Message actions",
+													className: "mt-1 w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 flex items-center justify-center text-[#A59AB8] hover:text-white shrink-0 transition-colors",
+													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EllipsisVertical, { className: "w-3.5 h-3.5" })
+												}),
+												activeMessageActionId === msg.id && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													onClick: (e) => e.stopPropagation(),
+													className: `absolute top-9 ${isMe ? "right-0" : "left-0"} z-30 w-48 rounded-2xl bg-[#1d1033] border border-white/15 p-1.5 shadow-2xl space-y-1 animate-in fade-in`,
+													children: [!isDeleted && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: "flex items-center justify-between px-2 py-1 border-b border-white/10",
+															children: QUICK_EMOJIS.map((em) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+																type: "button",
+																onClick: () => handleReactToMessage(msg.id, em),
+																className: "hover:scale-125 transition-transform text-sm",
+																children: em
+															}, em))
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+															type: "button",
+															onClick: () => {
+																setReplyingTo({
+																	id: msg.id,
+																	senderName: msg.senderName,
+																	text: msg.text,
+																	type: msg.type
+																});
+																setActiveMessageActionId(null);
+															},
+															className: "w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs text-white",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CornerUpLeft, { className: "w-3.5 h-3.5 text-blue-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reply" })]
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+															type: "button",
+															onClick: () => handleCopyText(msg.text),
+															className: "w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs text-white",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Copy, { className: "w-3.5 h-3.5 text-emerald-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Copy Text" })]
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+															type: "button",
+															onClick: () => handleToggleStar(msg),
+															className: "w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs text-white",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Star, { className: `w-3.5 h-3.5 ${msg.isStarred ? "text-amber-400 fill-amber-400" : "text-amber-400"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: msg.isStarred ? "Unstar" : "Star Message" })]
+														}),
+														/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+															type: "button",
+															onClick: () => handleTogglePin(msg),
+															className: "w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs text-white",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pin, { className: "w-3.5 h-3.5 text-[#F328D5]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: msg.isPinned ? "Unpin" : "Pin Message" })]
+														}),
+														isMe && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+															type: "button",
+															onClick: () => {
+																setEditingMessageId(msg.id);
+																setInputText(msg.text);
+																setActiveMessageActionId(null);
+															},
+															className: "w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs text-white",
+															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PenLine, { className: "w-3.5 h-3.5 text-cyan-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Edit Message" })]
+														})
+													] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+														type: "button",
 														onClick: () => {
 															setDeleteConfirmModal(msg);
 															setActiveMessageActionId(null);
 														},
-														className: "w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-rose-500/20 text-xs text-rose-400",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Delete..." })]
-													})
-												]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: `rounded-2xl p-3 shadow-md ${isMe ? "bg-gradient-to-tr from-[#6918c7] to-[#b3149d] text-white rounded-br-xs" : "bg-[#1e1335] border border-white/10 text-white rounded-bl-xs"}`,
-												children: [
-													selectedConversation.type === "group" && !isMe && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-														className: "text-[10px] font-black text-[#F328D5] mb-1",
-														children: msg.senderName
-													}),
-													msg.replyTo && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "mb-2 p-2 rounded-xl bg-black/30 border-l-2 border-[#F328D5] text-[11px]",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-															className: "font-bold text-[#F328D5]",
-															children: msg.replyTo.senderName
-														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-															className: "text-[#d8cfeb] truncate",
-															children: msg.replyTo.text
-														})]
-													}),
-													msg.type === "voice" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "flex items-center gap-3 py-1 min-w-[200px]",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-															onClick: () => setPlayingAudioId(playingAudioId === msg.id ? null : msg.id),
-															className: "w-8 h-8 rounded-full bg-white text-[#6918c7] flex items-center justify-center hover:scale-105 transition-transform",
-															children: playingAudioId === msg.id ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, { className: "w-4 h-4 fill-current" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "w-4 h-4 fill-current ml-0.5" })
-														}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-															className: "flex-1 space-y-1",
-															children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-																className: "flex items-center gap-1 h-6",
-																children: (msg.voiceWaveform || [
-																	40,
-																	70,
-																	90,
-																	60,
-																	80,
-																	50,
-																	95,
-																	70,
-																	45,
-																	80
-																]).map((h, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-																	style: { height: `${h}%` },
-																	className: `w-1 rounded-full transition-all ${playingAudioId === msg.id ? "bg-amber-300 animate-pulse" : "bg-white/60"}`
-																}, i))
-															}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-																className: "text-[9px] text-white/70",
-																children: ["0:", msg.voiceDuration || 12]
-															})]
-														})]
-													}),
-													msg.type === "image" && msg.mediaUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "rounded-xl overflow-hidden mb-1.5",
-														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-															src: msg.mediaUrl,
-															alt: msg.text || "attachment",
-															onClick: () => setImageLightboxUrl(msg.mediaUrl || null),
-															className: "w-full max-h-60 object-cover rounded-xl cursor-pointer hover:opacity-95 transition-opacity"
-														}), msg.text && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-															className: "text-[11px] text-white/85 mt-1",
-															children: msg.text
-														})]
-													}),
-													msg.type === "coin_request" && msg.coinRequest && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "p-3 rounded-2xl bg-gradient-to-br from-[#2B1749] via-[#1B0D33] to-[#2F1538] border border-amber-400/55 space-y-2 min-w-[215px]",
-														children: [
-															/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-																className: "flex items-center justify-between gap-2",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-																	className: "inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/25 border border-amber-400/45 text-[#FFC84A] text-[9px] font-black uppercase tracking-wider",
-																	children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Coins, { className: "w-3 h-3" }), "Coin Request Card"]
-																}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-																	className: "text-[10px] font-mono font-bold text-emerald-300",
-																	children: msg.coinRequest.agencyCode
-																})]
-															}),
-															/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-																className: "py-1",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-																	className: "text-xl font-black font-mono text-[#FFC84A] tabular-nums leading-none",
-																	children: [Number(msg.coinRequest.coins || 0).toLocaleString(), " Coins"]
-																}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-																	className: "text-[10px] text-[#D8CEE8] mt-1 font-mono",
-																	children: ["Buyer ID: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
-																		className: "text-white",
-																		children: msg.coinRequest.buyerDisplayId
-																	})]
-																})]
-															}),
-															/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-																className: "text-[11px] text-white/90 leading-snug",
-																children: msg.coinRequest.note || msg.text
-															}),
-															activeChatAgency && isMe && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-																type: "button",
-																onClick: () => setIsSlipModalOpen(true),
-																className: "w-full py-1.5 px-2.5 rounded-xl bg-gradient-to-r from-[#FFC84A] to-[#F59E0B] text-[#090611] text-[11px] font-black flex items-center justify-center gap-1.5 shadow active:scale-95 transition-transform",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Receipt, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Send Payment Slip" })]
-															}),
-															myOwnedCoinAgency && !isMe && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-																type: "button",
-																onClick: () => {
-																	setOwnerSendAmount(String(msg.coinRequest?.coins || ""));
-																	setShowOwnerQuickSend(true);
-																},
-																className: "w-full py-2 px-2.5 rounded-xl bg-emerald-500 text-black text-[11px] font-black flex items-center justify-center gap-1.5 shadow active:scale-95 transition-transform",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
-																	"Send ",
-																	Number(msg.coinRequest.coins || 0).toLocaleString(),
-																	" Coins Now"
-																] })]
-															})
-														]
-													}),
-													msg.type === "room_invite" && msg.roomInvite && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "p-3 rounded-2xl bg-black/40 border border-purple-500/40 space-y-2.5",
-														children: [
-															/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-																className: "flex items-center gap-2",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Radio, { className: "w-4 h-4 text-[#F328D5] animate-pulse" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-																	className: "text-[10px] font-extrabold uppercase text-[#F328D5] tracking-wide",
-																	children: "Party Room Invitation"
-																})]
-															}),
-															/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-																className: "flex items-center gap-2.5",
-																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-																	src: msg.roomInvite.hostAvatar,
-																	alt: msg.roomInvite.hostName,
-																	className: "w-8 h-8 rounded-full border border-white/20"
-																}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-																	className: "min-w-0",
-																	children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
-																		className: "text-xs font-bold text-white truncate",
-																		children: msg.roomInvite.title
-																	}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-																		className: "text-[10px] text-gray-300",
-																		children: ["Host: ", msg.roomInvite.hostName]
-																	})]
-																})]
-															}),
-															/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-																onClick: () => onNavigate("rooms"),
-																className: "w-full py-1.5 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-xs font-bold shadow-md hover:opacity-90 active:scale-95 transition-all",
-																children: "Join Stage"
-															})
-														]
-													}),
-													msg.type === "text" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-														className: `text-xs md:text-sm leading-relaxed ${isDeleted ? "italic text-white/50" : "text-white"}`,
-														children: msg.text
-													}),
-													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-														className: "flex items-center justify-end gap-1 mt-1 text-[9px] text-white/70",
-														children: [
-															msg.isStarred && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Star, { className: "w-2.5 h-2.5 text-amber-300 fill-amber-300" }),
-															msg.isEdited && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-																className: "text-[8px] italic",
-																children: "edited"
-															}),
-															/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: msg.timestamp }),
-															isMe && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-																className: "ml-0.5",
-																children: msg.status === "read" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CheckCheck, { className: "w-3 h-3 text-cyan-300 stroke-[2.5]" }) : msg.status === "delivered" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CheckCheck, { className: "w-3 h-3 text-white/70" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3 h-3 text-white/60" })
-															})
-														]
-													})
-												]
-											}),
-											msg.reactions && msg.reactions.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-												className: `flex items-center gap-1 -mt-2 ${isMe ? "justify-end pr-2" : "justify-start pl-2"}`,
-												children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-													className: "flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#180b2a] border border-white/20 text-[10px] shadow-lg",
-													children: [Array.from(new Set(msg.reactions.map((r) => r.emoji))).map((em) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: em }, em)), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-														className: "font-bold text-white text-[9px]",
-														children: msg.reactions.length
+														className: "w-full flex items-center gap-2 px-2.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/25 text-xs font-bold text-rose-400",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Delete Message" })]
 													})]
 												})
+											]
+										}), !isDeleted && msg.reactions && msg.reactions.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: `flex items-center gap-1 -mt-1.5 ${isMe ? "justify-end pr-9" : "justify-start pl-2"}`,
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#180b2a] border border-white/20 text-[10px] shadow-lg",
+												children: [Array.from(new Set(msg.reactions.map((r) => r.emoji))).map((em) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: em }, em)), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "font-bold text-white text-[9px]",
+													children: msg.reactions.length
+												})]
 											})
-										]
-									})
-								}, msg.id);
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { ref: messagesEndRef })]
+										})]
+									}, msg.id);
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { ref: messagesEndRef })
+							]
 						}),
 						replyingTo && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "px-4 py-2 bg-[#1b1031] border-t border-white/10 flex items-center justify-between text-xs animate-in slide-in-from-bottom-2",
@@ -42370,9 +42885,79 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 								})]
 							}, u.id))]
 						}),
+						searchQuery.trim().length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "rounded-2xl bg-[#130a24] border border-[#F328D5]/30 p-3 space-y-2.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-3.5 h-3.5 text-[#F328D5]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-xs font-black text-white",
+										children: [
+											"People Found (",
+											searchedUsers.length,
+											")"
+										]
+									})]
+								}), isSearchingUsers && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "inline-flex items-center gap-1 text-[10px] text-[#A59AB8]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, { className: "w-3 h-3 animate-spin text-[#F328D5]" }), "Searching..."]
+								})]
+							}), !isSearchingUsers && searchedUsers.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-xs text-[#9b8eb3] py-2 text-center",
+								children: [
+									"No user found matching \"",
+									searchQuery.trim(),
+									"\". Try another name or ID."
+								]
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "space-y-2 max-h-72 overflow-y-auto pr-0.5",
+								children: searchedUsers.map((foundUser) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									onClick: () => handleStartChatWithUser(foundUser),
+									className: "p-2.5 rounded-xl bg-[#1b0f32] hover:bg-[#231440] border border-white/10 hover:border-[#F328D5]/50 flex items-center justify-between gap-2.5 cursor-pointer transition-all",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-2.5 min-w-0",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+											src: foundUser.avatar,
+											alt: foundUser.name,
+											className: "w-11 h-11 rounded-full object-cover border border-[#F328D5]/45 shrink-0"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center gap-1.5 flex-wrap",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h4", {
+													className: "text-xs sm:text-sm font-bold text-white truncate",
+													children: foundUser.name
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 text-[9px] font-bold shrink-0",
+													children: ["Lv.", foundUser.level || 0]
+												})]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center gap-2 mt-0.5 flex-wrap",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[#FFC84A] text-[10px] font-mono font-bold",
+													children: ["ID: ", foundUser.displayId || `LP${foundUser.id.slice(0, 6).toUpperCase()}`]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[10px] text-[#A59AB8] truncate",
+													children: foundUser.username
+												})]
+											})]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: (e) => {
+											e.stopPropagation();
+											handleStartChatWithUser(foundUser);
+										},
+										className: "shrink-0 px-3 py-2 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-[11px] font-black flex items-center gap-1 shadow-md active:scale-95 transition-transform",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageCircle, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Message" })]
+									})]
+								}, foundUser.id))
+							})]
+						}),
 						activeTab !== "requests" && activeTab !== "blocked" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "space-y-2",
-							children: getFilteredConversations().length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							children: getFilteredConversations().length === 0 ? searchQuery.trim().length > 0 && searchedUsers.length > 0 ? null : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "p-12 text-center text-[#8e82a3]",
 								children: [
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-12 h-12 stroke-[1.2] opacity-40 mx-auto mb-2 text-[#F328D5]" }),
@@ -42382,7 +42967,7 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 										className: "text-xs mt-1",
-										children: "Start a conversation from a live room or create a new group!"
+										children: "Search any user by name or ID above to start messaging, or create a new group!"
 									})
 								]
 							}) : getFilteredConversations().map((conv) => {
@@ -42390,11 +42975,12 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 								const matchedAgency = !isGroup ? coinSellerAgencies.find((a) => a.ownerUid === conv.user.id) || null : null;
 								const title = isGroup ? conv.group?.name : matchedAgency?.name || conv.user.name;
 								const avatar = isGroup ? conv.group?.avatar : matchedAgency?.ownerAvatar || conv.user.avatar;
+								const userDisplayId = !isGroup ? conv.user.displayId || `LP${conv.user.id.slice(0, 6).toUpperCase()}` : "";
 								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									onClick: () => setSelectedConversation(conv),
-									className: "p-3.5 rounded-2xl bg-[#130a24] border border-white/[0.06] hover:border-[#F328D5]/50 hover:bg-[#1a0f30] transition-all cursor-pointer flex items-center justify-between group",
+									className: "p-3.5 rounded-2xl bg-[#130a24] border border-white/[0.06] hover:border-[#F328D5]/50 hover:bg-[#1a0f30] transition-all cursor-pointer flex items-center justify-between gap-2 group",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center gap-3 min-w-0",
+										className: "flex items-center gap-3 min-w-0 flex-1",
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "relative shrink-0",
 											children: [
@@ -42410,13 +42996,17 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 												})
 											]
 										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "min-w-0",
+											className: "min-w-0 flex-1",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 												className: "flex items-center gap-1.5 flex-wrap",
 												children: [
 													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
 														className: "text-sm font-bold text-white group-hover:text-[#F328D5] transition-colors truncate",
 														children: title
+													}),
+													!isGroup && userDisplayId && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+														className: "text-[10px] font-mono text-[#FFC84A]/85 shrink-0",
+														children: ["ID:", userDisplayId]
 													}),
 													matchedAgency && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 														className: "px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[#FFC84A] text-[9px] font-black uppercase shrink-0",
@@ -42426,18 +43016,31 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 													conv.isMuted && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(BellOff, { className: "w-3 h-3 text-gray-400" })
 												]
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-												className: "text-xs text-[#A59AB8] truncate mt-0.5 max-w-[200px] sm:max-w-md",
+												className: "text-xs text-[#A59AB8] truncate mt-0.5 max-w-[190px] sm:max-w-md",
 												children: conv.lastMessage
 											})]
 										})]
 									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex flex-col items-end gap-1 shrink-0 ml-3",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[10px] text-[#8e82a3]",
-											children: conv.timestamp
-										}), conv.unreadCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white shadow-md",
-											children: conv.unreadCount
+										className: "flex items-center gap-2 shrink-0",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex flex-col items-end gap-1",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[10px] text-[#8e82a3]",
+												children: conv.timestamp
+											}), conv.unreadCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white shadow-md",
+												children: conv.unreadCount
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: (e) => {
+												e.stopPropagation();
+												setDeleteChatConfirmModal(conv);
+											},
+											"aria-label": `Delete chat with ${title}`,
+											title: "Delete Chat",
+											className: "w-9 h-9 rounded-xl bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/20 flex items-center justify-center text-rose-400 hover:text-rose-300 active:scale-95 transition-all",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-4 h-4" })
 										})]
 									})]
 								}, conv.id);
@@ -42447,37 +43050,94 @@ var MessagesScreen = ({ currentUser, conversations: initialConversations, onNavi
 				})
 			}),
 			deleteConfirmModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				onClick: () => !isDeletingMessage && setDeleteConfirmModal(null),
 				className: "fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					onClick: (e) => e.stopPropagation(),
 					className: "w-full max-w-sm rounded-3xl bg-[#190e2d] border border-white/15 p-5 space-y-4 shadow-2xl",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-2.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "w-10 h-10 rounded-2xl bg-rose-500/20 border border-rose-500/35 flex items-center justify-center text-rose-400 shrink-0",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-5 h-5" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
 							className: "text-base font-bold text-white",
 							children: "Delete Message?"
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 							className: "text-xs text-gray-300",
 							children: "Choose how you want to delete this message."
+						})] })]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "space-y-2 pt-1",
+						children: [
+							deleteConfirmModal.senderId === currentUser.id && !deleteConfirmModal.deletedForEveryone && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								disabled: isDeletingMessage,
+								onClick: () => handleDeleteMessage("for_everyone"),
+								className: "w-full py-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white text-xs font-bold hover:opacity-90 active:scale-95 transition-all disabled:opacity-50",
+								children: isDeletingMessage ? "Deleting..." : "Delete for Everyone"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								disabled: isDeletingMessage,
+								onClick: () => handleDeleteMessage("for_me"),
+								className: "w-full py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition-colors disabled:opacity-50",
+								children: isDeletingMessage ? "Deleting..." : "Delete for Me"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								disabled: isDeletingMessage,
+								onClick: () => setDeleteConfirmModal(null),
+								className: "w-full py-2.5 rounded-xl text-xs text-gray-400 hover:text-white",
+								children: "Cancel"
+							})
+						]
+					})]
+				})
+			}),
+			deleteChatConfirmModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				onClick: () => !isDeletingChat && setDeleteChatConfirmModal(null),
+				className: "fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					onClick: (e) => e.stopPropagation(),
+					className: "w-full max-w-sm rounded-3xl bg-[#190e2d] border border-white/15 p-5 space-y-4 shadow-2xl",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+								src: deleteChatConfirmModal.type === "group" ? deleteChatConfirmModal.group?.avatar : deleteChatConfirmModal.user.avatar,
+								alt: deleteChatConfirmModal.type === "group" ? deleteChatConfirmModal.group?.name : deleteChatConfirmModal.user.name,
+								className: "w-12 h-12 rounded-full object-cover border border-rose-500/40 shrink-0"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "min-w-0",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+									className: "text-base font-bold text-white truncate",
+									children: "Delete Chat?"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-[#c7badc] truncate",
+									children: deleteChatConfirmModal.type === "group" ? deleteChatConfirmModal.group?.name : deleteChatConfirmModal.user.name
+								})]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-gray-300 leading-relaxed",
+							children: "This will remove the conversation from your inbox and permanently clear its messages from your view."
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "space-y-2 pt-2",
-							children: [
-								deleteConfirmModal.senderId === currentUser.id && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									onClick: () => handleDeleteMessage("for_everyone"),
-									className: "w-full py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white text-xs font-bold hover:opacity-90 active:scale-95 transition-all",
-									children: "Delete for Everyone"
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									onClick: () => handleDeleteMessage("for_me"),
-									className: "w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition-colors",
-									children: "Delete for Me"
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									onClick: () => setDeleteConfirmModal(null),
-									className: "w-full py-2 rounded-xl text-xs text-gray-400 hover:text-white",
-									children: "Cancel"
-								})
-							]
+							className: "flex items-center gap-2 pt-1",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								disabled: isDeletingChat,
+								onClick: () => setDeleteChatConfirmModal(null),
+								className: "flex-1 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white transition-colors disabled:opacity-50",
+								children: "Cancel"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								disabled: isDeletingChat,
+								onClick: handleConfirmDeleteChat,
+								className: "flex-1 py-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white text-xs font-black hover:opacity-90 active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isDeletingChat ? "Deleting..." : "Delete Chat" })]
+							})]
 						})
 					]
 				})
@@ -52483,15 +53143,15 @@ var SecureAccountPasswordCard = ({ email, userName, onSuccess, onLater }) => {
 	});
 };
 // src/App.tsx
-var CreateLiveScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateLiveScreen-Bx6iJv81.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
-var CreateRoomScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateRoomScreen-BLK3FfWH.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
-var RankingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./RankingsScreen-Bz5ZmoY-.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
-var StoreScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./StoreScreen-CPQaVCcY.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
-var SettingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./SettingsScreen-F5G8iQuX.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
-var UploadVideoScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./UploadVideoScreen-DSyOgXx5.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
-var WalletModal = (0, import_react.lazy)(() => __vitePreload(() => import("./WalletModal-Ba_JaKqP.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
-var LevelAndVIPModal = (0, import_react.lazy)(() => __vitePreload(() => import("./LevelAndVIPModal-BsGkyqDg.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
-var AdminProgressionModal = (0, import_react.lazy)(() => __vitePreload(() => import("./AdminProgressionModal-CkUHWZRv.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
+var CreateLiveScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateLiveScreen-DXiQHEcL.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
+var CreateRoomScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateRoomScreen-S3DfqfOR.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
+var RankingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./RankingsScreen-uJqIcfE_.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
+var StoreScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./StoreScreen-DrrRj4hQ.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
+var SettingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./SettingsScreen-Cmd0p-fi.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
+var UploadVideoScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./UploadVideoScreen-C4ytiHjk.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
+var WalletModal = (0, import_react.lazy)(() => __vitePreload(() => import("./WalletModal-CQojT_bU.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
+var LevelAndVIPModal = (0, import_react.lazy)(() => __vitePreload(() => import("./LevelAndVIPModal-CRTg-psz.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
+var AdminProgressionModal = (0, import_react.lazy)(() => __vitePreload(() => import("./AdminProgressionModal-Cp_hyvUl.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
 /**
 * Monitors `partyRooms` and `liveStreams` and automatically removes any record
 * that has remained in `'empty'` status for more than 5 seconds (`PARTY_EMPTY_ROOM_CLEANUP_MS`).

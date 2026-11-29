@@ -5266,15 +5266,30 @@ app.post('/api/users/sync', (req: AuthenticatedRequest, res: Response) => {
 
 app.get('/api/users/search', (req: Request, res: Response) => {
   const q = String(req.query.q || '').toLowerCase().trim();
-  const users = Array.from(serverUsers.values()).filter((u) => {
-    if (!q) return true;
-    return (
-      u.name?.toLowerCase().includes(q) ||
-      u.username?.toLowerCase().includes(q) ||
-      u.displayId?.toLowerCase().includes(q)
-    );
-  });
-  res.json({ users: users.slice(0, 30) });
+  const cleanQ = q.replace(/^@/, '');
+  const users = Array.from(serverUsers.values())
+    .filter((u) => {
+      if (!q) return true;
+      return (
+        u.name?.toLowerCase().includes(q) ||
+        u.username?.toLowerCase().replace(/^@/, '').includes(cleanQ) ||
+        u.displayId?.toLowerCase().includes(q) ||
+        u.id?.toLowerCase().includes(q)
+      );
+    })
+    .slice(0, 40)
+    .map((u) => ({
+      id: u.id,
+      displayId: u.displayId || `LP${String(u.id || '').slice(0, 6).toUpperCase()}`,
+      name: u.name || 'Lenzo User',
+      username: u.username || `@${String(u.displayId || u.id || 'user').toLowerCase()}`,
+      avatar: u.avatar || '',
+      level: Number(u.level || 0),
+      vipLevel: Number(u.vipLevel || 0),
+      isVIP: Boolean(u.isVIP || Number(u.vipLevel || 0) > 0),
+      isOnline: Boolean(u.isOnline),
+    }));
+  res.json({ users });
 });
 
 app.get('/api/users/check_username', (req: Request, res: Response) => {

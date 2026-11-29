@@ -15,9 +15,13 @@ import {
   serverTimestamp,
   increment,
   Timestamp,
+  arrayUnion,
+  arrayRemove,
+  deleteField,
 } from 'firebase/firestore';
 import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { sendPushNotification } from './pushNotificationService';
+import { apiFetch } from '../utils/apiConfig';
 import { 
   UserProfile, 
   VideoItem, 
@@ -943,6 +947,287 @@ export function buildDirectChatId(uidA: string, uidB: string): string {
   return `dm_${sorted[0]}_${sorted[1]}`;
 }
 
+export async function syncPublicProfile(user: {
+  id?: string;
+  uid?: string;
+  displayId?: string;
+  name?: string;
+  fullName?: string;
+  username?: string;
+  avatar?: string;
+  profileImage?: string;
+  level?: number;
+  vipLevel?: number;
+  isOnline?: boolean;
+}): Promise<void> {
+  const uid = String(user.uid || user.id || '').trim();
+  if (!uid || uid === 'user_current_01' || uid.length > 128) return;
+  if (!auth.currentUser || auth.currentUser.uid !== uid) return;
+
+  const displayId = String(user.displayId || `LP${uid.slice(0, 6).toUpperCase()}`)
+    .trim()
+    .slice(0, 32);
+  const name = String(user.name || user.fullName || 'Lenzo User')
+    .trim()
+    .slice(0, 80);
+  const rawUsername = String(user.username || `@${displayId.toLowerCase()}`)
+    .trim()
+    .slice(0, 50);
+  const avatar = String(user.avatar || user.profileImage || '')
+    .trim()
+    .slice(0, 195000);
+  const level = Math.max(0, Math.min(100, Math.floor(Number(user.level || 0))));
+  const vipLevel = Math.max(0, Math.min(12, Math.floor(Number(user.vipLevel || 0))));
+
+  try {
+    await setDoc(
+      doc(db, 'public_profiles', uid),
+      {
+        uid,
+        displayId: displayId || `LP${uid.slice(0, 6).toUpperCase()}`,
+        name: name || 'Lenzo User',
+        username: rawUsername || `@${displayId.toLowerCase()}`,
+        avatar,
+        level,
+        vipLevel,
+        isOnline: user.isOnline !== false,
+        updatedAtMillis: Date.now(),
+      },
+      { merge: true }
+    );
+  } catch {
+    // Non-blocking best-effort public discovery sync
+  }
+}
+
+function buildPublicUserProfile(raw: Record<string, any>, fallbackUid: string): UserProfile | null {
+  const uid = String(raw.uid || raw.id || fallbackUid || '').trim();
+  if (!uid) return null;
+  const displayId = String(raw.displayId || `LP${uid.slice(0, 6).toUpperCase()}`).trim();
+  const name = String(raw.name || raw.fullName || 'Lenzo User').trim();
+  const usernameRaw = String(raw.username || '').trim();
+  const username = usernameRaw
+    ? usernameRaw.startsWith('@')
+      ? usernameRaw
+      : `@${usernameRaw}`
+    : `@${displayId.toLowerCase()}`;
+  const avatar =
+    String(raw.avatar || raw.profileImage || '').trim() ||
+    `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=8B20FF&color=fff`;
+  const level = Math.max(0, Math.min(100, Math.floor(Number(raw.level || 0))));
+  const vipLevel = Math.max(0, Math.min(12, Math.floor(Number(raw.vipLevel || 0))));
+
+  return {
+    id: uid,
+    displayId,
+    name,
+    username,
+    avatar,
+    bio: '',
+    level,
+    vipLevel,
+    isVIP: Boolean(raw.isVIP || vipLevel > 0),
+    coins: 0,
+    diamonds: 0,
+    followersCount: Number(raw.followersCount || 0),
+    followingCount: Number(raw.followingCount || 0),
+    fansCount: String(raw.fansCount || '0'),
+    likesCount: String(raw.likesCount || '0'),
+  };
+}
+
+export async function searchUsersForChat(
+  queryText: string,
+  currentUserId: string,
+  seedUsers: UserProfile[] = []
+): Promise<UserProfile[]> {
+  const rawQuery = String(queryText || '').trim();
+  if (!rawQuery) return [];
+  const lower = rawQuery.toLowerCase();
+  const cleanHandle = lower.replace(/^@/, '');
+
+  const candidates = new Map<string, UserProfile>();
+  const addCandidate = (u: UserProfile | null | undefined) => {
+    if (!u || !u.id || u.id === currentUserId) return;
+    const existing = candidates.get(u.id);
+    if (!existing) {
+      candidates.set(u.id, u);
+    } else {
+      candidates.set(u.id, {
+        ...existing,
+        name: existing.name && existing.name !== 'Lenzo User' ? existing.name : u.name,
+        displayId: existing.displayId || u.displayId,
+        username: existing.username || u.username,
+        avatar: existing.avatar || u.avatar,
+        level: Math.max(existing.level || 0, u.level || 0),
+        vipLevel: Math.max(existing.vipLevel || 0, u.vipLevel || 0),
+        isVIP: Boolean(existing.isVIP || u.isVIP),
+      });
+    }
+  };
+
+  seedUsers.forEach((u) => addCandidate(u));
+
+  const tasks: Promise<void>[] = [];
+
+  // 1) PII-free Firestore public_profiles directory
+  tasks.push(
+    (async () => {
+      try {
+        const snap = await getDocs(query(collection(db, 'public_profiles'), limit(200)));
+        snap.forEach((d) => {
+          addCandidate(buildPublicUserProfile(d.data() as Record<string, any>, d.id));
+        });
+      } catch {
+        // ignore if empty or offline
+      }
+    })()
+  );
+
+  // 2) Live Express backend user search (/api/users/search)
+  tasks.push(
+    (async () => {
+      try {
+        const res = await apiFetch(`/api/users/search?q=${encodeURIComponent(rawQuery)}`);
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data?.users) ? data.users : [];
+          list.forEach((u: any) => addCandidate(buildPublicUserProfile(u, String(u?.id || ''))));
+        }
+      } catch {
+        // ignore network errors
+      }
+    })()
+  );
+
+  // 3) Active party rooms & live streams hosts in Firestore (covers users who hosted before public_profiles sync)
+  tasks.push(
+    (async () => {
+      try {
+        const [roomsSnap, liveSnap] = await Promise.all([
+          getDocs(query(collection(db, 'party_rooms'), limit(60))),
+          getDocs(query(collection(db, 'live_streams'), limit(60))),
+        ]);
+        roomsSnap.forEach((d) => {
+          const r = d.data() as any;
+          if (r?.host && typeof r.host === 'object') {
+            addCandidate(buildPublicUserProfile(r.host, String(r.host.id || r.hostId || '')));
+          } else if (r?.hostId) {
+            addCandidate(
+              buildPublicUserProfile(
+                {
+                  id: r.hostId,
+                  name: r.hostName || 'Host',
+                  avatar: r.hostAvatar || '',
+                  displayId: r.hostDisplayId || '',
+                },
+                String(r.hostId)
+              )
+            );
+          }
+        });
+        liveSnap.forEach((d) => {
+          const l = d.data() as any;
+          if (l?.host && typeof l.host === 'object') {
+            addCandidate(buildPublicUserProfile(l.host, String(l.host.id || l.hostId || '')));
+          }
+        });
+      } catch {
+        // ignore
+      }
+    })()
+  );
+
+  // 4) Direct UID lookup if query resembles a Firebase UID
+  if (/^[a-zA-Z0-9_-]{18,128}$/.test(rawQuery)) {
+    tasks.push(
+      (async () => {
+        try {
+          const snap = await getDoc(doc(db, 'users', rawQuery));
+          if (snap.exists()) {
+            addCandidate(buildPublicUserProfile(snap.data() as Record<string, any>, snap.id));
+          }
+        } catch {
+          // ignore
+        }
+      })()
+    );
+  }
+
+  // 5) Optional full /users directory lookup (succeeds automatically for Admin / Coin Seller Agency owners)
+  tasks.push(
+    (async () => {
+      try {
+        const snap = await getDocs(query(collection(db, 'users'), limit(150)));
+        snap.forEach((d) => {
+          addCandidate(buildPublicUserProfile(d.data() as Record<string, any>, d.id));
+        });
+      } catch {
+        // Expected for standard non-admin accounts (PII protection on /users)
+      }
+    })()
+  );
+
+  await Promise.all(tasks);
+
+  const matched = Array.from(candidates.values()).filter((u) => {
+    const nameL = (u.name || '').toLowerCase();
+    const handleL = (u.username || '').toLowerCase().replace(/^@/, '');
+    const dispL = (u.displayId || '').toLowerCase();
+    const idL = (u.id || '').toLowerCase();
+    return (
+      nameL.includes(lower) ||
+      handleL.includes(cleanHandle) ||
+      dispL.includes(lower) ||
+      idL.includes(lower)
+    );
+  });
+
+  // Rank exact displayId matches first, then name/username prefix matches
+  matched.sort((a, b) => {
+    const score = (u: UserProfile) => {
+      const dispL = (u.displayId || '').toLowerCase();
+      const nameL = (u.name || '').toLowerCase();
+      const handleL = (u.username || '').toLowerCase().replace(/^@/, '');
+      if (dispL === lower || u.id.toLowerCase() === lower) return 100;
+      if (dispL.startsWith(lower)) return 80;
+      if (nameL === lower || handleL === cleanHandle) return 70;
+      if (nameL.startsWith(lower) || handleL.startsWith(cleanHandle)) return 50;
+      return 10;
+    };
+    return score(b) - score(a);
+  });
+
+  return matched.slice(0, 25);
+}
+
+export function subscribeChatClearedAt(
+  chatId: string,
+  userId: string,
+  onUpdate: (clearedAtMillis: number) => void
+) {
+  if (!chatId || !userId) {
+    onUpdate(0);
+    return () => {};
+  }
+  const chatRef = doc(db, 'chats', chatId);
+  return onSnapshot(
+    chatRef,
+    (snap) => {
+      if (!snap.exists()) {
+        onUpdate(0);
+        return;
+      }
+      const data = snap.data() as any;
+      const clearedAt = Number(data?.clearedAtByUser?.[userId] || 0);
+      onUpdate(Number.isFinite(clearedAt) ? clearedAt : 0);
+    },
+    () => {
+      onUpdate(0);
+    }
+  );
+}
+
 export function subscribeUserDirectConversations(
   currentUserId: string,
   onUpdate: (conversations: Conversation[]) => void
@@ -961,18 +1246,28 @@ export function subscribeUserDirectConversations(
       const list: Conversation[] = snap.docs
         .map((d) => {
           const data = d.data() as any;
+          const updatedAtMillis = Number(data.updatedAtMillis || 0);
+          const clearedAtMillis = Number(data.clearedAtByUser?.[currentUserId] || 0);
+          const deletedForUsers: string[] = Array.isArray(data.deletedForUsers)
+            ? data.deletedForUsers
+            : [];
+
+          // Hide conversation if user deleted it and no newer message has arrived since
+          if (deletedForUsers.includes(currentUserId) && updatedAtMillis <= clearedAtMillis) {
+            return null;
+          }
+
           const participantIds: string[] = Array.isArray(data.participantIds) ? data.participantIds : [];
           const otherUid = participantIds.find((uid) => uid !== currentUserId) || data.lastMessageSenderId || d.id;
           const participantsMap = data.participants && typeof data.participants === 'object' ? data.participants : {};
           const otherMeta = participantsMap[otherUid] || {};
-          const updatedAtMillis = Number(data.updatedAtMillis || 0);
           const formattedTime = updatedAtMillis
             ? new Date(updatedAtMillis).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             : 'Recent';
 
           const otherUser: UserProfile = {
             id: otherUid,
-            displayId: String(otherMeta.displayId || otherUid.slice(0, 8)),
+            displayId: String(otherMeta.displayId || `LP${otherUid.slice(0, 6).toUpperCase()}`),
             name: String(otherMeta.name || 'Lenzo User'),
             username: String(otherMeta.username || `@${String(otherMeta.displayId || otherUid.slice(0, 6)).toLowerCase()}`),
             avatar:
@@ -998,9 +1293,11 @@ export function subscribeUserDirectConversations(
             unreadCount: data.lastMessageSenderId && data.lastMessageSenderId !== currentUserId ? 1 : 0,
             isOnline: true,
             type: 'direct' as const,
+            clearedAtMillis,
             _updatedAtMillis: updatedAtMillis,
           };
         })
+        .filter((item): item is any => item !== null)
         .sort((a: any, b: any) => (b._updatedAtMillis || 0) - (a._updatedAtMillis || 0))
         .map(({ _updatedAtMillis: _ignored, ...conv }: any) => conv as Conversation);
 
@@ -1140,20 +1437,23 @@ export async function sendChatMessage(
 
     if (message.recipientId) {
       chatMeta.participantIds = Array.from(new Set([message.senderId, message.recipientId]));
+      chatMeta.deletedForUsers = arrayRemove(message.senderId, message.recipientId);
       chatMeta.participants = {
         [message.senderId]: {
           id: message.senderId,
           name: message.senderName || 'User',
           avatar: message.senderAvatar || '',
-          displayId: message.senderDisplayId || message.senderId.slice(0, 8),
+          displayId: message.senderDisplayId || `LP${message.senderId.slice(0, 6).toUpperCase()}`,
         },
         [message.recipientId]: {
           id: message.recipientId,
           name: message.recipientName || 'User',
           avatar: message.recipientAvatar || '',
-          displayId: message.recipientDisplayId || message.recipientId.slice(0, 8),
+          displayId: message.recipientDisplayId || `LP${message.recipientId.slice(0, 6).toUpperCase()}`,
         },
       };
+    } else {
+      chatMeta.deletedForUsers = arrayRemove(message.senderId);
     }
 
     await setDoc(chatRef, chatMeta, { merge: true });
@@ -1211,27 +1511,87 @@ export async function deleteChatMessage(
   messageId: string,
   mode: 'for_everyone' | 'for_me',
   userId: string
-): Promise<void> {
+): Promise<{ success: boolean; error?: string }> {
   const docPath = `chats/${chatId}/messages/${messageId}`;
+  // Guard optimistic client-only IDs if clicked before Firestore ack
+  if (
+    !chatId ||
+    !messageId ||
+    /^(m_|v_|inv_|img_|coinreq_)\d+$/.test(messageId)
+  ) {
+    return { success: true };
+  }
   try {
+    const msgRef = doc(db, 'chats', chatId, 'messages', messageId);
     if (mode === 'for_everyone') {
-      await updateDoc(doc(db, 'chats', chatId, 'messages', messageId), {
+      await updateDoc(msgRef, {
         deletedForEveryone: true,
         text: '🚫 This message was deleted',
+        type: 'text',
+        isPinned: false,
+        mediaUrl: deleteField(),
+        voiceWaveform: deleteField(),
+        voiceDuration: deleteField(),
+        coinRequest: deleteField(),
+        roomInvite: deleteField(),
       });
-    } else {
-      const msgRef = doc(db, 'chats', chatId, 'messages', messageId);
-      const snap = await getDoc(msgRef);
-      if (snap.exists()) {
-        const deletedForUsers = snap.data().deletedForUsers || [];
-        if (!deletedForUsers.includes(userId)) {
-          deletedForUsers.push(userId);
-          await updateDoc(msgRef, { deletedForUsers });
+
+      // Keep conversation preview in sync if this was the latest message
+      try {
+        const latestSnap = await getDocs(
+          query(collection(db, `chats/${chatId}/messages`), orderBy('createdAtMillis', 'desc'), limit(1))
+        );
+        if (!latestSnap.empty && latestSnap.docs[0].id === messageId) {
+          await setDoc(
+            doc(db, 'chats', chatId),
+            {
+              lastMessage: '🚫 This message was deleted',
+              lastMessageType: 'text',
+            },
+            { merge: true }
+          );
         }
+      } catch {
+        // Non-blocking preview refresh
       }
+    } else {
+      await updateDoc(msgRef, {
+        deletedForUsers: arrayUnion(userId),
+      });
     }
-  } catch (err) {
+    return { success: true };
+  } catch (err: any) {
     handleFirestoreError(err, OperationType.UPDATE, docPath);
+    return { success: false, error: err?.message || 'Failed to delete message' };
+  }
+}
+
+export async function deleteChatForUser(
+  chatId: string,
+  userId: string,
+  partnerId?: string
+): Promise<{ success: boolean; clearedAtMillis: number; error?: string }> {
+  const now = Date.now();
+  if (!chatId || !userId) {
+    return { success: false, clearedAtMillis: now, error: 'Invalid chat or user' };
+  }
+  const docPath = `chats/${chatId}`;
+  try {
+    const chatRef = doc(db, 'chats', chatId);
+    const payload: Record<string, any> = {
+      deletedForUsers: arrayUnion(userId),
+      clearedAtByUser: {
+        [userId]: now,
+      },
+    };
+    if (partnerId && partnerId !== userId) {
+      payload.participantIds = arrayUnion(userId, partnerId);
+    }
+    await setDoc(chatRef, payload, { merge: true });
+    return { success: true, clearedAtMillis: now };
+  } catch (err: any) {
+    handleFirestoreError(err, OperationType.UPDATE, docPath);
+    return { success: false, clearedAtMillis: now, error: err?.message || 'Failed to delete chat' };
   }
 }
 

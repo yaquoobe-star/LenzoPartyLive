@@ -734,8 +734,8 @@
     top: calc(var(--spacing) * 6);
   }
 
-  .top-7 {
-    top: calc(var(--spacing) * 7);
+  .top-9 {
+    top: calc(var(--spacing) * 9);
   }
 
   .top-14 {
@@ -996,10 +996,6 @@
 
   .-left-2 {
     left: calc(var(--spacing) * -2);
-  }
-
-  .-left-6 {
-    left: calc(var(--spacing) * -6);
   }
 
   .-left-10 {
@@ -1404,10 +1400,6 @@
     margin-left: calc(var(--spacing) * 2);
   }
 
-  .ml-3 {
-    margin-left: calc(var(--spacing) * 3);
-  }
-
   .ml-auto {
     margin-left: auto;
   }
@@ -1780,6 +1772,10 @@
 
   .max-h-60 {
     max-height: calc(var(--spacing) * 60);
+  }
+
+  .max-h-72 {
+    max-height: calc(var(--spacing) * 72);
   }
 
   .max-h-\[68vh\] {
@@ -2206,10 +2202,6 @@
     max-width: 190px;
   }
 
-  .max-w-\[200px\] {
-    max-width: 200px;
-  }
-
   .max-w-\[220px\] {
     max-width: 220px;
   }
@@ -2510,6 +2502,10 @@
 
   .flex-row {
     flex-direction: row;
+  }
+
+  .flex-row-reverse {
+    flex-direction: row-reverse;
   }
 
   .flex-wrap {
@@ -3159,6 +3155,10 @@
 
   .border-\[\#F328D5\]\/40 {
     border-color: oklab(67.035% .253257 -.114815 / .4);
+  }
+
+  .border-\[\#F328D5\]\/45 {
+    border-color: oklab(67.035% .253257 -.114815 / .45);
   }
 
   .border-\[\#F328D5\]\/50 {
@@ -4813,6 +4813,10 @@
 
   .bg-\[\#1b0e33\] {
     background-color: #1b0e33;
+  }
+
+  .bg-\[\#1b0f32\] {
+    background-color: #1b0f32;
   }
 
   .bg-\[\#1b102e\] {
@@ -10308,6 +10312,10 @@
     color: oklab(68.8509% .0152962 -.0241278 / .4);
   }
 
+  .text-\[\#9b8eb3\] {
+    color: #9b8eb3;
+  }
+
   .text-\[\#25f4ee\] {
     color: #25f4ee;
   }
@@ -10636,6 +10644,10 @@
     color: oklab(86.0348% .014645 .150198 / .8);
   }
 
+  .text-\[\#FFC84A\]\/85 {
+    color: oklab(86.0348% .014645 .150198 / .85);
+  }
+
   .text-\[\#FFD166\] {
     color: #ffd166;
   }
@@ -10666,6 +10678,10 @@
 
   .text-\[\#b8accf\] {
     color: #b8accf;
+  }
+
+  .text-\[\#c7badc\] {
+    color: #c7badc;
   }
 
   .text-\[\#c7bdd9\] {
@@ -11398,6 +11414,10 @@
 
   .placeholder-\[\#7C719D\]::placeholder {
     color: #7c719d;
+  }
+
+  .placeholder-\[\#8e82a3\]::placeholder {
+    color: #8e82a3;
   }
 
   .placeholder-\[\#9B8DB5\]::placeholder {
@@ -13926,6 +13946,10 @@
 
     .hover\:bg-\[\#211333\]:hover {
       background-color: #211333;
+    }
+
+    .hover\:bg-\[\#231440\]:hover {
+      background-color: #231440;
     }
 
     .hover\:bg-\[\#271645\]:hover {

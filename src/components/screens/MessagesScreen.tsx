@@ -53,11 +53,15 @@ import {
 } from '../../types';
 import { 
   buildDirectChatId,
+  syncPublicProfile,
+  searchUsersForChat,
+  subscribeChatClearedAt,
   subscribeUserDirectConversations,
   subscribeChatMessages, 
   sendChatMessage, 
   editChatMessage, 
   deleteChatMessage, 
+  deleteChatForUser,
   reactToChatMessage, 
   pinChatMessage, 
   starChatMessage 
@@ -107,6 +111,7 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
   // Navigation & Tabs
   const [activeTab, setActiveTab] = useState<TabKey>('all');
   const [callToast, setCallToast] = useState<string | null>(null);
+  const [inboxToast, setInboxToast] = useState<string | null>(null);
   const [conversationsList, setConversationsList] = useState<Conversation[]>(() =>
     initialConversations.map((c) => ({ ...c, type: c.type || 'direct' }))
   );
@@ -166,6 +171,8 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
   // Real-time subscription to Active Coin Seller Agencies & User's Direct Conversations
   useEffect(() => {
     if (!currentUser?.id || currentUser.id === 'user_current_01') return;
+    // Ensure logged-in user is discoverable in Chat Search immediately
+    void syncPublicProfile(currentUser);
     const unsubAgencies = subscribeActiveAgencies('coin_seller', setCoinSellerAgencies);
     const unsubDirectConvs = subscribeUserDirectConversations(currentUser.id, (liveConvs) => {
       setConversationsList((prev) => {
@@ -189,25 +196,40 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
     };
   }, [currentUser.id]);
 
-  // Search in conversation list & messages
+  // Search in conversation list + Global User Discovery (by Name, @username, or ID)
   const [searchQuery, setSearchQuery] = useState('');
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [searchedUsers, setSearchedUsers] = useState<UserProfile[]>([]);
+  const [isSearchingUsers, setIsSearchingUsers] = useState(false);
 
   // Active Chat Message List (starts empty and loads real Firestore messages)
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [activeChatClearedAt, setActiveChatClearedAt] = useState<number>(0);
 
   // Real-time Firestore sync when conversation is opened
   useEffect(() => {
     if (!selectedConversation) {
       setMessages([]);
+      setActiveChatClearedAt(0);
       return;
     }
 
-    const unsubscribe = subscribeChatMessages(selectedConversation.id, (firestoreMsgs) => {
+    setActiveChatClearedAt(selectedConversation.clearedAtMillis || 0);
+    const unsubscribeMsgs = subscribeChatMessages(selectedConversation.id, (firestoreMsgs) => {
       setMessages(firestoreMsgs);
     });
+    const unsubscribeClearedAt =
+      selectedConversation.type !== 'group' && currentUser?.id
+        ? subscribeChatClearedAt(selectedConversation.id, currentUser.id, (clearedAt) => {
+            setActiveChatClearedAt(clearedAt);
+          })
+        : () => {};
 
-    return () => unsubscribe();
-  }, [selectedConversation?.id]);
+    return () => {
+      unsubscribeMsgs();
+      unsubscribeClearedAt();
+    };
+  }, [selectedConversation?.id, currentUser.id]);
 
   // Input & Messaging States
   const [inputText, setInputText] = useState('');
@@ -217,6 +239,9 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
   const [isAttachmentOpen, setIsAttachmentOpen] = useState(false);
   const [activeMessageActionId, setActiveMessageActionId] = useState<string | null>(null);
   const [deleteConfirmModal, setDeleteConfirmModal] = useState<ChatMessage | null>(null);
+  const [isDeletingMessage, setIsDeletingMessage] = useState(false);
+  const [deleteChatConfirmModal, setDeleteChatConfirmModal] = useState<Conversation | null>(null);
+  const [isDeletingChat, setIsDeletingChat] = useState(false);
 
   // Voice Note Recording States
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
@@ -274,6 +299,97 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const showTransientToast = (text: string) => {
+    if (selectedConversation) {
+      setCallToast(text);
+      setTimeout(() => setCallToast(null), 2600);
+    } else {
+      setInboxToast(text);
+      setTimeout(() => setInboxToast(null), 2600);
+    }
+  };
+
+  // Live Debounced User Search across Firestore public_profiles, backend, rooms, agencies & conversations
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (!trimmed) {
+      setSearchedUsers([]);
+      setIsSearchingUsers(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsSearchingUsers(true);
+
+    const timer = setTimeout(async () => {
+      try {
+        const seedUsers: UserProfile[] = [];
+        conversationsList.forEach((c) => {
+          if (c.type !== 'group' && c.user?.id) seedUsers.push(c.user);
+        });
+        coinSellerAgencies.forEach((a) => {
+          if (!a.ownerUid) return;
+          seedUsers.push({
+            id: a.ownerUid,
+            displayId: a.ownerDisplayId || a.agencyCode || `LP${a.ownerUid.slice(0, 6).toUpperCase()}`,
+            name: a.name || a.ownerName || 'Coin Seller Agency',
+            username: `@${String(a.agencyCode || a.ownerUid.slice(0, 6)).toLowerCase()}`,
+            avatar:
+              a.ownerAvatar ||
+              `https://ui-avatars.com/api/?name=${encodeURIComponent(a.name || 'Agency')}&background=8B20FF&color=fff`,
+            bio: '',
+            level: 10,
+            vipLevel: 0,
+            isVIP: false,
+            coins: 0,
+            diamonds: 0,
+            followersCount: 0,
+            followingCount: 0,
+            fansCount: '0',
+            likesCount: '0',
+          });
+        });
+
+        const results = await searchUsersForChat(trimmed, currentUser.id, seedUsers);
+        if (cancelled) return;
+        const filtered = results.filter(
+          (u) => !blockedUserIdSet.has(u.id) && !blockedByIdSet.has(u.id)
+        );
+        setSearchedUsers(filtered);
+      } catch {
+        if (!cancelled) setSearchedUsers([]);
+      } finally {
+        if (!cancelled) setIsSearchingUsers(false);
+      }
+    }, 220);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, currentUser.id, conversationsList.length, coinSellerAgencies.length]);
+
+  const handleStartChatWithUser = (targetUser: UserProfile) => {
+    if (!targetUser?.id || targetUser.id === currentUser.id) return;
+    const chatId = buildDirectChatId(currentUser.id, targetUser.id);
+    const existing = conversationsList.find((c) => c.id === chatId);
+    const convToOpen: Conversation = existing || {
+      id: chatId,
+      type: 'direct',
+      user: {
+        ...targetUser,
+        displayId: targetUser.displayId || `LP${targetUser.id.slice(0, 6).toUpperCase()}`,
+      },
+      lastMessage: 'Start chatting now',
+      timestamp: 'Just now',
+      unreadCount: 0,
+      isOnline: true,
+    };
+    setSearchQuery('');
+    setSearchedUsers([]);
+    setSelectedConversation(convToOpen);
+  };
+
   useEffect(() => {
     if (selectedConversation) {
       scrollToBottom();
@@ -309,8 +425,9 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
       return;
     }
 
+    const tempMsgId = `m_${Date.now()}`;
     const newMsg: ChatMessage = {
-      id: `m_${Date.now()}`,
+      id: tempMsgId,
       senderId: currentUser.id,
       senderName: currentUser.name,
       senderAvatar: currentUser.avatar,
@@ -327,30 +444,40 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
     setInputText('');
     setReplyingTo(null);
 
-    // Save to Firestore backend (with symmetric participant metadata so BOTH buyer & agency see inbox live!)
-    await sendChatMessage(selectedConversation.id, {
+    // Save to Firestore backend (with symmetric participant metadata so BOTH sides see inbox live!)
+    const savedDocId = await sendChatMessage(selectedConversation.id, {
       text: newMsg.text,
       senderId: currentUser.id,
       senderName: currentUser.name,
       senderAvatar: currentUser.avatar,
-      senderDisplayId: currentUser.displayId || currentUser.id.slice(0, 8),
+      senderDisplayId: currentUser.displayId || `LP${currentUser.id.slice(0, 6).toUpperCase()}`,
       senderVip: currentUser.vipLevel,
       recipientId: activeDirectUserId || undefined,
       recipientName: activeChatAgency?.name || selectedConversation.user.name,
       recipientAvatar: activeChatAgency?.ownerAvatar || selectedConversation.user.avatar,
-      recipientDisplayId: selectedConversation.user.displayId || selectedConversation.user.id.slice(0, 8),
+      recipientDisplayId: selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`,
       type: 'text',
       replyTo: replyingTo || undefined,
     });
 
-    // Update conversation snippet in local list
-    setConversationsList((prev) =>
-      prev.map((c) =>
-        c.id === selectedConversation.id
-          ? { ...c, lastMessage: newMsg.text, timestamp: 'Just now' }
-          : c
-      )
-    );
+    if (savedDocId) {
+      setMessages((prev) =>
+        prev.map((m) => (m.id === tempMsgId ? { ...m, id: savedDocId } : m))
+      );
+    }
+
+    // Update or add conversation snippet in local list
+    setConversationsList((prev) => {
+      const exists = prev.some((c) => c.id === selectedConversation.id);
+      if (exists) {
+        return prev.map((c) =>
+          c.id === selectedConversation.id
+            ? { ...c, lastMessage: newMsg.text, timestamp: 'Just now' }
+            : c
+        );
+      }
+      return [{ ...selectedConversation, lastMessage: newMsg.text, timestamp: 'Just now' }, ...prev];
+    });
   };
 
   // Send Structured Coin Purchase Request Card directly inside the Agency Inbox
@@ -501,8 +628,9 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
     try {
       const uploadedUrl = await uploadUserImage(file, 'payment_slips');
       const caption = activeChatAgency ? '📷 Payment Slip Screenshot' : '📷 Photo';
+      const tempImgId = `img_${Date.now()}`;
       const msg: ChatMessage = {
-        id: `img_${Date.now()}`,
+        id: tempImgId,
         senderId: currentUser.id,
         senderName: currentUser.name,
         senderAvatar: currentUser.avatar,
@@ -514,19 +642,22 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
         mediaUrl: uploadedUrl,
       };
       setMessages((prev) => [...prev, msg]);
-      await sendChatMessage(selectedConversation.id, {
+      const savedImgId = await sendChatMessage(selectedConversation.id, {
         text: caption,
         senderId: currentUser.id,
         senderName: currentUser.name,
         senderAvatar: currentUser.avatar,
-        senderDisplayId: currentUser.displayId || currentUser.id.slice(0, 8),
+        senderDisplayId: currentUser.displayId || `LP${currentUser.id.slice(0, 6).toUpperCase()}`,
         recipientId: activeDirectUserId || undefined,
         recipientName: activeChatAgency?.name || selectedConversation.user.name,
         recipientAvatar: activeChatAgency?.ownerAvatar || selectedConversation.user.avatar,
-        recipientDisplayId: selectedConversation.user.displayId || selectedConversation.user.id.slice(0, 8),
+        recipientDisplayId: selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`,
         type: 'image',
         mediaUrl: uploadedUrl,
       });
+      if (savedImgId) {
+        setMessages((prev) => prev.map((m) => (m.id === tempImgId ? { ...m, id: savedImgId } : m)));
+      }
     } catch (err: any) {
       setCallToast(err?.message || 'Failed to upload image. Please try again.');
       setTimeout(() => setCallToast(null), 2800);
@@ -553,9 +684,10 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
 
     const duration = Math.max(recordingSeconds, 2);
     const waveform = Array.from({ length: 16 }, () => Math.floor(Math.random() * 65) + 35);
+    const tempVoiceId = `v_${Date.now()}`;
 
     const voiceMsg: ChatMessage = {
-      id: `v_${Date.now()}`,
+      id: tempVoiceId,
       senderId: currentUser.id,
       senderName: currentUser.name,
       senderAvatar: currentUser.avatar,
@@ -570,16 +702,23 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
 
     setMessages((prev) => [...prev, voiceMsg]);
 
-    await sendChatMessage(selectedConversation.id, {
+    const savedVoiceId = await sendChatMessage(selectedConversation.id, {
       text: '🎤 Voice message',
       senderId: currentUser.id,
       senderName: currentUser.name,
       senderAvatar: currentUser.avatar,
+      senderDisplayId: currentUser.displayId || `LP${currentUser.id.slice(0, 6).toUpperCase()}`,
       recipientId: activeDirectUserId || undefined,
+      recipientName: activeChatAgency?.name || selectedConversation.user.name,
+      recipientAvatar: activeChatAgency?.ownerAvatar || selectedConversation.user.avatar,
+      recipientDisplayId: selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`,
       type: 'voice',
       voiceDuration: duration,
       voiceWaveform: waveform,
     });
+    if (savedVoiceId) {
+      setMessages((prev) => prev.map((m) => (m.id === tempVoiceId ? { ...m, id: savedVoiceId } : m)));
+    }
   };
 
   const handleCancelVoiceRecord = () => {
@@ -597,8 +736,9 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
     let text = '📷 Photo';
 
     if (type === 'room_invite') {
+      const tempInvId = `inv_${Date.now()}`;
       const inviteMsg: ChatMessage = {
-        id: `inv_${Date.now()}`,
+        id: tempInvId,
         senderId: currentUser.id,
         senderName: currentUser.name,
         senderAvatar: currentUser.avatar,
@@ -617,20 +757,28 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
       };
 
       setMessages((prev) => [...prev, inviteMsg]);
-      await sendChatMessage(selectedConversation.id, {
+      const savedInvId = await sendChatMessage(selectedConversation.id, {
         text: '🎉 Party Room Invitation',
         senderId: currentUser.id,
         senderName: currentUser.name,
         senderAvatar: currentUser.avatar,
+        senderDisplayId: currentUser.displayId || `LP${currentUser.id.slice(0, 6).toUpperCase()}`,
         recipientId: activeDirectUserId || undefined,
+        recipientName: activeChatAgency?.name || selectedConversation.user.name,
+        recipientAvatar: activeChatAgency?.ownerAvatar || selectedConversation.user.avatar,
+        recipientDisplayId: selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`,
         type: 'room_invite',
         roomInvite: inviteMsg.roomInvite,
       });
+      if (savedInvId) {
+        setMessages((prev) => prev.map((m) => (m.id === tempInvId ? { ...m, id: savedInvId } : m)));
+      }
       return;
     }
 
+    const tempMediaId = `m_${Date.now()}`;
     const msg: ChatMessage = {
-      id: `m_${Date.now()}`,
+      id: tempMediaId,
       senderId: currentUser.id,
       senderName: currentUser.name,
       senderAvatar: currentUser.avatar,
@@ -643,15 +791,22 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
     };
 
     setMessages((prev) => [...prev, msg]);
-    await sendChatMessage(selectedConversation.id, {
+    const savedMediaId = await sendChatMessage(selectedConversation.id, {
       text,
       senderId: currentUser.id,
       senderName: currentUser.name,
       senderAvatar: currentUser.avatar,
+      senderDisplayId: currentUser.displayId || `LP${currentUser.id.slice(0, 6).toUpperCase()}`,
       recipientId: activeDirectUserId || undefined,
+      recipientName: activeChatAgency?.name || selectedConversation.user.name,
+      recipientAvatar: activeChatAgency?.ownerAvatar || selectedConversation.user.avatar,
+      recipientDisplayId: selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`,
       type,
       mediaUrl,
     });
+    if (savedMediaId) {
+      setMessages((prev) => prev.map((m) => (m.id === tempMediaId ? { ...m, id: savedMediaId } : m)));
+    }
   };
 
   // Emoji Reaction Trigger
@@ -683,23 +838,97 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
 
   // Message Actions (Delete, Pin, Star, Reply, Copy)
   const handleDeleteMessage = async (mode: 'for_everyone' | 'for_me') => {
-    if (!selectedConversation || !deleteConfirmModal) return;
+    if (!selectedConversation || !deleteConfirmModal || isDeletingMessage) return;
     const msgId = deleteConfirmModal.id;
+    const chatId = selectedConversation.id;
+    setIsDeletingMessage(true);
 
     if (mode === 'for_everyone') {
       setMessages((prev) =>
         prev.map((m) =>
           m.id === msgId
-            ? { ...m, text: '🚫 This message was deleted', deletedForEveryone: true }
+            ? {
+                ...m,
+                text: '🚫 This message was deleted',
+                type: 'text',
+                deletedForEveryone: true,
+                isPinned: false,
+                mediaUrl: undefined,
+                voiceWaveform: undefined,
+                voiceDuration: undefined,
+                coinRequest: undefined,
+                roomInvite: undefined,
+              }
             : m
         )
       );
     } else {
-      setMessages((prev) => prev.filter((m) => m.id !== msgId));
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msgId
+            ? { ...m, deletedForUsers: [...(m.deletedForUsers || []), currentUser.id] }
+            : m
+        )
+      );
     }
 
-    await deleteChatMessage(selectedConversation.id, msgId, mode, currentUser.id);
+    const res = await deleteChatMessage(chatId, msgId, mode, currentUser.id);
+    setIsDeletingMessage(false);
     setDeleteConfirmModal(null);
+
+    if (res.success) {
+      if (mode === 'for_everyone') {
+        setConversationsList((prev) =>
+          prev.map((c) =>
+            c.id === chatId ? { ...c, lastMessage: '🚫 This message was deleted' } : c
+          )
+        );
+      }
+      showTransientToast(
+        mode === 'for_everyone' ? 'Message deleted for everyone' : 'Message deleted for you'
+      );
+    } else {
+      showTransientToast(res.error || 'Could not delete message. Please try again.');
+    }
+  };
+
+  // Full Chat Delete (removes conversation from user's inbox & clears older history persistently)
+  const handleConfirmDeleteChat = async () => {
+    if (!deleteChatConfirmModal || isDeletingChat) return;
+    const targetConv = deleteChatConfirmModal;
+    setIsDeletingChat(true);
+
+    if (targetConv.type === 'group') {
+      setConversationsList((prev) => prev.filter((c) => c.id !== targetConv.id));
+      if (selectedConversation?.id === targetConv.id) {
+        setSelectedConversation(null);
+        setMessages([]);
+        if (onCloseChat) onCloseChat();
+      }
+      setIsDeletingChat(false);
+      setDeleteChatConfirmModal(null);
+      setInboxToast('Group chat deleted');
+      setTimeout(() => setInboxToast(null), 2600);
+      return;
+    }
+
+    const res = await deleteChatForUser(targetConv.id, currentUser.id, targetConv.user?.id);
+    setIsDeletingChat(false);
+    setDeleteChatConfirmModal(null);
+
+    if (res.success) {
+      setConversationsList((prev) => prev.filter((c) => c.id !== targetConv.id));
+      if (selectedConversation?.id === targetConv.id) {
+        setActiveChatClearedAt(res.clearedAtMillis);
+        setSelectedConversation(null);
+        setMessages([]);
+        if (onCloseChat) onCloseChat();
+      }
+      setInboxToast(`Chat with ${targetConv.user.name} deleted`);
+      setTimeout(() => setInboxToast(null), 2600);
+    } else {
+      showTransientToast(res.error || 'Could not delete chat. Please try again.');
+    }
   };
 
   const handleTogglePin = async (msg: ChatMessage) => {
@@ -806,11 +1035,17 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
         }
       }
 
-      // Search filter
-      const matchesSearch = !searchQuery || 
-        (conv.type === 'group' 
-          ? conv.group?.name.toLowerCase().includes(searchQuery.toLowerCase())
-          : conv.user.name.toLowerCase().includes(searchQuery.toLowerCase()));
+      // Search filter (matches name, @username, or Lenzo ID)
+      const qLower = searchQuery.trim().toLowerCase();
+      const qHandle = qLower.replace(/^@/, '');
+      const matchesSearch =
+        !qLower ||
+        (conv.type === 'group'
+          ? (conv.group?.name || '').toLowerCase().includes(qLower)
+          : (conv.user.name || '').toLowerCase().includes(qLower) ||
+            (conv.user.displayId || '').toLowerCase().includes(qLower) ||
+            (conv.user.username || '').toLowerCase().replace(/^@/, '').includes(qHandle) ||
+            (conv.user.id || '').toLowerCase().includes(qLower));
 
       if (!matchesSearch) return false;
 
@@ -822,7 +1057,14 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
     });
   };
 
-  const pinnedMessage = messages.find((m) => m.isPinned);
+  // Filter out messages deleted for current user OR sent before user cleared/deleted this chat
+  const visibleMessages = messages.filter((m) => {
+    if (m.deletedForUsers?.includes(currentUser.id)) return false;
+    if (activeChatClearedAt > 0 && (m.createdAtMillis || 0) <= activeChatClearedAt) return false;
+    return true;
+  });
+
+  const pinnedMessage = visibleMessages.find((m) => m.isPinned && !m.deletedForEveryone);
 
   return (
     <div className="w-full min-h-dvh-screen bg-[#080511] text-white pb-24 md:pb-8 flex flex-col">
@@ -847,11 +1089,23 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                 </div>
               </div>
 
-              {/* Header Right: Create Group & Search */}
+              {/* Header Right: Search Icon & Create Group */}
               <div className="flex items-center gap-2">
                 <button
+                  type="button"
+                  onClick={() => {
+                    searchInputRef.current?.focus();
+                    searchInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }}
+                  aria-label="Search user by name or ID"
+                  title="Search user by name or ID"
+                  className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 flex items-center justify-center text-white active:scale-95 transition-all"
+                >
+                  <Search className="w-4 h-4 text-[#F328D5]" />
+                </button>
+                <button
                   onClick={() => setIsCreateGroupOpen(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-xs font-bold shadow-[0_4px_12px_rgba(243,40,213,0.35)] active:scale-95 transition-all"
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-xs font-bold shadow-[0_4px_12px_rgba(243,40,213,0.35)] active:scale-95 transition-all"
                 >
                   <Plus className="w-4 h-4" />
                   <span>New Group</span>
@@ -859,25 +1113,41 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
               </div>
             </div>
 
-            {/* Search Bar */}
+            {/* Search Bar (Name, @username, or ID to find & message users) */}
             <div className="relative">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8e82a3]" />
+              <button
+                type="button"
+                onClick={() => searchInputRef.current?.focus()}
+                aria-label="Focus chat search"
+                className="absolute left-3 top-1/2 -translate-y-1/2 p-1 text-[#A59AB8] hover:text-[#F328D5] transition-colors"
+              >
+                <Search className="w-4 h-4" />
+              </button>
               <input
+                ref={searchInputRef}
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search conversations, friends, and groups..."
-                className="w-full bg-[#140b25] border border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-[#786c8f] focus:outline-none focus:border-[#F328D5] transition-colors"
+                placeholder="Search user by name, @username, or ID to message..."
+                className="w-full bg-[#140b25] border border-white/15 rounded-2xl pl-10 pr-10 py-2.5 text-xs text-white placeholder-[#8e82a3] focus:outline-none focus:border-[#F328D5] transition-colors"
               />
               {searchQuery && (
-                <button 
+                <button
+                  type="button"
                   onClick={() => setSearchQuery('')}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-gray-400 hover:text-white"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <X className="w-4 h-4" />
                 </button>
               )}
             </div>
+
+            {inboxToast && (
+              <div className="px-3.5 py-2 rounded-xl bg-[#8B20FF]/25 border border-[#F328D5]/35 text-[11px] font-bold text-white text-center">
+                {inboxToast}
+              </div>
+            )}
 
             {/* 6 Main WhatsApp-style Tabs */}
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
@@ -979,12 +1249,18 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                         </span>
                       </div>
                     ) : (
-                      <p className="text-[10px] text-[#A59AB8] truncate">
-                        {selectedConversation.type === 'group'
-                          ? `${selectedConversation.group?.membersCount || 10} members`
-                          : selectedConversation.isOnline
-                            ? 'Online • Lenzo Direct Inbox'
-                            : 'Last seen recently'}
+                      <p className="text-[10px] text-[#A59AB8] truncate flex items-center gap-1.5">
+                        {selectedConversation.type === 'group' ? (
+                          <span>{selectedConversation.group?.membersCount || 10} members</span>
+                        ) : (
+                          <>
+                            <span className="font-mono text-[#FFC84A] font-semibold">
+                              ID: {selectedConversation.user.displayId || `LP${selectedConversation.user.id.slice(0, 6).toUpperCase()}`}
+                            </span>
+                            <span>•</span>
+                            <span>{selectedConversation.isOnline ? 'Online' : 'Offline'}</span>
+                          </>
+                        )}
                       </p>
                     )}
                   </div>
@@ -1065,6 +1341,15 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                     <UserX className="w-4 h-4" />
                   </button>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setDeleteChatConfirmModal(selectedConversation)}
+                  className="p-2 rounded-xl bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 transition-colors"
+                  title="Delete Chat"
+                  aria-label="Delete Chat"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
             </div>
 
@@ -1092,10 +1377,22 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
             )}
 
             {/* A3. Messages Bubbles List */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-gradient-to-b from-[#100720] via-[#120a22] to-[#0c0617]">
-              {messages.map((msg) => {
+            <div
+              onClick={() => {
+                if (activeMessageActionId) setActiveMessageActionId(null);
+              }}
+              className="flex-1 overflow-y-auto p-4 space-y-3.5 bg-gradient-to-b from-[#100720] via-[#120a22] to-[#0c0617]"
+            >
+              {visibleMessages.length === 0 && (
+                <div className="h-full flex flex-col items-center justify-center text-center py-12 text-[#8e82a3]">
+                  <MessageCircle className="w-10 h-10 opacity-35 mb-2 text-[#F328D5]" />
+                  <p className="text-xs font-bold text-white/80">No messages yet</p>
+                  <p className="text-[11px] mt-1">Send a message to start chatting!</p>
+                </div>
+              )}
+              {visibleMessages.map((msg) => {
                 const isMe = msg.senderId === currentUser.id;
-                const isDeleted = msg.deletedForEveryone;
+                const isDeleted = Boolean(msg.deletedForEveryone);
 
                 return (
                   <div
@@ -1103,101 +1400,20 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                     className={`flex flex-col group ${isMe ? 'items-end' : 'items-start'}`}
                   >
                     {/* Message Bubble Container */}
-                    <div className="relative max-w-[85%] sm:max-w-[75%]">
-                      {/* Popover trigger button on message hover */}
-                      <button
-                        onClick={() => setActiveMessageActionId(activeMessageActionId === msg.id ? null : msg.id)}
-                        className={`absolute top-1 ${isMe ? '-left-6' : '-right-6'} opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-white transition-opacity`}
-                      >
-                        <ChevronDown className="w-3.5 h-3.5" />
-                      </button>
-
-                      {/* Floating Message Action Popover */}
-                      {activeMessageActionId === msg.id && (
-                        <div className={`absolute top-7 ${isMe ? 'right-0' : 'left-0'} z-30 w-48 rounded-2xl bg-[#1d1033] border border-white/15 p-1.5 shadow-2xl space-y-1 animate-in fade-in`}>
-                          {/* Quick Emoji Bar */}
-                          <div className="flex items-center justify-between px-2 py-1 border-b border-white/10">
-                            {QUICK_EMOJIS.map((em) => (
-                              <button
-                                key={em}
-                                onClick={() => handleReactToMessage(msg.id, em)}
-                                className="hover:scale-125 transition-transform text-sm"
-                              >
-                                {em}
-                              </button>
-                            ))}
-                          </div>
-
-                          <button
-                            onClick={() => {
-                              setReplyingTo({
-                                id: msg.id,
-                                senderName: msg.senderName,
-                                text: msg.text,
-                                type: msg.type,
-                              });
-                              setActiveMessageActionId(null);
-                            }}
-                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs text-white"
-                          >
-                            <CornerUpLeft className="w-3.5 h-3.5 text-blue-400" />
-                            <span>Reply</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleCopyText(msg.text)}
-                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs text-white"
-                          >
-                            <Copy className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Copy Text</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleToggleStar(msg)}
-                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs text-white"
-                          >
-                            <Star className={`w-3.5 h-3.5 ${msg.isStarred ? 'text-amber-400 fill-amber-400' : 'text-amber-400'}`} />
-                            <span>{msg.isStarred ? 'Unstar' : 'Star Message'}</span>
-                          </button>
-
-                          <button
-                            onClick={() => handleTogglePin(msg)}
-                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs text-white"
-                          >
-                            <Pin className="w-3.5 h-3.5 text-[#F328D5]" />
-                            <span>{msg.isPinned ? 'Unpin' : 'Pin Message'}</span>
-                          </button>
-
-                          {isMe && !isDeleted && (
-                            <button
-                              onClick={() => {
-                                setEditingMessageId(msg.id);
-                                setInputText(msg.text);
-                                setActiveMessageActionId(null);
-                              }}
-                              className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-white/10 text-xs text-white"
-                            >
-                              <Edit3 className="w-3.5 h-3.5 text-cyan-400" />
-                              <span>Edit Message</span>
-                            </button>
-                          )}
-
-                          <button
-                            onClick={() => {
-                              setDeleteConfirmModal(msg);
-                              setActiveMessageActionId(null);
-                            }}
-                            className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-xl hover:bg-rose-500/20 text-xs text-rose-400"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Delete...</span>
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Bubble Content */}
+                    <div
+                      className={`relative max-w-[85%] sm:max-w-[75%] flex items-start gap-1.5 ${
+                        isMe ? 'flex-row-reverse' : 'flex-row'
+                      }`}
+                    >
+                      {/* Bubble Content (tap text bubble or menu icon to open actions including Delete) */}
                       <div
-                        className={`rounded-2xl p-3 shadow-md ${
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (msg.type === 'text' || isDeleted) {
+                            setActiveMessageActionId(activeMessageActionId === msg.id ? null : msg.id);
+                          }
+                        }}
+                        className={`rounded-2xl p-3 shadow-md cursor-pointer ${
                           isMe
                             ? 'bg-gradient-to-tr from-[#6918c7] to-[#b3149d] text-white rounded-br-xs'
                             : 'bg-[#1e1335] border border-white/10 text-white rounded-bl-xs'
@@ -1211,12 +1427,20 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                         )}
 
                         {/* Quoted Reply Preview */}
-                        {msg.replyTo && (
+                        {!isDeleted && msg.replyTo && (
                           <div className="mb-2 p-2 rounded-xl bg-black/30 border-l-2 border-[#F328D5] text-[11px]">
                             <div className="font-bold text-[#F328D5]">{msg.replyTo.senderName}</div>
                             <div className="text-[#d8cfeb] truncate">{msg.replyTo.text}</div>
                           </div>
                         )}
+
+                        {/* Deleted Message Placeholder */}
+                        {isDeleted ? (
+                          <p className="text-xs md:text-sm leading-relaxed italic text-white/55">
+                            🚫 This message was deleted
+                          </p>
+                        ) : (
+                          <>
 
                         {/* Voice Note View */}
                         {msg.type === 'voice' && (
@@ -1354,15 +1578,17 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
 
                         {/* Regular Text */}
                         {msg.type === 'text' && (
-                          <p className={`text-xs md:text-sm leading-relaxed ${isDeleted ? 'italic text-white/50' : 'text-white'}`}>
+                          <p className="text-xs md:text-sm leading-relaxed text-white">
                             {msg.text}
                           </p>
+                        )}
+                          </>
                         )}
 
                         {/* Message Meta: Time, Star, Edited, Read Status Ticks */}
                         <div className="flex items-center justify-end gap-1 mt-1 text-[9px] text-white/70">
-                          {msg.isStarred && <Star className="w-2.5 h-2.5 text-amber-300 fill-amber-300" />}
-                          {msg.isEdited && <span className="text-[8px] italic">edited</span>}
+                          {msg.isStarred && !isDeleted && <Star className="w-2.5 h-2.5 text-amber-300 fill-amber-300" />}
+                          {msg.isEdited && !isDeleted && <span className="text-[8px] italic">edited</span>}
                           <span>{msg.timestamp}</span>
                           {isMe && (
                             <span className="ml-0.5">
@@ -1378,20 +1604,130 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                         </div>
                       </div>
 
-                      {/* Emoji Reactions Pills */}
-                      {msg.reactions && msg.reactions.length > 0 && (
-                        <div className={`flex items-center gap-1 -mt-2 ${isMe ? 'justify-end pr-2' : 'justify-start pl-2'}`}>
-                          <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#180b2a] border border-white/20 text-[10px] shadow-lg">
-                            {Array.from(new Set(msg.reactions.map((r) => r.emoji))).map((em) => (
-                              <span key={em}>{em}</span>
-                            ))}
-                            <span className="font-bold text-white text-[9px]">
-                              {msg.reactions.length}
-                            </span>
-                          </div>
+                      {/* Always-accessible Mobile & Desktop Message Action Button */}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setActiveMessageActionId(activeMessageActionId === msg.id ? null : msg.id);
+                        }}
+                        aria-label="Message actions"
+                        className="mt-1 w-7 h-7 rounded-full bg-white/[0.06] hover:bg-white/15 flex items-center justify-center text-[#A59AB8] hover:text-white shrink-0 transition-colors"
+                      >
+                        <MoreVertical className="w-3.5 h-3.5" />
+                      </button>
+
+                      {/* Floating Message Action Popover */}
+                      {activeMessageActionId === msg.id && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className={`absolute top-9 ${isMe ? 'right-0' : 'left-0'} z-30 w-48 rounded-2xl bg-[#1d1033] border border-white/15 p-1.5 shadow-2xl space-y-1 animate-in fade-in`}
+                        >
+                          {!isDeleted && (
+                            <>
+                              {/* Quick Emoji Bar */}
+                              <div className="flex items-center justify-between px-2 py-1 border-b border-white/10">
+                                {QUICK_EMOJIS.map((em) => (
+                                  <button
+                                    key={em}
+                                    type="button"
+                                    onClick={() => handleReactToMessage(msg.id, em)}
+                                    className="hover:scale-125 transition-transform text-sm"
+                                  >
+                                    {em}
+                                  </button>
+                                ))}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReplyingTo({
+                                    id: msg.id,
+                                    senderName: msg.senderName,
+                                    text: msg.text,
+                                    type: msg.type,
+                                  });
+                                  setActiveMessageActionId(null);
+                                }}
+                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs text-white"
+                              >
+                                <CornerUpLeft className="w-3.5 h-3.5 text-blue-400" />
+                                <span>Reply</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleCopyText(msg.text)}
+                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs text-white"
+                              >
+                                <Copy className="w-3.5 h-3.5 text-emerald-400" />
+                                <span>Copy Text</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleToggleStar(msg)}
+                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs text-white"
+                              >
+                                <Star className={`w-3.5 h-3.5 ${msg.isStarred ? 'text-amber-400 fill-amber-400' : 'text-amber-400'}`} />
+                                <span>{msg.isStarred ? 'Unstar' : 'Star Message'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePin(msg)}
+                                className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs text-white"
+                              >
+                                <Pin className="w-3.5 h-3.5 text-[#F328D5]" />
+                                <span>{msg.isPinned ? 'Unpin' : 'Pin Message'}</span>
+                              </button>
+
+                              {isMe && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingMessageId(msg.id);
+                                    setInputText(msg.text);
+                                    setActiveMessageActionId(null);
+                                  }}
+                                  className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl hover:bg-white/10 text-xs text-white"
+                                >
+                                  <Edit3 className="w-3.5 h-3.5 text-cyan-400" />
+                                  <span>Edit Message</span>
+                                </button>
+                              )}
+                            </>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteConfirmModal(msg);
+                              setActiveMessageActionId(null);
+                            }}
+                            className="w-full flex items-center gap-2 px-2.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/25 text-xs font-bold text-rose-400"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete Message</span>
+                          </button>
                         </div>
                       )}
                     </div>
+
+                    {/* Emoji Reactions Pills */}
+                    {!isDeleted && msg.reactions && msg.reactions.length > 0 && (
+                      <div className={`flex items-center gap-1 -mt-1.5 ${isMe ? 'justify-end pr-9' : 'justify-start pl-2'}`}>
+                        <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#180b2a] border border-white/20 text-[10px] shadow-lg">
+                          {Array.from(new Set(msg.reactions.map((r) => r.emoji))).map((em) => (
+                            <span key={em}>{em}</span>
+                          ))}
+                          <span className="font-bold text-white text-[9px]">
+                            {msg.reactions.length}
+                          </span>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -1874,15 +2210,93 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
               </div>
             )}
 
+            {/* GLOBAL USER SEARCH RESULTS (Type any Name, @username, or ID to see ID & start messaging!) */}
+            {searchQuery.trim().length > 0 && (
+              <div className="rounded-2xl bg-[#130a24] border border-[#F328D5]/30 p-3 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Search className="w-3.5 h-3.5 text-[#F328D5]" />
+                    <span className="text-xs font-black text-white">
+                      People Found ({searchedUsers.length})
+                    </span>
+                  </div>
+                  {isSearchingUsers && (
+                    <span className="inline-flex items-center gap-1 text-[10px] text-[#A59AB8]">
+                      <Loader2 className="w-3 h-3 animate-spin text-[#F328D5]" />
+                      Searching...
+                    </span>
+                  )}
+                </div>
+
+                {!isSearchingUsers && searchedUsers.length === 0 ? (
+                  <p className="text-xs text-[#9b8eb3] py-2 text-center">
+                    No user found matching "{searchQuery.trim()}". Try another name or ID.
+                  </p>
+                ) : (
+                  <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                    {searchedUsers.map((foundUser) => (
+                      <div
+                        key={foundUser.id}
+                        onClick={() => handleStartChatWithUser(foundUser)}
+                        className="p-2.5 rounded-xl bg-[#1b0f32] hover:bg-[#231440] border border-white/10 hover:border-[#F328D5]/50 flex items-center justify-between gap-2.5 cursor-pointer transition-all"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <img
+                            src={foundUser.avatar}
+                            alt={foundUser.name}
+                            className="w-11 h-11 rounded-full object-cover border border-[#F328D5]/45 shrink-0"
+                          />
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <h4 className="text-xs sm:text-sm font-bold text-white truncate">
+                                {foundUser.name}
+                              </h4>
+                              <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 text-[9px] font-bold shrink-0">
+                                Lv.{foundUser.level || 0}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                              <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/35 text-[#FFC84A] text-[10px] font-mono font-bold">
+                                ID: {foundUser.displayId || `LP${foundUser.id.slice(0, 6).toUpperCase()}`}
+                              </span>
+                              <span className="text-[10px] text-[#A59AB8] truncate">
+                                {foundUser.username}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleStartChatWithUser(foundUser);
+                          }}
+                          className="shrink-0 px-3 py-2 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-[11px] font-black flex items-center gap-1 shadow-md active:scale-95 transition-transform"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>Message</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* TAB: Standard Conversations (All / Personal / Groups / Archived) */}
             {activeTab !== 'requests' && activeTab !== 'blocked' && (
               <div className="space-y-2">
                 {getFilteredConversations().length === 0 ? (
-                  <div className="p-12 text-center text-[#8e82a3]">
-                    <Users className="w-12 h-12 stroke-[1.2] opacity-40 mx-auto mb-2 text-[#F328D5]" />
-                    <p className="text-sm font-bold text-white">No Conversations Found</p>
-                    <p className="text-xs mt-1">Start a conversation from a live room or create a new group!</p>
-                  </div>
+                  searchQuery.trim().length > 0 && searchedUsers.length > 0 ? null : (
+                    <div className="p-12 text-center text-[#8e82a3]">
+                      <Users className="w-12 h-12 stroke-[1.2] opacity-40 mx-auto mb-2 text-[#F328D5]" />
+                      <p className="text-sm font-bold text-white">No Conversations Found</p>
+                      <p className="text-xs mt-1">
+                        Search any user by name or ID above to start messaging, or create a new group!
+                      </p>
+                    </div>
+                  )
                 ) : (
                   getFilteredConversations().map((conv) => {
                     const isGroup = conv.type === 'group';
@@ -1893,14 +2307,17 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                     const avatar = isGroup
                       ? conv.group?.avatar
                       : matchedAgency?.ownerAvatar || conv.user.avatar;
+                    const userDisplayId = !isGroup
+                      ? conv.user.displayId || `LP${conv.user.id.slice(0, 6).toUpperCase()}`
+                      : '';
 
                     return (
                       <div
                         key={conv.id}
                         onClick={() => setSelectedConversation(conv)}
-                        className="p-3.5 rounded-2xl bg-[#130a24] border border-white/[0.06] hover:border-[#F328D5]/50 hover:bg-[#1a0f30] transition-all cursor-pointer flex items-center justify-between group"
+                        className="p-3.5 rounded-2xl bg-[#130a24] border border-white/[0.06] hover:border-[#F328D5]/50 hover:bg-[#1a0f30] transition-all cursor-pointer flex items-center justify-between gap-2 group"
                       >
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                           {/* Avatar with Online/Group Icon */}
                           <div className="relative shrink-0">
                             <img
@@ -1919,11 +2336,16 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                           </div>
 
                           {/* Message snippet */}
-                          <div className="min-w-0">
+                          <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <h3 className="text-sm font-bold text-white group-hover:text-[#F328D5] transition-colors truncate">
                                 {title}
                               </h3>
+                              {!isGroup && userDisplayId && (
+                                <span className="text-[10px] font-mono text-[#FFC84A]/85 shrink-0">
+                                  ID:{userDisplayId}
+                                </span>
+                              )}
                               {matchedAgency && (
                                 <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[#FFC84A] text-[9px] font-black uppercase shrink-0">
                                   Coin Seller
@@ -1932,20 +2354,34 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
                               {conv.isPinned && <Pin className="w-3 h-3 text-[#F328D5]" />}
                               {conv.isMuted && <BellOff className="w-3 h-3 text-gray-400" />}
                             </div>
-                            <p className="text-xs text-[#A59AB8] truncate mt-0.5 max-w-[200px] sm:max-w-md">
+                            <p className="text-xs text-[#A59AB8] truncate mt-0.5 max-w-[190px] sm:max-w-md">
                               {conv.lastMessage}
                             </p>
                           </div>
                         </div>
 
-                        {/* Timestamp & Unread Badge */}
-                        <div className="flex flex-col items-end gap-1 shrink-0 ml-3">
-                          <span className="text-[10px] text-[#8e82a3]">{conv.timestamp}</span>
-                          {conv.unreadCount > 0 && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white shadow-md">
-                              {conv.unreadCount}
-                            </span>
-                          )}
+                        {/* Timestamp, Unread Badge & Delete Chat Action */}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="flex flex-col items-end gap-1">
+                            <span className="text-[10px] text-[#8e82a3]">{conv.timestamp}</span>
+                            {conv.unreadCount > 0 && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white shadow-md">
+                                {conv.unreadCount}
+                              </span>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setDeleteChatConfirmModal(conv);
+                            }}
+                            aria-label={`Delete chat with ${title}`}
+                            title="Delete Chat"
+                            className="w-9 h-9 rounded-xl bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/20 flex items-center justify-center text-rose-400 hover:text-rose-300 active:scale-95 transition-all"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       </div>
                     );
@@ -1959,31 +2395,113 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
 
       {/* 3. MODAL: Delete Message ("Delete for Me" vs "Delete for Everyone") */}
       {deleteConfirmModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-[#190e2d] border border-white/15 p-5 space-y-4 shadow-2xl">
-            <h3 className="text-base font-bold text-white">Delete Message?</h3>
-            <p className="text-xs text-gray-300">Choose how you want to delete this message.</p>
+        <div
+          onClick={() => !isDeletingMessage && setDeleteConfirmModal(null)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#190e2d] border border-white/15 p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-2xl bg-rose-500/20 border border-rose-500/35 flex items-center justify-center text-rose-400 shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-white">Delete Message?</h3>
+                <p className="text-xs text-gray-300">Choose how you want to delete this message.</p>
+              </div>
+            </div>
 
-            <div className="space-y-2 pt-2">
-              {deleteConfirmModal.senderId === currentUser.id && (
+            <div className="space-y-2 pt-1">
+              {deleteConfirmModal.senderId === currentUser.id && !deleteConfirmModal.deletedForEveryone && (
                 <button
+                  type="button"
+                  disabled={isDeletingMessage}
                   onClick={() => handleDeleteMessage('for_everyone')}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white text-xs font-bold hover:opacity-90 active:scale-95 transition-all"
+                  className="w-full py-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white text-xs font-bold hover:opacity-90 active:scale-95 transition-all disabled:opacity-50"
                 >
-                  Delete for Everyone
+                  {isDeletingMessage ? 'Deleting...' : 'Delete for Everyone'}
                 </button>
               )}
               <button
+                type="button"
+                disabled={isDeletingMessage}
                 onClick={() => handleDeleteMessage('for_me')}
-                className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition-colors"
+                className="w-full py-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition-colors disabled:opacity-50"
               >
-                Delete for Me
+                {isDeletingMessage ? 'Deleting...' : 'Delete for Me'}
               </button>
               <button
+                type="button"
+                disabled={isDeletingMessage}
                 onClick={() => setDeleteConfirmModal(null)}
-                className="w-full py-2 rounded-xl text-xs text-gray-400 hover:text-white"
+                className="w-full py-2.5 rounded-xl text-xs text-gray-400 hover:text-white"
               >
                 Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 3b. MODAL: Delete Entire Chat Confirmation */}
+      {deleteChatConfirmModal && (
+        <div
+          onClick={() => !isDeletingChat && setDeleteChatConfirmModal(null)}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl bg-[#190e2d] border border-white/15 p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center gap-3">
+              <img
+                src={
+                  deleteChatConfirmModal.type === 'group'
+                    ? deleteChatConfirmModal.group?.avatar
+                    : deleteChatConfirmModal.user.avatar
+                }
+                alt={
+                  deleteChatConfirmModal.type === 'group'
+                    ? deleteChatConfirmModal.group?.name
+                    : deleteChatConfirmModal.user.name
+                }
+                className="w-12 h-12 rounded-full object-cover border border-rose-500/40 shrink-0"
+              />
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-white truncate">
+                  Delete Chat?
+                </h3>
+                <p className="text-xs text-[#c7badc] truncate">
+                  {deleteChatConfirmModal.type === 'group'
+                    ? deleteChatConfirmModal.group?.name
+                    : deleteChatConfirmModal.user.name}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-gray-300 leading-relaxed">
+              This will remove the conversation from your inbox and permanently clear its messages from your view.
+            </p>
+
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                disabled={isDeletingChat}
+                onClick={() => setDeleteChatConfirmModal(null)}
+                className="flex-1 py-3 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeletingChat}
+                onClick={handleConfirmDeleteChat}
+                className="flex-1 py-3 rounded-xl bg-gradient-to-r from-rose-600 to-pink-600 text-white text-xs font-black hover:opacity-90 active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{isDeletingChat ? 'Deleting...' : 'Delete Chat'}</span>
               </button>
             </div>
           </div>

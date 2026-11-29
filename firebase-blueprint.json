@@ -180,6 +180,55 @@
       },
       "required": ["uid", "fullName", "email", "authProvider", "accountStatus"]
     },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "PII-free public discovery profile for searching users by name, username, or Lenzo ID in Chat",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "maxLength": 128
+        },
+        "displayId": {
+          "type": "string",
+          "description": "Public Lenzo ID displayed in search results and profiles",
+          "maxLength": 32
+        },
+        "name": {
+          "type": "string",
+          "description": "Public display name",
+          "maxLength": 80
+        },
+        "username": {
+          "type": "string",
+          "description": "Public @username handle",
+          "maxLength": 50
+        },
+        "avatar": {
+          "type": "string",
+          "description": "Public avatar image URL or compact data URI",
+          "maxLength": 200000
+        },
+        "level": {
+          "type": "number",
+          "description": "Current user level (0-100)"
+        },
+        "vipLevel": {
+          "type": "number",
+          "description": "Current VIP tier level (0-12)"
+        },
+        "isOnline": {
+          "type": "boolean",
+          "description": "Online presence flag"
+        },
+        "updatedAtMillis": {
+          "type": "number",
+          "description": "Last sync timestamp in epoch ms"
+        }
+      },
+      "required": ["uid", "displayId", "name"]
+    },
     "Post": {
       "title": "Post",
       "description": "User video post in the video feed",
@@ -1582,6 +1631,10 @@
     "/app_settings/{docId}": {
       "schema": "AppSettingsConfig",
       "description": "Global platform configuration, feature flags, and official support/contact details managed by Super Admin"
+    },
+    "/public_profiles/{uid}": {
+      "schema": "PublicProfile",
+      "description": "PII-free public user discovery directory for Chat search by name, username, or Lenzo ID"
     }
   }
 }

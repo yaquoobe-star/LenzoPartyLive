@@ -27326,12 +27326,59 @@ var __PRIVATE_DeleteFieldValueImpl = class __PRIVATE_DeleteFieldValueImpl extend
 		return e instanceof __PRIVATE_DeleteFieldValueImpl;
 	}
 };
+/**
+* Creates a child context for parsing SerializableFieldValues.
+*
+* This is different than calling `ParseContext.contextWith` because it keeps
+* the fieldTransforms and fieldMask separate.
+*
+* The created context has its `dataSource` set to `UserDataSource.Argument`.
+* Although these values are used with writes, any elements in these FieldValues
+* are not considered writes since they cannot contain any FieldValue sentinels,
+* etc.
+*
+* @param fieldValue - The sentinel FieldValue for which to create a child
+*     context.
+* @param context - The parent context.
+* @param arrayElement - Whether or not the FieldValue has an array.
+*/ function __PRIVATE_createSentinelChildContext(e, t, n) {
+	return new ParseContextImpl({
+		dataSource: 3,
+		targetDoc: t.settings.targetDoc,
+		methodName: e._methodName,
+		arrayElement: n
+	}, t.databaseId, t.serializer, t.ignoreUndefinedProperties);
+}
 var __PRIVATE_ServerTimestampFieldValueImpl = class __PRIVATE_ServerTimestampFieldValueImpl extends FieldValue {
 	_toFieldTransform(e) {
 		return new FieldTransform(e.path, new __PRIVATE_ServerTimestampTransform());
 	}
 	isEqual(e) {
 		return e instanceof __PRIVATE_ServerTimestampFieldValueImpl;
+	}
+};
+var __PRIVATE_ArrayUnionFieldValueImpl = class __PRIVATE_ArrayUnionFieldValueImpl extends FieldValue {
+	constructor(e, t) {
+		super(e), this.Ai = t;
+	}
+	_toFieldTransform(e) {
+		const t = __PRIVATE_createSentinelChildContext(this, e, true), r = new __PRIVATE_ArrayUnionTransformOperation(this.Ai.map(((e) => __PRIVATE_parseData(e, t))));
+		return new FieldTransform(e.path, r);
+	}
+	isEqual(e) {
+		return e instanceof __PRIVATE_ArrayUnionFieldValueImpl && deepEqual(this.Ai, e.Ai);
+	}
+};
+var __PRIVATE_ArrayRemoveFieldValueImpl = class __PRIVATE_ArrayRemoveFieldValueImpl extends FieldValue {
+	constructor(e, t) {
+		super(e), this.Ai = t;
+	}
+	_toFieldTransform(e) {
+		const t = __PRIVATE_createSentinelChildContext(this, e, true), r = new __PRIVATE_ArrayRemoveTransformOperation(this.Ai.map(((e) => __PRIVATE_parseData(e, t))));
+		return new FieldTransform(e.path, r);
+	}
+	isEqual(e) {
+		return e instanceof __PRIVATE_ArrayRemoveFieldValueImpl && deepEqual(this.Ai, e.Ai);
 	}
 };
 var __PRIVATE_NumericIncrementFieldValueImpl = class __PRIVATE_NumericIncrementFieldValueImpl extends FieldValue {
@@ -27640,10 +27687,43 @@ function __PRIVATE_isFirestoreValue(e) {
 	}(e.pipelineValue)));
 }
 /**
+* Returns a sentinel for use with {@link @firebase/firestore/lite#(updateDoc:1)} or
+* {@link @firebase/firestore/lite#(setDoc:1)} with `{merge: true}` to mark a field for deletion.
+*/ function deleteField() {
+	return new __PRIVATE_DeleteFieldValueImpl("deleteField");
+}
+/**
 * Returns a sentinel used with {@link @firebase/firestore/lite#(setDoc:1)} or {@link @firebase/firestore/lite#(updateDoc:1)} to
 * include a server-generated timestamp in the written data.
 */ function serverTimestamp() {
 	return new __PRIVATE_ServerTimestampFieldValueImpl("serverTimestamp");
+}
+/**
+* Returns a special value that can be used with {@link @firebase/firestore/lite#(setDoc:1)} or {@link
+* @firebase/firestore/lite#(updateDoc:1)} that tells the server to union the given elements with any array
+* value that already exists on the server. Each specified element that doesn't
+* already exist in the array will be added to the end. If the field being
+* modified is not already an array it will be overwritten with an array
+* containing exactly the specified elements.
+*
+* @param elements - The elements to union into the array.
+* @returns The `FieldValue` sentinel for use in a call to `setDoc()` or
+* `updateDoc()`.
+*/ function arrayUnion(...e) {
+	return new __PRIVATE_ArrayUnionFieldValueImpl("arrayUnion", e);
+}
+/**
+* Returns a special value that can be used with {@link (setDoc:1)} or {@link
+* updateDoc:1} that tells the server to remove the given elements from any
+* array value that already exists on the server. All instances of each element
+* specified will be removed from the array. If the field being modified is not
+* already an array it will be overwritten with an empty array.
+*
+* @param elements - The elements to remove from the array.
+* @returns The `FieldValue` sentinel for use in a call to `setDoc()` or
+* `updateDoc()`
+*/ function arrayRemove(...e) {
+	return new __PRIVATE_ArrayRemoveFieldValueImpl("arrayRemove", e);
 }
 /**
 * Returns a special value that can be used with {@link @firebase/firestore/lite#(setDoc:1)} or {@link
@@ -43499,4 +43579,4 @@ function registerAnalytics() {
 	}
 }
 registerAnalytics();
-export { signOut as $, getFirestore as A, getRedirectResult as B, startAfter as C, Timestamp as D, writeBatch as E, GoogleAuthProvider as F, reauthenticateWithPopup as G, linkWithPopup as H, browserLocalPersistence as I, setPersistence as J, sendEmailVerification as K, browserSessionPersistence as L, initializeFirestore as M, serverTimestamp as N, collection as O, EmailAuthProvider as P, signInWithRedirect as Q, createUserWithEmailAndPassword as R, setDoc as S, where as T, onAuthStateChanged as U, linkWithCredential as V, reauthenticateWithCredential as W, signInWithEmailAndPassword as X, signInWithCredential as Y, signInWithPopup as Z, memoryLocalCache as _, initializeAppCheck as a, query as b, getStorage as c, addDoc as d, updateProfile as et, deleteDoc as f, limit as g, getDocs as h, ReCaptchaV3Provider as i, increment as j, doc as k, ref as l, getDocFromServer as m, isSupported as n, getApps as nt, deleteObject as o, getDoc as p, sendPasswordResetEmail as q, ReCaptchaEnterpriseProvider as r, initializeApp as rt, getDownloadURL as s, getAnalytics as t, getApp as tt, uploadBytesResumable as u, onSnapshot as v, updateDoc as w, runTransaction as x, orderBy as y, getAuth as z };
+export { signInWithEmailAndPassword as $, collection as A, browserSessionPersistence as B, startAfter as C, Timestamp as D, writeBatch as E, initializeFirestore as F, linkWithPopup as G, getAuth as H, serverTimestamp as I, reauthenticateWithPopup as J, onAuthStateChanged as K, EmailAuthProvider as L, doc as M, getFirestore as N, arrayRemove as O, increment as P, signInWithCredential as Q, GoogleAuthProvider as R, setDoc as S, where as T, getRedirectResult as U, createUserWithEmailAndPassword as V, linkWithCredential as W, sendPasswordResetEmail as X, sendEmailVerification as Y, setPersistence as Z, memoryLocalCache as _, initializeAppCheck as a, getApps as at, query as b, getStorage as c, addDoc as d, signInWithPopup as et, deleteDoc as f, limit as g, getDocs as h, ReCaptchaV3Provider as i, getApp as it, deleteField as j, arrayUnion as k, ref as l, getDocFromServer as m, isSupported as n, signOut as nt, deleteObject as o, initializeApp as ot, getDoc as p, reauthenticateWithCredential as q, ReCaptchaEnterpriseProvider as r, updateProfile as rt, getDownloadURL as s, getAnalytics as t, signInWithRedirect as tt, uploadBytesResumable as u, onSnapshot as v, updateDoc as w, runTransaction as x, orderBy as y, browserLocalPersistence as z };

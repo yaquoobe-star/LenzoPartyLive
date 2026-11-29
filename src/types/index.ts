@@ -525,6 +525,7 @@ export interface Conversation {
   isMuted?: boolean;
   isRequest?: boolean; // Message request from non-friend
   isBlocked?: boolean;
+  clearedAtMillis?: number;
 }
 
 export interface StoreProduct {

@@ -16,6 +16,7 @@ import {
   UserProfile,
 } from '../types';
 import { apiFetch, getWsUrl } from '../utils/apiConfig';
+import { syncPublicProfile } from './firestoreService';
 
 type RealtimeCallback = (event: string, payload: any) => void;
 
@@ -1295,6 +1296,7 @@ class LiveAndRoomService {
 
   public async syncUser(user: UserProfile): Promise<void> {
     if (!user?.id) return;
+    void syncPublicProfile(user);
     await apiFetch('/api/users/sync', {
       method: 'POST',
       body: JSON.stringify({ user }),

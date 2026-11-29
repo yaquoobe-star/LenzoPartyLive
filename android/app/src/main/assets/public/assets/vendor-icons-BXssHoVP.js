@@ -1223,6 +1223,32 @@ var Earth = createLucideIcon("earth", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var EllipsisVertical = createLucideIcon("ellipsis-vertical", [
+	["circle", {
+		cx: "12",
+		cy: "12",
+		r: "1",
+		key: "41hilf"
+	}],
+	["circle", {
+		cx: "12",
+		cy: "5",
+		r: "1",
+		key: "gxeob9"
+	}],
+	["circle", {
+		cx: "12",
+		cy: "19",
+		r: "1",
+		key: "lyex9k"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Ellipsis = createLucideIcon("ellipsis", [
 	["circle", {
 		cx: "12",
@@ -3595,4 +3621,4 @@ var ZoomIn = createLucideIcon("zoom-in", [
 		key: "durymu"
 	}]
 ]);
-export { PowerOff as $, FileAudio as $t, Sparkles as A, CameraOff as An, Layers as At, ShieldCheck as B, Award as Bn, Headphones as Bt, Timer as C, ChevronRight as Cn, LogOut as Ct, Store as D, CheckCheck as Dn, Link2 as Dt, Swords as E, Check as En, LoaderCircle as Et, SkipForward as F, Bell as Fn, IdCard as Ft, Search as G, ArrowLeft as Gn, Funnel as Gt, Share2 as H, ArrowUpRight as Hn, Globe as Ht, SkipBack as I, BellRing as In, House as It, Reply as J, require_react as Jn, Flag as Jt, Save as K, ArrowDownLeft as Kn, FolderPlus as Kt, ShoppingBag as L, BellOff as Ln, History as Lt, Smartphone as M, Building2 as Mn, KeyRound as Mt, SlidersHorizontal as N, Bookmark as Nn, Info as Nt, Star as O, ChartColumn as On, LayoutGrid as Ot, SlidersVertical as P, BookmarkCheck as Pn, Image as Pt, Radio as Q, FileClock as Qt, Shield as R, Ban as Rn, Hexagon as Rt, Trash2 as S, ChevronUp as Sn, Mail as St, Tag as T, ChevronDown as Tn, LockOpen as Tt, Settings as U, ArrowRight as Un, Gift as Ut, ShieldAlert as V, AtSign as Vn, Hash as Vt, Send as W, ArrowRightLeft as Wn, Gem as Wt, RefreshCw as X, FileText as Xt, Repeat2 as Y, Film as Yt, Receipt as Z, FileSpreadsheet as Zt, Upload as _, CircleX as _n, MessageCircle as _t, Wifi as a, Earth as an, Pen as at, TriangleAlert as b, CircleArrowDown as bn, Maximize2 as bt, VolumeX as c, Database as cn, Paperclip as ct, Vibrate as d, CornerUpLeft as dn, Moon as dt, Eye as en, Plus as et, Users as f, Copy as fn, Minus as ft, UserCheck as g, ClipboardPaste as gn, MessageSquare as gt, UserPlus as h, Clock as hn, MicOff as ht, X as i, Ellipsis as in, Percent as it, Smile as j, Calendar as jn, Landmark as jt, Square as k, Camera as kn, LayoutDashboard as kt, Volume2 as l, Crown as ln, Palette as lt, UserX as m, Coins as mn, Mic as mt, Zap as n, ExternalLink as nn, Pin as nt, WifiOff as o, Download as on, PenLine as ot, User as p, Compass as pn, Minimize2 as pt, RotateCcw as q, Activity as qn, Flame as qt, Youtube as r, Eraser as rn, Phone as rt, Wallet as s, DollarSign as sn, Pause as st, ZoomIn as t, EyeOff as tn, Play as tt, Video as u, Crop as un, Music as ut, Tv as v, CirclePause as vn, Menu as vt, Target as w, ChevronLeft as wn, Lock as wt, TrendingUp as x, CircleAlert as xn, MapPin as xt, Trophy as y, CircleCheck as yn, Megaphone as yt, ShieldOff as z, BadgeCheck as zn, Heart as zt };
+export { PowerOff as $, FileAudio as $t, Sparkles as A, Camera as An, Layers as At, ShieldCheck as B, BadgeCheck as Bn, Headphones as Bt, Timer as C, ChevronUp as Cn, LogOut as Ct, Store as D, Check as Dn, Link2 as Dt, Swords as E, ChevronDown as En, LoaderCircle as Et, SkipForward as F, BookmarkCheck as Fn, IdCard as Ft, Search as G, ArrowRightLeft as Gn, Funnel as Gt, Share2 as H, AtSign as Hn, Globe as Ht, SkipBack as I, Bell as In, House as It, Reply as J, Activity as Jn, Flag as Jt, Save as K, ArrowLeft as Kn, FolderPlus as Kt, ShoppingBag as L, BellRing as Ln, History as Lt, Smartphone as M, Calendar as Mn, KeyRound as Mt, SlidersHorizontal as N, Building2 as Nn, Info as Nt, Star as O, CheckCheck as On, LayoutGrid as Ot, SlidersVertical as P, Bookmark as Pn, Image as Pt, Radio as Q, FileClock as Qt, Shield as R, BellOff as Rn, Hexagon as Rt, Trash2 as S, CircleAlert as Sn, Mail as St, Tag as T, ChevronLeft as Tn, LockOpen as Tt, Settings as U, ArrowUpRight as Un, Gift as Ut, ShieldAlert as V, Award as Vn, Hash as Vt, Send as W, ArrowRight as Wn, Gem as Wt, RefreshCw as X, FileText as Xt, Repeat2 as Y, require_react as Yn, Film as Yt, Receipt as Z, FileSpreadsheet as Zt, Upload as _, ClipboardPaste as _n, MessageCircle as _t, Wifi as a, EllipsisVertical as an, Pen as at, TriangleAlert as b, CircleCheck as bn, Maximize2 as bt, VolumeX as c, DollarSign as cn, Paperclip as ct, Vibrate as d, Crop as dn, Moon as dt, Eye as en, Plus as et, Users as f, CornerUpLeft as fn, Minus as ft, UserCheck as g, Clock as gn, MessageSquare as gt, UserPlus as h, Coins as hn, MicOff as ht, X as i, Ellipsis as in, Percent as it, Smile as j, CameraOff as jn, Landmark as jt, Square as k, ChartColumn as kn, LayoutDashboard as kt, Volume2 as l, Database as ln, Palette as lt, UserX as m, Compass as mn, Mic as mt, Zap as n, ExternalLink as nn, Pin as nt, WifiOff as o, Earth as on, PenLine as ot, User as p, Copy as pn, Minimize2 as pt, RotateCcw as q, ArrowDownLeft as qn, Flame as qt, Youtube as r, Eraser as rn, Phone as rt, Wallet as s, Download as sn, Pause as st, ZoomIn as t, EyeOff as tn, Play as tt, Video as u, Crown as un, Music as ut, Tv as v, CircleX as vn, Menu as vt, Target as w, ChevronRight as wn, Lock as wt, TrendingUp as x, CircleArrowDown as xn, MapPin as xt, Trophy as y, CirclePause as yn, Megaphone as yt, ShieldOff as z, Ban as zn, Heart as zt };

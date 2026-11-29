@@ -28,6 +28,7 @@ import {
 } from 'firebase/firestore';
 import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { syncPublicProfile } from './firestoreService';
 import { apiFetch, DEFAULT_BACKEND_API_ORIGIN, getApiBaseUrl } from '../utils/apiConfig';
 import { UserProfile } from '../types';
 import { rememberAuthenticatedAccount } from './accountSwitcherService';
@@ -328,10 +329,21 @@ export async function syncUserInFirestore(
       }
 
       await updateDoc(userRef, updatePayload);
-      return {
+      const mergedProfile = {
         ...existingData,
         ...updatePayload,
       };
+      void syncPublicProfile({
+        uid: user.uid,
+        displayId: mergedProfile.displayId,
+        fullName: mergedProfile.fullName,
+        username: mergedProfile.username,
+        profileImage: mergedProfile.profileImage,
+        level: mergedProfile.level,
+        vipLevel: mergedProfile.vipLevel,
+        isOnline: true,
+      });
+      return mergedProfile;
     } else {
       // New user: create permanent Firestore user record bound to Firebase UID
       const safeFullName = normalizeDisplayName(extra?.fullName || user.displayName, 'Lenzo User');
@@ -371,6 +383,16 @@ export async function syncUserInFirestore(
       };
 
       await setDoc(userRef, newUserData);
+      void syncPublicProfile({
+        uid: user.uid,
+        displayId: newUserData.displayId,
+        fullName: newUserData.fullName,
+        username: newUserData.username,
+        profileImage: newUserData.profileImage,
+        level: newUserData.level,
+        vipLevel: newUserData.vipLevel,
+        isOnline: true,
+      });
       return newUserData;
     }
   } catch (err) {
