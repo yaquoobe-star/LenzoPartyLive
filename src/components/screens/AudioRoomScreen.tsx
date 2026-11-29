@@ -52,7 +52,7 @@ import {
 } from '../common/PartyBackgroundPickerModal';
 import { PartySofaSeat } from '../common/PartySofaSeat';
 import { FullScreenGiftOverlay } from '../common/FullScreenGiftOverlay';
-import { NetworkLatencyBadge } from '../common/NetworkLatencyBadge';
+import { PingLatencyIndicator } from '../common/PingLatencyIndicator';
 import { hydrateGiftMetadata } from '../../data/giftCatalog';
 import { preloadAllGiftAssets } from '../../utils/giftMediaCache';
 import { LevelBadge } from '../common/LevelBadge';
@@ -1368,8 +1368,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             name: m.gift.name,
             icon: m.gift.icon,
             coins: m.gift.coins,
+            levelValue: m.gift.levelValue,
             thumbnailUrl: m.gift.thumbnailUrl,
             videoUrl: m.gift.videoUrl,
+            svgaUrl: m.gift.svgaUrl,
+            animationFormat: m.gift.animationFormat,
           }),
           sender: m.senderName || 'Guest',
           senderId: m.senderId,
@@ -4856,8 +4859,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          {/* Live Backend RTT Latency Indicator */}
-          <NetworkLatencyBadge />
+          {/* Live Connection Quality & RTT Latency Indicator */}
+          <PingLatencyIndicator />
 
           {/* Real-Time Top Viewers Avatar Stack + Participants Count Pill */}
           <button

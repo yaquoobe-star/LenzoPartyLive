@@ -102,6 +102,10 @@ import {
 } from './utils/partySeatRules';
 import { getFirebaseUserEmail, getOrCreateDeviceId, isAuthorizedAdminEmail } from './utils/adminAuth';
 import { BannedDeviceRecord, subscribeDeviceBanStatus } from './services/adminService';
+import {
+  mergeEffectiveGiftCatalog,
+  subscribeGiftCatalogOverrides,
+} from './services/superAdminService';
 
 // Common Components
 import { BottomNav } from './components/common/BottomNav';
@@ -217,7 +221,7 @@ export default function App() {
   const backendRoomIdsRef = useRef<Set<string>>(new Set());
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [gifts] = useState<GiftItem[]>(ALL_500_GIFTS);
+  const [gifts, setGifts] = useState<GiftItem[]>(ALL_500_GIFTS);
 
   // Active Broadcast State
   const [activeLiveStream, setActiveLiveStream] = useState<LiveStream | null>(null);
@@ -1427,6 +1431,10 @@ export default function App() {
       walletSettingsRef.current = s;
     });
 
+    const unsubGiftCatalog = subscribeGiftCatalogOverrides((overrides) => {
+      setGifts(mergeEffectiveGiftCatalog(overrides));
+    });
+
     const unsubLevels = subscribeUserLevelProgression(authenticatedUid, 0, (prog) => {
       setCurrentUser((prev) => {
         const next = {
@@ -1586,6 +1594,7 @@ export default function App() {
       unsubWallet();
       unsubEarnings();
       unsubWalletSettings();
+      unsubGiftCatalog();
       unsubLevels();
       unsubStreams();
       unsubRooms();
@@ -2362,9 +2371,13 @@ export default function App() {
     }
 
     // 6. Non-blocking Authoritative 100-Level, 12-VIP, 6-Super-VIP & Achievement Progression Update
-    if (giftSucceeded) {
+    const levelProgressionValue =
+      (typeof gift.levelValue === 'number' && Number.isFinite(gift.levelValue) && gift.levelValue >= 0
+        ? Math.floor(gift.levelValue)
+        : gift.coins) * quantity;
+    if (giftSucceeded && levelProgressionValue > 0) {
       const txId = `gift_prog_${senderSnapshot.id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      void addQualifyingGiftingCoins(senderSnapshot.id, cost, {
+      void addQualifyingGiftingCoins(senderSnapshot.id, levelProgressionValue, {
         transactionId: txId,
         reason: `gift:${gift.name}x${quantity}`,
         userSnapshot: {

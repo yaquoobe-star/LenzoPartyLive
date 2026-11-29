@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Sparkles, Volume2, VolumeX } from 'lucide-react';
+import SVGA from 'svgaplayerweb';
 import { GiftCelebrationEvent } from '../../types';
-import { hydrateGiftMetadata } from '../../data/giftCatalog';
+import { hydrateGiftMetadata, isSvgaAssetUrl } from '../../data/giftCatalog';
 import { GiftSoundHandle, playGiftSound } from '../../utils/giftSoundEngine';
 import { getInstantGiftVideoSrc } from '../../utils/giftMediaCache';
 
@@ -87,6 +88,8 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const svgaContainerRef = useRef<HTMLDivElement | null>(null);
+  const svgaPlayerRef = useRef<InstanceType<typeof SVGA.Player> | null>(null);
   const soundHandleRef = useRef<GiftSoundHandle | null>(null);
   const finishTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fadeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -134,6 +137,18 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
 
   const releaseVideoResources = useCallback(() => {
     stopGiftSound();
+    if (svgaPlayerRef.current) {
+      try {
+        svgaPlayerRef.current.stopAnimation(true);
+        svgaPlayerRef.current.clear();
+      } catch {
+        // ignore SVGA cleanup errors
+      }
+      svgaPlayerRef.current = null;
+    }
+    if (svgaContainerRef.current) {
+      svgaContainerRef.current.innerHTML = '';
+    }
     const vid = videoRef.current;
     if (!vid) return;
     try {
@@ -284,7 +299,18 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     return activeEvent;
   }, [previewEvent, activeEvent, isVisible]);
 
-  const hasVideo = Boolean(currentEvent?.gift?.videoUrl);
+  const svgaSrc = useMemo(() => {
+    const g = currentEvent?.gift;
+    if (!g) return undefined;
+    if (g.svgaUrl?.trim()) return g.svgaUrl.trim();
+    if (g.animationFormat === 'svga' && g.videoUrl?.trim()) return g.videoUrl.trim();
+    if (isSvgaAssetUrl(g.videoUrl)) return g.videoUrl?.trim();
+    return undefined;
+  }, [currentEvent?.gift]);
+
+  const hasSvga = Boolean(svgaSrc);
+  const hasVideo = Boolean(!hasSvga && currentEvent?.gift?.videoUrl);
+  const hasFullScreenMedia = hasVideo || hasSvga;
 
   const completeCurrentEvent = useCallback(
     (eventId: string) => {
@@ -317,8 +343,8 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
 
     const eventId = currentEvent.id;
 
-    // Non-video gift celebration timer
-    if (!currentEvent.gift.videoUrl) {
+    // Non-video / non-SVGA gift celebration timer
+    if (!currentEvent.gift.videoUrl && !svgaSrc) {
       if (!previewEvent) {
         finishTimerRef.current = setTimeout(() => {
           completeCurrentEvent(eventId);
@@ -330,7 +356,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       };
     }
 
-    // Video gift safety watchdog (tightened once loadedmetadata reports true video duration)
+    // Video / SVGA gift safety watchdog (tightened once media reports true duration)
     if (!previewEvent) {
       finishTimerRef.current = setTimeout(() => {
         completeCurrentEvent(eventId);
@@ -341,7 +367,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       clearTimers();
       releaseVideoResources();
     };
-  }, [currentEvent?.id, currentEvent?.gift.videoUrl, Boolean(previewEvent), clearTimers, releaseVideoResources, stopGiftSound, completeCurrentEvent]);
+  }, [currentEvent?.id, currentEvent?.gift.videoUrl, svgaSrc, Boolean(previewEvent), clearTimers, releaseVideoResources, stopGiftSound, completeCurrentEvent]);
 
   // Synchronized Gift Sound Playback (native audio when present, Web Audio soundscape when VP9 is video-only)
   useEffect(() => {
@@ -456,7 +482,89 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentEvent?.id, currentEvent?.gift.videoUrl]);
+  }, [currentEvent?.id, currentEvent?.gift.videoUrl, hasSvga]);
+
+  // Trigger SVGA Canvas playback when active gift uses .svga animation
+  useEffect(() => {
+    if (!currentEvent || !hasSvga || !svgaSrc) return;
+    const hostEl = svgaContainerRef.current;
+    if (!hostEl) return;
+
+    let cancelled = false;
+    const eventId = currentEvent.id;
+    hostEl.innerHTML = '';
+
+    const player = new SVGA.Player(hostEl);
+    const parser = new SVGA.Parser(hostEl);
+    svgaPlayerRef.current = player;
+
+    player.loops = previewEvent && loopPreview ? 0 : 1;
+    player.clearsAfterStop = true;
+    try {
+      player.setContentMode('AspectFit');
+    } catch {
+      // ignore if unsupported by build
+    }
+
+    player.onFinished(() => {
+      if (!cancelled && !previewEvent) {
+        completeCurrentEvent(eventId);
+      }
+    });
+
+    parser.load(
+      svgaSrc,
+      (videoItem) => {
+        if (cancelled) return;
+        try {
+          if (videoItem?.videoSize?.width && videoItem?.videoSize?.height) {
+            setVideoDimensions({
+              width: videoItem.videoSize.width,
+              height: videoItem.videoSize.height,
+            });
+          }
+          const fps = typeof videoItem?.FPS === 'number' && videoItem.FPS > 0 ? videoItem.FPS : 20;
+          const frames = typeof videoItem?.frames === 'number' && videoItem.frames > 0 ? videoItem.frames : 0;
+          const durationSec = frames > 0 ? frames / fps : 0;
+          if (!previewEvent && durationSec > 0.5) {
+            if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
+            finishTimerRef.current = setTimeout(() => {
+              completeCurrentEvent(eventId);
+            }, Math.min(VIDEO_SAFETY_TIMEOUT_MS, Math.ceil(durationSec * 1000) + 1500));
+          }
+          player.setVideoItem(videoItem);
+          player.startAnimation();
+          setVideoReady(true);
+          onPlaybackStateChangeRef.current?.(true);
+        } catch (err) {
+          console.warn('[SVGA Gift Player] Failed to start SVGA playback:', err);
+          if (!previewEvent) {
+            completeCurrentEvent(eventId);
+          }
+        }
+      },
+      (err) => {
+        console.warn('[SVGA Gift Player] Failed to load SVGA file:', err);
+        if (!cancelled && !previewEvent) {
+          completeCurrentEvent(eventId);
+        }
+      }
+    );
+
+    return () => {
+      cancelled = true;
+      try {
+        player.stopAnimation(true);
+        player.clear();
+      } catch {
+        // ignore cleanup errors
+      }
+      if (svgaPlayerRef.current === player) {
+        svgaPlayerRef.current = null;
+      }
+      hostEl.innerHTML = '';
+    };
+  }, [currentEvent?.id, hasSvga, svgaSrc, Boolean(previewEvent), loopPreview, completeCurrentEvent]);
 
   // Clean up everything on unmount
   useEffect(() => {
@@ -517,8 +625,27 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     >
       {currentEvent && gift && (
         <>
-          {/* LAYER 4: FULL-SCREEN SEMI-TRANSPARENT BLENDED VIDEO ANIMATION */}
-          {hasVideo && gift.videoUrl ? (
+          {/* LAYER 4: FULL-SCREEN SEMI-TRANSPARENT BLENDED VIDEO OR SVGA ANIMATION */}
+          {hasSvga && svgaSrc ? (
+            <div
+              className="absolute inset-0 flex items-center justify-center transition-opacity duration-300 ease-out"
+              style={{
+                opacity: !videoReady || isFadingOut ? 0 : opacity,
+                mixBlendMode: blendMode,
+              }}
+            >
+              {featherEdges && (
+                <div
+                  className={`absolute inset-0 bg-gradient-to-b ${gift.imageColor} opacity-15 blur-3xl scale-110`}
+                />
+              )}
+              <div
+                ref={svgaContainerRef}
+                className="relative w-full h-full flex items-center justify-center overflow-hidden"
+                style={featherEdges ? featheredMaskStyle : undefined}
+              />
+            </div>
+          ) : hasVideo && gift.videoUrl ? (
             <div
               className="absolute inset-0 flex items-center justify-center transition-opacity duration-300 ease-out"
               style={{
@@ -624,9 +751,17 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
               }`}
             >
               <div className="flex flex-col items-center animate-bounce">
-                <span className="text-7xl sm:text-8xl filter drop-shadow-[0_0_32px_rgba(243,40,213,0.9)] mb-3">
-                  {gift.icon}
-                </span>
+                {gift.thumbnailUrl ? (
+                  <img
+                    src={gift.thumbnailUrl}
+                    alt={gift.name}
+                    className="w-28 h-28 rounded-2xl object-cover shadow-2xl border border-white/25 mb-3"
+                  />
+                ) : (
+                  <span className="text-7xl sm:text-8xl filter drop-shadow-[0_0_32px_rgba(243,40,213,0.9)] mb-3">
+                    {gift.icon}
+                  </span>
+                )}
               </div>
             </div>
           )}
@@ -634,7 +769,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
           {/* LAYER 5: GIFT NAME, THUMBNAIL & SENDER -> RECEIVER BANNER (FLOATING CLEANLY ABOVE OVERLAY) */}
           <div
             className={`absolute left-1/2 -translate-x-1/2 z-[45] w-[92%] max-w-sm transition-all duration-300 ${
-              hasVideo ? 'top-[calc(var(--safe-top,0px)+4.5rem)]' : 'bottom-[26%]'
+              hasFullScreenMedia ? 'top-[calc(var(--safe-top,0px)+4.5rem)]' : 'bottom-[26%]'
             } ${isFadingOut ? 'opacity-0 -translate-y-2 scale-95' : 'opacity-100 translate-y-0 scale-100'}`}
           >
             <div className="flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#120722]/85 backdrop-blur-xl border border-white/20 shadow-[0_12px_40px_rgba(0,0,0,0.55)]">
@@ -680,7 +815,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                     🪙 {(gift.coins * currentEvent.quantity).toLocaleString()} Coins
                   </span>
                   <div className="flex items-center gap-1.5">
-                    {hasVideo && (
+                    {hasFullScreenMedia && (
                       <span className="text-[#C8B9E6]">
                         {isAppMuted || gift.soundEnabled === false ? (
                           <VolumeX className="w-3 h-3" />

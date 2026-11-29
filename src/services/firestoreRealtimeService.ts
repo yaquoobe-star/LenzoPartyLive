@@ -425,11 +425,16 @@ export async function sendFirestoreLiveGiftEvent(
         name: gift.name,
         icon: gift.icon || '🎁',
         coins: gift.coins,
+        ...(typeof gift.levelValue === 'number' ? { levelValue: gift.levelValue } : {}),
         quantity: qty,
         recipientId: recipient?.id || '',
         recipientName,
-        ...(gift.thumbnailUrl ? { thumbnailUrl: gift.thumbnailUrl } : {}),
+        ...(gift.thumbnailUrl && gift.thumbnailUrl.length <= 4000
+          ? { thumbnailUrl: gift.thumbnailUrl }
+          : {}),
         ...(gift.videoUrl ? { videoUrl: gift.videoUrl } : {}),
+        ...(gift.svgaUrl ? { svgaUrl: gift.svgaUrl } : {}),
+        ...(gift.animationFormat ? { animationFormat: gift.animationFormat } : {}),
       },
     });
     return true;
@@ -461,11 +466,14 @@ export function subscribeFirestoreLiveComments(
                 name: String(rawGift.name || 'Gift'),
                 icon: String(rawGift.icon || '🎁'),
                 ...(typeof rawGift.coins === 'number' ? { coins: rawGift.coins } : {}),
+                ...(typeof rawGift.levelValue === 'number' ? { levelValue: rawGift.levelValue } : {}),
                 quantity: Math.max(1, Number(rawGift.quantity || 1)),
                 ...(rawGift.recipientId ? { recipientId: String(rawGift.recipientId) } : {}),
                 ...(rawGift.recipientName ? { recipientName: String(rawGift.recipientName) } : {}),
                 ...(rawGift.thumbnailUrl ? { thumbnailUrl: String(rawGift.thumbnailUrl) } : {}),
                 ...(rawGift.videoUrl ? { videoUrl: String(rawGift.videoUrl) } : {}),
+                ...(rawGift.svgaUrl ? { svgaUrl: String(rawGift.svgaUrl) } : {}),
+                ...(rawGift.animationFormat ? { animationFormat: rawGift.animationFormat } : {}),
               }
             : undefined;
           return {
@@ -809,11 +817,16 @@ export async function sendFirestoreRoomGiftEvent(
         name: gift.name,
         icon: gift.icon || '🎁',
         coins: gift.coins,
+        ...(typeof gift.levelValue === 'number' ? { levelValue: gift.levelValue } : {}),
         quantity: qty,
         recipientId: recipient?.id || '',
         recipientName,
-        ...(gift.thumbnailUrl ? { thumbnailUrl: gift.thumbnailUrl } : {}),
+        ...(gift.thumbnailUrl && gift.thumbnailUrl.length <= 4000
+          ? { thumbnailUrl: gift.thumbnailUrl }
+          : {}),
         ...(gift.videoUrl ? { videoUrl: gift.videoUrl } : {}),
+        ...(gift.svgaUrl ? { svgaUrl: gift.svgaUrl } : {}),
+        ...(gift.animationFormat ? { animationFormat: gift.animationFormat } : {}),
       },
     });
     return true;
@@ -916,11 +929,14 @@ export function subscribeFirestoreRoomMessages(
                 name: String(rawGift.name || 'Gift'),
                 icon: String(rawGift.icon || '🎁'),
                 ...(typeof rawGift.coins === 'number' ? { coins: rawGift.coins } : {}),
+                ...(typeof rawGift.levelValue === 'number' ? { levelValue: rawGift.levelValue } : {}),
                 quantity: Math.max(1, Number(rawGift.quantity || 1)),
                 ...(rawGift.recipientId ? { recipientId: String(rawGift.recipientId) } : {}),
                 ...(rawGift.recipientName ? { recipientName: String(rawGift.recipientName) } : {}),
                 ...(rawGift.thumbnailUrl ? { thumbnailUrl: String(rawGift.thumbnailUrl) } : {}),
                 ...(rawGift.videoUrl ? { videoUrl: String(rawGift.videoUrl) } : {}),
+                ...(rawGift.svgaUrl ? { svgaUrl: String(rawGift.svgaUrl) } : {}),
+                ...(rawGift.animationFormat ? { animationFormat: rawGift.animationFormat } : {}),
               }
             : undefined;
           return {

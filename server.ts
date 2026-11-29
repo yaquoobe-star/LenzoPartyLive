@@ -8819,6 +8819,162 @@ app.post('/api/admin/streams/:streamId/end', requireAdminMiddleware, (req: Authe
 });
 
 // ============================================================================
+// SUPER ADMIN GIFT MEDIA STORAGE (PERSISTENT .WEBM / .SVGA / .MP4 / .WEBP / .PNG)
+// ============================================================================
+const GIFT_MEDIA_DIR = path.resolve(
+  process.env.GIFT_MEDIA_DIR || path.join(__dirname, 'data', 'gift_media')
+);
+const MAX_GIFT_THUMB_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_GIFT_ANIM_BYTES = 35 * 1024 * 1024; // 35 MB
+
+try {
+  fs.mkdirSync(GIFT_MEDIA_DIR, { recursive: true });
+} catch (err) {
+  console.warn('[Gift Media Storage] Could not initialize directory:', err);
+}
+
+const GIFT_MEDIA_MIME_BY_EXT: Record<string, string> = {
+  png: 'image/png',
+  webp: 'image/webp',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webm: 'video/webm',
+  mp4: 'video/mp4',
+  svga: 'application/octet-stream',
+};
+
+const GIFT_MEDIA_FILENAME_REGEX = /^[a-zA-Z0-9_-]{8,96}\.(png|webp|jpg|jpeg|webm|mp4|svga)$/;
+
+app.put(
+  '/api/admin/gifts/upload-asset',
+  requireAdminMiddleware,
+  express.raw({ type: '*/*', limit: '36mb' }),
+  (req: AuthenticatedRequest, res: Response) => {
+    const kind = String(req.query.kind || 'animation').toLowerCase();
+    const ext = String(req.query.ext || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const allowedExts =
+      kind === 'thumbnail'
+        ? ['png', 'webp', 'jpg', 'jpeg']
+        : ['webm', 'mp4', 'svga'];
+
+    if (!allowedExts.includes(ext)) {
+      return res.status(400).json({
+        error:
+          kind === 'thumbnail'
+            ? 'Unsupported thumbnail extension. Use .webp, .png, or .jpg.'
+            : 'Unsupported animation extension. Use .webm, .svga, or .mp4.',
+      });
+    }
+
+    const bodyBuf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    if (!bodyBuf.length) {
+      return res.status(400).json({ error: 'Uploaded gift asset file is empty.' });
+    }
+
+    const maxBytes = kind === 'thumbnail' ? MAX_GIFT_THUMB_BYTES : MAX_GIFT_ANIM_BYTES;
+    if (bodyBuf.length > maxBytes) {
+      return res.status(413).json({
+        error:
+          kind === 'thumbnail'
+            ? 'Thumbnail image exceeds the 5MB limit.'
+            : 'Animation file exceeds the 35MB limit.',
+      });
+    }
+
+    // Reject obvious script/HTML markup masquerading as binary media
+    const headSample = bodyBuf.subarray(0, 64).toString('utf8').trimStart().toLowerCase();
+    if (
+      headSample.startsWith('<!doctype') ||
+      headSample.startsWith('<html') ||
+      headSample.startsWith('<script') ||
+      headSample.startsWith('<svg')
+    ) {
+      return res.status(400).json({ error: 'Invalid binary gift media file.' });
+    }
+
+    const safePrefix = kind === 'thumbnail' ? 'gift_thumb' : 'gift_anim';
+    const filename = `${safePrefix}_${Date.now()}_${crypto.randomBytes(6).toString('hex')}.${ext}`;
+    const targetPath = path.resolve(GIFT_MEDIA_DIR, filename);
+
+    if (!targetPath.startsWith(GIFT_MEDIA_DIR + path.sep)) {
+      return res.status(400).json({ error: 'Invalid storage path.' });
+    }
+
+    try {
+      fs.mkdirSync(GIFT_MEDIA_DIR, { recursive: true });
+      fs.writeFileSync(targetPath, bodyBuf);
+    } catch (writeErr: any) {
+      console.error('[Gift Media Upload] Disk write failed:', writeErr);
+      return res.status(500).json({ error: 'Failed to persist gift asset on server.' });
+    }
+
+    appendAuditLog({
+      actorId: req.firebaseUser?.uid || 'admin',
+      actorEmail: req.firebaseUser?.email || SUPER_ADMIN_EMAIL,
+      action: 'admin_config_updated',
+      summary: `Super Admin uploaded gift ${kind} asset ${filename} (${Math.round(bodyBuf.length / 1024)} KB)`,
+      details: { event: 'admin_gift_asset_uploaded', filename, kind, ext, sizeBytes: bodyBuf.length },
+    });
+
+    return res.json({
+      success: true,
+      url: `/api/gift-media/${filename}`,
+      filename,
+      format: ext,
+      sizeBytes: bodyBuf.length,
+    });
+  }
+);
+
+app.get('/api/gift-media/:filename', (req: Request, res: Response) => {
+  const rawName = String(req.params.filename || '').trim();
+  if (!GIFT_MEDIA_FILENAME_REGEX.test(rawName)) {
+    return res.status(400).json({ error: 'Invalid gift media filename.' });
+  }
+
+  const resolvedPath = path.resolve(GIFT_MEDIA_DIR, rawName);
+  if (!resolvedPath.startsWith(GIFT_MEDIA_DIR + path.sep)) {
+    return res.status(403).json({ error: 'Forbidden path.' });
+  }
+
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(resolvedPath);
+    if (!stat.isFile()) {
+      return res.status(404).json({ error: 'Gift asset not found.' });
+    }
+  } catch {
+    return res.status(404).json({ error: 'Gift asset not found.' });
+  }
+
+  const ext = (rawName.split('.').pop() || '').toLowerCase();
+  const contentType = GIFT_MEDIA_MIME_BY_EXT[ext] || 'application/octet-stream';
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('Accept-Ranges', 'bytes');
+
+  const rangeHeader = req.headers.range;
+  if (rangeHeader && (ext === 'webm' || ext === 'mp4')) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+    if (match) {
+      const start = match[1] ? parseInt(match[1], 10) : 0;
+      const end = match[2] ? Math.min(stat.size - 1, parseInt(match[2], 10)) : stat.size - 1;
+      if (Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && end < stat.size) {
+        res.status(206);
+        res.setHeader('Content-Range', `bytes ${start}-${end}/${stat.size}`);
+        res.setHeader('Content-Length', String(end - start + 1));
+        fs.createReadStream(resolvedPath, { start, end }).pipe(res);
+        return;
+      }
+    }
+  }
+
+  res.setHeader('Content-Length', String(stat.size));
+  fs.createReadStream(resolvedPath).pipe(res);
+});
+
+// ============================================================================
 // USER BLOCKING SYSTEM — PERSISTENCE, EVICTION & ACCESS GUARDS
 // ============================================================================
 interface ServerBlockedRecord {

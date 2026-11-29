@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Coins,
   Flag,
+  Gift,
   LayoutDashboard,
   Menu,
   Radio,
@@ -36,6 +37,7 @@ import {
   AdminAnnouncementRecord,
   AdminAppBannerRecord,
   AdminGiftCatalogRecord,
+  AdminGiftCategoryRecord,
   AdminReportRecord,
   AppSettingsConfig,
   BackendLiveOverview,
@@ -47,6 +49,7 @@ import {
   subscribeAllAppBannersForAdmin,
   subscribeAppSettings,
   subscribeGiftCatalogOverrides,
+  subscribeGiftCategories,
   subscribeReportsForAdmin,
   verifySuperAdminBackendAccess,
 } from '../../services/superAdminService';
@@ -103,9 +106,9 @@ const NAV_ITEMS: Array<{
   },
   {
     id: 'coins_gifts',
-    label: 'Coins & Gifts',
-    description: 'Gift catalog, ledger & economy',
-    icon: Coins,
+    label: 'Gift Management & Coins',
+    description: 'Gifts, categories, thumbnails, animations & economy',
+    icon: Gift,
   },
   {
     id: 'agencies',
@@ -158,6 +161,7 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
   const [reports, setReports] = useState<AdminReportRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLogRecord[]>([]);
   const [giftOverrides, setGiftOverrides] = useState<AdminGiftCatalogRecord[]>([]);
+  const [giftCategories, setGiftCategories] = useState<AdminGiftCategoryRecord[]>([]);
   const [appSettings, setAppSettings] = useState<AppSettingsConfig>(DEFAULT_APP_SETTINGS);
   const [announcements, setAnnouncements] = useState<AdminAnnouncementRecord[]>([]);
   const [banners, setBanners] = useState<AdminAppBannerRecord[]>([]);
@@ -242,6 +246,7 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
     const unsubReports = subscribeReportsForAdmin((list) => setReports(list));
     const unsubAudit = subscribeAdminAuditLogs((list) => setAuditLogs(list));
     const unsubGiftCatalog = subscribeGiftCatalogOverrides((list) => setGiftOverrides(list));
+    const unsubGiftCategories = subscribeGiftCategories((list) => setGiftCategories(list));
     const unsubSettings = subscribeAppSettings((cfg) => setAppSettings(cfg));
     const unsubAnnouncements = subscribeAllAnnouncementsForAdmin((list) => setAnnouncements(list));
     const unsubBanners = subscribeAllAppBannersForAdmin((list) => setBanners(list));
@@ -258,6 +263,7 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
       unsubReports();
       unsubAudit();
       unsubGiftCatalog();
+      unsubGiftCategories();
       unsubSettings();
       unsubAnnouncements();
       unsubBanners();
@@ -584,6 +590,7 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
             {activeSection === 'coins_gifts' && (
               <AdminGiftsAndCoinsSection
                 giftOverrides={giftOverrides}
+                giftCategories={giftCategories}
                 giftTxs={giftTxs}
                 onNotify={notify}
                 onError={reportError}

@@ -1244,6 +1244,57 @@
         "createdAtMillis": { "type": "number" }
       },
       "required": ["id", "adminUid", "title", "message", "active"]
+    },
+    "GiftCatalogItem": {
+      "title": "GiftCatalogItem",
+      "description": "Super Admin managed animated gift catalog item (WebM / MP4 / SVGA) with customizable price, levelValue, category, thumbnail, and overlay blend settings",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "name": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 40 },
+        "coins": { "type": "number" },
+        "levelValue": { "type": "number" },
+        "icon": { "type": "string", "maxLength": 24 },
+        "iconUrl": { "type": "string", "maxLength": 180000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 180000 },
+        "imageColor": { "type": "string", "maxLength": 120 },
+        "animationType": { "type": "string", "enum": ["pop", "glow", "float", "blast"] },
+        "animationFormat": { "type": "string", "enum": ["webm", "mp4", "svga", "emoji"] },
+        "animationUrl": { "type": "string", "maxLength": 1500 },
+        "videoUrl": { "type": "string", "maxLength": 1500 },
+        "svgaUrl": { "type": "string", "maxLength": 1500 },
+        "isFullScreenVideo": { "type": "boolean" },
+        "opacity": { "type": "number" },
+        "blendMode": { "type": "string", "enum": ["normal", "screen", "lighten"] },
+        "featherEdges": { "type": "boolean" },
+        "soundEnabled": { "type": "boolean" },
+        "volume": { "type": "number" },
+        "hasNativeAlpha": { "type": "boolean" },
+        "hasNativeAudio": { "type": "boolean" },
+        "enabled": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "isCustom": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "name", "category", "coins", "icon", "animationType", "enabled"]
+    },
+    "GiftCategory": {
+      "title": "GiftCategory",
+      "description": "Super Admin managed custom gift category tab displayed in the Gift Drawer",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 40 },
+        "icon": { "type": "string", "maxLength": 24 },
+        "sortOrder": { "type": "number" },
+        "enabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["id", "name", "enabled", "sortOrder"]
     }
   },
   "firestore": {
@@ -1510,6 +1561,10 @@
     "/gift_catalog/{giftId}": {
       "schema": "GiftCatalogItem",
       "description": "Super Admin managed gift catalog items and overrides synced to all live rooms and streams"
+    },
+    "/gift_categories/{categoryId}": {
+      "schema": "GiftCategory",
+      "description": "Super Admin managed custom gift categories displayed as filter tabs in the Gift Drawer"
     },
     "/app_banners/{bannerId}": {
       "schema": "AppBanner",

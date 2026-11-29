@@ -48,7 +48,7 @@ import { AvatarWithFrame } from '../common/AvatarWithFrame';
 import { LevelBadge } from '../common/LevelBadge';
 import { LiveLeaderboardModal } from '../common/LiveLeaderboardModal';
 import { FullScreenGiftOverlay } from '../common/FullScreenGiftOverlay';
-import { NetworkLatencyBadge } from '../common/NetworkLatencyBadge';
+import { PingLatencyIndicator } from '../common/PingLatencyIndicator';
 import { hydrateGiftMetadata } from '../../data/giftCatalog';
 import { preloadAllGiftAssets } from '../../utils/giftMediaCache';
 import { pkService } from '../../utils/pkService';
@@ -550,8 +550,11 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
               name: m.gift.name,
               icon: m.gift.icon,
               coins: m.gift.coins,
+              levelValue: m.gift.levelValue,
               thumbnailUrl: m.gift.thumbnailUrl,
               videoUrl: m.gift.videoUrl,
+              svgaUrl: m.gift.svgaUrl,
+              animationFormat: m.gift.animationFormat,
             }),
             sender: m.senderName || 'Viewer',
             senderId: m.senderId,
@@ -2848,8 +2851,8 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
               </button>
             </div>
 
-            {/* Live Backend RTT Latency Indicator */}
-            <NetworkLatencyBadge />
+            {/* Live Connection Quality & RTT Latency Indicator */}
+            <PingLatencyIndicator />
 
             {/* Real-Time Solo Live & Global Leaderboard Trigger */}
             <button

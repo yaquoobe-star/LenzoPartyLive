@@ -364,17 +364,22 @@ export interface SeatInvitation {
 }
 
 export type GiftBlendMode = 'normal' | 'screen' | 'lighten';
+export type GiftAnimationFormat = 'webm' | 'mp4' | 'svga' | 'emoji';
 
 export interface GiftItem {
   id: string;
   name: string;
-  category: 'Popular' | 'Animated' | 'Luxury' | 'Special' | 'Exclusive' | 'Love';
+  category: string;
   coins: number;
+  /** Level / EXP contribution value awarded when sent (defaults to coins if omitted). */
+  levelValue?: number;
   icon: string;
   imageColor: string;
   animationType: 'pop' | 'glow' | 'float' | 'blast';
   thumbnailUrl?: string;
   videoUrl?: string;
+  svgaUrl?: string;
+  animationFormat?: GiftAnimationFormat;
   isFullScreenVideo?: boolean;
   opacity?: number;
   blendMode?: GiftBlendMode;
@@ -466,11 +471,14 @@ export interface ChatMessage {
     name: string;
     icon: string;
     coins?: number;
+    levelValue?: number;
     quantity: number;
     recipientId?: string;
     recipientName?: string;
     thumbnailUrl?: string;
     videoUrl?: string;
+    svgaUrl?: string;
+    animationFormat?: GiftAnimationFormat;
   };
 }
 

@@ -2083,14 +2083,17 @@ service cloud.firestore {
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
         && data.category is string && data.category.size() > 0 && data.category.size() <= 40
         && data.coins is number && data.coins >= 1 && data.coins <= 100000000
+        && (!('levelValue' in data) || (data.levelValue is number && data.levelValue >= 0 && data.levelValue <= 100000000))
         && data.icon is string && data.icon.size() > 0 && data.icon.size() <= 24
         && data.animationType in ['pop', 'glow', 'float', 'blast']
+        && (!('animationFormat' in data) || data.animationFormat in ['webm', 'mp4', 'svga', 'emoji'])
         && data.enabled is bool
         && (!('imageColor' in data) || (data.imageColor is string && data.imageColor.size() <= 120))
         && (!('animationUrl' in data) || (data.animationUrl is string && data.animationUrl.size() <= 1500))
         && (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 1500))
-        && (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 1500))
-        && (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 1500))
+        && (!('svgaUrl' in data) || (data.svgaUrl is string && data.svgaUrl.size() <= 1500))
+        && (!('iconUrl' in data) || (data.iconUrl is string && data.iconUrl.size() <= 180000))
+        && (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 180000))
         && (!('isFullScreenVideo' in data) || data.isFullScreenVideo is bool)
         && (!('opacity' in data) || (data.opacity is number && data.opacity >= 0.35 && data.opacity <= 1.0))
         && (!('blendMode' in data) || data.blendMode in ['normal', 'screen', 'lighten'])
@@ -2106,6 +2109,24 @@ service cloud.firestore {
       allow get, list: if isSignedIn();
       allow create, update: if isAdmin() && isValidId(giftId) && isValidGiftCatalogItem(incoming(), giftId);
       allow delete: if isAdmin() && isValidId(giftId);
+    }
+
+    function isValidGiftCategory(data, categoryId) {
+      return data.keys().hasAll(['id', 'name', 'enabled', 'sortOrder'])
+        && data.id == categoryId
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 40
+        && data.enabled is bool
+        && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && (!('icon' in data) || (data.icon is string && data.icon.size() <= 24))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64))
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 120));
+    }
+
+    match /gift_categories/{categoryId} {
+      allow get, list: if isSignedIn();
+      allow create, update: if isAdmin() && isValidId(categoryId) && isValidGiftCategory(incoming(), categoryId);
+      allow delete: if isAdmin() && isValidId(categoryId);
     }
 
     function isValidAppBanner(data, bannerId) {

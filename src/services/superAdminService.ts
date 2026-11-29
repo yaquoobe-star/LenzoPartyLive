@@ -11,9 +11,14 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { getFirebaseUserEmail, isAuthorizedAdminEmail, isVerifiedAdminSession } from '../utils/adminAuth';
-import { apiFetch } from '../utils/apiConfig';
-import { ALL_500_GIFTS } from '../data/giftCatalog';
-import { GiftItem } from '../types';
+import { apiFetch, apiUrl } from '../utils/apiConfig';
+import {
+  ALL_500_GIFTS,
+  detectGiftAnimationFormat,
+  isSvgaAssetUrl,
+  syncDynamicGiftCatalog,
+} from '../data/giftCatalog';
+import { GiftAnimationFormat, GiftItem } from '../types';
 
 export interface AdminActivePartyRoom {
   id: string;
@@ -90,13 +95,16 @@ export interface AdminGiftCatalogRecord {
   name: string;
   category: string;
   coins: number;
+  levelValue?: number;
   icon: string;
   iconUrl?: string;
   thumbnailUrl?: string;
   imageColor: string;
   animationType: 'pop' | 'glow' | 'float' | 'blast';
+  animationFormat?: GiftAnimationFormat;
   animationUrl?: string;
   videoUrl?: string;
+  svgaUrl?: string;
   isFullScreenVideo?: boolean;
   opacity?: number;
   blendMode?: 'normal' | 'screen' | 'lighten';
@@ -109,6 +117,17 @@ export interface AdminGiftCatalogRecord {
   sortOrder: number;
   isCustom?: boolean;
   updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface AdminGiftCategoryRecord {
+  id: string;
+  name: string;
+  icon?: string;
+  sortOrder: number;
+  enabled: boolean;
+  createdAt?: string;
+  updatedAt?: string;
   updatedBy?: string;
 }
 
@@ -556,8 +575,266 @@ export async function fetchUserTransactionHistory(uid: string): Promise<UserActi
 }
 
 // ============================================================================
-// 4. GIFT CATALOG MANAGEMENT (REAL FIRESTORE + LIVE MERGE WITH BASE CATALOG)
+// 4. GIFT CATALOG & CATEGORIES MANAGEMENT (FIRESTORE + LIVE DYNAMIC MERGE)
 // ============================================================================
+export function subscribeGiftCategories(
+  onUpdate: (categories: AdminGiftCategoryRecord[]) => void,
+  onError?: (msg: string) => void
+) {
+  return onSnapshot(
+    collection(db, 'gift_categories'),
+    (snap) => {
+      const list = snap.docs
+        .map((d) => {
+          const data = d.data() as Record<string, any>;
+          return {
+            id: String(data.id || d.id),
+            name: String(data.name || 'Category').trim(),
+            icon: String(data.icon || '✨'),
+            sortOrder: Number(data.sortOrder ?? 10),
+            enabled: data.enabled !== false,
+            createdAt: normalizeTimestamp(data.createdAt),
+            updatedAt: normalizeTimestamp(data.updatedAt),
+            updatedBy: String(data.updatedBy || ''),
+          } satisfies AdminGiftCategoryRecord;
+        })
+        .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
+      onUpdate(list);
+    },
+    (err) => {
+      onError?.(err?.message || 'Unable to subscribe to gift categories.');
+      onUpdate([]);
+    }
+  );
+}
+
+export async function adminSaveGiftCategory(
+  category: Omit<AdminGiftCategoryRecord, 'id' | 'createdAt' | 'updatedAt' | 'updatedBy'> & { id?: string }
+): Promise<{ success: boolean; id?: string; error?: string }> {
+  try {
+    const admin = assertVerifiedSuperAdmin();
+    const cleanName = category.name.trim().slice(0, 40);
+    if (!cleanName) return { success: false, error: 'Category name is required.' };
+    if (cleanName.toLowerCase() === 'all') {
+      return { success: false, error: '"All" is a reserved default tab.' };
+    }
+    const slug = cleanName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 32);
+    const cleanId = (category.id?.trim() || `cat_${slug || Date.now().toString(36)}`)
+      .replace(/[^a-zA-Z0-9_\-]/g, '')
+      .slice(0, 64);
+    const nowIso = new Date().toISOString();
+
+    const payload: Record<string, any> = {
+      id: cleanId,
+      name: cleanName,
+      icon: (category.icon || '✨').trim().slice(0, 24),
+      sortOrder: Math.max(0, Math.min(10000, Math.floor(Number(category.sortOrder ?? 10)))),
+      enabled: category.enabled !== false,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      updatedBy: admin.email,
+    };
+
+    await setDoc(doc(db, 'gift_categories', cleanId), payload, { merge: true });
+
+    await writeSuperAdminAuditLog({
+      adminUid: admin.uid,
+      adminEmail: admin.email,
+      action: 'gift_category_saved',
+      targetUid: cleanId,
+      targetLabel: cleanName,
+      summary: `Saved gift category "${cleanName}" (${payload.enabled ? 'Active' : 'Hidden'})`,
+      reason: 'Gift category management',
+    });
+
+    return { success: true, id: cleanId };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to save gift category.' };
+  }
+}
+
+export async function adminDeleteGiftCategory(
+  categoryId: string,
+  categoryName: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const admin = assertVerifiedSuperAdmin();
+    await deleteDoc(doc(db, 'gift_categories', categoryId));
+    await writeSuperAdminAuditLog({
+      adminUid: admin.uid,
+      adminEmail: admin.email,
+      action: 'gift_category_deleted',
+      targetUid: categoryId,
+      targetLabel: categoryName,
+      summary: `Deleted gift category "${categoryName}" (${categoryId})`,
+      reason: 'Gift category cleanup',
+    });
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to delete gift category.' };
+  }
+}
+
+function optimizeGiftThumbnailToDataUrl(file: File, maxDataUrlChars = 145_000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read thumbnail image file.'));
+    reader.onload = () => {
+      const rawDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!rawDataUrl) {
+        reject(new Error('Empty thumbnail image data.'));
+        return;
+      }
+      // If original PNG/WebP already fits comfortably within Firestore limit, preserve exact bytes!
+      if (rawDataUrl.length <= maxDataUrlChars && /^data:image\/(webp|png|jpeg|jpg);base64,/i.test(rawDataUrl)) {
+        resolve(rawDataUrl);
+        return;
+      }
+
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid or corrupted thumbnail image.'));
+      img.onload = () => {
+        const sizes = [320, 256, 200, 160];
+        const qualities = [0.88, 0.78, 0.68, 0.56];
+        for (const maxDim of sizes) {
+          const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+          const w = Math.max(48, Math.round((img.width || maxDim) * scale));
+          const h = Math.max(48, Math.round((img.height || maxDim) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) continue;
+          ctx.clearRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+
+          // Try WebP first (supports alpha transparency & compact size)
+          for (const q of qualities) {
+            const webp = canvas.toDataURL('image/webp', q);
+            if (webp.startsWith('data:image/webp') && webp.length <= maxDataUrlChars) {
+              resolve(webp);
+              return;
+            }
+          }
+          // Try PNG if small enough
+          const png = canvas.toDataURL('image/png');
+          if (png.length <= maxDataUrlChars) {
+            resolve(png);
+            return;
+          }
+          // Fallback JPEG
+          for (const q of qualities) {
+            const jpg = canvas.toDataURL('image/jpeg', q);
+            if (jpg.length <= maxDataUrlChars) {
+              resolve(jpg);
+              return;
+            }
+          }
+        }
+        reject(new Error('Thumbnail image is too large. Please choose a smaller PNG or WebP image.'));
+      };
+      img.src = rawDataUrl;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Uploads a Gift Thumbnail (WebP/PNG/JPG) or Animation (WebM/SVGA/MP4) with progress feedback.
+ * - Thumbnails are optimized into transparent WebP/PNG data URLs stored permanently inside Firestore.
+ * - Animations (.webm / .svga / .mp4) are uploaded via authenticated binary PUT to persistent server storage.
+ */
+export async function adminUploadGiftAsset(
+  file: File,
+  kind: 'thumbnail' | 'animation',
+  onProgress?: (percent: number) => void
+): Promise<{ success: boolean; url?: string; format?: GiftAnimationFormat; error?: string }> {
+  try {
+    assertVerifiedSuperAdmin();
+    const ext = (file.name.split('.').pop() || '').toLowerCase().trim();
+
+    if (kind === 'thumbnail') {
+      const allowedImageExts = ['webp', 'png', 'jpg', 'jpeg'];
+      const isValidImage = allowedImageExts.includes(ext) || file.type.startsWith('image/');
+      if (!isValidImage) {
+        return { success: false, error: 'Thumbnail must be a WebP, PNG, or JPG image.' };
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        return { success: false, error: 'Thumbnail image must be 5MB or smaller.' };
+      }
+      onProgress?.(25);
+      const dataUrl = await optimizeGiftThumbnailToDataUrl(file);
+      onProgress?.(100);
+      return { success: true, url: dataUrl };
+    }
+
+    // Animation upload (.webm, .svga, .mp4)
+    const allowedAnimExts = ['webm', 'svga', 'mp4'];
+    let resolvedExt = allowedAnimExts.includes(ext) ? ext : '';
+    if (!resolvedExt) {
+      if (file.type.includes('webm')) resolvedExt = 'webm';
+      else if (file.type.includes('mp4')) resolvedExt = 'mp4';
+    }
+    if (!resolvedExt) {
+      return {
+        success: false,
+        error: 'Animation file must be .webm, .svga, or .mp4.',
+      };
+    }
+    if (file.size > 35 * 1024 * 1024) {
+      return { success: false, error: 'Animation file must be 35MB or smaller.' };
+    }
+
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) {
+      return { success: false, error: 'Please sign in as Super Admin to upload gift animations.' };
+    }
+
+    const endpoint = apiUrl(
+      `/api/admin/gifts/upload-asset?kind=animation&ext=${encodeURIComponent(resolvedExt)}`
+    );
+
+    const uploadedUrl = await new Promise<string>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('PUT', endpoint, true);
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+      xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && ev.total > 0) {
+          onProgress?.(Math.min(98, Math.round((ev.loaded / ev.total) * 100)));
+        }
+      };
+      xhr.onerror = () => reject(new Error('Network error while uploading animation file.'));
+      xhr.onload = () => {
+        try {
+          const parsed = JSON.parse(xhr.responseText || '{}');
+          if (xhr.status >= 200 && xhr.status < 300 && parsed?.url) {
+            onProgress?.(100);
+            resolve(String(parsed.url));
+          } else {
+            reject(new Error(parsed?.error || `Upload failed (HTTP ${xhr.status}).`));
+          }
+        } catch {
+          reject(new Error(`Upload failed (HTTP ${xhr.status}).`));
+        }
+      };
+      xhr.send(file);
+    });
+
+    return {
+      success: true,
+      url: uploadedUrl,
+      format: resolvedExt as GiftAnimationFormat,
+    };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to upload gift asset.' };
+  }
+}
+
 export function subscribeGiftCatalogOverrides(
   onUpdate: (items: AdminGiftCatalogRecord[]) => void,
   onError?: (msg: string) => void
@@ -568,11 +845,26 @@ export function subscribeGiftCatalogOverrides(
       const list = snap.docs
         .map((d) => {
           const data = d.data() as Record<string, any>;
+          const rawCoins = Math.max(1, Math.floor(Number(data.coins || 1)));
+          const rawVideo = String(data.videoUrl || data.animationUrl || '');
+          const rawSvga = String(data.svgaUrl || (isSvgaAssetUrl(rawVideo) ? rawVideo : ''));
+          const cleanVideo = isSvgaAssetUrl(rawVideo) ? '' : rawVideo;
+          const format = detectGiftAnimationFormat(
+            cleanVideo,
+            rawSvga,
+            ['webm', 'mp4', 'svga', 'emoji'].includes(data.animationFormat)
+              ? (data.animationFormat as GiftAnimationFormat)
+              : undefined
+          );
           return {
             id: String(data.id || d.id),
             name: String(data.name || 'Gift'),
-            category: String(data.category || 'Special'),
-            coins: Math.max(1, Math.floor(Number(data.coins || 1))),
+            category: String(data.category || 'Animated'),
+            coins: rawCoins,
+            levelValue:
+              typeof data.levelValue === 'number' && Number.isFinite(data.levelValue) && data.levelValue >= 0
+                ? Math.floor(data.levelValue)
+                : rawCoins,
             icon: String(data.icon || '🎁'),
             iconUrl: String(data.iconUrl || ''),
             thumbnailUrl: String(data.thumbnailUrl || data.iconUrl || ''),
@@ -580,9 +872,11 @@ export function subscribeGiftCatalogOverrides(
             animationType: (['pop', 'glow', 'float', 'blast'].includes(data.animationType)
               ? data.animationType
               : 'glow') as 'pop' | 'glow' | 'float' | 'blast',
+            animationFormat: format,
             animationUrl: String(data.animationUrl || ''),
-            videoUrl: String(data.videoUrl || data.animationUrl || ''),
-            isFullScreenVideo: Boolean(data.isFullScreenVideo || data.videoUrl || (typeof data.animationUrl === 'string' && data.animationUrl.endsWith('.webm'))),
+            videoUrl: cleanVideo,
+            svgaUrl: rawSvga,
+            isFullScreenVideo: Boolean(data.isFullScreenVideo || cleanVideo || rawSvga),
             opacity: typeof data.opacity === 'number' && Number.isFinite(data.opacity) ? Math.max(0.35, Math.min(1, data.opacity)) : undefined,
             blendMode: (['normal', 'screen', 'lighten'].includes(data.blendMode) ? data.blendMode : undefined) as 'normal' | 'screen' | 'lighten' | undefined,
             featherEdges: typeof data.featherEdges === 'boolean' ? data.featherEdges : undefined,
@@ -598,6 +892,9 @@ export function subscribeGiftCatalogOverrides(
           } satisfies AdminGiftCatalogRecord;
         })
         .sort((a, b) => a.sortOrder - b.sortOrder || a.coins - b.coins);
+
+      // Immediately sync the runtime gift lookup registry so WS/Firestore playback uses saved data
+      syncDynamicGiftCatalog(mergeEffectiveGiftCatalog(list));
       onUpdate(list);
     },
     (err) => {
@@ -609,7 +906,7 @@ export function subscribeGiftCatalogOverrides(
 
 /**
  * Merges Super Admin Firestore gift catalog overrides & custom gifts with the base catalog
- * so live rooms and solo streams always display the latest Super Admin gift prices & availability.
+ * so live rooms and solo streams always display the latest Super Admin gift prices, thumbnails, and animations.
  */
 export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): GiftItem[] {
   if (!overrides.length) return ALL_500_GIFTS;
@@ -623,19 +920,24 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
   overrides
     .filter((item) => !baseIds.has(item.id) && item.enabled)
     .forEach((item) => {
-      const videoUrl = item.videoUrl || item.animationUrl || undefined;
+      const rawSvga = item.svgaUrl || (isSvgaAssetUrl(item.videoUrl || item.animationUrl) ? (item.videoUrl || item.animationUrl) : undefined);
+      const rawVideo = isSvgaAssetUrl(item.videoUrl || item.animationUrl) ? undefined : (item.videoUrl || item.animationUrl || undefined);
       const thumbnailUrl = item.thumbnailUrl || item.iconUrl || undefined;
+      const animationFormat = detectGiftAnimationFormat(rawVideo, rawSvga, item.animationFormat);
       merged.push({
         id: item.id,
         name: item.name,
-        category: item.category as GiftItem['category'],
+        category: item.category || 'Animated',
         coins: item.coins,
+        levelValue: typeof item.levelValue === 'number' ? item.levelValue : item.coins,
         icon: item.icon,
         imageColor: item.imageColor || 'from-[#8B20FF] to-[#F328D5]',
         animationType: item.animationType,
         thumbnailUrl,
-        videoUrl,
-        isFullScreenVideo: Boolean(item.isFullScreenVideo || videoUrl),
+        videoUrl: rawVideo,
+        svgaUrl: rawSvga,
+        animationFormat,
+        isFullScreenVideo: Boolean(item.isFullScreenVideo || rawVideo || rawSvga),
         opacity: item.opacity ?? 0.84,
         blendMode: item.blendMode ?? 'normal',
         featherEdges: item.featherEdges ?? true,
@@ -646,7 +948,7 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
       });
     });
 
-  // 2. Base gifts (including the 7 Premium Full-Screen Animated Gifts) with Super Admin overrides
+  // 2. Base gifts (the 7 default Full-Screen Animated Gifts) with Super Admin overrides
   ALL_500_GIFTS.forEach((base) => {
     const ov = overrideMap.get(base.id);
     if (!ov) {
@@ -654,19 +956,26 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
       return;
     }
     if (!ov.enabled) return;
-    const videoUrl = ov.videoUrl || ov.animationUrl || base.videoUrl;
+    const rawSvga = ov.svgaUrl || (isSvgaAssetUrl(ov.videoUrl || ov.animationUrl) ? (ov.videoUrl || ov.animationUrl) : undefined);
+    const rawVideo = rawSvga
+      ? undefined
+      : ov.videoUrl || ov.animationUrl || base.videoUrl;
     const thumbnailUrl = ov.thumbnailUrl || ov.iconUrl || base.thumbnailUrl;
+    const animationFormat = detectGiftAnimationFormat(rawVideo, rawSvga, ov.animationFormat || base.animationFormat);
     merged.push({
       ...base,
       name: ov.name,
-      category: ov.category as GiftItem['category'],
+      category: ov.category || base.category,
       coins: ov.coins,
+      levelValue: typeof ov.levelValue === 'number' ? ov.levelValue : ov.coins,
       icon: ov.icon,
       imageColor: ov.imageColor || base.imageColor,
       animationType: ov.animationType,
       thumbnailUrl,
-      videoUrl,
-      isFullScreenVideo: Boolean(ov.isFullScreenVideo ?? base.isFullScreenVideo ?? videoUrl),
+      videoUrl: rawVideo,
+      svgaUrl: rawSvga,
+      animationFormat,
+      isFullScreenVideo: Boolean(ov.isFullScreenVideo ?? base.isFullScreenVideo ?? (rawVideo || rawSvga)),
       opacity: ov.opacity ?? base.opacity,
       blendMode: ov.blendMode ?? base.blendMode,
       featherEdges: ov.featherEdges ?? base.featherEdges,
@@ -680,6 +989,15 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
   return merged;
 }
 
+function isSafeGiftMediaUrl(url: string): boolean {
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('/')) return true;
+  if (/^https?:\/\//i.test(trimmed)) return true;
+  if (/^data:image\/(webp|png|jpeg|jpg|gif);base64,/i.test(trimmed)) return true;
+  return false;
+}
+
 export async function adminSaveGiftCatalogItem(
   item: Omit<AdminGiftCatalogRecord, 'updatedAt' | 'updatedBy'>
 ): Promise<{ success: boolean; error?: string }> {
@@ -687,32 +1005,64 @@ export async function adminSaveGiftCatalogItem(
     const admin = assertVerifiedSuperAdmin();
     const cleanId = (item.id || makeDocId('gift')).trim().replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 80);
     const cleanName = item.name.trim().slice(0, 80);
-    const cleanCategory = (item.category || 'Special').trim().slice(0, 40);
+    const cleanCategory = (item.category || 'Animated').trim().slice(0, 40);
     const cleanCoins = Math.max(1, Math.min(100_000_000, Math.floor(Number(item.coins || 1))));
+    const cleanLevelValue =
+      typeof item.levelValue === 'number' && Number.isFinite(item.levelValue) && item.levelValue >= 0
+        ? Math.min(100_000_000, Math.floor(item.levelValue))
+        : cleanCoins;
     const cleanIcon = (item.icon || '🎁').trim().slice(0, 24);
     if (!cleanName) return { success: false, error: 'Gift name is required.' };
+
+    const rawThumb = (item.thumbnailUrl || item.iconUrl || '').trim();
+    const rawSvga = (item.svgaUrl || (isSvgaAssetUrl(item.videoUrl || item.animationUrl) ? (item.videoUrl || item.animationUrl) : '') || '').trim();
+    const rawVideo = rawSvga ? '' : (item.videoUrl || item.animationUrl || '').trim();
+
+    if (rawThumb && !isSafeGiftMediaUrl(rawThumb)) {
+      return { success: false, error: 'Invalid thumbnail URL format.' };
+    }
+    if (rawVideo && !isSafeGiftMediaUrl(rawVideo)) {
+      return { success: false, error: 'Invalid video animation URL format.' };
+    }
+    if (rawSvga && !isSafeGiftMediaUrl(rawSvga)) {
+      return { success: false, error: 'Invalid SVGA animation URL format.' };
+    }
+
+    const format = detectGiftAnimationFormat(rawVideo, rawSvga, item.animationFormat);
 
     const payload: Record<string, any> = {
       id: cleanId,
       name: cleanName,
       category: cleanCategory,
       coins: cleanCoins,
+      levelValue: cleanLevelValue,
       icon: cleanIcon,
       imageColor: (item.imageColor || 'from-[#8B20FF] to-[#F328D5]').slice(0, 120),
       animationType: ['pop', 'glow', 'float', 'blast'].includes(item.animationType)
         ? item.animationType
         : 'glow',
+      animationFormat: format,
       enabled: Boolean(item.enabled),
       sortOrder: Math.max(0, Math.min(10000, Math.floor(Number(item.sortOrder || 100)))),
       isCustom: Boolean(item.isCustom),
       updatedAt: new Date().toISOString(),
       updatedBy: admin.email,
     };
-    if (item.iconUrl?.trim()) payload.iconUrl = item.iconUrl.trim().slice(0, 1500);
-    if (item.thumbnailUrl?.trim()) payload.thumbnailUrl = item.thumbnailUrl.trim().slice(0, 1500);
-    if (item.animationUrl?.trim()) payload.animationUrl = item.animationUrl.trim().slice(0, 1500);
-    if (item.videoUrl?.trim()) payload.videoUrl = item.videoUrl.trim().slice(0, 1500);
-    if (typeof item.isFullScreenVideo === 'boolean') payload.isFullScreenVideo = item.isFullScreenVideo;
+    if (rawThumb) {
+      payload.iconUrl = rawThumb.slice(0, 180000);
+      payload.thumbnailUrl = rawThumb.slice(0, 180000);
+    }
+    if (rawVideo) {
+      payload.animationUrl = rawVideo.slice(0, 1500);
+      payload.videoUrl = rawVideo.slice(0, 1500);
+    }
+    if (rawSvga) {
+      payload.svgaUrl = rawSvga.slice(0, 1500);
+      payload.animationUrl = rawSvga.slice(0, 1500);
+    }
+    if (typeof item.isFullScreenVideo === 'boolean' || rawVideo || rawSvga) {
+      payload.isFullScreenVideo = Boolean(item.isFullScreenVideo || rawVideo || rawSvga);
+    }
     if (typeof item.opacity === 'number' && Number.isFinite(item.opacity)) {
       payload.opacity = Math.round(Math.max(0.35, Math.min(1, item.opacity)) * 100) / 100;
     }
@@ -735,7 +1085,7 @@ export async function adminSaveGiftCatalogItem(
       action: 'gift_catalog_saved',
       targetUid: cleanId,
       targetLabel: cleanName,
-      summary: `Saved gift "${cleanName}" (${cleanIcon}) · ${cleanCoins.toLocaleString()} coins · ${payload.enabled ? 'Active' : 'Disabled'}`,
+      summary: `Saved gift "${cleanName}" (${format.toUpperCase()}) · ${cleanCoins.toLocaleString()} coins · Level Value ${cleanLevelValue.toLocaleString()} · ${payload.enabled ? 'Active' : 'Disabled'}`,
       reason: 'Gift catalog management',
     });
 
