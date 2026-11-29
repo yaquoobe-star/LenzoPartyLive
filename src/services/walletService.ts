@@ -832,19 +832,188 @@ export async function processGiftTransaction(
 }
 
 /**
- * 7. DIAMONDS CANNOT BE USED TO PURCHASE GIFTS (Policy Section 2B)
- * Kept as a safe explicit guard so no code path can convert Host Diamonds into gifting Coins.
+ * 7. ATOMIC 1:1 DIAMONDS -> GIFTING COINS EXCHANGE
+ *    - Deducts exact Diamonds from Earnings Wallet (`earnings/{uid}` & `users/{uid}.diamonds`).
+ *    - Credits exact 1:1 Coins into Gifting Coin Wallet (`wallets/{uid}` & `users/{uid}.coins`).
+ *    - Verified atomically via `isVerifiedEarningsConversion` in Firestore Security Rules.
+ *    - Records immutable audit ledgers in both Diamonds & Coin Wallet transaction logs.
  */
 export async function convertEarningsToWallet(
-  _userId: string,
-  _coinsToConvert: number,
-  _settings: WalletSettings = DEFAULT_WALLET_SETTINGS
-): Promise<{ success: boolean; walletCoinsReceived: number; error?: string }> {
-  return {
-    success: false,
-    walletCoinsReceived: 0,
-    error: 'Host Diamonds are strictly for earnings withdrawal (100,000 Diamonds = PKR 2,600) and cannot be used to purchase gifts.',
-  };
+  userId: string,
+  diamondsToConvert: number,
+  settings: WalletSettings = DEFAULT_WALLET_SETTINGS
+): Promise<{
+  success: boolean;
+  walletCoinsReceived: number;
+  newDiamonds?: number;
+  newCoins?: number;
+  error?: string;
+}> {
+  try {
+    const authUid = auth.currentUser?.uid;
+    if (!authUid || authUid !== userId) {
+      return {
+        success: false,
+        walletCoinsReceived: 0,
+        error: 'Authentication required to exchange Diamonds.',
+      };
+    }
+
+    const amount = Math.floor(Number(diamondsToConvert || 0));
+    if (!Number.isFinite(amount) || amount < 1) {
+      return {
+        success: false,
+        walletCoinsReceived: 0,
+        error: 'Enter at least 1 Diamond to exchange into Coins.',
+      };
+    }
+
+    const economyCfg = walletSettingsToEconomyConfig(settings);
+    const idempotencyKey = generateIdempotencyId(`exch_${userId.slice(0, 6)}`);
+    const nowMillis = Date.now();
+    const nowDisplay = new Date(nowMillis).toLocaleString();
+
+    const earningsRef = doc(db, 'earnings', userId);
+    const walletRef = doc(db, 'wallets', userId);
+    const userRef = doc(db, 'users', userId);
+
+    let finalDiamonds = 0;
+    let finalCoins = 0;
+
+    await runTransaction(db, async (tx) => {
+      const [earningsSnap, walletSnap, userSnap] = await Promise.all([
+        tx.get(earningsRef),
+        tx.get(walletRef),
+        tx.get(userRef),
+      ]);
+
+      const availableDiamonds = earningsSnap.exists()
+        ? Number(earningsSnap.data().availableEarningsCoins ?? 0)
+        : 0;
+      if (availableDiamonds < amount) {
+        throw new Error(
+          `Insufficient available Diamonds. You have ${availableDiamonds.toLocaleString()} Diamonds.`
+        );
+      }
+
+      const prevConverted = earningsSnap.exists()
+        ? Number(earningsSnap.data().totalConvertedToWallet ?? 0)
+        : 0;
+      const existingWalletCoins = walletSnap.exists()
+        ? Number(walletSnap.data().walletPurchasedCoins ?? 0)
+        : 0;
+      const existingUserCoins =
+        userSnap.exists() && typeof userSnap.data().coins === 'number'
+          ? Number(userSnap.data().coins)
+          : existingWalletCoins;
+
+      const coinsReceived = amount; // Exact 1:1 Diamonds -> Gifting Coins
+      finalDiamonds = availableDiamonds - amount;
+      finalCoins = existingWalletCoins + coinsReceived;
+      const nextUserCoins = existingUserCoins + coinsReceived;
+
+      // 1. Deduct Diamonds from Earnings Wallet
+      tx.set(
+        earningsRef,
+        {
+          userId,
+          availableEarningsCoins: finalDiamonds,
+          totalConvertedToWallet: prevConverted + amount,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+
+      // 2. Credit 1:1 Coins into Gifting Coin Wallet
+      if (walletSnap.exists()) {
+        tx.set(
+          walletRef,
+          {
+            userId,
+            walletPurchasedCoins: finalCoins,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      } else {
+        tx.set(walletRef, {
+          userId,
+          walletPurchasedCoins: coinsReceived,
+          bonusCoinsBalance: 0,
+          totalCoinsPurchased: 0,
+          totalBonusCoinsReceived: 0,
+          totalCoinsSpent: 0,
+          totalRefundedCoins: 0,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      // 3. Synchronize User Profile balances atomically
+      tx.set(
+        userRef,
+        {
+          diamonds: finalDiamonds,
+          coins: nextUserCoins,
+        },
+        { merge: true }
+      );
+
+      // 4. Immutable Diamond Earnings Ledger Entry (Debit)
+      const diaTxId = `${idempotencyKey}_dia`;
+      const diaTxPayload = {
+        id: diaTxId,
+        userId,
+        category: 'earnings_conversion',
+        balanceType: 'earnings',
+        amount: -amount,
+        pkrAmount: roundPkr(amount * economyCfg.diamondWithdrawalPkrPerDiamond),
+        status: 'completed',
+        description: `Exchanged ${amount.toLocaleString()} 💎 Diamonds → +${coinsReceived.toLocaleString()} 🪙 Gifting Coins (1:1)`,
+        timestamp: nowDisplay,
+        timestampMillis: nowMillis,
+        referenceId: idempotencyKey,
+        idempotencyKey,
+        configVersion: economyCfg.configVersion,
+      };
+      tx.set(doc(db, 'earnings_transactions', diaTxId), diaTxPayload);
+      tx.set(doc(db, 'users', userId, 'diamond_transactions', diaTxId), diaTxPayload);
+
+      // 5. Immutable Coin Wallet Ledger Entry (Credit)
+      const coinTxId = `${idempotencyKey}_coin`;
+      const coinTxPayload = {
+        id: coinTxId,
+        userId,
+        category: 'earnings_conversion',
+        balanceType: 'wallet',
+        amount: coinsReceived,
+        pkrAmount: roundPkr(coinsReceived * economyCfg.coinPurchasePkrPerCoin),
+        status: 'completed',
+        description: `Exchanged ${amount.toLocaleString()} 💎 Diamonds → +${coinsReceived.toLocaleString()} 🪙 Gifting Coins (1:1)`,
+        timestamp: nowDisplay,
+        timestampMillis: nowMillis,
+        referenceId: idempotencyKey,
+        idempotencyKey,
+        configVersion: economyCfg.configVersion,
+      };
+      tx.set(doc(db, 'wallet_transactions', coinTxId), coinTxPayload);
+      tx.set(doc(db, 'users', userId, 'coin_transactions', coinTxId), coinTxPayload);
+
+      finalCoins = nextUserCoins;
+    });
+
+    return {
+      success: true,
+      walletCoinsReceived: amount,
+      newDiamonds: finalDiamonds,
+      newCoins: finalCoins,
+    };
+  } catch (err: any) {
+    return {
+      success: false,
+      walletCoinsReceived: 0,
+      error: err?.message || 'Failed to exchange Diamonds to Coins.',
+    };
+  }
 }
 
 /**
@@ -925,14 +1094,15 @@ export async function requestWithdrawal(
 
     const diamondsReq = Math.floor(Number(coinsRequested || 0));
     const economyCfg = walletSettingsToEconomyConfig(settings);
+    const effectiveMinDiamonds = Math.max(100000, economyCfg.minWithdrawalDiamonds);
 
-    if (diamondsReq < economyCfg.minWithdrawalDiamonds) {
-      const minPkr = roundPkr(economyCfg.minWithdrawalDiamonds * economyCfg.diamondWithdrawalPkrPerDiamond);
+    if (diamondsReq < effectiveMinDiamonds) {
+      const minPkr = roundPkr(effectiveMinDiamonds * economyCfg.diamondWithdrawalPkrPerDiamond);
       return {
         success: false,
         requestId: '',
         finalPayablePkr: 0,
-        error: `Minimum withdrawal limit is ${economyCfg.minWithdrawalDiamonds.toLocaleString()} Diamonds (PKR ${minPkr.toLocaleString()}).`,
+        error: `Minimum withdrawal limit is ${effectiveMinDiamonds.toLocaleString()} Diamonds (PKR ${minPkr.toLocaleString()}).`,
       };
     }
     if (diamondsReq > economyCfg.maxWithdrawalDiamonds) {

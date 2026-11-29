@@ -1,9 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
-import { Lock, Mic, MicOff, Plus, ShieldCheck } from 'lucide-react';
+import { Gift, Lock, Mic, MicOff, Plus, ShieldCheck } from 'lucide-react';
 import { PartySofaTheme, UserProfile } from '../../types';
 
 export type PartySofaVariant = 'host' | 'cohost' | 'guest';
+
+function formatCompactSeatCoins(coins: number): string {
+  const safe = Math.max(0, Math.floor(Number(coins || 0)));
+  if (safe < 1000) return safe.toLocaleString();
+  if (safe < 1_000_000) {
+    const val = safe / 1000;
+    return `${val >= 100 || safe % 1000 === 0 ? Math.floor(val) : val.toFixed(1)}K`;
+  }
+  const val = safe / 1_000_000;
+  return `${val >= 100 || safe % 1_000_000 === 0 ? Math.floor(val) : val.toFixed(1)}M`;
+}
 
 interface PartySofaSeatProps {
   seatIndex: number;
@@ -19,6 +30,8 @@ interface PartySofaSeatProps {
   label: string;
   compact?: boolean;
   seatTheme?: PartySofaTheme;
+  receivedCoins?: number;
+  onGiftClick?: () => void;
   onClick: () => void;
 }
 
@@ -290,6 +303,8 @@ export const PartySofaSeat: React.FC<PartySofaSeatProps> = ({
   label,
   compact = false,
   seatTheme = 'default',
+  receivedCoins = 0,
+  onGiftClick,
   onClick,
 }) => {
   const isHero = variant === 'host' || variant === 'cohost';
@@ -830,6 +845,47 @@ export const PartySofaSeat: React.FC<PartySofaSeatProps> = ({
             Moderator
           </span>
         </div>
+      )}
+
+      {/* Gift Box + Live Coins Received Counter under every occupied Party Room seat */}
+      {occupied && occupant && (
+        <motion.button
+          key={`seat_coins_${occupant.id}_${receivedCoins}`}
+          type="button"
+          initial={receivedCoins > 0 ? { scale: 1.18 } : false}
+          animate={{ scale: 1 }}
+          transition={{ type: 'spring', stiffness: 460, damping: 20 }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (onGiftClick) {
+              onGiftClick();
+            } else {
+              onClick();
+            }
+          }}
+          title={`${receivedCoins.toLocaleString()} Coins gifted to ${occupant.name} — tap to send a gift`}
+          aria-label={`Gift box for ${occupant.name}: ${receivedCoins.toLocaleString()} coins received`}
+          className={`mt-1 inline-flex items-center justify-center gap-1 rounded-full border backdrop-blur-md transition-all active:scale-95 ${
+            compact
+              ? 'px-1.5 py-[2px] text-[8.5px]'
+              : isHero
+              ? 'px-2.5 py-[3px] text-[10px]'
+              : 'px-2 py-[2.5px] text-[9.5px]'
+          } ${
+            receivedCoins > 0
+              ? 'bg-gradient-to-r from-[#2D1405]/90 via-[#3D1C08]/90 to-[#240B38]/90 border-amber-400/55 text-amber-200 shadow-[0_2px_10px_rgba(245,158,11,0.3)] hover:border-amber-300'
+              : 'bg-[#120724]/80 border-white/15 text-white/80 hover:border-amber-400/45 hover:text-amber-200'
+          }`}
+        >
+          <Gift
+            className={`${
+              compact ? 'w-2.5 h-2.5' : isHero ? 'w-3 h-3' : 'w-2.5 h-2.5'
+            } shrink-0 ${receivedCoins > 0 ? 'text-amber-400' : 'text-pink-300'}`}
+          />
+          <span className="font-mono font-black tabular-nums leading-none whitespace-nowrap">
+            {formatCompactSeatCoins(receivedCoins)}
+          </span>
+        </motion.button>
       )}
     </motion.div>
   );

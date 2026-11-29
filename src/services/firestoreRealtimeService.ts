@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  increment,
   onSnapshot,
   runTransaction,
   setDoc,
@@ -829,6 +830,14 @@ export async function sendFirestoreRoomGiftEvent(
         ...(gift.animationFormat ? { animationFormat: gift.animationFormat } : {}),
       },
     });
+    const grossCoins = Math.max(0, Math.floor(Number(gift.coins || 0)) * qty);
+    if (grossCoins > 0 && isValidFirestoreId(recipient?.id)) {
+      void updateDoc(doc(db, 'party_rooms', roomId), {
+        [`seatCoinsReceived.${recipient.id}`]: increment(grossCoins),
+      }).catch((err) => {
+        console.warn('[Firestore Room] seatCoinsReceived increment notice:', err);
+      });
+    }
     return true;
   } catch (err) {
     console.warn('[Firestore Room] sendGiftEvent notice:', err);

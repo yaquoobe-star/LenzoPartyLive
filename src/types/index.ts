@@ -302,6 +302,7 @@ export interface PartyRoom {
   backgroundId?: string;
   backgroundImage?: string;
   seatTheme?: PartySofaTheme;
+  seatCoinsReceived?: Record<string, number>;
   status?: 'active' | 'empty' | 'closed';
   hostPresent?: boolean;
   emptySince?: number | null;

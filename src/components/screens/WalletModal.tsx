@@ -63,6 +63,7 @@ import {
   subscribeUserWithdrawalRequests,
   subscribeAllWithdrawalRequests, 
   lookupActiveHostAgencyContract,
+  convertEarningsToWallet,
   requestWithdrawal, 
   adminUpdateWithdrawalStatus,
   updateWalletSettings,
@@ -169,6 +170,11 @@ export const WalletModal: React.FC<WalletModalProps> = ({
   const [bankOrProviderName, setBankOrProviderName] = useState('Meezan Bank');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [isSubmittingWithdrawal, setIsSubmittingWithdrawal] = useState(false);
+
+  // 1:1 Diamonds -> Gifting Coins Exchange Sub-Modal
+  const [isExchangeModalOpen, setIsExchangeModalOpen] = useState(false);
+  const [exchangeDiamondsInput, setExchangeDiamondsInput] = useState<string>('');
+  const [isExchangingDiamonds, setIsExchangingDiamonds] = useState(false);
 
   // Admin Controls Drawer
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
@@ -473,11 +479,36 @@ export const WalletModal: React.FC<WalletModalProps> = ({
     }
   };
 
+  const handleExchangeDiamondsToCoins = async () => {
+    const num = Math.floor(Number(exchangeDiamondsInput || 0));
+    if (!Number.isFinite(num) || num < 1) {
+      showError('Enter at least 1 Diamond to exchange into Gifting Coins.');
+      return;
+    }
+    if (num > earningsData.availableEarningsCoins) {
+      showError(`Insufficient available Diamonds (💎 ${earningsData.availableEarningsCoins.toLocaleString()} available).`);
+      return;
+    }
+    setIsExchangingDiamonds(true);
+    const res = await convertEarningsToWallet(currentUser.id, num, settings);
+    setIsExchangingDiamonds(false);
+    if (res.success) {
+      setIsExchangeModalOpen(false);
+      setExchangeDiamondsInput('');
+      showToast(
+        `Exchanged 💎 ${num.toLocaleString()} Diamonds → +🪙 ${res.walletCoinsReceived.toLocaleString()} Gifting Coins (1:1)!`
+      );
+    } else {
+      showError(res.error || 'Failed to exchange Diamonds to Coins.');
+    }
+  };
+
   const handleSubmitWithdrawal = async () => {
+    const minReq = Math.max(100000, economyCfg.minWithdrawalDiamonds);
     const num = parseInt(withdrawCoinsInput, 10);
-    if (isNaN(num) || num < settings.minWithdrawalCoins) {
+    if (isNaN(num) || num < minReq) {
       showError(
-        `Minimum withdrawal is 💎 ${settings.minWithdrawalCoins.toLocaleString()} Diamonds (PKR ${roundPkr(settings.minWithdrawalCoins * diamondRatePkr).toLocaleString()})`
+        `Minimum withdrawal is 💎 ${minReq.toLocaleString()} Diamonds (PKR ${roundPkr(minReq * diamondRatePkr).toLocaleString()})`
       );
       return;
     }
@@ -1001,27 +1032,85 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                   </div>
                 </div>
 
-                {/* Action Button: WITHDRAW DIAMONDS ONLY (Diamonds cannot be used to purchase gifts) */}
-                <div className="mt-4 pt-2 space-y-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const suggested =
-                        earningsData.availableEarningsCoins >= economyCfg.minWithdrawalDiamonds
-                          ? Math.min(earningsData.availableEarningsCoins, economyCfg.maxWithdrawalDiamonds)
-                          : economyCfg.minWithdrawalDiamonds;
-                      setWithdrawCoinsInput(String(suggested));
-                      setIsWithdrawModalOpen(true);
-                    }}
-                    className="w-full min-h-[46px] py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-105 text-[#041B10] text-xs font-black shadow-[0_4px_16px_rgba(16,185,129,0.35)] flex items-center justify-center gap-2 active:scale-95 transition-all"
-                  >
-                    <DollarSign className="w-4 h-4 shrink-0" />
-                    <span>Withdraw Host Diamonds to PKR</span>
-                  </button>
-                  <p className="text-[10px] text-cyan-200/80 text-center">
-                    Host Diamonds are dedicated to cash withdrawals only and cannot be used to buy or send gifts.
-                  </p>
-                </div>
+                {/* 100,000 Diamonds Withdrawal Threshold Progress */}
+                {(() => {
+                  const minWd = Math.max(100000, economyCfg.minWithdrawalDiamonds);
+                  const pct = Math.min(100, Math.round((earningsData.availableEarningsCoins / minWd) * 100));
+                  const unlocked = earningsData.availableEarningsCoins >= minWd;
+                  const remaining = Math.max(0, minWd - earningsData.availableEarningsCoins);
+                  return (
+                    <div className="mt-4 pt-3 border-t border-white/10 space-y-2.5">
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="text-[#B9AECF] font-semibold">
+                            Cash Withdrawal Goal ({minWd.toLocaleString()} 💎 Min)
+                          </span>
+                          <span className={`font-mono font-bold tabular-nums ${unlocked ? 'text-emerald-300' : 'text-amber-300'}`}>
+                            {unlocked
+                              ? 'Unlocked · Ready to Withdraw'
+                              : `${remaining.toLocaleString()} 💎 more needed (${pct}%)`}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              unlocked
+                                ? 'bg-gradient-to-r from-emerald-400 to-teal-300'
+                                : 'bg-gradient-to-r from-cyan-400 to-amber-400'
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Dual Actions: Exchange to Gifting Coins (1:1) & Withdraw to PKR (100k Min) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExchangeDiamondsInput(
+                              earningsData.availableEarningsCoins > 0
+                                ? String(earningsData.availableEarningsCoins)
+                                : ''
+                            );
+                            setIsExchangeModalOpen(true);
+                          }}
+                          className="w-full min-h-[46px] py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 hover:brightness-105 text-[#1F1202] text-xs font-black shadow-[0_4px_16px_rgba(251,191,36,0.3)] flex items-center justify-center gap-2 active:scale-95 transition-all whitespace-nowrap"
+                        >
+                          <ArrowRightLeft className="w-4 h-4 shrink-0" />
+                          <span>Exchange to Coins (1:1)</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const suggested = unlocked
+                              ? Math.min(earningsData.availableEarningsCoins, economyCfg.maxWithdrawalDiamonds)
+                              : minWd;
+                            setWithdrawCoinsInput(String(suggested));
+                            setIsWithdrawModalOpen(true);
+                          }}
+                          className={`w-full min-h-[46px] py-2.5 px-3.5 rounded-2xl text-xs font-black flex items-center justify-center gap-2 active:scale-95 transition-all whitespace-nowrap ${
+                            unlocked
+                              ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-105 text-[#041B10] shadow-[0_4px_16px_rgba(16,185,129,0.35)]'
+                              : 'bg-white/10 hover:bg-white/15 border border-white/15 text-white/85'
+                          }`}
+                        >
+                          {unlocked ? (
+                            <DollarSign className="w-4 h-4 shrink-0" />
+                          ) : (
+                            <Lock className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                          )}
+                          <span>{unlocked ? 'Withdraw to PKR' : 'Withdraw (100K Min)'}</span>
+                        </button>
+                      </div>
+
+                      <p className="text-[10px] text-cyan-200/80 text-center">
+                        Exchange any Diamonds 1:1 into Gifting Coins anytime · Cash withdrawal unlocks at {minWd.toLocaleString()} 💎.
+                      </p>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Host Split & Diamonds Payout Metrics Card */}
@@ -1086,6 +1175,7 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                     >
                       <option value="all">All Diamond Events</option>
                       <option value="gift_received">Gifts Received ({economyCfg.hostSharePercent}% 💎)</option>
+                      <option value="earnings_conversion">Exchanged to Coins (1:1)</option>
                       <option value="withdrawal_request">Withdrawal Reserved</option>
                       <option value="withdrawal_payment">Withdrawal Paid</option>
                       <option value="withdrawal_refund">Refunds</option>
@@ -1214,7 +1304,7 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                 <div className="pt-1 border-t border-white/5">
                   <span className="text-[#A59AB8] block">Min / Max Limit:</span>
                   <span className="font-bold text-amber-300 font-mono tabular-nums">
-                    {economyCfg.minWithdrawalDiamonds.toLocaleString()} – {economyCfg.maxWithdrawalDiamonds.toLocaleString()} 💎
+                    {Math.max(100000, economyCfg.minWithdrawalDiamonds).toLocaleString()} – {economyCfg.maxWithdrawalDiamonds.toLocaleString()} 💎
                   </span>
                 </div>
                 <div className="pt-1 border-t border-white/5">
@@ -1225,15 +1315,33 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                 </div>
               </div>
 
+              {earningsData.availableEarningsCoins < Math.max(100000, economyCfg.minWithdrawalDiamonds) && (
+                <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-400/35 text-xs text-amber-100 flex items-start gap-2.5">
+                  <Lock className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                  <div className="space-y-0.5">
+                    <p className="font-black text-amber-200">
+                      100,000 Diamonds Required for Cash Withdrawal
+                    </p>
+                    <p className="text-[11px] text-amber-100/85">
+                      You need{' '}
+                      <span className="font-mono font-bold text-white tabular-nums">
+                        {(Math.max(100000, economyCfg.minWithdrawalDiamonds) - earningsData.availableEarningsCoins).toLocaleString()} 💎
+                      </span>{' '}
+                      more to withdraw cash. You can still exchange your Diamonds 1:1 into Gifting Coins right now.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Diamonds to Withdraw */}
               <div>
-                <label className="text-xs font-bold text-gray-300">Diamonds to Withdraw</label>
+                <label className="text-xs font-bold text-gray-300">Diamonds to Withdraw (Min 100,000 💎)</label>
                 <div className="relative mt-1">
                   <input
                     type="number"
                     value={withdrawCoinsInput}
                     onChange={(e) => setWithdrawCoinsInput(e.target.value)}
-                    min={settings.minWithdrawalCoins}
+                    min={Math.max(100000, economyCfg.minWithdrawalDiamonds)}
                     max={Math.min(settings.maxWithdrawalCoins, earningsData.availableEarningsCoins)}
                     className="w-full bg-[#22103a] border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white font-mono font-bold focus:outline-none focus:border-emerald-400"
                   />
@@ -1374,7 +1482,11 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                 </button>
                 <button
                   type="button"
-                  disabled={isSubmittingWithdrawal || withdrawCoinsNum < settings.minWithdrawalCoins || withdrawCoinsNum > earningsData.availableEarningsCoins}
+                  disabled={
+                    isSubmittingWithdrawal ||
+                    withdrawCoinsNum < Math.max(100000, economyCfg.minWithdrawalDiamonds) ||
+                    withdrawCoinsNum > earningsData.availableEarningsCoins
+                  }
                   onClick={handleSubmitWithdrawal}
                   className="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-[#041B10] text-xs font-black shadow-lg disabled:opacity-50 active:scale-95 transition-all"
                 >
@@ -1384,6 +1496,142 @@ export const WalletModal: React.FC<WalletModalProps> = ({
             </div>
           </div>
         )}
+
+        {/* ========================================================== */}
+        {/* MODAL 2B: EXCHANGE DIAMONDS -> GIFTING COINS (1:1 RATIO)   */}
+        {/* ========================================================== */}
+        {isExchangeModalOpen && (() => {
+          const available = Math.max(0, Math.floor(earningsData.availableEarningsCoins || 0));
+          const requested = Math.max(0, Math.floor(Number(exchangeDiamondsInput || 0)));
+          const isValid = requested >= 1 && requested <= available;
+          return (
+            <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4">
+              <div className="w-full max-w-md rounded-3xl bg-[#170a29] border border-amber-400/30 p-5 space-y-4 shadow-2xl">
+                <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                  <div className="flex items-center gap-2">
+                    <ArrowRightLeft className="w-5 h-5 text-amber-400" />
+                    <h3 className="text-base font-black text-white">Exchange Diamonds to Coins</h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsExchangeModalOpen(false)}
+                    className="text-gray-400 hover:text-white p-1"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Balances Snapshot */}
+                <div className="grid grid-cols-2 gap-2.5 text-xs p-3 rounded-2xl bg-[#10061e] border border-white/5">
+                  <div>
+                    <span className="text-[10px] text-[#A59AB8] block">Available Diamonds</span>
+                    <span className="font-mono font-black text-cyan-300 tabular-nums">
+                      💎 {available.toLocaleString()}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#A59AB8] block">Current Gifting Wallet</span>
+                    <span className="font-mono font-black text-amber-300 tabular-nums">
+                      🪙 {walletData.walletPurchasedCoins.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Amount Input + Quick Percentage Chips */}
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-gray-300 block">
+                    Diamonds to Exchange (1 💎 = 1 🪙 Coin)
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min={1}
+                      max={available}
+                      value={exchangeDiamondsInput}
+                      onChange={(e) => setExchangeDiamondsInput(e.target.value)}
+                      placeholder="Enter Diamonds amount"
+                      className="w-full bg-[#22103a] border border-white/15 rounded-xl px-3 py-2.5 text-sm text-white font-mono font-bold focus:outline-none focus:border-amber-400 tabular-nums"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setExchangeDiamondsInput(String(available))}
+                      disabled={available < 1}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 px-2.5 py-1 rounded-lg text-[10px] font-black bg-amber-400/20 text-amber-300 disabled:opacity-40"
+                    >
+                      MAX
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[
+                      { label: '25%', pct: 0.25 },
+                      { label: '50%', pct: 0.5 },
+                      { label: '75%', pct: 0.75 },
+                      { label: '100%', pct: 1 },
+                    ].map((preset) => {
+                      const val = Math.floor(available * preset.pct);
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          disabled={val < 1}
+                          onClick={() => setExchangeDiamondsInput(String(val))}
+                          className="py-1.5 rounded-xl bg-white/5 hover:bg-amber-400/15 border border-white/10 text-[11px] font-bold text-white/90 disabled:opacity-35 transition-colors"
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Live 1:1 Summary */}
+                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-amber-950/40 via-[#1f1035] to-cyan-950/40 border border-amber-400/25 space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between text-[#B9AECF]">
+                    <span>Diamonds Deducted:</span>
+                    <span className="font-mono font-bold text-cyan-300 tabular-nums">
+                      - 💎 {requested.toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[#B9AECF]">
+                    <span>Exchange Rate:</span>
+                    <span className="font-mono font-bold text-white">1 💎 = 1 🪙 (No Fee)</span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1.5 border-t border-white/10 text-sm font-black">
+                    <span className="text-white">Gifting Coins Added:</span>
+                    <span className="font-mono text-amber-300 tabular-nums">
+                      + 🪙 {requested.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                {available < 1 && (
+                  <p className="text-[11px] text-amber-200/85 text-center">
+                    Receive gifts in Party Rooms or Live Streams to earn Diamonds first.
+                  </p>
+                )}
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setIsExchangeModalOpen(false)}
+                    className="flex-1 min-h-[44px] py-2.5 rounded-xl bg-white/10 text-white text-xs font-bold hover:bg-white/15"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isExchangingDiamonds || !isValid}
+                    onClick={handleExchangeDiamondsToCoins}
+                    className="flex-1 min-h-[44px] py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-[#1F1202] text-xs font-black shadow-lg disabled:opacity-45 active:scale-95 transition-all"
+                  >
+                    {isExchangingDiamonds ? 'Exchanging...' : 'Exchange Now'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* ========================================================== */}
         {/* MODAL 3: ONLINE PURCHASING COMING SOON                     */}

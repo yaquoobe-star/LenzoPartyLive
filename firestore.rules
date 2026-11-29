@@ -168,13 +168,17 @@ service cloud.firestore {
         && (!('verifiedTag' in data) || data.verifiedTag == '');
     }
 
-    function isValidOwnerCoinUpdate(beforeData, afterData) {
+    function isValidOwnerCoinUpdate(uid, beforeData, afterData) {
       return !afterData.diff(beforeData).affectedKeys().hasAny(['coins'])
         || (
           afterData.coins is number
           && (
             ('coins' in beforeData && afterData.coins <= beforeData.coins)
             || (!('coins' in beforeData) && afterData.coins == 0)
+            || isVerifiedEarningsConversion(
+              uid,
+              afterData.coins - (('coins' in beforeData && beforeData.coins is number) ? beforeData.coins : 0)
+            )
             || (
               'diamonds' in beforeData
               && 'diamonds' in afterData
@@ -216,7 +220,7 @@ service cloud.firestore {
                       isAdmin()
                       || (
                         isOwner(uid)
-                        && isValidOwnerCoinUpdate(existing(), incoming())
+                        && isValidOwnerCoinUpdate(uid, existing(), incoming())
                         && !incoming().diff(existing()).affectedKeys().hasAny([
                           'uid',
                           'email',
@@ -319,6 +323,12 @@ service cloud.firestore {
                       && (
                         isAdmin()
                         || (isOwner(uid) && incoming().category == 'gift_sent' && incoming().amount <= 0)
+                        || (
+                          isOwner(uid)
+                          && incoming().category == 'earnings_conversion'
+                          && incoming().amount > 0
+                          && isVerifiedEarningsConversion(uid, incoming().amount)
+                        )
                         || (incoming().category == 'coin_purchase' && incoming().amount > 0 && isVerifiedCoinSellerAgencyTransfer(incoming().amount))
                       );
         allow update, delete: if false;
@@ -346,7 +356,7 @@ service cloud.firestore {
                       && isValidId(withdrawalId)
                       && incoming().userId == uid
                       && incoming().status == 'pending'
-                      && incoming().coinsRequested is number && incoming().coinsRequested > 0;
+                      && incoming().coinsRequested is number && incoming().coinsRequested >= 100000;
         allow update: if isAdmin()
                       && isValidId(withdrawalId)
                       && !(existing().status in ['paid', 'rejected', 'cancelled']);
@@ -445,6 +455,7 @@ service cloud.firestore {
                     && isValidId(roomId)
                     && (!('seatTheme' in incoming()) || incoming().seatTheme in ['default', 'gold', 'green'])
                     && (!('seatInvites' in incoming()) || (incoming().seatInvites is list && incoming().seatInvites.size() <= 20))
+                    && (!('seatCoinsReceived' in incoming()) || (incoming().seatCoinsReceived is map && incoming().seatCoinsReceived.size() <= 100))
                     && (
                       isAdmin()
                       || (
@@ -463,6 +474,7 @@ service cloud.firestore {
                           'seats',
                           'seatRequests',
                           'seatInvites',
+                          'seatCoinsReceived',
                           'mutedSeatIndices',
                           'isLocked',
                           'allowJoin',
@@ -499,6 +511,7 @@ service cloud.firestore {
                           'seats',
                           'seatRequests',
                           'seatInvites',
+                          'seatCoinsReceived',
                           'viewersCount',
                           'numericParticipants',
                           'participantCount',
@@ -876,8 +889,14 @@ service cloud.firestore {
                       isAdmin()
                       || (
                         incoming().userId == request.auth.uid
-                        && incoming().category in ['gift_sent', 'earnings_conversion']
-                        && (incoming().category != 'gift_sent' || incoming().amount <= 0)
+                        && incoming().category == 'gift_sent'
+                        && incoming().amount <= 0
+                      )
+                      || (
+                        incoming().userId == request.auth.uid
+                        && incoming().category == 'earnings_conversion'
+                        && incoming().amount > 0
+                        && isVerifiedEarningsConversion(request.auth.uid, incoming().amount)
                       )
                       || (
                         incoming().category == 'coin_purchase'
@@ -931,6 +950,8 @@ service cloud.firestore {
                     && isValidId(reqId)
                     && incoming().userId == request.auth.uid
                     && incoming().status == 'pending'
+                    && incoming().coinsRequested is number
+                    && incoming().coinsRequested >= 100000
                     && isValidWithdrawalRequest(incoming());
       // Terminal-state lock: once paid, rejected, or cancelled, a withdrawal can NEVER be mutated or paid twice!
       allow update: if isSignedIn()

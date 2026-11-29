@@ -60,7 +60,7 @@ export const OFFICIAL_ECONOMY_DEFAULTS: PlatformEconomyConfig = {
   diamondConversionRatio: 1.0,
   diamondWithdrawalPkrPer100k: 2600,
   diamondWithdrawalPkrPerDiamond: 0.026,
-  minWithdrawalDiamonds: 10000,
+  minWithdrawalDiamonds: 100000,
   maxWithdrawalDiamonds: 10000000,
   agencyCommissionPercent: 0,
   withdrawalProcessingFeePercent: 0,
@@ -225,8 +225,8 @@ export function normalizeEconomyConfig(raw?: Partial<PlatformEconomyConfig> | nu
         : 1.0,
     diamondWithdrawalPkrPer100k,
     diamondWithdrawalPkrPerDiamond,
-    minWithdrawalDiamonds: Math.max(100, Math.floor(Number(base.minWithdrawalDiamonds ?? 10000))),
-    maxWithdrawalDiamonds: Math.max(1000, Math.floor(Number(base.maxWithdrawalDiamonds ?? 10000000))),
+    minWithdrawalDiamonds: Math.max(100000, Math.floor(Number(base.minWithdrawalDiamonds ?? 100000))),
+    maxWithdrawalDiamonds: Math.max(100000, Math.floor(Number(base.maxWithdrawalDiamonds ?? 10000000))),
     agencyCommissionPercent: Math.min(50, Math.max(0, Number(base.agencyCommissionPercent ?? 0))),
     withdrawalProcessingFeePercent: Math.min(50, Math.max(0, Number(base.withdrawalProcessingFeePercent ?? 0))),
     bonusCoinsEnabled: base.bonusCoinsEnabled !== false,
@@ -273,8 +273,8 @@ export function validateEconomySettings(
 
   const minW = Math.floor(Number(input.minWithdrawalDiamonds));
   const maxW = Math.floor(Number(input.maxWithdrawalDiamonds));
-  if (!Number.isFinite(minW) || minW < 100) {
-    return { valid: false, error: 'Minimum withdrawal must be at least 100 Diamonds.' };
+  if (!Number.isFinite(minW) || minW < 100000) {
+    return { valid: false, error: 'Minimum withdrawal must be at least 100,000 Diamonds.' };
   }
   if (!Number.isFinite(maxW) || maxW < minW) {
     return { valid: false, error: 'Maximum withdrawal must be greater than or equal to minimum withdrawal.' };

@@ -385,6 +385,18 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     return Math.max(seededIds.size, room.numericParticipants ?? 0);
   });
 
+  const [seatCoinsReceived, setSeatCoinsReceived] = useState<Record<string, number>>(() => {
+    const initial: Record<string, number> = {};
+    if (room.seatCoinsReceived && typeof room.seatCoinsReceived === 'object') {
+      Object.entries(room.seatCoinsReceived).forEach(([uid, val]) => {
+        const num = Math.max(0, Math.floor(Number(val || 0)));
+        if (uid && num > 0) initial[uid] = num;
+      });
+    }
+    return initial;
+  });
+  const countedSeatGiftIdsRef = useRef<Set<string>>(new Set());
+
   const userSeatIndex = seats.findIndex((s) => s?.id === currentUser.id);
   const isCurrentlySeated = userSeatIndex !== -1;
   const isHostMutedOnMySeat = userSeatIndex !== -1 && mutedSeatIndices.includes(userSeatIndex);
@@ -1391,6 +1403,26 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           if (!toAdd.length) return prev;
           return [...prev, ...toAdd].slice(-20);
         });
+        // Fallback seat coin counter update if WS room:gift event was not received yet
+        const pendingSeatIncrements: Record<string, number> = {};
+        newFsGiftEvents.forEach((evt) => {
+          if (!evt.id || countedSeatGiftIdsRef.current.has(evt.id)) return;
+          const targetId = evt.recipientId || room.host.id;
+          const totalCoins = Math.max(0, Math.floor(Number(evt.gift?.coins || 0)) * Math.max(1, evt.quantity || 1));
+          if (targetId && totalCoins > 0) {
+            countedSeatGiftIdsRef.current.add(evt.id);
+            pendingSeatIncrements[targetId] = (pendingSeatIncrements[targetId] || 0) + totalCoins;
+          }
+        });
+        if (Object.keys(pendingSeatIncrements).length > 0) {
+          setSeatCoinsReceived((prev) => {
+            const next = { ...prev };
+            Object.entries(pendingSeatIncrements).forEach(([uid, delta]) => {
+              next[uid] = (next[uid] || 0) + delta;
+            });
+            return next;
+          });
+        }
       }
 
       const fsIds = new Set(fsMessages.map((m) => m.id));
@@ -1519,6 +1551,20 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         }
         if (Array.isArray(data.mutedSeatIndices)) {
           setMutedSeatIndices(data.mutedSeatIndices.filter((i: number) => i < nextMax));
+        }
+        if (data.seatCoinsReceived && typeof data.seatCoinsReceived === 'object') {
+          setSeatCoinsReceived((prev) => {
+            const next = { ...prev };
+            let changed = false;
+            Object.entries(data.seatCoinsReceived as Record<string, unknown>).forEach(([uid, rawVal]) => {
+              const val = Math.max(0, Math.floor(Number(rawVal || 0)));
+              if (uid && val > (next[uid] || 0)) {
+                next[uid] = val;
+                changed = true;
+              }
+            });
+            return changed ? next : prev;
+          });
         }
         if (Array.isArray(data.seatRequests)) {
           const filteredFsRequests = (data.seatRequests as SeatRequest[]).filter(
@@ -2019,6 +2065,18 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         const senderName = payload.sender?.name || 'Guest';
         const recipientName = payload.recipient?.name || room.host.name;
         const qty = Math.max(1, Number(payload.quantity || 1));
+        const targetRecipientId = payload.recipient?.id || room.host.id;
+        const grossGiftCoins =
+          typeof payload.totalCoins === 'number' && payload.totalCoins > 0
+            ? Math.floor(payload.totalCoins)
+            : Math.max(0, Math.floor(Number(payload.gift?.coins || 0)) * qty);
+        if (targetRecipientId && grossGiftCoins > 0 && !countedSeatGiftIdsRef.current.has(giftEvtId)) {
+          countedSeatGiftIdsRef.current.add(giftEvtId);
+          setSeatCoinsReceived((prev) => ({
+            ...prev,
+            [targetRecipientId]: (prev[targetRecipientId] || 0) + grossGiftCoins,
+          }));
+        }
 
         setRoomGiftEvents((prev) => {
           if (prev.some((e) => e.id === giftEvtId)) return prev;
@@ -5483,6 +5541,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             badgeText="Host"
             label={seatZero ? seatZero.name : isRoomHost ? 'Take Seat' : 'Empty'}
             seatTheme={seatTheme}
+            receivedCoins={seatZero ? seatCoinsReceived[seatZero.id] || 0 : 0}
+            onGiftClick={seatZero && onOpenGiftShop ? () => onOpenGiftShop(seatZero) : undefined}
             onClick={() => handleSeatClick(0)}
           />
 
@@ -5506,6 +5566,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             isModerator={Boolean(seatOne && moderatorIdsSet.has(seatOne.id))}
             label={seatOne ? seatOne.name : 'Join'}
             seatTheme={seatTheme}
+            receivedCoins={seatOne ? seatCoinsReceived[seatOne.id] || 0 : 0}
+            onGiftClick={seatOne && onOpenGiftShop ? () => onOpenGiftShop(seatOne) : undefined}
             onClick={() => handleSeatClick(1)}
           />
         </div>
@@ -5535,6 +5597,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                 isModerator={Boolean(member && moderatorIdsSet.has(member.id))}
                 label={member ? member.name.split(' ')[0] : `No.${idx + 1}`}
                 seatTheme={seatTheme}
+                receivedCoins={member ? seatCoinsReceived[member.id] || 0 : 0}
+                onGiftClick={member && onOpenGiftShop ? () => onOpenGiftShop(member) : undefined}
                 onClick={() => handleSeatClick(idx)}
               />
             );

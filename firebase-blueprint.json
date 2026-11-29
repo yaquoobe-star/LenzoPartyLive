@@ -269,6 +269,10 @@
         "chatClearedAt": {
           "type": "number",
           "description": "Epoch milliseconds timestamp when host or moderator last cleared the room chat history"
+        },
+        "seatCoinsReceived": {
+          "type": "object",
+          "description": "Per-user map of total gift coins received while seated in this party room"
         }
       },
       "required": ["title", "category", "maxSeats"]

@@ -9238,9 +9238,10 @@ app.post('/api/finance/quote-withdrawal', (req: AuthenticatedRequest, res: Respo
   if (!Number.isFinite(diamondsRequested) || diamondsRequested <= 0) {
     return res.status(400).json({ error: 'Diamonds requested must be greater than zero.' });
   }
-  if (diamondsRequested < serverEconomyConfig.minWithdrawalDiamonds) {
+  const effectiveMinDiamonds = Math.max(100000, serverEconomyConfig.minWithdrawalDiamonds);
+  if (diamondsRequested < effectiveMinDiamonds) {
     return res.status(400).json({
-      error: `Minimum withdrawal is ${serverEconomyConfig.minWithdrawalDiamonds.toLocaleString()} Diamonds.`,
+      error: `Minimum withdrawal is ${effectiveMinDiamonds.toLocaleString()} Diamonds.`,
     });
   }
   if (diamondsRequested > serverEconomyConfig.maxWithdrawalDiamonds) {
