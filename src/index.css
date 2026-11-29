@@ -428,22 +428,13 @@
 }
 
 /* ========================================================
-   ANIMATED CELESTIAL PARTY SEATS: MOON & SUN
-   (Strictly stationary seat geometry — only celestial rays,
-    orbiting rings & stars animate via transform/opacity)
+   HIGHLY ANIMATED LUXURY PARTY SEATS:
+   1. ROYAL THRONE  2. CRYSTAL LOTUS  3. CYBER VORTEX
+   (Strictly stationary seat geometry — zero seat breathing
+    or vertical bounce; only halos, conduits, shards, embers,
+    and turbines animate smoothly on GPU)
    ======================================================== */
-@keyframes moonStarTwinkle {
-  0%, 100% {
-    opacity: 0.35;
-    transform: scale(0.78);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.18);
-  }
-}
-
-@keyframes moonOrbitSpin {
+@keyframes seatOrbitCW {
   0% {
     transform: rotate(0deg);
   }
@@ -452,16 +443,7 @@
   }
 }
 
-@keyframes sunRaysSpin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes sunRaysReverse {
+@keyframes seatOrbitCCW {
   0% {
     transform: rotate(360deg);
   }
@@ -470,69 +452,161 @@
   }
 }
 
-@keyframes sunCoronaGlow {
-  0%, 100% {
-    opacity: 0.58;
+@keyframes seatEnergyFlow {
+  0% {
+    stroke-dashoffset: 48;
   }
-  50% {
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes seatCircuitFlow {
+  0% {
+    stroke-dashoffset: 64;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes seatEmberRise {
+  0% {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+  25% {
     opacity: 0.95;
   }
+  75% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translateY(-16px);
+    opacity: 0;
+  }
 }
 
-@keyframes celestialShimmer {
+@keyframes seatGleamPulse {
   0%, 100% {
-    opacity: 0.55;
+    opacity: 0.45;
   }
   50% {
     opacity: 1;
   }
 }
 
-.animate-moon-star-twinkle {
-  animation: moonStarTwinkle 2.2s ease-in-out infinite;
+@keyframes seatCrystalGlint {
+  0%, 100% {
+    opacity: 0.25;
+    transform: scale(0.72) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22) rotate(45deg);
+  }
+}
+
+@keyframes seatCyberScan {
+  0%, 100% {
+    opacity: 0.3;
+    transform: translateY(-10px);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translateY(10px);
+  }
+}
+
+/* Royal Throne animations */
+.animate-throne-halo-cw {
+  animation: seatOrbitCW 18s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.animate-throne-halo-ccw {
+  animation: seatOrbitCCW 13s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.animate-throne-ember {
+  animation: seatEmberRise 2.6s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Crystal Lotus animations */
+.animate-crystal-prism-cw {
+  animation: seatOrbitCW 14s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.animate-crystal-prism-ccw {
+  animation: seatOrbitCCW 20s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.animate-crystal-sparkle {
+  animation: seatCrystalGlint 2.1s ease-in-out infinite;
   transform-box: fill-box;
   transform-origin: center;
   will-change: transform, opacity;
 }
 
-.animate-moon-orbit-spin {
-  animation: moonOrbitSpin 18s linear infinite;
+/* Cyber Vortex animations */
+.animate-cyber-turbine-cw {
+  animation: seatOrbitCW 7.5s linear infinite;
   transform-box: fill-box;
   transform-origin: center;
   will-change: transform;
 }
 
-.animate-sun-rays-spin {
-  animation: sunRaysSpin 16s linear infinite;
+.animate-cyber-turbine-ccw {
+  animation: seatOrbitCCW 11s linear infinite;
   transform-box: fill-box;
   transform-origin: center;
   will-change: transform;
 }
 
-.animate-sun-rays-reverse {
-  animation: sunRaysReverse 24s linear infinite;
-  transform-box: fill-box;
-  transform-origin: center;
-  will-change: transform;
+.animate-cyber-scan {
+  animation: seatCyberScan 2.4s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
-.animate-sun-corona-glow {
-  animation: sunCoronaGlow 2.4s ease-in-out infinite;
-  will-change: opacity;
+/* Shared animated seat energy & shimmer utilities */
+.animate-seat-energy-flow {
+  animation: seatEnergyFlow 2.2s linear infinite;
 }
 
-.animate-celestial-shimmer {
-  animation: celestialShimmer 2.6s ease-in-out infinite;
+.animate-seat-circuit-flow {
+  animation: seatCircuitFlow 1.65s linear infinite;
+}
+
+.animate-seat-gleam {
+  animation: seatGleamPulse 2.1s ease-in-out infinite;
   will-change: opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-moon-star-twinkle,
-  .animate-moon-orbit-spin,
-  .animate-sun-rays-spin,
-  .animate-sun-rays-reverse,
-  .animate-sun-corona-glow,
-  .animate-celestial-shimmer {
+  .animate-throne-halo-cw,
+  .animate-throne-halo-ccw,
+  .animate-throne-ember,
+  .animate-crystal-prism-cw,
+  .animate-crystal-prism-ccw,
+  .animate-crystal-sparkle,
+  .animate-cyber-turbine-cw,
+  .animate-cyber-turbine-ccw,
+  .animate-cyber-scan,
+  .animate-seat-energy-flow,
+  .animate-seat-circuit-flow,
+  .animate-seat-gleam {
     animation: none !important;
   }
 }

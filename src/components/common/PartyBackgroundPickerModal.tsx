@@ -79,7 +79,7 @@ export const PartyBackgroundPickerModal: React.FC<PartyBackgroundPickerModalProp
       }
       onSelectBackground({
         backgroundType: 'custom',
-        backgroundId: currentPresetId || 'royal_neon',
+        backgroundId: currentPresetId || 'royal_castle',
         backgroundImage: uploadedUrl,
       });
       onClose();
@@ -147,7 +147,7 @@ export const PartyBackgroundPickerModal: React.FC<PartyBackgroundPickerModalProp
                 if (!resolvedHostAvatar) return;
                 onSelectBackground({
                   backgroundType: 'host_dp',
-                  backgroundId: currentPresetId || 'royal_neon',
+                  backgroundId: currentPresetId || 'royal_castle',
                   backgroundImage: hostAvatar || resolvedHostAvatar,
                 });
                 onClose();
@@ -276,10 +276,10 @@ export const PartyBackgroundPickerModal: React.FC<PartyBackgroundPickerModalProp
                       });
                       onClose();
                     }}
-                    className={`relative h-24 rounded-2xl overflow-hidden border text-left transition-all active:scale-98 ${
+                    className={`relative h-32 rounded-2xl overflow-hidden border text-left transition-all active:scale-98 ${
                       isSelected
                         ? 'border-[#FA26A0] ring-2 ring-[#FA26A0]/60 shadow-lg'
-                        : 'border-white/12 hover:border-white/35'
+                        : 'border-white/15 hover:border-white/40'
                     }`}
                   >
                     <div
@@ -291,14 +291,14 @@ export const PartyBackgroundPickerModal: React.FC<PartyBackgroundPickerModalProp
                         src={preset.imageUrl}
                         alt={preset.name}
                         referrerPolicy="no-referrer"
-                        className="absolute inset-0 w-full h-full object-cover opacity-55"
+                        className="absolute inset-0 w-full h-full object-cover opacity-95"
                       />
                     )}
                     <div
-                      className="absolute inset-0 opacity-75"
+                      className="absolute inset-0 opacity-35"
                       style={{ background: preset.glow }}
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#060212]/90 via-transparent to-black/20" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#060212]/88 via-transparent to-black/25" />
 
                     <div className="relative z-10 h-full p-2.5 flex flex-col justify-between">
                       <div className="flex items-center justify-between">

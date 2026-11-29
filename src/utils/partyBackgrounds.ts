@@ -1,6 +1,13 @@
 import { PartyRoom } from '../types';
 import { apiUrl } from './apiConfig';
 
+import partyBgCastle from '../assets/images/party_bg_castle_1795966826559.jpg';
+import partyBgMoonNight from '../assets/images/party_bg_moon_night_1795966827918.jpg';
+import partyBgRomanticRose from '../assets/images/party_bg_romantic_rose_1795966830088.jpg';
+import partyBgStarlightRomance from '../assets/images/party_bg_starlight_romance_1795966830840.jpg';
+import partyBgGoldenPalace from '../assets/images/party_bg_golden_palace_1795966851300.jpg';
+import partyBgAuroraPalace from '../assets/images/party_bg_aurora_palace_1795966850471.jpg';
+
 export type PartyBackgroundType = 'preset' | 'host_dp' | 'custom';
 
 export interface PartyBackgroundPreset {
@@ -11,112 +18,97 @@ export interface PartyBackgroundPreset {
   gradient: string;
   /** Secondary radial stage glow overlay */
   glow: string;
-  /** Optional scenic photo URL layered softly beneath the readability scrim */
+  /** High-resolution vertical scenic stage artwork */
   imageUrl?: string;
   /** Accent border/chip color for picker cards */
   accent: string;
 }
 
-export const DEFAULT_PARTY_BACKGROUND_ID = 'royal_neon';
+export const DEFAULT_PARTY_BACKGROUND_ID = 'royal_castle';
 
 export const PARTY_BACKGROUND_PRESETS: PartyBackgroundPreset[] = [
   {
-    id: 'royal_neon',
-    name: 'Royal Neon',
-    tag: 'Classic',
+    id: 'royal_castle',
+    name: 'Royal Castle',
+    tag: 'Castle',
     gradient:
-      'radial-gradient(ellipse at top, #4B127A 0%, #1B0734 52%, #060212 100%)',
+      'radial-gradient(ellipse at top, #312E81 0%, #17123B 50%, #050312 100%)',
     glow:
-      'radial-gradient(ellipse at top, rgba(255, 215, 0, 0.42) 0%, rgba(200, 80, 255, 0.25) 45%, transparent 75%)',
-    accent: '#C77DFF',
+      'radial-gradient(ellipse at top, rgba(250, 204, 21, 0.34) 0%, rgba(129, 140, 248, 0.22) 48%, transparent 76%)',
+    imageUrl: partyBgCastle,
+    accent: '#FDE047',
   },
   {
-    id: 'galaxy_aurora',
-    name: 'Galaxy Aurora',
-    tag: 'Cosmic',
+    id: 'moon_night',
+    name: 'Moon Night',
+    tag: 'Moonlight',
     gradient:
-      'radial-gradient(ellipse at 20% 10%, #0EA5E9 0%, #3B0764 46%, #050214 100%)',
+      'radial-gradient(ellipse at top, #1D4ED8 0%, #0F172A 52%, #04081A 100%)',
     glow:
-      'radial-gradient(circle at 75% 22%, rgba(56, 189, 248, 0.45) 0%, rgba(168, 85, 247, 0.3) 45%, transparent 72%)',
-    imageUrl:
-      'https://images.unsplash.com/photo-1534796636912-3b95b3ab5986?w=900&auto=format&fit=crop&q=75',
-    accent: '#38BDF8',
+      'radial-gradient(ellipse at top, rgba(147, 197, 253, 0.38) 0%, rgba(56, 189, 248, 0.22) 48%, transparent 76%)',
+    imageUrl: partyBgMoonNight,
+    accent: '#7DD3FC',
+  },
+  {
+    id: 'romantic_rose',
+    name: 'Romantic Rose',
+    tag: 'Romantic',
+    gradient:
+      'radial-gradient(ellipse at top, #881337 0%, #3B0726 52%, #0B020E 100%)',
+    glow:
+      'radial-gradient(ellipse at top, rgba(251, 113, 133, 0.38) 0%, rgba(251, 191, 36, 0.2) 50%, transparent 76%)',
+    imageUrl: partyBgRomanticRose,
+    accent: '#FDA4AF',
+  },
+  {
+    id: 'starlight_romance',
+    name: 'Love Pavilion',
+    tag: 'Romance',
+    gradient:
+      'radial-gradient(ellipse at top, #701A75 0%, #2E1065 50%, #090418 100%)',
+    glow:
+      'radial-gradient(ellipse at top, rgba(244, 114, 182, 0.36) 0%, rgba(251, 191, 36, 0.22) 50%, transparent 76%)',
+    imageUrl: partyBgStarlightRomance,
+    accent: '#F472B6',
   },
   {
     id: 'golden_vip',
     name: 'Golden Palace',
-    tag: 'VIP',
+    tag: 'VIP Palace',
     gradient:
-      'radial-gradient(ellipse at top, #78350F 0%, #2C1208 48%, #0A040A 100%)',
+      'radial-gradient(ellipse at top, #78350F 0%, #2C1208 48%, #09040A 100%)',
     glow:
-      'radial-gradient(ellipse at top, rgba(255, 215, 0, 0.55) 0%, rgba(245, 158, 11, 0.22) 50%, transparent 75%)',
-    imageUrl:
-      'https://images.unsplash.com/photo-1519750783826-e2420f4d687f?w=900&auto=format&fit=crop&q=75',
+      'radial-gradient(ellipse at top, rgba(255, 215, 0, 0.4) 0%, rgba(245, 158, 11, 0.2) 50%, transparent 76%)',
+    imageUrl: partyBgGoldenPalace,
     accent: '#FACC15',
   },
   {
-    id: 'midnight_concert',
-    name: 'Concert Stage',
-    tag: 'Live',
+    id: 'aurora_castle',
+    name: 'Aurora Castle',
+    tag: 'Fantasy',
     gradient:
-      'radial-gradient(ellipse at top, #9D174D 0%, #2B083B 50%, #070212 100%)',
+      'radial-gradient(ellipse at top, #065F46 0%, #1E1B4B 50%, #040716 100%)',
     glow:
-      'radial-gradient(ellipse at top, rgba(250, 38, 160, 0.5) 0%, rgba(139, 32, 255, 0.25) 48%, transparent 76%)',
-    imageUrl:
-      'https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?w=900&auto=format&fit=crop&q=75',
-    accent: '#FA26A0',
-  },
-  {
-    id: 'cyberpunk_tokyo',
-    name: 'Cyber Night',
-    tag: 'Neon',
-    gradient:
-      'radial-gradient(ellipse at top, #0F172A 0%, #1E1B4B 45%, #050312 100%)',
-    glow:
-      'radial-gradient(circle at 25% 20%, rgba(236, 72, 153, 0.45) 0%, rgba(6, 182, 212, 0.35) 50%, transparent 75%)',
-    imageUrl:
-      'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=900&auto=format&fit=crop&q=75',
-    accent: '#22D3EE',
-  },
-  {
-    id: 'velvet_rose',
-    name: 'Velvet Rose',
-    tag: 'Love',
-    gradient:
-      'radial-gradient(ellipse at top, #881337 0%, #3B0726 50%, #0C0310 100%)',
-    glow:
-      'radial-gradient(ellipse at top, rgba(251, 113, 133, 0.48) 0%, rgba(244, 63, 94, 0.22) 50%, transparent 76%)',
-    imageUrl:
-      'https://images.unsplash.com/photo-1518834107812-67b0b7c58434?w=900&auto=format&fit=crop&q=75',
-    accent: '#FB7185',
-  },
-  {
-    id: 'emerald_aura',
-    name: 'Emerald Aura',
-    tag: 'Chill',
-    gradient:
-      'radial-gradient(ellipse at top, #065F46 0%, #0A252B 50%, #030A10 100%)',
-    glow:
-      'radial-gradient(ellipse at top, rgba(52, 211, 153, 0.45) 0%, rgba(16, 185, 129, 0.2) 48%, transparent 76%)',
+      'radial-gradient(ellipse at top, rgba(52, 211, 153, 0.36) 0%, rgba(56, 189, 248, 0.22) 48%, transparent 76%)',
+    imageUrl: partyBgAuroraPalace,
     accent: '#34D399',
-  },
-  {
-    id: 'sunset_rooftop',
-    name: 'Sunset Vibe',
-    tag: 'Party',
-    gradient:
-      'radial-gradient(ellipse at top, #C2410C 0%, #4C1D57 52%, #0B0414 100%)',
-    glow:
-      'radial-gradient(ellipse at top, rgba(251, 146, 60, 0.48) 0%, rgba(217, 70, 239, 0.26) 48%, transparent 76%)',
-    imageUrl:
-      'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=900&auto=format&fit=crop&q=75',
-    accent: '#FB923C',
   },
 ];
 
+const LEGACY_BACKGROUND_ID_MAP: Record<string, string> = {
+  royal_neon: 'royal_castle',
+  galaxy_aurora: 'moon_night',
+  velvet_rose: 'romantic_rose',
+  sunset_rooftop: 'starlight_romance',
+  midnight_concert: 'romantic_rose',
+  cyberpunk_tokyo: 'moon_night',
+  emerald_aura: 'aurora_castle',
+};
+
 export function getPartyBackgroundPreset(id?: string | null): PartyBackgroundPreset {
   if (id) {
-    const found = PARTY_BACKGROUND_PRESETS.find((p) => p.id === id);
+    const mappedId = LEGACY_BACKGROUND_ID_MAP[id] || id;
+    const found = PARTY_BACKGROUND_PRESETS.find((p) => p.id === mappedId);
     if (found) return found;
   }
   return PARTY_BACKGROUND_PRESETS[0];

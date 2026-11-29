@@ -450,12 +450,12 @@ service cloud.firestore {
                     && isValidId(roomId)
                     && incoming().host.id == request.auth.uid
                     && (!('seatTheme' in incoming()) || incoming().seatTheme in ['default', 'gold', 'green'])
-                    && (!('seatDesign' in incoming()) || incoming().seatDesign in ['sofa', 'moon', 'sun'])
+                    && (!('seatDesign' in incoming()) || incoming().seatDesign in ['throne', 'crystal', 'cyber'])
                     && isValidPartyRoomSeatConfig(incoming(), request.auth.uid);
       allow update: if isSignedIn()
                     && isValidId(roomId)
                     && (!('seatTheme' in incoming()) || incoming().seatTheme in ['default', 'gold', 'green'])
-                    && (!('seatDesign' in incoming()) || incoming().seatDesign in ['sofa', 'moon', 'sun'])
+                    && (!('seatDesign' in incoming()) || incoming().seatDesign in ['throne', 'crystal', 'cyber'])
                     && (!('seatInvites' in incoming()) || (incoming().seatInvites is list && incoming().seatInvites.size() <= 20))
                     && (!('seatCoinsReceived' in incoming()) || (incoming().seatCoinsReceived is map && incoming().seatCoinsReceived.size() <= 100))
                     && (

@@ -40,8 +40,8 @@ import {
   Pause,
   Radio,
   Sparkles,
-  Moon,
-  Sun,
+  Gem,
+  Zap,
   Palette,
 } from 'lucide-react';
 import { collection, getDocs, limit, query } from 'firebase/firestore';
@@ -55,6 +55,9 @@ import {
   PartyBackgroundSelection,
 } from '../common/PartyBackgroundPickerModal';
 import { PartySofaSeat } from '../common/PartySofaSeat';
+import seatNeonPulseImg from '../../assets/images/seat_neon_pulse.png';
+import seatRoyalThroneImg from '../../assets/images/seat_royal_throne.png';
+import seatCrystalWingsImg from '../../assets/images/seat_crystal_wings.png';
 import { FullScreenGiftOverlay } from '../common/FullScreenGiftOverlay';
 import { PingLatencyIndicator } from '../common/PingLatencyIndicator';
 import { hydrateGiftMetadata } from '../../data/giftCatalog';
@@ -682,7 +685,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     room.seatTheme === 'gold' || room.seatTheme === 'green' ? room.seatTheme : 'default'
   );
   const [seatDesign, setSeatDesign] = useState<PartySeatDesign>(
-    room.seatDesign === 'moon' || room.seatDesign === 'sun' ? room.seatDesign : 'sofa'
+    room.seatDesign === 'crystal' || room.seatDesign === 'cyber' ? room.seatDesign : 'throne'
   );
   const [showHostControlsModal, setShowHostControlsModal] = useState(false);
   const backgroundRef = useRef({
@@ -775,7 +778,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     setBackgroundId(nextBg.backgroundId);
     setBackgroundImage(nextBg.backgroundImage);
     setSeatTheme(room.seatTheme === 'gold' || room.seatTheme === 'green' ? room.seatTheme : 'default');
-    setSeatDesign(room.seatDesign === 'moon' || room.seatDesign === 'sun' ? room.seatDesign : 'sofa');
+    setSeatDesign(
+      room.seatDesign === 'crystal' || room.seatDesign === 'cyber' ? room.seatDesign : 'throne'
+    );
     seenSeatReqIdsRef.current = new Set((room.seatRequests || []).map((r) => r.id));
     seatReqHydratedRef.current = false;
   }, [room.id]);
@@ -1113,7 +1118,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       if (nextRoom.seatTheme === 'default' || nextRoom.seatTheme === 'gold' || nextRoom.seatTheme === 'green') {
         setSeatTheme(nextRoom.seatTheme);
       }
-      if (nextRoom.seatDesign === 'sofa' || nextRoom.seatDesign === 'moon' || nextRoom.seatDesign === 'sun') {
+      if (
+        nextRoom.seatDesign === 'throne' ||
+        nextRoom.seatDesign === 'crystal' ||
+        nextRoom.seatDesign === 'cyber'
+      ) {
         setSeatDesign(nextRoom.seatDesign);
       }
       const excludeSet = excludeUserId ? new Set([excludeUserId]) : undefined;
@@ -1849,7 +1858,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         if (data.seatTheme === 'default' || data.seatTheme === 'gold' || data.seatTheme === 'green') {
           setSeatTheme(data.seatTheme);
         }
-        if (data.seatDesign === 'sofa' || data.seatDesign === 'moon' || data.seatDesign === 'sun') {
+        if (
+          data.seatDesign === 'throne' ||
+          data.seatDesign === 'crystal' ||
+          data.seatDesign === 'cyber'
+        ) {
           setSeatDesign(data.seatDesign);
         }
         if (
@@ -3814,11 +3827,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         .catch(() => null);
     }
     showToast(
-      nextDesign === 'moon'
-        ? 'Seats changed to Animated Moon design'
-        : nextDesign === 'sun'
-        ? 'Seats changed to Animated Sun design'
-        : 'Seats changed to Classic Sofa design'
+      nextDesign === 'cyber'
+        ? 'Seats changed to Neon Pulse'
+        : nextDesign === 'crystal'
+        ? 'Seats changed to Angel Wings'
+        : 'Seats changed to Royal Throne'
     );
   };
 
@@ -5250,24 +5263,24 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               activeStageBackground.useSoftBlur
                 ? 'scale-110 blur-[6px] opacity-75'
                 : activeStageBackground.type === 'custom'
-                ? 'opacity-85'
-                : 'opacity-55'
+                ? 'opacity-90'
+                : 'opacity-90'
             }`}
           />
         )}
 
         {/* Ambient Spotlight Glow */}
         <div
-          className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-[60%] opacity-40 blur-xl"
+          className="absolute top-0 left-1/2 -translate-x-1/2 w-64 h-[52%] opacity-25 blur-xl"
           style={{ background: activeStageBackground.preset.glow }}
         />
 
-        {/* Cinematic Dark Scrim for Crisp Seat & Chat Readability */}
+        {/* Balanced Cinematic Scrim for Vivid Scenery + Crisp Seat & Chat Readability */}
         <div
           className={`absolute inset-0 ${
             activeStageBackground.type === 'preset' && !activeStageBackground.imageUrl
               ? 'bg-gradient-to-b from-black/15 via-transparent to-[#060212]/70'
-              : 'bg-gradient-to-b from-[#060212]/75 via-[#0B041B]/45 to-[#060212]/90'
+              : 'bg-gradient-to-b from-[#060212]/52 via-[#090418]/18 to-[#060212]/82'
           }`}
         />
       </div>
@@ -8033,132 +8046,105 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             </div>
 
             <div className="p-5 space-y-5 max-h-[78dvh] overflow-y-auto no-scrollbar">
-              {/* 1. SEAT DESIGN (Classic Sofa, Animated Moon, Animated Sun) */}
+              {/* 1. SEAT DESIGN (3 Exclusive Luxury Animated Styles) */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-black uppercase tracking-wider text-white/75 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-amber-300" />
-                    Seat Design
+                    Seat Style
                   </span>
                   <span className="text-[10px] font-bold text-pink-300">
-                    {seatDesign === 'moon'
-                      ? 'Animated Moon'
-                      : seatDesign === 'sun'
-                      ? 'Animated Sun'
-                      : 'Classic Sofa'}
+                    {seatDesign === 'cyber'
+                      ? 'Neon Pulse'
+                      : seatDesign === 'crystal'
+                      ? 'Angel Wings'
+                      : 'Royal Throne'}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2.5">
-                  {/* Classic Sofa Option */}
+                  {/* Style 1: Neon Pulse */}
                   <button
                     type="button"
-                    onClick={() => handleSelectSeatDesign('sofa')}
-                    className={`relative rounded-2xl p-2.5 flex flex-col items-center gap-1.5 border transition-all active:scale-95 ${
-                      seatDesign === 'sofa'
-                        ? 'bg-purple-500/20 border-purple-400 shadow-[0_0_16px_rgba(168,85,247,0.35)]'
+                    onClick={() => handleSelectSeatDesign('cyber')}
+                    className={`relative min-h-[106px] rounded-2xl p-2 flex flex-col items-center justify-center gap-1.5 border transition-all active:scale-95 ${
+                      seatDesign === 'cyber'
+                        ? 'bg-fuchsia-500/20 border-fuchsia-300 shadow-[0_0_18px_rgba(217,70,239,0.45)]'
                         : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'
                     }`}
                   >
-                    {seatDesign === 'sofa' && (
-                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-purple-500 text-white flex items-center justify-center">
-                        <Check className="w-2.5 h-2.5" />
+                    {seatDesign === 'cyber' && (
+                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-fuchsia-400 text-[#120420] flex items-center justify-center z-10">
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </span>
                     )}
-                    <div className="w-12 h-11 flex items-center justify-center">
-                      <svg viewBox="0 0 120 100" className="w-12 h-11 overflow-visible">
-                        <path
-                          d="M 24 68 C 21 42, 28 19, 60 17 C 92 19, 99 42, 96 68 Z"
-                          fill="#5E1B89"
-                          stroke="#FFD700"
-                          strokeWidth="2.5"
-                        />
-                        <rect x="21" y="60" width="78" height="20" rx="10" fill="#7B25A8" stroke="#FFD700" strokeWidth="2" />
-                        <path d="M 12 52 C 12 42, 27 42, 27 53 L 26 78 C 26 83, 14 83, 13 76 Z" fill="#4A1270" stroke="#FFD700" strokeWidth="2" />
-                        <path d="M 108 52 C 108 42, 93 42, 93 53 L 94 78 C 94 83, 106 83, 107 76 Z" fill="#4A1270" stroke="#FFD700" strokeWidth="2" />
-                      </svg>
+                    <div className="w-14 h-14 flex items-center justify-center">
+                      <img
+                        src={seatNeonPulseImg}
+                        alt="Neon Pulse"
+                        className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(192,38,211,0.6)]"
+                      />
                     </div>
-                    <span className="text-[11px] font-extrabold text-white leading-none">Sofa</span>
-                    <span className="text-[9px] text-white/55 leading-none">Classic</span>
+                    <span className="text-[10.5px] font-extrabold text-white leading-none flex items-center gap-1">
+                      <Zap className="w-3 h-3 text-fuchsia-300 shrink-0" />
+                      <span>Neon Pulse</span>
+                    </span>
                   </button>
 
-                  {/* Animated Moon Option */}
+                  {/* Style 2: Royal Throne */}
                   <button
                     type="button"
-                    onClick={() => handleSelectSeatDesign('moon')}
-                    className={`relative rounded-2xl p-2.5 flex flex-col items-center gap-1.5 border transition-all active:scale-95 ${
-                      seatDesign === 'moon'
-                        ? 'bg-indigo-500/25 border-sky-300 shadow-[0_0_16px_rgba(147,197,253,0.4)]'
+                    onClick={() => handleSelectSeatDesign('throne')}
+                    className={`relative min-h-[106px] rounded-2xl p-2 flex flex-col items-center justify-center gap-1.5 border transition-all active:scale-95 ${
+                      seatDesign === 'throne'
+                        ? 'bg-amber-500/20 border-amber-300 shadow-[0_0_18px_rgba(250,204,21,0.45)]'
                         : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'
                     }`}
                   >
-                    {seatDesign === 'moon' && (
-                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-sky-400 text-[#09061E] flex items-center justify-center">
-                        <Check className="w-2.5 h-2.5" />
+                    {seatDesign === 'throne' && (
+                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-amber-400 text-[#1F0A02] flex items-center justify-center z-10">
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </span>
                     )}
-                    <div className="w-12 h-11 flex items-center justify-center">
-                      <svg viewBox="0 0 120 100" className="w-12 h-11 overflow-visible">
-                        <g style={{ transformOrigin: '60px 50px' }} className="animate-moon-orbit-spin">
-                          <circle cx="60" cy="50" r="42" fill="none" stroke="#E0F2FE" strokeWidth="1.2" strokeDasharray="3 6" strokeOpacity="0.6" />
-                        </g>
-                        <path
-                          d="M 46 10 C 20 15, 8 40, 15 65 C 23 88, 52 96, 79 89 C 95 85, 106 73, 109 57 C 100 69, 84 77, 66 75 C 43 73, 29 55, 32 33 C 34 22, 39 15, 46 10 Z"
-                          fill="#93C5FD"
-                          stroke="#F8FAFC"
-                          strokeWidth="2.2"
-                        />
-                        <path
-                          d="M 94 14 L 96 19 L 101 21 L 96 23 L 94 28 L 92 23 L 87 21 L 92 19 Z"
-                          fill="#FEF08A"
-                          className="animate-moon-star-twinkle"
-                          style={{ transformOrigin: '94px 21px' }}
-                        />
-                      </svg>
+                    <div className="w-14 h-14 flex items-center justify-center">
+                      <img
+                        src={seatRoyalThroneImg}
+                        alt="Royal Throne"
+                        className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(250,204,21,0.5)]"
+                      />
                     </div>
-                    <span className="text-[11px] font-extrabold text-white leading-none flex items-center gap-1">
-                      <Moon className="w-3 h-3 text-sky-300" />
-                      Moon
+                    <span className="text-[10.5px] font-extrabold text-white leading-none flex items-center gap-1">
+                      <Crown className="w-3 h-3 text-amber-300 shrink-0" />
+                      <span>Royal Throne</span>
                     </span>
-                    <span className="text-[9px] text-sky-200/80 leading-none">Animated</span>
                   </button>
 
-                  {/* Animated Sun Option */}
+                  {/* Style 3: Angel Wings */}
                   <button
                     type="button"
-                    onClick={() => handleSelectSeatDesign('sun')}
-                    className={`relative rounded-2xl p-2.5 flex flex-col items-center gap-1.5 border transition-all active:scale-95 ${
-                      seatDesign === 'sun'
-                        ? 'bg-amber-500/25 border-amber-300 shadow-[0_0_16px_rgba(250,204,21,0.45)]'
+                    onClick={() => handleSelectSeatDesign('crystal')}
+                    className={`relative min-h-[106px] rounded-2xl p-2 flex flex-col items-center justify-center gap-1.5 border transition-all active:scale-95 ${
+                      seatDesign === 'crystal'
+                        ? 'bg-pink-500/20 border-pink-300 shadow-[0_0_18px_rgba(244,114,182,0.45)]'
                         : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'
                     }`}
                   >
-                    {seatDesign === 'sun' && (
-                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-amber-400 text-[#1F0A02] flex items-center justify-center">
-                        <Check className="w-2.5 h-2.5" />
+                    {seatDesign === 'crystal' && (
+                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-pink-400 text-[#18051F] flex items-center justify-center z-10">
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
                       </span>
                     )}
-                    <div className="w-12 h-11 flex items-center justify-center">
-                      <svg viewBox="0 0 120 100" className="w-12 h-11 overflow-visible">
-                        <g style={{ transformOrigin: '60px 50px' }} className="animate-sun-rays-spin">
-                          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-                            <polygon
-                              key={a}
-                              points="54,20 60,4 66,20"
-                              fill="#FACC15"
-                              transform={`rotate(${a} 60 50)`}
-                            />
-                          ))}
-                        </g>
-                        <circle cx="60" cy="50" r="28" fill="#EA580C" stroke="#FEF08A" strokeWidth="3" />
-                        <circle cx="60" cy="50" r="21" fill="#451A03" />
-                      </svg>
+                    <div className="w-14 h-14 flex items-center justify-center">
+                      <img
+                        src={seatCrystalWingsImg}
+                        alt="Angel Wings"
+                        className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(244,114,182,0.55)]"
+                      />
                     </div>
-                    <span className="text-[11px] font-extrabold text-white leading-none flex items-center gap-1">
-                      <Sun className="w-3 h-3 text-amber-300" />
-                      Sun
+                    <span className="text-[10.5px] font-extrabold text-white leading-none flex items-center gap-1">
+                      <Gem className="w-3 h-3 text-pink-300 shrink-0" />
+                      <span>Angel Wings</span>
                     </span>
-                    <span className="text-[9px] text-amber-200/80 leading-none">Animated</span>
                   </button>
                 </div>
               </div>

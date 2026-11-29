@@ -210,7 +210,7 @@ export interface LiveStream {
 }
 
 export type PartySofaTheme = 'default' | 'gold' | 'green';
-export type PartySeatDesign = 'sofa' | 'moon' | 'sun';
+export type PartySeatDesign = 'throne' | 'crystal' | 'cyber';
 
 export type RoomKickDuration = 'session' | '24h' | '15d' | '30d';
 

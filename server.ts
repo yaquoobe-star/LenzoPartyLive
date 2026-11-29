@@ -501,7 +501,7 @@ interface ServerPartyRoom {
   backgroundId: string;
   backgroundImage: string;
   seatTheme?: 'default' | 'gold' | 'green';
-  seatDesign?: 'sofa' | 'moon' | 'sun';
+  seatDesign?: 'throne' | 'crystal' | 'cyber';
   musicState?: ServerPartyMusicState;
 }
 
@@ -951,10 +951,13 @@ function serializePartyRoom(room: ServerPartyRoom) {
     startTime: room.startTime,
     likesCount: room.likesCount,
     backgroundType: room.backgroundType || 'preset',
-    backgroundId: room.backgroundId || 'royal_neon',
+    backgroundId: room.backgroundId || 'royal_castle',
     backgroundImage: room.backgroundImage || '',
     seatTheme: room.seatTheme || 'default',
-    seatDesign: room.seatDesign || 'sofa',
+    seatDesign:
+      room.seatDesign === 'crystal' || room.seatDesign === 'cyber'
+        ? room.seatDesign
+        : 'throne',
     musicState: serializePartyMusicState(room),
   };
 }
@@ -3654,7 +3657,7 @@ app.post('/api/rooms/create', (req: AuthenticatedRequest, res: Response) => {
   const normalizedMaxSeats: 5 | 8 | 16 = clampServerMaxSeatsForHostLevel(maxSeats, host);
   const roomId = sanitizeText(id, 128) || `party_${sanitizeText(host.id, 96)}`;
   const safeBgType = sanitizeRoomBackgroundType(backgroundType);
-  const safeBgId = sanitizeText(backgroundId, 48) || 'royal_neon';
+  const safeBgId = sanitizeText(backgroundId, 48) || 'royal_castle';
   const safeBgImage =
     safeBgType === 'host_dp'
       ? sanitizeRoomBackgroundImage(backgroundImage || host?.avatar)
@@ -4073,7 +4076,7 @@ function ensurePartyRoomHydrated(
     messages: [],
     recentJoinAnnouncements: new Map(),
     backgroundType: 'preset',
-    backgroundId: 'royal_neon',
+    backgroundId: 'royal_castle',
     backgroundImage: '',
   };
   partyRoomsMap.set(roomId, hydrated);
@@ -4924,14 +4927,18 @@ app.post('/api/rooms/:roomId/settings', (req: AuthenticatedRequest, res: Respons
   if (seatTheme === 'default' || seatTheme === 'gold' || seatTheme === 'green') {
     room.seatTheme = seatTheme;
   }
-  if (seatDesign === 'sofa' || seatDesign === 'moon' || seatDesign === 'sun') {
+  if (
+    seatDesign === 'throne' ||
+    seatDesign === 'crystal' ||
+    seatDesign === 'cyber'
+  ) {
     room.seatDesign = seatDesign;
   }
   if (backgroundType !== undefined) {
     room.backgroundType = sanitizeRoomBackgroundType(backgroundType);
   }
   if (typeof backgroundId === 'string' && backgroundId.trim()) {
-    room.backgroundId = sanitizeText(backgroundId, 48) || 'royal_neon';
+    room.backgroundId = sanitizeText(backgroundId, 48) || 'royal_castle';
   }
   if (backgroundImage !== undefined) {
     room.backgroundImage =

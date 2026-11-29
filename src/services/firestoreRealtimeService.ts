@@ -1124,7 +1124,7 @@ export async function syncFirestorePartyRoomState(
     backgroundId?: string;
     backgroundImage?: string;
     seatTheme?: 'default' | 'gold' | 'green';
-    seatDesign?: 'sofa' | 'moon' | 'sun';
+    seatDesign?: 'throne' | 'crystal' | 'cyber';
     chatClearedAt?: number;
     isModerator?: boolean;
   }
@@ -1219,9 +1219,9 @@ export async function syncFirestorePartyRoomState(
         payload.seatTheme = patch.seatTheme;
       }
       if (
-        patch.seatDesign === 'sofa' ||
-        patch.seatDesign === 'moon' ||
-        patch.seatDesign === 'sun'
+        patch.seatDesign === 'throne' ||
+        patch.seatDesign === 'crystal' ||
+        patch.seatDesign === 'cyber'
       ) {
         payload.seatDesign = patch.seatDesign;
       }

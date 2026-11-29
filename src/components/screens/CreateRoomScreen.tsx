@@ -436,10 +436,10 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
                       setBackgroundId(preset.id);
                       setBackgroundImage('');
                     }}
-                    className={`relative shrink-0 w-20 h-14 rounded-xl overflow-hidden border transition-all ${
+                    className={`relative shrink-0 w-24 h-16 rounded-xl overflow-hidden border transition-all ${
                       selected
                         ? 'border-[#FA26A0] ring-2 ring-[#FA26A0]/70 scale-[1.02]'
-                        : 'border-white/15 opacity-85 hover:opacity-100'
+                        : 'border-white/15 opacity-90 hover:opacity-100'
                     }`}
                   >
                     <div
@@ -451,7 +451,7 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
                         src={preset.imageUrl}
                         alt={preset.name}
                         referrerPolicy="no-referrer"
-                        className="absolute inset-0 w-full h-full object-cover opacity-55"
+                        className="absolute inset-0 w-full h-full object-cover opacity-95"
                       />
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />

@@ -383,10 +383,13 @@ function normalizeFirestorePartyRoom(id: string, data: any): PartyRoom {
       data?.backgroundType === 'host_dp' || data?.backgroundType === 'custom'
         ? data.backgroundType
         : 'preset',
-    backgroundId: typeof data?.backgroundId === 'string' && data.backgroundId.trim() ? data.backgroundId : 'royal_neon',
+    backgroundId: typeof data?.backgroundId === 'string' && data.backgroundId.trim() ? data.backgroundId : 'royal_castle',
     backgroundImage: typeof data?.backgroundImage === 'string' ? data.backgroundImage : '',
     seatTheme: data?.seatTheme === 'gold' || data?.seatTheme === 'green' ? data.seatTheme : 'default',
-    seatDesign: data?.seatDesign === 'moon' || data?.seatDesign === 'sun' ? data.seatDesign : 'sofa',
+    seatDesign:
+      data?.seatDesign === 'crystal' || data?.seatDesign === 'cyber'
+        ? data.seatDesign
+        : 'throne',
   };
 }
 
@@ -560,7 +563,7 @@ export async function createFirestorePartyRoom(room: PartyRoom | Omit<PartyRoom,
       backgroundId:
         typeof room.backgroundId === 'string' && room.backgroundId.trim()
           ? room.backgroundId.trim().slice(0, 48)
-          : 'royal_neon',
+          : 'royal_castle',
       backgroundImage:
         room.backgroundType === 'host_dp'
           ? safeImageUrlForCard(room.backgroundImage || safeHost.avatar, 160000) || ''
@@ -568,7 +571,10 @@ export async function createFirestorePartyRoom(room: PartyRoom | Omit<PartyRoom,
           ? safeImageUrlForCard(room.backgroundImage, 160000) || ''
           : '',
       seatTheme: room.seatTheme === 'gold' || room.seatTheme === 'green' ? room.seatTheme : 'default',
-      seatDesign: room.seatDesign === 'moon' || room.seatDesign === 'sun' ? room.seatDesign : 'sofa',
+      seatDesign:
+        room.seatDesign === 'crystal' || room.seatDesign === 'cyber'
+          ? room.seatDesign
+          : 'throne',
       status: 'active',
       hostPresent: true,
       isOwnerPresent: true,

@@ -1161,7 +1161,7 @@ class LiveAndRoomService {
       backgroundId?: string;
       backgroundImage?: string;
       seatTheme?: 'default' | 'gold' | 'green';
-      seatDesign?: 'sofa' | 'moon' | 'sun';
+      seatDesign?: 'throne' | 'crystal' | 'cyber';
     }
   ): Promise<PartyRoom | null> {
     const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/settings`, {
