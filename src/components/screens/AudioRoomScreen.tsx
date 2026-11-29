@@ -5598,7 +5598,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           </div>
         </div>
 
-        {/* Stylish Side Host Control Button (Consolidates Seat Design, Seat Color & Background) */}
+        {/* Compact Animated Star-Ring Host Control Orb (Bottom-Right, Opposite Chat Feed) */}
         {isRoomHost && (
           <button
             type="button"
@@ -5606,13 +5606,89 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             onClick={() => setShowHostControlsModal(true)}
             aria-label="Open Host Control"
             title="Host Control — Seat Design, Seat Color & Background"
-            className="fixed right-0 top-[118px] sm:top-[128px] z-30 min-h-[44px] pl-3 pr-2.5 py-2 rounded-l-2xl bg-gradient-to-r from-[#5B1696]/95 via-[#B5179E]/95 to-[#F72585]/95 border border-r-0 border-amber-300/65 shadow-[0_6px_22px_rgba(247,37,133,0.42)] backdrop-blur-md flex items-center gap-1.5 text-white hover:brightness-110 active:scale-95 transition-all"
+            className="fixed right-3 bottom-[calc(var(--safe-bottom)+78px)] sm:bottom-[86px] z-30 group flex flex-col items-center gap-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 rounded-full active:scale-90 hover:scale-105 transition-transform duration-150"
           >
-            <span className="w-6 h-6 rounded-full bg-white/15 border border-amber-200/50 flex items-center justify-center shrink-0">
-              <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+            <span className="relative w-11 h-11 flex items-center justify-center animate-host-orb-float">
+              {/* Soft outer ambient jewel aura */}
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(255,204,77,0.45)_0%,rgba(247,37,133,0.3)_55%,transparent_75%)] blur-[5px] pointer-events-none"
+              />
+
+              {/* Rotating golden-magenta star-ring halo with orbiting mini stars */}
+              <span
+                aria-hidden="true"
+                className="absolute inset-0 rounded-full host-orb-ring animate-host-orb-spin pointer-events-none"
+              />
+
+              {/* Orbiting 4-point mini star sparkles */}
+              <span
+                aria-hidden="true"
+                className="absolute inset-[-3px] animate-host-orb-spin pointer-events-none"
+              >
+                <svg
+                  viewBox="0 0 12 12"
+                  className="w-2.5 h-2.5 absolute -top-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(255,230,128,0.95)]"
+                >
+                  <path
+                    d="M6 0L7.4 4.6L12 6L7.4 7.4L6 12L4.6 7.4L0 6L4.6 4.6Z"
+                    fill="#FFF4B8"
+                  />
+                </svg>
+                <svg
+                  viewBox="0 0 10 10"
+                  className="w-2 h-2 absolute -bottom-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(250,38,160,0.95)]"
+                >
+                  <path
+                    d="M5 0L6.2 3.8L10 5L6.2 6.2L5 10L3.8 6.2L0 5L3.8 3.8Z"
+                    fill="#FF9EE0"
+                  />
+                </svg>
+              </span>
+
+              {/* Inner Royal Jewel Core */}
+              <span className="relative w-[38px] h-[38px] rounded-full overflow-hidden bg-[radial-gradient(circle_at_32%_25%,#5A1E96_0%,#260B4C_60%,#120526_100%)] border border-amber-200/45 shadow-[inset_0_1px_4px_rgba(255,244,184,0.4),0_4px_14px_rgba(18,5,38,0.75)] flex items-center justify-center">
+                {/* Diagonal specular sheen sweep */}
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 w-3.5 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-host-orb-sheen pointer-events-none"
+                />
+
+                {/* Gleaming Golden Star-Crown Control Emblem */}
+                <svg
+                  viewBox="0 0 28 28"
+                  className="w-[21px] h-[21px] relative z-10 animate-host-star-twinkle drop-shadow-[0_0_6px_rgba(255,216,107,0.85)]"
+                  fill="none"
+                >
+                  <defs>
+                    <linearGradient id="hostStarGold" x1="4" y1="3" x2="24" y2="25" gradientUnits="userSpaceOnUse">
+                      <stop offset="0%" stopColor="#FFF7CC" />
+                      <stop offset="48%" stopColor="#FFD24C" />
+                      <stop offset="100%" stopColor="#FF57B9" />
+                    </linearGradient>
+                  </defs>
+                  {/* Main 4-point celestial star */}
+                  <path
+                    d="M14 2.5L16.85 10.65L25 13.5L16.85 16.35L14 24.5L11.15 16.35L3 13.5L11.15 10.65L14 2.5Z"
+                    fill="url(#hostStarGold)"
+                    stroke="#FFF9DF"
+                    strokeWidth="0.9"
+                    strokeLinejoin="round"
+                  />
+                  {/* Inner jewel diamond */}
+                  <circle cx="14" cy="13.5" r="2.2" fill="#FFFFFF" opacity="0.92" />
+                  {/* Tiny companion twinkle */}
+                  <path
+                    d="M22.2 4.2L23 6.2L25 7L23 7.8L22.2 9.8L21.4 7.8L19.4 7L21.4 6.2L22.2 4.2Z"
+                    fill="#FFF5C2"
+                  />
+                </svg>
+              </span>
             </span>
-            <span className="text-[10.5px] font-black tracking-wide leading-none whitespace-nowrap">
-              Host Control
+
+            {/* Clean unboxed micro label */}
+            <span className="text-[9.5px] font-bold tracking-wide text-amber-100/95 leading-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] whitespace-nowrap">
+              Host
             </span>
           </button>
         )}

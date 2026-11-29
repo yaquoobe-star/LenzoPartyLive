@@ -2,7 +2,7 @@ import { a as __toESM } from "./rolldown-runtime-DQp2zzRu.js";
 import { A as Sparkles, An as Camera, Dn as Check, Et as LoaderCircle, Kn as ArrowLeft, Pt as Image, Yn as require_react, _ as Upload, en as Eye, f as Users, tn as EyeOff, un as Crown, wt as Lock } from "./vendor-icons-BXssHoVP.js";
 import { r as auth } from "./firebase-BV68CmUS.js";
 import { n as clampPartyMaxSeatsForHostLevel, o as getActiveSeatCapacity, s as getAllowedSeatTierForLevel, t as PARTY_SEAT_TIERS, u as isSeatModeUnlockedForLevel } from "./partySeatRules-Dp183NTR.js";
-import { Qt as uploadPartyBackgroundImage, c as DEFAULT_PARTY_BACKGROUND_ID, d as resolvePartyRoomBackground, en as uploadUserImage, l as PARTY_BACKGROUND_PRESETS, u as resolvePartyBackgroundImageUrl } from "./index-CgsszR4x.js";
+import { Qt as uploadPartyBackgroundImage, c as DEFAULT_PARTY_BACKGROUND_ID, d as resolvePartyRoomBackground, en as uploadUserImage, l as PARTY_BACKGROUND_PRESETS, u as resolvePartyBackgroundImageUrl } from "./index-BF0tOd_R.js";
 import { r as require_jsx_runtime } from "./vendor-motion-CEJgnENi.js";
 // src/components/screens/CreateRoomScreen.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);

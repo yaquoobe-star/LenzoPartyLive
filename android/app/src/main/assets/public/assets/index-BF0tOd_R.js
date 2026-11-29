@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-DXiQHEcL.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-BXssHoVP.js","assets/firebase-BV68CmUS.js","assets/vendor-firebase-_tDaDBCl.js","assets/vendor-motion-CEJgnENi.js","assets/CreateRoomScreen-S3DfqfOR.js","assets/partySeatRules-Dp183NTR.js","assets/RankingsScreen-uJqIcfE_.js","assets/adminAuth-GqPSeXqN.js","assets/StoreScreen-DrrRj4hQ.js","assets/StoreAssetPreview-oYEtRK6J.js","assets/pushNotificationService-CWBIdoGu.js","assets/apiConfig-BWu2Bdxu.js","assets/SettingsScreen-Cmd0p-fi.js","assets/UploadVideoScreen-C4ytiHjk.js","assets/WalletModal-CQojT_bU.js","assets/LevelAndVIPModal-CRTg-psz.js","assets/AdminProgressionModal-Cp_hyvUl.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-C7i6nsyo.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-BXssHoVP.js","assets/firebase-BV68CmUS.js","assets/vendor-firebase-_tDaDBCl.js","assets/vendor-motion-CEJgnENi.js","assets/CreateRoomScreen-vAKWNqAJ.js","assets/partySeatRules-Dp183NTR.js","assets/RankingsScreen-CjWfBfeK.js","assets/adminAuth-GqPSeXqN.js","assets/StoreScreen-B0c4cADX.js","assets/StoreAssetPreview-oYEtRK6J.js","assets/pushNotificationService-CWBIdoGu.js","assets/apiConfig-BWu2Bdxu.js","assets/SettingsScreen-7AElyMVG.js","assets/UploadVideoScreen-C_DOepfP.js","assets/WalletModal-CtSd40gc.js","assets/LevelAndVIPModal-BijD-COs.js","assets/AdminProgressionModal-FOlcvUUw.js"])))=>i.map(i=>d[i]);
 import { a as __toESM, t as __commonJSMin } from "./rolldown-runtime-DQp2zzRu.js";
 import { t as require_client } from "./vendor-react-kWOzVqbC.js";
 import { $t as FileAudio, A as Sparkles, An as Camera, B as ShieldCheck, Bn as BadgeCheck, Bt as Headphones, C as Timer, Cn as ChevronUp, Ct as LogOut, Dn as Check, Dt as Link2, E as Swords, En as ChevronDown, Et as LoaderCircle, F as SkipForward, Fn as BookmarkCheck, G as Search, Gn as ArrowRightLeft, H as Share2, Hn as AtSign, Ht as Globe, I as SkipBack, In as Bell, It as House, J as Reply, Jt as Flag, K as Save, Kn as ArrowLeft, L as ShoppingBag, Ln as BellRing, Lt as History, M as Smartphone, Mn as Calendar, Mt as KeyRound, N as SlidersHorizontal, Nn as Building2, Nt as Info, O as Star, On as CheckCheck, Ot as LayoutGrid, Pn as Bookmark, Pt as Image$1, Q as Radio, R as Shield, Rn as BellOff, Rt as Hexagon, S as Trash2, Sn as CircleAlert, St as Mail, Tn as ChevronLeft, Tt as LockOpen, U as Settings, Ut as Gift, V as ShieldAlert, Vn as Award, Vt as Hash, W as Send, Wn as ArrowRight, Wt as Gem, X as RefreshCw, Xt as FileText, Y as Repeat2, Yn as require_react, Yt as Film, Z as Receipt, _ as Upload, _n as ClipboardPaste, _t as MessageCircle, an as EllipsisVertical, at as Pen, b as TriangleAlert, bn as CircleCheck, bt as Maximize2, c as VolumeX, ct as Paperclip, dn as Crop, en as Eye, et as Plus, f as Users, fn as CornerUpLeft, g as UserCheck, gn as Clock, gt as MessageSquare, h as UserPlus, hn as Coins, ht as MicOff, i as X, in as Ellipsis, it as Percent, j as Smile, jn as CameraOff, k as Square, kn as ChartColumn, l as Volume2, lt as Palette, m as UserX, mn as Compass, mt as Mic, n as Zap, nn as ExternalLink, nt as Pin, o as WifiOff, ot as PenLine, p as User, pn as Copy, pt as Minimize2, q as RotateCcw, qt as Flame, r as Youtube, rn as Eraser, rt as Phone, s as Wallet, st as Pause, t as ZoomIn, tn as EyeOff, tt as Play, u as Video, un as Crown, ut as Music, vn as CircleX, w as Target, wn as ChevronRight, wt as Lock, x as TrendingUp, xn as CircleArrowDown, y as Trophy, z as ShieldOff, zn as Ban, zt as Heart } from "./vendor-icons-BXssHoVP.js";
@@ -38749,13 +38749,94 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 						onClick: () => setShowHostControlsModal(true),
 						"aria-label": "Open Host Control",
 						title: "Host Control — Seat Design, Seat Color & Background",
-						className: "fixed right-0 top-[118px] sm:top-[128px] z-30 min-h-[44px] pl-3 pr-2.5 py-2 rounded-l-2xl bg-gradient-to-r from-[#5B1696]/95 via-[#B5179E]/95 to-[#F72585]/95 border border-r-0 border-amber-300/65 shadow-[0_6px_22px_rgba(247,37,133,0.42)] backdrop-blur-md flex items-center gap-1.5 text-white hover:brightness-110 active:scale-95 transition-all",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "w-6 h-6 rounded-full bg-white/15 border border-amber-200/50 flex items-center justify-center shrink-0",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-3.5 h-3.5 text-amber-200" })
+						className: "fixed right-3 bottom-[calc(var(--safe-bottom)+78px)] sm:bottom-[86px] z-30 group flex flex-col items-center gap-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 rounded-full active:scale-90 hover:scale-105 transition-transform duration-150",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "relative w-11 h-11 flex items-center justify-center animate-host-orb-float",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									"aria-hidden": "true",
+									className: "absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(255,204,77,0.45)_0%,rgba(247,37,133,0.3)_55%,transparent_75%)] blur-[5px] pointer-events-none"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									"aria-hidden": "true",
+									className: "absolute inset-0 rounded-full host-orb-ring animate-host-orb-spin pointer-events-none"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									"aria-hidden": "true",
+									className: "absolute inset-[-3px] animate-host-orb-spin pointer-events-none",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+										viewBox: "0 0 12 12",
+										className: "w-2.5 h-2.5 absolute -top-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(255,230,128,0.95)]",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M6 0L7.4 4.6L12 6L7.4 7.4L6 12L4.6 7.4L0 6L4.6 4.6Z",
+											fill: "#FFF4B8"
+										})
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+										viewBox: "0 0 10 10",
+										className: "w-2 h-2 absolute -bottom-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(250,38,160,0.95)]",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M5 0L6.2 3.8L10 5L6.2 6.2L5 10L3.8 6.2L0 5L3.8 3.8Z",
+											fill: "#FF9EE0"
+										})
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "relative w-[38px] h-[38px] rounded-full overflow-hidden bg-[radial-gradient(circle_at_32%_25%,#5A1E96_0%,#260B4C_60%,#120526_100%)] border border-amber-200/45 shadow-[inset_0_1px_4px_rgba(255,244,184,0.4),0_4px_14px_rgba(18,5,38,0.75)] flex items-center justify-center",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										"aria-hidden": "true",
+										className: "absolute inset-y-0 w-3.5 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-host-orb-sheen pointer-events-none"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+										viewBox: "0 0 28 28",
+										className: "w-[21px] h-[21px] relative z-10 animate-host-star-twinkle drop-shadow-[0_0_6px_rgba(255,216,107,0.85)]",
+										fill: "none",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+												id: "hostStarGold",
+												x1: "4",
+												y1: "3",
+												x2: "24",
+												y2: "25",
+												gradientUnits: "userSpaceOnUse",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "0%",
+														stopColor: "#FFF7CC"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "48%",
+														stopColor: "#FFD24C"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "100%",
+														stopColor: "#FF57B9"
+													})
+												]
+											}) }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+												d: "M14 2.5L16.85 10.65L25 13.5L16.85 16.35L14 24.5L11.15 16.35L3 13.5L11.15 10.65L14 2.5Z",
+												fill: "url(#hostStarGold)",
+												stroke: "#FFF9DF",
+												strokeWidth: "0.9",
+												strokeLinejoin: "round"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+												cx: "14",
+												cy: "13.5",
+												r: "2.2",
+												fill: "#FFFFFF",
+												opacity: "0.92"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+												d: "M22.2 4.2L23 6.2L25 7L23 7.8L22.2 9.8L21.4 7.8L19.4 7L21.4 6.2L22.2 4.2Z",
+												fill: "#FFF5C2"
+											})
+										]
+									})]
+								})
+							]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-							className: "text-[10.5px] font-black tracking-wide leading-none whitespace-nowrap",
-							children: "Host Control"
+							className: "text-[9.5px] font-bold tracking-wide text-amber-100/95 leading-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] whitespace-nowrap",
+							children: "Host"
 						})]
 					}),
 					roomAnnouncement && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -53143,15 +53224,15 @@ var SecureAccountPasswordCard = ({ email, userName, onSuccess, onLater }) => {
 	});
 };
 // src/App.tsx
-var CreateLiveScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateLiveScreen-DXiQHEcL.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
-var CreateRoomScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateRoomScreen-S3DfqfOR.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
-var RankingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./RankingsScreen-uJqIcfE_.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
-var StoreScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./StoreScreen-DrrRj4hQ.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
-var SettingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./SettingsScreen-Cmd0p-fi.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
-var UploadVideoScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./UploadVideoScreen-C4ytiHjk.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
-var WalletModal = (0, import_react.lazy)(() => __vitePreload(() => import("./WalletModal-CQojT_bU.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
-var LevelAndVIPModal = (0, import_react.lazy)(() => __vitePreload(() => import("./LevelAndVIPModal-CRTg-psz.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
-var AdminProgressionModal = (0, import_react.lazy)(() => __vitePreload(() => import("./AdminProgressionModal-Cp_hyvUl.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
+var CreateLiveScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateLiveScreen-C7i6nsyo.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
+var CreateRoomScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateRoomScreen-vAKWNqAJ.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
+var RankingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./RankingsScreen-CjWfBfeK.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
+var StoreScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./StoreScreen-B0c4cADX.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
+var SettingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./SettingsScreen-7AElyMVG.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
+var UploadVideoScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./UploadVideoScreen-C_DOepfP.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
+var WalletModal = (0, import_react.lazy)(() => __vitePreload(() => import("./WalletModal-CtSd40gc.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
+var LevelAndVIPModal = (0, import_react.lazy)(() => __vitePreload(() => import("./LevelAndVIPModal-BijD-COs.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
+var AdminProgressionModal = (0, import_react.lazy)(() => __vitePreload(() => import("./AdminProgressionModal-FOlcvUUw.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
 /**
 * Monitors `partyRooms` and `liveStreams` and automatically removes any record
 * that has remained in `'empty'` status for more than 5 seconds (`PARTY_EMPTY_ROOM_CLEANUP_MS`).
