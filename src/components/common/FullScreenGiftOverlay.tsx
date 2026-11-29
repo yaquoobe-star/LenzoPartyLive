@@ -20,6 +20,10 @@ interface FullScreenGiftOverlayProps {
   scopeId?: string;
   /** When false (e.g. minimized room), suppresses playback and stops active video/sound immediately */
   isVisible?: boolean;
+  /** When true (inside Party Room / Live Stream), uses voice-safe audio headroom and prevents media focus theft */
+  voiceSafeAudio?: boolean;
+  /** Optional callback fired when gift media starts or stops playing so voice engines can keep live audio active */
+  onPlaybackStateChange?: (isPlaying: boolean) => void;
   /** Optional callback when an event finishes playing */
   onEventFinished?: (eventId: string) => void;
 }
@@ -63,6 +67,8 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
   positionMode = 'absolute',
   scopeId,
   isVisible = true,
+  voiceSafeAudio = false,
+  onPlaybackStateChange,
   onEventFinished,
 }) => {
   const [queue, setQueue] = useState<GiftCelebrationEvent[]>([]);
@@ -86,6 +92,9 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
   const finishedEventIdRef = useRef<string | null>(null);
   const onEventFinishedRef = useRef(onEventFinished);
   onEventFinishedRef.current = onEventFinished;
+
+  const onPlaybackStateChangeRef = useRef(onPlaybackStateChange);
+  onPlaybackStateChangeRef.current = onPlaybackStateChange;
 
   const isVisibleRef = useRef(isVisible);
   isVisibleRef.current = isVisible;
@@ -272,6 +281,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
         setVideoReady(false);
         setIsFadingOut(false);
         setActiveEvent((curr) => (curr?.id === eventId ? null : curr));
+        onPlaybackStateChangeRef.current?.(false);
         onEventFinishedRef.current?.(eventId);
       }, 320);
     },
@@ -327,11 +337,13 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     const clampedVol = Math.max(0, Math.min(1, rawVol));
     const shouldMute = Boolean(isAppMuted || !soundEnabled || clampedVol <= 0);
 
-    // 1. Update native <video> audio volume/mute if present
+    // 1. Update native <video> audio volume/mute ONLY if the video truly has a native audio track.
+    //    CRITICAL: Video-only WebM files MUST stay permanently muted (`vid.muted = true`) so mobile
+    //    browsers / Android WebView NEVER request exclusive OS Media Audio Focus and silence Party Room voices!
     const vid = videoRef.current;
     if (vid && gift.videoUrl) {
       vid.volume = clampedVol;
-      vid.muted = shouldMute;
+      vid.muted = gift.hasNativeAudio ? shouldMute : true;
     }
 
     // 2. For video-only WebM animations (hasNativeAudio !== true) or non-video gifts, drive our synchronized Web Audio engine
@@ -344,6 +356,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
         soundHandleRef.current = playGiftSound(gift.id || gift.name, {
           volume: clampedVol,
           durationSec: estDuration,
+          voiceSafeMix: voiceSafeAudio,
         });
       } else {
         soundHandleRef.current.setVolume(clampedVol);
@@ -358,6 +371,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     currentEvent?.gift.volume,
     currentEvent?.gift.videoUrl,
     isAppMuted,
+    voiceSafeAudio,
     stopGiftSound,
   ]);
 
@@ -376,6 +390,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     soundHandleRef.current = playGiftSound(gift.id || gift.name, {
       volume: clampedVol,
       durationSec: 5.5,
+      voiceSafeMix: voiceSafeAudio,
     });
 
     return () => {
@@ -518,11 +533,13 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                   key={`${currentEvent.id}:${gift.videoUrl}`}
                   ref={videoRef}
                   src={gift.videoUrl}
+                  muted={!gift.hasNativeAudio || isAppMuted || gift.soundEnabled === false}
                   playsInline
                   autoPlay
                   loop={Boolean(previewEvent && loopPreview)}
                   preload="auto"
                   disablePictureInPicture
+                  disableRemotePlayback
                   controlsList="nodownload nofullscreen noremoteplayback"
                   onLoadedMetadata={(e) => {
                     const v = e.currentTarget;
@@ -541,7 +558,10 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                     }
                   }}
                   onCanPlay={() => setVideoReady(true)}
-                  onPlaying={() => setVideoReady(true)}
+                  onPlaying={() => {
+                    setVideoReady(true);
+                    onPlaybackStateChangeRef.current?.(true);
+                  }}
                   onTimeUpdate={(e) => {
                     if (previewEvent) return;
                     const v = e.currentTarget;

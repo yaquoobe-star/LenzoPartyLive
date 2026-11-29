@@ -1761,6 +1761,13 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
         positionMode="absolute"
         scopeId={stream.id}
         isVisible={!isMinimized}
+        voiceSafeAudio={true}
+        onPlaybackStateChange={() => {
+          agoraRtcService.keepVoiceAlive();
+          window.setTimeout(() => {
+            agoraRtcService.keepVoiceAlive();
+          }, 220);
+        }}
         onEventFinished={onGiftCelebrationFinished}
       />
 

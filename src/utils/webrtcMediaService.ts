@@ -1358,10 +1358,17 @@ class WebRtcMediaService {
     this.partyRemoteAudioEls.forEach((audioEl) => {
       audioEl.muted = this.partySpeakerMuted;
       audioEl.volume = 1.0;
-      if (!this.partySpeakerMuted) {
+      if (!this.partySpeakerMuted && audioEl.paused) {
         audioEl.play().catch(() => {});
       }
     });
+    if (this.partyIsSpeaker && this.partyLocalStream && !this.partyMicMuted) {
+      this.partyLocalStream.getAudioTracks().forEach((track) => {
+        if (track.readyState === 'live' && !track.enabled) {
+          track.enabled = true;
+        }
+      });
+    }
   }
 
   private announcePartyPresence() {

@@ -10,6 +10,8 @@
 export interface GiftSoundOptions {
   volume?: number;
   durationSec?: number;
+  /** When true (inside Party Room / Live Stream), uses voice-safe EQ, soft limiter, and lower headroom so AEC/AGC never ducks live voices */
+  voiceSafeMix?: boolean;
 }
 
 export interface GiftSoundHandle {
@@ -347,21 +349,51 @@ export function playGiftSound(giftId: string, options: GiftSoundOptions = {}): G
   if (initialVol <= 0) return noopHandle;
 
   const duration = Math.max(2.5, Math.min(12, options.durationSec ?? 5.5));
+  const voiceSafeMix = Boolean(options.voiceSafeMix);
+  const gainScale = voiceSafeMix ? 0.24 : 0.48;
   let stopped = false;
 
   const master = ctx.createGain();
   const now = ctx.currentTime;
-  const scaledGain = initialVol * 0.55; // Comfortable headroom alongside Agora voice audio
+  const scaledGain = initialVol * gainScale;
   master.gain.setValueAtTime(0.0001, now);
-  master.gain.linearRampToValueAtTime(scaledGain, now + 0.06);
-  master.connect(ctx.destination);
+  master.gain.linearRampToValueAtTime(scaledGain, now + 0.08);
+
+  const outputNodes: AudioNode[] = [master];
+  let tailNode: AudioNode = master;
+
+  // In live voice rooms, gently roll off sub-bass (<160Hz) and apply a soft peak limiter
+  // so hardware Acoustic Echo Cancellation (AEC) & AGC never suppress or mute human voices!
+  if (voiceSafeMix) {
+    const highpass = ctx.createBiquadFilter();
+    highpass.type = 'highpass';
+    highpass.frequency.setValueAtTime(160, now);
+    highpass.Q.setValueAtTime(0.7, now);
+    tailNode.connect(highpass);
+    tailNode = highpass;
+    outputNodes.push(highpass);
+  }
+
+  if (typeof ctx.createDynamicsCompressor === 'function') {
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.setValueAtTime(voiceSafeMix ? -22 : -14, now);
+    limiter.knee.setValueAtTime(18, now);
+    limiter.ratio.setValueAtTime(6, now);
+    limiter.attack.setValueAtTime(0.005, now);
+    limiter.release.setValueAtTime(0.15, now);
+    tailNode.connect(limiter);
+    tailNode = limiter;
+    outputNodes.push(limiter);
+  }
+
+  tailNode.connect(ctx.destination);
 
   const builder: SoundBuilderCtx = {
     ctx,
     master,
     now,
     duration,
-    nodes: [master],
+    nodes: outputNodes,
     sources: [],
   };
 
@@ -423,7 +455,7 @@ export function playGiftSound(giftId: string, options: GiftSoundOptions = {}): G
     try {
       const t = ctx.currentTime;
       master.gain.cancelScheduledValues(t);
-      master.gain.setTargetAtTime(Math.max(0.0001, clamped * 0.55), t, 0.04);
+      master.gain.setTargetAtTime(Math.max(0.0001, clamped * gainScale), t, 0.04);
     } catch {
       // ignore
     }

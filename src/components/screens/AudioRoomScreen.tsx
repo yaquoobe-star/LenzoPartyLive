@@ -4796,6 +4796,16 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         positionMode="absolute"
         scopeId={room.id}
         isVisible={!isMinimized}
+        voiceSafeAudio={true}
+        onPlaybackStateChange={() => {
+          // Protect live Agora & WebRTC voices against mobile OS audio-focus interruption during gift playback
+          agoraRtcService.keepVoiceAlive();
+          webrtcMediaService.resumePartyRemoteAudio();
+          window.setTimeout(() => {
+            agoraRtcService.keepVoiceAlive();
+            webrtcMediaService.resumePartyRemoteAudio();
+          }, 220);
+        }}
         onEventFinished={onGiftCelebrationFinished}
       />
 

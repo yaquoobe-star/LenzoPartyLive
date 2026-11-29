@@ -1518,6 +1518,43 @@ class AgoraRtcService {
   }
 
   /**
+   * Non-disruptive voice guardian called when secondary visuals/media (e.g. gift animations)
+   * start or finish. Never restarts active audio — only unpauses any DOM audio elements
+   * paused by mobile OS media focus and ensures the local mic track stays live if unmuted.
+   */
+  keepVoiceAlive(): void {
+    if (!this.client || this.client.connectionState !== 'CONNECTED') return;
+
+    if (!this.isSpeakerMuted) {
+      this.resumeRemoteAudio();
+      // Resume any Agora-owned HTMLAudioElement that Android WebView / mobile Safari silently paused
+      if (typeof document !== 'undefined') {
+        try {
+          const audioEls = document.querySelectorAll<HTMLAudioElement>('audio');
+          audioEls.forEach((el) => {
+            if (el.srcObject && el.paused && !el.muted) {
+              el.play().catch(() => {});
+            }
+          });
+        } catch {
+          // ignore DOM errors
+        }
+      }
+    }
+
+    // Ensure seated speaker's microphone stays active if user did not mute themselves
+    if (this.currentRole === 'host' && this.localAudioTrack && !this.isMicMuted) {
+      try {
+        if (!this.localAudioTrack.enabled) {
+          void this.localAudioTrack.setEnabled(true).catch(() => {});
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  /**
    * Stop local camera and microphone tracks completely (only closes Agora-owned clones/tracks)
    */
   stopLocalTracks() {
