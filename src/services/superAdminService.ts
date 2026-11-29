@@ -19,8 +19,11 @@ import {
   syncDynamicGiftCatalog,
 } from '../data/giftCatalog';
 import {
+  detectBinaryMediaFormat,
+  DetectedGiftMediaExt,
   FIRESTORE_GIFT_MEDIA_PREFIX,
   preloadAllGiftAssets,
+  primeGiftMediaCacheFromBlob,
 } from '../utils/giftMediaCache';
 import { GiftAnimationFormat, GiftItem } from '../types';
 
@@ -751,7 +754,7 @@ const FIRESTORE_GIFT_ANIM_MAX_BYTES = 20 * 1024 * 1024; // 20 MB permanent Fires
 const FIRESTORE_GIFT_CHUNK_RAW_BYTES = 480 * 1024; // 480 KB raw -> ~640 KB base64 (< 750 KB rule & 1 MB doc limit)
 
 function uint8ArrayToBase64(bytes: Uint8Array): string {
-  const blockSize = 0x8000;
+  const blockSize = 0x2000; // 8 KB safe slice (never overflows call stack on any Android WebView)
   const parts: string[] = [];
   for (let i = 0; i < bytes.length; i += blockSize) {
     const slice = bytes.subarray(i, Math.min(bytes.length, i + blockSize));
@@ -762,11 +765,12 @@ function uint8ArrayToBase64(bytes: Uint8Array): string {
 
 async function uploadGiftAnimationToFirestoreChunks(
   file: File,
-  ext: 'webm' | 'mp4' | 'svga',
-  onProgress?: (percent: number) => void
-): Promise<string> {
+  ext: DetectedGiftMediaExt,
+  onProgress?: (percent: number) => void,
+  preReadBuffer?: ArrayBuffer
+): Promise<{ cloudUrl: string; resolvedExt: DetectedGiftMediaExt }> {
   const admin = assertVerifiedSuperAdmin();
-  const arrayBuffer = await file.arrayBuffer();
+  const arrayBuffer = preReadBuffer || (await file.arrayBuffer());
   const totalBytes = arrayBuffer.byteLength;
   if (totalBytes === 0) {
     throw new Error('Animation file is empty.');
@@ -776,14 +780,27 @@ async function uploadGiftAnimationToFirestoreChunks(
     throw new Error('Animation file exceeds maximum Firestore chunk count.');
   }
 
-  const assetId = `gmedia_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const fullBytes = new Uint8Array(arrayBuffer);
+  const sniffed = detectBinaryMediaFormat(fullBytes);
+  const finalExt: DetectedGiftMediaExt = sniffed?.ext || ext;
   const mimeType =
-    ext === 'svga' ? 'application/octet-stream' : ext === 'mp4' ? 'video/mp4' : 'video/webm';
+    sniffed?.mimeType ||
+    (finalExt === 'svga'
+      ? 'application/octet-stream'
+      : finalExt === 'mp4'
+        ? 'video/mp4'
+        : finalExt === 'webp'
+          ? 'image/webp'
+          : finalExt === 'gif'
+            ? 'image/gif'
+            : 'video/webm');
+
+  const assetId = `gmedia_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
   onProgress?.(6);
   await setDoc(doc(db, 'gift_media_assets', assetId), {
     id: assetId,
-    format: ext,
+    format: finalExt,
     mimeType,
     fileName: file.name.slice(0, 140),
     sizeBytes: totalBytes,
@@ -792,7 +809,6 @@ async function uploadGiftAnimationToFirestoreChunks(
     uploadedBy: admin.email,
   });
 
-  const fullBytes = new Uint8Array(arrayBuffer);
   for (let i = 0; i < chunkCount; i++) {
     const start = i * FIRESTORE_GIFT_CHUNK_RAW_BYTES;
     const end = Math.min(totalBytes, start + FIRESTORE_GIFT_CHUNK_RAW_BYTES);
@@ -810,7 +826,9 @@ async function uploadGiftAnimationToFirestoreChunks(
   }
 
   onProgress?.(100);
-  return `${FIRESTORE_GIFT_MEDIA_PREFIX}${assetId}.${ext}`;
+  const cloudUrl = `${FIRESTORE_GIFT_MEDIA_PREFIX}${assetId}.${finalExt}`;
+  primeGiftMediaCacheFromBlob(cloudUrl, new Blob([fullBytes], { type: mimeType }));
+  return { cloudUrl, resolvedExt: finalExt };
 }
 
 /**
@@ -844,19 +862,32 @@ export async function adminUploadGiftAsset(
       return { success: true, url: dataUrl };
     }
 
-    // Animation upload (.webm, .svga, .mp4)
-    const allowedAnimExts = ['webm', 'svga', 'mp4'] as const;
-    let resolvedExt: 'webm' | 'svga' | 'mp4' | '' = (allowedAnimExts as readonly string[]).includes(ext)
-      ? (ext as 'webm' | 'svga' | 'mp4')
+    // Animation upload (.webm, .svga, .mp4, plus animated .webp / .gif)
+    const allowedAnimExts = ['webm', 'svga', 'mp4', 'webp', 'gif'] as const;
+    let resolvedExt: DetectedGiftMediaExt | '' = (allowedAnimExts as readonly string[]).includes(ext)
+      ? (ext as DetectedGiftMediaExt)
       : '';
     if (!resolvedExt) {
       if (file.type.includes('webm')) resolvedExt = 'webm';
       else if (file.type.includes('mp4')) resolvedExt = 'mp4';
+      else if (file.type.includes('webp')) resolvedExt = 'webp';
+      else if (file.type.includes('gif')) resolvedExt = 'gif';
+    }
+    // Sniff header magic bytes so misnamed files (e.g. MP4 or SVGA saved with .webm extension) still work
+    let preReadBuffer: ArrayBuffer | undefined;
+    try {
+      const headSlice = await file.slice(0, 32).arrayBuffer();
+      const sniffed = detectBinaryMediaFormat(new Uint8Array(headSlice));
+      if (sniffed) {
+        resolvedExt = sniffed.ext;
+      }
+    } catch {
+      // ignore slice read fallback
     }
     if (!resolvedExt) {
       return {
         success: false,
-        error: 'Animation file must be .webm, .svga, or .mp4.',
+        error: 'Animation file must be .webm, .svga, .mp4, .webp, or .gif.',
       };
     }
     if (file.size > 35 * 1024 * 1024) {
@@ -866,11 +897,23 @@ export async function adminUploadGiftAsset(
     // Tier 1: Permanent Cloud Firestore chunked storage (<= 20MB — works across all servers & Android APK)
     if (file.size <= FIRESTORE_GIFT_ANIM_MAX_BYTES) {
       try {
-        const cloudUrl = await uploadGiftAnimationToFirestoreChunks(file, resolvedExt, onProgress);
+        preReadBuffer = await file.arrayBuffer();
+        const uploaded = await uploadGiftAnimationToFirestoreChunks(
+          file,
+          resolvedExt,
+          onProgress,
+          preReadBuffer
+        );
+        const mappedFmt: GiftAnimationFormat =
+          uploaded.resolvedExt === 'svga'
+            ? 'svga'
+            : uploaded.resolvedExt === 'mp4'
+              ? 'mp4'
+              : 'webm';
         return {
           success: true,
-          url: cloudUrl,
-          format: resolvedExt,
+          url: uploaded.cloudUrl,
+          format: mappedFmt,
         };
       } catch (cloudErr: any) {
         console.warn(
@@ -917,6 +960,7 @@ export async function adminUploadGiftAsset(
       xhr.send(file);
     });
 
+    primeGiftMediaCacheFromBlob(uploadedUrl, file);
     return {
       success: true,
       url: uploadedUrl,

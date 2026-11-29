@@ -458,7 +458,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
 
   const realMicStreamRef = useRef<MediaStream | null>(null);
   const realMicAnalyserRef = useRef<AudioAnalyserController | null>(null);
-  const realMicRafRef = useRef<number | null>(null);
+  const realMicRafRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const hasExplicitlyLeftRef = useRef<boolean>(false);
   const voiceJoinedRef = useRef<boolean>(false);
   const activePublishedRoleRef = useRef<'host' | 'audience' | null>(null);
@@ -471,6 +471,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   const hostAwayAutoClosedRef = useRef<boolean>(false);
   const lastFsSeatsSignatureRef = useRef<string | null>(null);
   const allFsParticipantDocsRef = useRef<Map<string, FirestoreRoomParticipantDoc>>(new Map());
+  const participantLastSeenValRef = useRef<Map<string, number>>(new Map());
+  const participantLastChangedLocalAtRef = useRef<Map<string, number>>(new Map());
   const seatOccupiedSinceRef = useRef<Map<string, number>>(new Map());
   const lastRemoteAudioActiveRef = useRef<Map<string, number>>(new Map());
   const kickedToastShownAtRef = useRef<number>(0);
@@ -1019,6 +1021,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     hostAwayAutoClosedRef.current = false;
     lastFsSeatsSignatureRef.current = null;
     allFsParticipantDocsRef.current = new Map();
+    participantLastSeenValRef.current = new Map();
+    participantLastChangedLocalAtRef.current = new Map();
     seatOccupiedSinceRef.current = new Map();
     lastRemoteAudioActiveRef.current = new Map();
     setHostAwayClosesAt(null);
@@ -1314,6 +1318,15 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       hasFsParticipantsRef.current = true;
       if (allDocs) {
         allFsParticipantDocsRef.current = allDocs;
+        const observedNow = Date.now();
+        allDocs.forEach((doc, uid) => {
+          const lastSeenVal = typeof doc.lastSeen === 'number' ? doc.lastSeen : 0;
+          const prevVal = participantLastSeenValRef.current.get(uid);
+          if (prevVal === undefined || lastSeenVal !== prevVal) {
+            participantLastSeenValRef.current.set(uid, lastSeenVal);
+            participantLastChangedLocalAtRef.current.set(uid, observedNow);
+          }
+        });
       }
       const fsParticipants = isRoomHost
         ? rawFsParticipants.filter((p) => !blockedUserIdsRef.current.has(p.userId))
@@ -1889,25 +1902,28 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
 
     const heartbeatInterval = setInterval(() => fireDualHeartbeat(false), 8000);
 
-    // Automatic stale-disconnect sweeper: cleanly removes seated users ONLY when their internet genuinely drops
-    // or they force-close the app (no Firestore heartbeat >35s AND no active voice audio)
+    // Host-only stale-disconnect sweeper: cleanly removes seated guests ONLY when their internet genuinely drops
+    // or they force-close the app (>90s without any locally observed heartbeat change AND >60s no audio).
+    // Uses THIS device's local monotonic observation clock so cross-device clock skew can NEVER kick seated users!
     const staleSeatSweepInterval = setInterval(() => {
-      if (!active || hasExplicitlyLeftRef.current || !hasFsParticipantsRef.current) return;
+      if (!active || !isRoomHost || hasExplicitlyLeftRef.current || !hasFsParticipantsRef.current) return;
       const now = Date.now();
       const currentSeats = seatsRef.current;
       const staleRemovals: Array<{ idx: number; user: UserProfile }> = [];
 
       currentSeats.forEach((seatUser, idx) => {
-        if (!seatUser?.id || seatUser.id === currentUser.id) return;
+        if (!seatUser?.id || seatUser.id === currentUser.id || seatUser.id === room.host.id) return;
         const seatedSince = seatOccupiedSinceRef.current.get(seatUser.id) || roomEnteredAtRef.current;
-        if (now - seatedSince < 18000) return; // Initial 18s grace period after taking seat / entering room
+        if (now - seatedSince < 30000) return; // Initial 30s grace period after taking seat / entering room
         const lastAudioAt = lastRemoteAudioActiveRef.current.get(seatUser.id) || 0;
-        if (now - lastAudioAt < 25000) return; // Actively streaming audio — never evict!
+        if (now - lastAudioAt < 60000) return; // Actively streaming audio within 60s — never evict!
 
         const participantDoc = allFsParticipantDocsRef.current.get(seatUser.id);
-        const lastSeenMs =
-          participantDoc && typeof participantDoc.lastSeen === 'number' ? participantDoc.lastSeen : 0;
-        const isGenuinelyOffline = !participantDoc || (lastSeenMs > 0 && now - lastSeenMs > 35000);
+        const lastObservedLocalAt =
+          participantLastChangedLocalAtRef.current.get(seatUser.id) || seatedSince;
+        const isGenuinelyOffline = !participantDoc
+          ? now - seatedSince > 45000
+          : now - lastObservedLocalAt > 90000;
         if (isGenuinelyOffline) {
           staleRemovals.push({ idx, user: seatUser });
         }
@@ -1922,6 +1938,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
 
       staleRemovals.forEach(({ idx, user }) => {
         seatOccupiedSinceRef.current.delete(user.id);
+        participantLastSeenValRef.current.delete(user.id);
+        participantLastChangedLocalAtRef.current.delete(user.id);
         void vacateFirestoreSeat(room.id, user.id, idx, maxSeatsRef.current).catch(() => {});
         void liveAndRoomService.leaveOwnSeat(room.id, user.id).catch(() => {});
         if (canModerate) {
@@ -1940,11 +1958,6 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             type: 'leave',
           },
         ]);
-        // If the Host disconnected & went offline, start the 5-second auto-close countdown
-        if (!isRoomHost && user.id === room.host.id) {
-          setHostAwayReason('host_left');
-          setHostAwayClosesAt((prev) => prev ?? Date.now() + PARTY_EMPTY_ROOM_CLEANUP_MS);
-        }
       });
     }, 5000);
 
@@ -2006,9 +2019,13 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       if (uid === currentUser.id && !hasExplicitlyLeftRef.current) return true;
       const now = Date.now();
       const doc = allFsParticipantDocsRef.current.get(uid);
-      if (doc && typeof doc.lastSeen === 'number' && now - doc.lastSeen < 30000) return true;
+      if (doc) {
+        const lastObserved =
+          participantLastChangedLocalAtRef.current.get(uid) || roomEnteredAtRef.current;
+        if (now - lastObserved < 90000) return true;
+      }
       const lastAudio = lastRemoteAudioActiveRef.current.get(uid) || 0;
-      if (now - lastAudio < 20000) return true;
+      if (now - lastAudio < 45000) return true;
       return false;
     };
 
@@ -2604,16 +2621,12 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     };
   }, [room.id, currentUser.id, isRoomHost]);
 
-  // Helper: attach local volume analyser directly to Agora's live microphone track (ZERO duplicate getUserMedia!)
+  // Helper: Agora provides native getVolumeLevel() & volume-indicator directly — NEVER wrap Agora's
+  // live MediaStreamTrack in a separate Web Audio AudioContext (doing so disables hardware AEC on Chrome/Android WebView and causes echo/double voice).
   const attachMicAnalyserFromAgora = () => {
     if (realMicAnalyserRef.current) {
       realMicAnalyserRef.current.cleanup();
       realMicAnalyserRef.current = null;
-    }
-    const agoraTrack = agoraRtcService.getLocalAudioTrack();
-    const rawMediaTrack = agoraTrack?.getMediaStreamTrack?.();
-    if (rawMediaTrack && rawMediaTrack.readyState === 'live') {
-      realMicAnalyserRef.current = createAudioAnalyser(new MediaStream([rawMediaTrack]));
     }
   };
 
@@ -3035,19 +3048,28 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     webrtcMediaService.setPartyMicMuted(effectiveMuted);
 
     let active = true;
+    let lastReportedVol = -1;
     if (!effectiveMuted) {
       const pollVolume = () => {
         if (!active) return;
-        if (realMicAnalyserRef.current) {
-          const vol = realMicAnalyserRef.current.getVolumeLevel();
-          setRealMicVolume(vol);
-          if (userSeatIndex !== -1) {
-            recordSeatAudioLevel(userSeatIndex, vol, 22, currentUser.id);
+        let vol = 0;
+        if (voiceTransportRef.current === 'agora') {
+          const track = agoraRtcService.getLocalAudioTrack();
+          if (track && typeof track.getVolumeLevel === 'function') {
+            vol = Math.min(100, Math.round(track.getVolumeLevel() * 100));
           }
+        } else if (realMicAnalyserRef.current) {
+          vol = realMicAnalyserRef.current.getVolumeLevel();
         }
-        realMicRafRef.current = requestAnimationFrame(pollVolume);
+        if (vol !== lastReportedVol && (vol === 0 || Math.abs(vol - lastReportedVol) >= 4)) {
+          lastReportedVol = vol;
+          setRealMicVolume(vol);
+        }
+        if (userSeatIndex !== -1) {
+          recordSeatAudioLevel(userSeatIndex, vol, 22, currentUser.id);
+        }
       };
-      realMicRafRef.current = requestAnimationFrame(pollVolume);
+      realMicRafRef.current = setInterval(pollVolume, 150);
     } else {
       setRealMicVolume(0);
       if (userSeatIndex !== -1) {
@@ -3062,7 +3084,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
 
     return () => {
       active = false;
-      if (realMicRafRef.current) cancelAnimationFrame(realMicRafRef.current);
+      if (realMicRafRef.current) {
+        clearInterval(realMicRafRef.current);
+        realMicRafRef.current = null;
+      }
     };
   }, [isMicMuted, isHostMutedOnMySeat, isCurrentlySeated, userSeatIndex]);
 
@@ -5298,13 +5323,12 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         isVisible={!isMinimized}
         voiceSafeAudio={true}
         onPlaybackStateChange={() => {
-          // Protect live Agora & WebRTC voices against mobile OS audio-focus interruption during gift playback
-          agoraRtcService.keepVoiceAlive();
-          webrtcMediaService.resumePartyRemoteAudio();
-          window.setTimeout(() => {
+          // Only wake the currently active voice engine — never double-trigger both Agora & WebRTC
+          if (voiceTransportRef.current === 'agora') {
             agoraRtcService.keepVoiceAlive();
+          } else if (voiceTransportRef.current === 'webrtc') {
             webrtcMediaService.resumePartyRemoteAudio();
-          }, 220);
+          }
         }}
         onEventFinished={onGiftCelebrationFinished}
       />

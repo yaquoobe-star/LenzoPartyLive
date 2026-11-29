@@ -4736,6 +4736,10 @@
     background-color: #1a0b2e;
   }
 
+  .bg-\[\#1A0B2E\]\/95 {
+    background-color: oklab(19.4691% .0335608 -.0584316 / .95);
+  }
+
   .bg-\[\#1A0B30\] {
     background-color: #1a0b30;
   }
@@ -10458,6 +10462,10 @@
 
   .break-words {
     overflow-wrap: break-word;
+  }
+
+  .break-all {
+    word-break: break-all;
   }
 
   .whitespace-nowrap {

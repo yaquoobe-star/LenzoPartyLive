@@ -1659,14 +1659,14 @@ class WebRtcMediaService {
   }
 
   private attachRemotePartyAudio(peerId: string, stream: MediaStream) {
-    if (typeof document === 'undefined') return;
+    if (typeof document === 'undefined' || !this.partyRoomId) return;
     let audioEl = this.partyRemoteAudioEls.get(peerId);
     if (!audioEl) {
       audioEl = document.createElement('audio');
       audioEl.autoplay = true;
       (audioEl as any).playsInline = true;
       audioEl.setAttribute('playsinline', 'true');
-      audioEl.volume = 1.0;
+      audioEl.volume = this.partyIsSpeaker ? 0.85 : 1.0;
       // Avoid display:none so Android WebView / mobile browsers never suspend audio decoding
       audioEl.style.position = 'fixed';
       audioEl.style.width = '1px';
@@ -1678,12 +1678,22 @@ class WebRtcMediaService {
       document.body.appendChild(audioEl);
       this.partyRemoteAudioEls.set(peerId, audioEl);
     }
-    audioEl.srcObject = stream;
+    if (audioEl.srcObject !== stream) {
+      try {
+        audioEl.pause();
+        audioEl.srcObject = null;
+      } catch {
+        // ignore
+      }
+      audioEl.srcObject = stream;
+    }
     audioEl.muted = this.partySpeakerMuted;
-    audioEl.volume = 1.0;
-    audioEl.play().catch(() => {
-      this.partyCallbacks?.onAutoplayBlocked?.();
-    });
+    audioEl.volume = this.partyIsSpeaker ? 0.85 : 1.0;
+    if (audioEl.paused) {
+      audioEl.play().catch(() => {
+        this.partyCallbacks?.onAutoplayBlocked?.();
+      });
+    }
 
     // Attach lightweight remote volume analyser using ONE shared AudioContext (avoids Chrome/Android 6-AudioContext crash!)
     if (!this.partyRemoteAnalysers.has(peerId) && typeof window !== 'undefined') {

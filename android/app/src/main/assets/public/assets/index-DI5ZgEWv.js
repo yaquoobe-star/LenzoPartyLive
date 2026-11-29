@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-DV-9N4Ol.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-DE59U-bV.js","assets/firebase-DU4Q1OWm.js","assets/vendor-firebase-AVvshUH2.js","assets/vendor-motion-BSpwi-Of.js","assets/CreateRoomScreen-DXHBAoRi.js","assets/partySeatRules-Dp183NTR.js","assets/RankingsScreen-D7e4tqeu.js","assets/adminAuth-CA_CaX0H.js","assets/StoreScreen-CMrUbB2o.js","assets/StoreAssetPreview-CTQ2dk2C.js","assets/pushNotificationService-DPPQ6TBI.js","assets/apiConfig-D9DfPH8k.js","assets/SettingsScreen-BhiHHpwR.js","assets/UploadVideoScreen-DdzT4J1w.js","assets/WalletModal-C2JHgf7V.js","assets/LevelAndVIPModal-BnHM0jMx.js","assets/AdminProgressionModal-D5ccVPYx.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-CyyEX4Y-.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-DE59U-bV.js","assets/firebase-DU4Q1OWm.js","assets/vendor-firebase-AVvshUH2.js","assets/vendor-motion-BSpwi-Of.js","assets/CreateRoomScreen-COmb_JCH.js","assets/partySeatRules-Dp183NTR.js","assets/RankingsScreen-DLKL9fQY.js","assets/adminAuth-CA_CaX0H.js","assets/StoreScreen-VAItH49u.js","assets/StoreAssetPreview-CTQ2dk2C.js","assets/pushNotificationService-DPPQ6TBI.js","assets/apiConfig-D9DfPH8k.js","assets/SettingsScreen-Cy6lyC0r.js","assets/UploadVideoScreen-C4HIyLfe.js","assets/WalletModal-BsvJeZ-P.js","assets/LevelAndVIPModal-CU5sCjF2.js","assets/AdminProgressionModal-Cvu3uaxh.js"])))=>i.map(i=>d[i]);
 import { a as __toESM, t as __commonJSMin } from "./rolldown-runtime-DQp2zzRu.js";
 import { t as require_client } from "./vendor-react-BH0NGhlN.js";
 import { $ as Radio, A as Square, An as Camera, B as ShieldOff, Bn as BadgeCheck, Bt as Heart, C as Timer, Cn as ChevronUp, Ct as Mail, D as Sun, Dn as Check, Dt as LoaderCircle, E as Swords, En as ChevronDown, Et as LockOpen, Fn as BookmarkCheck, Ft as Image$1, G as Send, Gn as ArrowRightLeft, Gt as Gem, H as ShieldAlert, Hn as AtSign, Ht as Hash, I as SkipForward, In as Bell, J as RotateCcw, Jt as Flame, K as Search, Kn as ArrowLeft, L as SkipBack, Ln as BellRing, Lt as House, M as Smile, Mn as Calendar, N as Smartphone, Nn as Building2, Nt as KeyRound, On as CheckCheck, Ot as Link2, P as SlidersHorizontal, Pn as Bookmark, Pt as Info, Q as Receipt, R as ShoppingBag, Rn as BellOff, Rt as History, S as Trash2, Sn as CircleAlert, Tn as ChevronLeft, Tt as Lock, U as Share2, Ut as Globe, V as ShieldCheck, Vn as Award, Vt as Headphones, W as Settings, Wn as ArrowRight, Wt as Gift, X as Repeat2, Xt as Film, Y as Reply, Yn as require_react, Yt as Flag, Z as RefreshCw, Zt as FileText, _ as Upload, _n as ClipboardPaste, _t as MessageSquare, an as Ellipsis, at as Percent, b as TriangleAlert, bn as CircleCheck, c as VolumeX, ct as Pause, dn as Crop, dt as Music, en as FileAudio, f as Users, fn as CornerUpLeft, ft as Moon, g as UserCheck, gn as Clock, gt as MicOff, h as UserPlus, hn as Coins, ht as Mic, i as X, in as Eraser, it as Phone, j as Sparkles, jn as CameraOff, k as Star, kn as ChartColumn, kt as LayoutGrid, l as Volume2, lt as Paperclip, m as UserX, mn as Compass, mt as Minimize2, n as Zap, nn as EyeOff, nt as Play, o as WifiOff, ot as Pen, p as User, pn as Copy, q as Save, r as Youtube, rn as ExternalLink, rt as Pin, s as Wallet, st as PenLine, t as ZoomIn, tn as Eye, tt as Plus, u as Video, un as Crown, ut as Palette, vn as CircleX, vt as MessageCircle, w as Target, wn as ChevronRight, wt as LogOut, x as TrendingUp, xn as CircleArrowDown, xt as Maximize2, y as Trophy, z as Shield, zn as Ban, zt as Hexagon } from "./vendor-icons-DE59U-bV.js";
@@ -4783,8 +4783,46 @@ var FIRESTORE_GIFT_MEDIA_PREFIX = "firestore_gift_media://";
 * AI Studio Preview, and Capacitor Android APK.
 */
 var videoBlobUrlCache = /* @__PURE__ */ new Map();
+var videoBlobMimeCache = /* @__PURE__ */ new Map();
 var inFlightVideoFetches = /* @__PURE__ */ new Map();
 var preloadedThumbnails = /* @__PURE__ */ new Set();
+/**
+* Inspects actual file magic bytes so files with mismatched extensions
+* (e.g. an MP4 or SVGA or Animated WebP renamed to .webm) still get the exact
+* container MIME type required by Chrome / Android WebView decoders.
+*/
+function detectBinaryMediaFormat(bytes) {
+	if (!bytes || bytes.length < 12) return null;
+	if (bytes[0] === 26 && bytes[1] === 69 && bytes[2] === 223 && bytes[3] === 163) return {
+		ext: "webm",
+		mimeType: "video/webm"
+	};
+	if (bytes[4] === 102 && bytes[5] === 116 && bytes[6] === 121 && bytes[7] === 112) return {
+		ext: "mp4",
+		mimeType: "video/mp4"
+	};
+	if (bytes[0] === 82 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 70 && bytes[8] === 87 && bytes[9] === 69 && bytes[10] === 66 && bytes[11] === 80) return {
+		ext: "webp",
+		mimeType: "image/webp"
+	};
+	if (bytes[0] === 71 && bytes[1] === 73 && bytes[2] === 70 && bytes[3] === 56) return {
+		ext: "gif",
+		mimeType: "image/gif"
+	};
+	if (bytes[0] === 80 && bytes[1] === 75 && bytes[2] === 3 && bytes[3] === 4 || bytes[0] === 120 && (bytes[1] === 1 || bytes[1] === 94 || bytes[1] === 156 || bytes[1] === 218)) return {
+		ext: "svga",
+		mimeType: "application/octet-stream"
+	};
+	return null;
+}
+function isAnimatedImageMediaUrl(url) {
+	if (!url || typeof url !== "string") return false;
+	const normalized = resolveGiftMediaUrl(url) || url.trim();
+	const cachedMime = videoBlobMimeCache.get(normalized) || videoBlobMimeCache.get(url);
+	if (cachedMime && cachedMime.startsWith("image/")) return true;
+	const clean = normalized.toLowerCase().split(/[?#]/)[0];
+	return clean.endsWith(".webp") || clean.endsWith(".gif");
+}
 function isFirestoreGiftMediaUrl(url) {
 	return Boolean(url && typeof url === "string" && url.trim().startsWith("firestore_gift_media://"));
 }
@@ -4795,11 +4833,11 @@ function parseFirestoreGiftMediaUrl(url) {
 	const assetId = (dotIdx > 0 ? raw.slice(0, dotIdx) : raw).trim();
 	const rawExt = (dotIdx > 0 ? raw.slice(dotIdx + 1) : "webm").toLowerCase().trim();
 	if (!/^[a-zA-Z0-9_-]{3,128}$/.test(assetId)) return null;
-	const ext = rawExt === "svga" ? "svga" : rawExt === "mp4" ? "mp4" : "webm";
+	const ext = rawExt === "svga" ? "svga" : rawExt === "mp4" ? "mp4" : rawExt === "webp" ? "webp" : rawExt === "gif" ? "gif" : "webm";
 	return {
 		assetId,
 		ext,
-		mimeType: ext === "svga" ? "application/octet-stream" : ext === "mp4" ? "video/mp4" : "video/webm"
+		mimeType: ext === "svga" ? "application/octet-stream" : ext === "mp4" ? "video/mp4" : ext === "webp" ? "image/webp" : ext === "gif" ? "image/gif" : "video/webm"
 	};
 }
 function resolveGiftMediaUrl(url) {
@@ -4809,6 +4847,47 @@ function resolveGiftMediaUrl(url) {
 	if (isFirestoreGiftMediaUrl(trimmed)) return trimmed;
 	return resolveMediaUrl(trimmed) || trimmed;
 }
+/**
+* Returns an alternate production backend URL when a relative `/api/gift-media/*` file
+* is missing on the local container (e.g. uploaded on Railway and previewed on AI Studio).
+*/
+function getGiftMediaFallbackUrl(url) {
+	if (!url || typeof url !== "string") return void 0;
+	const trimmed = url.trim();
+	if (!trimmed) return void 0;
+	if (trimmed.startsWith("/api/gift-media/")) return `${DEFAULT_BACKEND_API_ORIGIN}${trimmed}`;
+	try {
+		const parsed = new URL(trimmed);
+		if (parsed.pathname.startsWith("/api/gift-media/") && parsed.origin !== "https://api.lenzoparty.com") return `${DEFAULT_BACKEND_API_ORIGIN}${parsed.pathname}${parsed.search}`;
+	} catch {}
+}
+/**
+* Synchronously registers a known local File/Blob in RAM cache (used immediately after Admin upload)
+* so Admin preview & first playback start at 0ms without re-downloading chunks.
+*/
+function primeGiftMediaCacheFromBlob(url, blob) {
+	if (!url || !blob || typeof URL === "undefined" || typeof URL.createObjectURL !== "function") return;
+	const normalized = resolveGiftMediaUrl(url) || url.trim();
+	const blobUrl = URL.createObjectURL(blob);
+	videoBlobUrlCache.set(normalized, blobUrl);
+	if (blob.type) {
+		videoBlobMimeCache.set(normalized, blob.type);
+		videoBlobMimeCache.set(blobUrl, blob.type);
+	}
+	if (url !== normalized) {
+		videoBlobUrlCache.set(url, blobUrl);
+		if (blob.type) videoBlobMimeCache.set(url, blob.type);
+	}
+	return blobUrl;
+}
+/**
+* Synchronously returns ONLY an already-cached RAM `blob:` URL (or undefined if not cached yet).
+*/
+function getCachedGiftBlobUrl(url) {
+	const normalized = resolveGiftMediaUrl(url);
+	if (!normalized) return void 0;
+	return videoBlobUrlCache.get(normalized) || (url ? videoBlobUrlCache.get(url) : void 0);
+}
 function base64ToUint8Array$1(base64) {
 	const binary = atob(base64);
 	const len = binary.length;
@@ -4816,12 +4895,25 @@ function base64ToUint8Array$1(base64) {
 	for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
 	return bytes;
 }
-async function fetchGiftMediaBlobStrictly(rawUrl, priority) {
-	const normalized = resolveGiftMediaUrl(rawUrl);
-	if (!normalized) throw new Error("Empty gift media URL");
-	if (isFirestoreGiftMediaUrl(normalized)) {
-		const parsed = parseFirestoreGiftMediaUrl(normalized);
-		if (!parsed) throw new Error("Invalid Firestore gift media reference");
+async function fetchHttpMediaAsBlobUrl(targetUrl, priority) {
+	const fetchInit = {
+		method: "GET",
+		cache: "force-cache",
+		...priority === "high" ? { priority: "high" } : { priority: "low" }
+	};
+	const res = await fetch(targetUrl, fetchInit);
+	if (!res.ok) throw new Error(`HTTP ${res.status} fetching gift media (${targetUrl})`);
+	const contentType = (res.headers.get("content-type") || "").toLowerCase();
+	if (contentType.includes("text/html") || contentType.includes("application/json")) throw new Error(`Unexpected content-type "${contentType}" for gift media (${targetUrl})`);
+	const blob = await res.blob();
+	if (!blob || blob.size === 0) throw new Error(`Empty response body for gift media (${targetUrl})`);
+	return URL.createObjectURL(blob);
+}
+async function fetchFirestoreGiftChunksAsBlobUrl(normalized) {
+	const parsed = parseFirestoreGiftMediaUrl(normalized);
+	if (!parsed) throw new Error("Invalid Firestore gift media reference");
+	let lastErr;
+	for (let attempt = 1; attempt <= 2; attempt++) try {
 		const snap = await getDocs(collection(db, "gift_media_assets", parsed.assetId, "chunks"));
 		if (snap.empty) throw new Error("Gift animation chunks not found in Firestore");
 		const ordered = snap.docs.map((d) => {
@@ -4833,25 +4925,33 @@ async function fetchGiftMediaBlobStrictly(rawUrl, priority) {
 			};
 		}).filter((c) => c.data.length > 0).sort((a, b) => a.index - b.index);
 		if (ordered.length === 0) throw new Error("Gift animation payload is empty");
-		const mimeType = ordered[0].mimeType || parsed.mimeType;
-		const parts = ordered.map((c) => base64ToUint8Array$1(c.data));
+		const decodedChunks = ordered.map((c) => base64ToUint8Array$1(c.data));
+		const mimeType = (decodedChunks.length > 0 ? detectBinaryMediaFormat(decodedChunks[0]) : null)?.mimeType || ordered[0].mimeType || parsed.mimeType;
+		const parts = decodedChunks.map((bytes) => bytes);
 		const blob = new Blob(parts, { type: mimeType });
 		if (blob.size === 0) throw new Error("Decoded gift animation blob is empty");
-		return URL.createObjectURL(blob);
+		const blobUrl = URL.createObjectURL(blob);
+		videoBlobMimeCache.set(normalized, mimeType);
+		videoBlobMimeCache.set(blobUrl, mimeType);
+		return blobUrl;
+	} catch (err) {
+		lastErr = err;
+		if (attempt < 2) await new Promise((r) => setTimeout(r, 350));
 	}
+	throw lastErr || /* @__PURE__ */ new Error("Failed to load Firestore gift chunks");
+}
+async function fetchGiftMediaBlobStrictly(rawUrl, priority) {
+	const normalized = resolveGiftMediaUrl(rawUrl);
+	if (!normalized) throw new Error("Empty gift media URL");
+	if (isFirestoreGiftMediaUrl(normalized)) return fetchFirestoreGiftChunksAsBlobUrl(normalized);
 	if (normalized.startsWith("blob:") || normalized.startsWith("data:")) return normalized;
-	const fetchInit = {
-		method: "GET",
-		cache: "force-cache",
-		...priority === "high" ? { priority: "high" } : { priority: "low" }
-	};
-	const res = await fetch(normalized, fetchInit);
-	if (!res.ok) throw new Error(`HTTP ${res.status} fetching gift media (${normalized})`);
-	const contentType = (res.headers.get("content-type") || "").toLowerCase();
-	if (contentType.includes("text/html") || contentType.includes("application/json")) throw new Error(`Unexpected content-type "${contentType}" for gift media (${normalized})`);
-	const blob = await res.blob();
-	if (!blob || blob.size === 0) throw new Error(`Empty response body for gift media (${normalized})`);
-	return URL.createObjectURL(blob);
+	try {
+		return await fetchHttpMediaAsBlobUrl(normalized, priority);
+	} catch (primaryErr) {
+		const fallbackUrl = getGiftMediaFallbackUrl(normalized);
+		if (fallbackUrl && fallbackUrl !== normalized) return await fetchHttpMediaAsBlobUrl(fallbackUrl, priority);
+		throw primaryErr;
+	}
 }
 /**
 * Resolves any gift animation URL (Firestore chunked, /api/gift-media/*, /assets/*, or https://*)
@@ -4970,7 +5070,9 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 	const [activeEvent, setActiveEvent] = (0, import_react.useState)(null);
 	const [videoReady, setVideoReady] = (0, import_react.useState)(false);
 	const [mediaFailed, setMediaFailed] = (0, import_react.useState)(false);
-	const [asyncResolvedVideoSrc, setAsyncResolvedVideoSrc] = (0, import_react.useState)(void 0);
+	const [mediaErrorDetail, setMediaErrorDetail] = (0, import_react.useState)("");
+	const [lockedVideoSrc, setLockedVideoSrc] = (0, import_react.useState)(void 0);
+	const [retryCount, setRetryCount] = (0, import_react.useState)(0);
 	const [isFadingOut, setIsFadingOut] = (0, import_react.useState)(false);
 	const [containerSize, setContainerSize] = (0, import_react.useState)({
 		width: typeof window !== "undefined" ? window.innerWidth : 390,
@@ -4988,6 +5090,10 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 	const finishTimerRef = (0, import_react.useRef)(null);
 	const fadeTimerRef = (0, import_react.useRef)(null);
 	const finishedEventIdRef = (0, import_react.useRef)(null);
+	const fallbackTriedRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
+	const notifiedPlayingIdRef = (0, import_react.useRef)(null);
+	const previewEventRef = (0, import_react.useRef)(previewEvent);
+	previewEventRef.current = previewEvent;
 	const onEventFinishedRef = (0, import_react.useRef)(onEventFinished);
 	onEventFinishedRef.current = onEventFinished;
 	const onPlaybackStateChangeRef = (0, import_react.useRef)(onPlaybackStateChange);
@@ -5035,8 +5141,6 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 		if (!vid) return;
 		try {
 			vid.pause();
-			vid.removeAttribute("src");
-			vid.load();
 		} catch {}
 	}, [stopGiftSound]);
 	const clearTimers = (0, import_react.useCallback)(() => {
@@ -5180,8 +5284,9 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 	const hasSvga = Boolean(svgaSrc && !mediaFailed);
 	const hasVideo = Boolean(!svgaSrc && rawVideoSrc && !mediaFailed);
 	const hasFullScreenMedia = hasVideo || hasSvga;
+	const isPreviewMode = Boolean(previewEvent);
 	const completeCurrentEvent = (0, import_react.useCallback)((eventId) => {
-		if (previewEvent) return;
+		if (previewEventRef.current) return;
 		if (finishedEventIdRef.current === eventId) return;
 		finishedEventIdRef.current = eventId;
 		clearTimers();
@@ -5196,37 +5301,41 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 			onEventFinishedRef.current?.(eventId);
 		}, 320);
 	}, [
-		previewEvent,
 		clearTimers,
 		stopGiftSound,
 		releaseVideoResources
 	]);
 	(0, import_react.useEffect)(() => {
 		setMediaFailed(false);
+		setMediaErrorDetail("");
 		setVideoReady(false);
-		setAsyncResolvedVideoSrc(void 0);
-	}, [
-		currentEvent?.id,
-		rawVideoSrc,
-		svgaSrc
-	]);
-	(0, import_react.useEffect)(() => {
+		setRetryCount(0);
+		fallbackTriedRef.current.clear();
+		notifiedPlayingIdRef.current = null;
 		if (!currentEvent || !rawVideoSrc || svgaSrc) {
-			setAsyncResolvedVideoSrc(void 0);
+			setLockedVideoSrc(void 0);
 			return;
 		}
-		const instant = getInstantGiftVideoSrc(rawVideoSrc);
-		if (instant) {
-			setAsyncResolvedVideoSrc(instant);
+		const cachedBlob = getCachedGiftBlobUrl(rawVideoSrc);
+		if (cachedBlob) {
+			setLockedVideoSrc(cachedBlob);
+			return;
+		}
+		if (!isFirestoreGiftMediaUrl(rawVideoSrc)) {
+			const instant = getInstantGiftVideoSrc(rawVideoSrc);
+			setLockedVideoSrc(instant || rawVideoSrc);
 			return;
 		}
 		let cancelled = false;
-		setAsyncResolvedVideoSrc(void 0);
+		setLockedVideoSrc(void 0);
 		resolveGiftMediaToBlobUrl(rawVideoSrc, "high").then((blobUrl) => {
-			if (!cancelled) setAsyncResolvedVideoSrc(blobUrl);
+			if (!cancelled) setLockedVideoSrc(blobUrl);
 		}).catch((err) => {
 			console.warn("[Gift Overlay] Failed to resolve cloud gift video:", err);
-			if (!cancelled) setMediaFailed(true);
+			if (!cancelled) {
+				setMediaErrorDetail(err?.message || "Cloud animation chunks could not be loaded");
+				setMediaFailed(true);
+			}
 		});
 		return () => {
 			cancelled = true;
@@ -5244,7 +5353,7 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 		}
 		const eventId = currentEvent.id;
 		if (!rawVideoSrc && !svgaSrc || mediaFailed) {
-			if (!previewEvent) finishTimerRef.current = setTimeout(() => {
+			if (!isPreviewMode) finishTimerRef.current = setTimeout(() => {
 				completeCurrentEvent(eventId);
 			}, EMOJI_GIFT_DURATION_MS);
 			return () => {
@@ -5252,19 +5361,19 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 				stopGiftSound();
 			};
 		}
-		if (!previewEvent) finishTimerRef.current = setTimeout(() => {
+		if (!isPreviewMode) finishTimerRef.current = setTimeout(() => {
 			completeCurrentEvent(eventId);
 		}, VIDEO_SAFETY_TIMEOUT_MS);
 		return () => {
 			clearTimers();
-			releaseVideoResources();
+			if (!previewEventRef.current) releaseVideoResources();
 		};
 	}, [
 		currentEvent?.id,
 		rawVideoSrc,
 		svgaSrc,
 		mediaFailed,
-		Boolean(previewEvent),
+		isPreviewMode,
 		clearTimers,
 		releaseVideoResources,
 		stopGiftSound,
@@ -5328,7 +5437,7 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 	}, [currentEvent?.id]);
 	(0, import_react.useEffect)(() => {
 		const vid = videoRef.current;
-		if (!vid || !hasVideo || !asyncResolvedVideoSrc || mediaFailed) return;
+		if (!vid || !hasVideo || !lockedVideoSrc || mediaFailed) return;
 		let cancelled = false;
 		const soundEnabled = currentEvent?.gift.soundEnabled !== false;
 		const rawVol = typeof currentEvent?.gift.volume === "number" ? currentEvent.gift.volume : .85;
@@ -5336,9 +5445,6 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 		const shouldMute = Boolean(isAppMuted || !soundEnabled || clampedVol <= 0);
 		vid.volume = clampedVol;
 		vid.muted = currentEvent?.gift.hasNativeAudio ? shouldMute : true;
-		try {
-			vid.currentTime = 0;
-		} catch {}
 		const startPlayback = async () => {
 			try {
 				await vid.play();
@@ -5348,9 +5454,7 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 				try {
 					vid.muted = true;
 					await vid.play();
-				} catch (err2) {
-					if (!cancelled && err2?.name !== "AbortError") setMediaFailed(true);
-				}
+				} catch {}
 			}
 		};
 		startPlayback();
@@ -5359,7 +5463,8 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 		};
 	}, [
 		currentEvent?.id,
-		asyncResolvedVideoSrc,
+		lockedVideoSrc,
+		retryCount,
 		hasVideo,
 		mediaFailed
 	]);
@@ -5408,7 +5513,10 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 					player.setVideoItem(videoItem);
 					player.startAnimation();
 					setVideoReady(true);
-					onPlaybackStateChangeRef.current?.(true);
+					if (notifiedPlayingIdRef.current !== eventId) {
+						notifiedPlayingIdRef.current = eventId;
+						onPlaybackStateChangeRef.current?.(true);
+					}
 				} catch (err) {
 					console.warn("[SVGA Gift Player] Failed to start SVGA playback:", err);
 					setMediaFailed(true);
@@ -5451,7 +5559,9 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 	const isWideViewport = containerAspect > videoAspect * 1.42;
 	const gift = currentEvent?.gift;
 	const resolvedThumbUrl = (0, import_react.useMemo)(() => gift?.thumbnailUrl ? resolveGiftMediaUrl(gift.thumbnailUrl) : void 0, [gift?.thumbnailUrl]);
-	const effectiveVideoSrc = asyncResolvedVideoSrc || (rawVideoSrc && !isFirestoreGiftMediaUrl(rawVideoSrc) ? rawVideoSrc : void 0);
+	const effectiveVideoSrc = lockedVideoSrc;
+	const isAnimatedImage = Boolean(hasVideo && (isAnimatedImageMediaUrl(rawVideoSrc) || isAnimatedImageMediaUrl(effectiveVideoSrc)));
+	const configuredAnimatedMedia = Boolean(rawVideoSrc || svgaSrc);
 	const opacity = Math.max(.35, Math.min(1, typeof gift?.opacity === "number" ? gift.opacity : .84));
 	const blendMode = gift?.blendMode || "normal";
 	const featherEdges = gift?.featherEdges !== false;
@@ -5474,30 +5584,57 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 		ref: containerRef,
 		className: `${posClass} inset-0 z-[42] pointer-events-none overflow-hidden select-none`,
 		"aria-hidden": "true",
-		children: currentEvent && gift && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [hasSvga && svgaSrc ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		children: currentEvent && gift && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [hasSvga && svgaSrc ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 			className: "absolute inset-0 transition-opacity duration-300 ease-out",
 			style: {
 				opacity: !videoReady || isFadingOut ? 0 : opacity,
 				mixBlendMode: blendMode
 			},
-			children: [featherEdges && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `absolute inset-0 bg-gradient-to-b ${gift.imageColor} opacity-15 blur-3xl scale-110` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				ref: svgaContainerRef,
 				className: "relative w-full h-full block overflow-hidden",
 				style: featherEdges ? featheredMaskStyle : void 0
-			})]
-		}) : hasVideo && rawVideoSrc ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			})
+		}) : hasVideo && rawVideoSrc ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 			className: "absolute inset-0 flex items-center justify-center transition-opacity duration-300 ease-out",
 			style: {
 				opacity: !videoReady || isFadingOut ? 0 : opacity,
 				mixBlendMode: blendMode
 			},
-			children: [featherEdges && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `absolute inset-0 bg-gradient-to-b ${gift.imageColor} opacity-20 blur-3xl scale-110` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: isWideViewport ? "relative h-full flex items-center justify-center overflow-hidden" : "relative w-full h-full flex items-center justify-center overflow-hidden",
 				style: {
 					...isWideViewport ? { width: `${Math.min(containerSize.width, Math.round(containerSize.height * videoAspect * 1.18))}px` } : {},
 					...featheredMaskStyle
 				},
-				children: effectiveVideoSrc && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+				children: effectiveVideoSrc && isAnimatedImage ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+					src: effectiveVideoSrc,
+					alt: gift.name,
+					onLoad: (e) => {
+						const img = e.currentTarget;
+						if (img.naturalWidth > 0 && img.naturalHeight > 0) setVideoDimensions({
+							width: img.naturalWidth,
+							height: img.naturalHeight
+						});
+						setVideoReady(true);
+						if (!previewEventRef.current) {
+							if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
+							const eventId = currentEvent.id;
+							finishTimerRef.current = setTimeout(() => {
+								completeCurrentEvent(eventId);
+							}, 5500);
+						}
+						if (notifiedPlayingIdRef.current !== currentEvent.id) {
+							notifiedPlayingIdRef.current = currentEvent.id;
+							onPlaybackStateChangeRef.current?.(true);
+						}
+					},
+					onError: () => {
+						setMediaErrorDetail("Animated image failed to decode");
+						setMediaFailed(true);
+					},
+					className: isWideViewport ? "h-full w-full object-contain will-change-transform" : "w-full h-full object-contain will-change-transform"
+				}, `${currentEvent.id}:img:${retryCount}`) : effectiveVideoSrc ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
 					ref: videoRef,
 					src: effectiveVideoSrc,
 					muted: !gift.hasNativeAudio || isAppMuted || gift.soundEnabled === false,
@@ -5508,6 +5645,10 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 					disablePictureInPicture: true,
 					disableRemotePlayback: true,
 					controlsList: "nodownload nofullscreen noremoteplayback",
+					style: {
+						transform: "translateZ(0)",
+						backfaceVisibility: "hidden"
+					},
 					onLoadedMetadata: (e) => {
 						const v = e.currentTarget;
 						if (v.videoWidth > 0 && v.videoHeight > 0) setVideoDimensions({
@@ -5533,7 +5674,10 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 					},
 					onPlaying: () => {
 						setVideoReady(true);
-						onPlaybackStateChangeRef.current?.(true);
+						if (notifiedPlayingIdRef.current !== currentEvent.id) {
+							notifiedPlayingIdRef.current = currentEvent.id;
+							onPlaybackStateChangeRef.current?.(true);
+						}
 					},
 					onTimeUpdate: (e) => {
 						if (previewEvent) return;
@@ -5543,13 +5687,48 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 					onEnded: () => {
 						if (!previewEvent) completeCurrentEvent(currentEvent.id);
 					},
-					onError: () => {
+					onError: (e) => {
+						const el = e.currentTarget;
+						if (!el.getAttribute("src")) return;
+						const activeId = currentEvent.id;
+						const code = el.error?.code;
+						const errDesc = code === 2 ? "Network error loading video" : code === 3 ? "Video decode error" : code === 4 ? "Format/codec unsupported or file not found (404)" : el.error?.message || "Video playback error";
+						if (rawVideoSrc && !fallbackTriedRef.current.has("fallback_url")) {
+							fallbackTriedRef.current.add("fallback_url");
+							const fallbackUrl = getGiftMediaFallbackUrl(rawVideoSrc);
+							if (fallbackUrl && fallbackUrl !== effectiveVideoSrc) {
+								setLockedVideoSrc(fallbackUrl);
+								setRetryCount((c) => c + 1);
+								return;
+							}
+						}
+						if (rawVideoSrc && !fallbackTriedRef.current.has("blob_fetch")) {
+							fallbackTriedRef.current.add("blob_fetch");
+							resolveGiftMediaToBlobUrl(rawVideoSrc, "high").then((blobUrl) => {
+								if (activeEventRef.current?.id === activeId || previewEventRef.current?.id === activeId) {
+									if (blobUrl && blobUrl !== effectiveVideoSrc) {
+										setLockedVideoSrc(blobUrl);
+										setRetryCount((c) => c + 1);
+									} else {
+										setMediaErrorDetail(errDesc);
+										setMediaFailed(true);
+									}
+								}
+							}).catch((fetchErr) => {
+								if (activeEventRef.current?.id === activeId || previewEventRef.current?.id === activeId) {
+									setMediaErrorDetail(fetchErr?.message || errDesc);
+									setMediaFailed(true);
+								}
+							});
+							return;
+						}
+						setMediaErrorDetail(errDesc);
 						setMediaFailed(true);
 					},
 					className: isWideViewport ? "h-full w-full object-cover will-change-transform" : "w-full h-full object-cover will-change-transform"
-				}, `${currentEvent.id}:${effectiveVideoSrc}`)
-			})]
-		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				}, `${currentEvent.id}:${retryCount}`) : null
+			})
+		}) : !configuredAnimatedMedia ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 			className: `absolute inset-0 flex flex-col items-center justify-center bg-black/35 backdrop-blur-[2px] transition-opacity duration-300 ${isFadingOut ? "opacity-0" : "opacity-100"}`,
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "flex flex-col items-center animate-bounce",
@@ -5562,7 +5741,26 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 					children: gift.icon
 				})
 			})
-		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		}) : previewEvent && mediaFailed ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "absolute inset-0 flex items-center justify-center bg-black/45 p-6",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "px-4 py-3 rounded-2xl bg-[#1A0B2E]/95 border border-rose-400/40 text-center max-w-xs shadow-2xl",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-xs font-black text-rose-300",
+						children: "Animation video file unavailable"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-[11px] text-[#C8B9E6] mt-1",
+						children: "Please re-upload the WebM, MP4, or SVGA file in Admin and save to store it permanently in cloud storage."
+					}),
+					mediaErrorDetail && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-[10px] font-mono text-rose-200/80 mt-1.5 break-all",
+						children: mediaErrorDetail
+					})
+				]
+			})
+		}) : null, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 			className: `absolute left-1/2 -translate-x-1/2 z-[45] w-[92%] max-w-sm transition-all duration-300 ${hasFullScreenMedia ? "top-[calc(var(--safe-top,0px)+4.5rem)]" : "bottom-[26%]"} ${isFadingOut ? "opacity-0 -translate-y-2 scale-95" : "opacity-100 translate-y-0 scale-100"}`,
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#120722]/85 backdrop-blur-xl border border-white/20 shadow-[0_12px_40px_rgba(0,0,0,0.55)]",
@@ -17187,7 +17385,7 @@ function optimizeGiftThumbnailToDataUrl(file, maxDataUrlChars = 145e3) {
 var FIRESTORE_GIFT_ANIM_MAX_BYTES = 20971520;
 var FIRESTORE_GIFT_CHUNK_RAW_BYTES = 491520;
 function uint8ArrayToBase64(bytes) {
-	const blockSize = 32768;
+	const blockSize = 8192;
 	const parts = [];
 	for (let i = 0; i < bytes.length; i += blockSize) {
 		const slice = bytes.subarray(i, Math.min(bytes.length, i + blockSize));
@@ -17195,19 +17393,22 @@ function uint8ArrayToBase64(bytes) {
 	}
 	return btoa(parts.join(""));
 }
-async function uploadGiftAnimationToFirestoreChunks(file, ext, onProgress) {
+async function uploadGiftAnimationToFirestoreChunks(file, ext, onProgress, preReadBuffer) {
 	const admin = assertVerifiedSuperAdmin();
-	const arrayBuffer = await file.arrayBuffer();
+	const arrayBuffer = preReadBuffer || await file.arrayBuffer();
 	const totalBytes = arrayBuffer.byteLength;
 	if (totalBytes === 0) throw new Error("Animation file is empty.");
 	const chunkCount = Math.ceil(totalBytes / FIRESTORE_GIFT_CHUNK_RAW_BYTES);
 	if (chunkCount > 60) throw new Error("Animation file exceeds maximum Firestore chunk count.");
+	const fullBytes = new Uint8Array(arrayBuffer);
+	const sniffed = detectBinaryMediaFormat(fullBytes);
+	const finalExt = sniffed?.ext || ext;
+	const mimeType = sniffed?.mimeType || (finalExt === "svga" ? "application/octet-stream" : finalExt === "mp4" ? "video/mp4" : finalExt === "webp" ? "image/webp" : finalExt === "gif" ? "image/gif" : "video/webm");
 	const assetId = `gmedia_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
-	const mimeType = ext === "svga" ? "application/octet-stream" : ext === "mp4" ? "video/mp4" : "video/webm";
 	onProgress?.(6);
 	await setDoc(doc(db, "gift_media_assets", assetId), {
 		id: assetId,
-		format: ext,
+		format: finalExt,
 		mimeType,
 		fileName: file.name.slice(0, 140),
 		sizeBytes: totalBytes,
@@ -17215,7 +17416,6 @@ async function uploadGiftAnimationToFirestoreChunks(file, ext, onProgress) {
 		createdAt: (/* @__PURE__ */ new Date()).toISOString(),
 		uploadedBy: admin.email
 	});
-	const fullBytes = new Uint8Array(arrayBuffer);
 	for (let i = 0; i < chunkCount; i++) {
 		const start = i * FIRESTORE_GIFT_CHUNK_RAW_BYTES;
 		const end = Math.min(totalBytes, start + FIRESTORE_GIFT_CHUNK_RAW_BYTES);
@@ -17231,7 +17431,12 @@ async function uploadGiftAnimationToFirestoreChunks(file, ext, onProgress) {
 		onProgress?.(pct);
 	}
 	onProgress?.(100);
-	return `${FIRESTORE_GIFT_MEDIA_PREFIX}${assetId}.${ext}`;
+	const cloudUrl = `${FIRESTORE_GIFT_MEDIA_PREFIX}${assetId}.${finalExt}`;
+	primeGiftMediaCacheFromBlob(cloudUrl, new Blob([fullBytes], { type: mimeType }));
+	return {
+		cloudUrl,
+		resolvedExt: finalExt
+	};
 }
 /**
 * Uploads a Gift Thumbnail (WebP/PNG/JPG) or Animation (WebM/SVGA/MP4) with progress feedback.
@@ -17269,25 +17474,38 @@ async function adminUploadGiftAsset(file, kind, onProgress) {
 		let resolvedExt = [
 			"webm",
 			"svga",
-			"mp4"
+			"mp4",
+			"webp",
+			"gif"
 		].includes(ext) ? ext : "";
 		if (!resolvedExt) {
 			if (file.type.includes("webm")) resolvedExt = "webm";
 			else if (file.type.includes("mp4")) resolvedExt = "mp4";
+			else if (file.type.includes("webp")) resolvedExt = "webp";
+			else if (file.type.includes("gif")) resolvedExt = "gif";
 		}
+		let preReadBuffer;
+		try {
+			const headSlice = await file.slice(0, 32).arrayBuffer();
+			const sniffed = detectBinaryMediaFormat(new Uint8Array(headSlice));
+			if (sniffed) resolvedExt = sniffed.ext;
+		} catch {}
 		if (!resolvedExt) return {
 			success: false,
-			error: "Animation file must be .webm, .svga, or .mp4."
+			error: "Animation file must be .webm, .svga, .mp4, .webp, or .gif."
 		};
 		if (file.size > 36700160) return {
 			success: false,
 			error: "Animation file must be 35MB or smaller."
 		};
 		if (file.size <= FIRESTORE_GIFT_ANIM_MAX_BYTES) try {
+			preReadBuffer = await file.arrayBuffer();
+			const uploaded = await uploadGiftAnimationToFirestoreChunks(file, resolvedExt, onProgress, preReadBuffer);
+			const mappedFmt = uploaded.resolvedExt === "svga" ? "svga" : uploaded.resolvedExt === "mp4" ? "mp4" : "webm";
 			return {
 				success: true,
-				url: await uploadGiftAnimationToFirestoreChunks(file, resolvedExt, onProgress),
-				format: resolvedExt
+				url: uploaded.cloudUrl,
+				format: mappedFmt
 			};
 		} catch (cloudErr) {
 			console.warn("[Admin Gift Upload] Firestore chunk upload unavailable, falling back to server storage:", cloudErr?.message || cloudErr);
@@ -17298,30 +17516,32 @@ async function adminUploadGiftAsset(file, kind, onProgress) {
 			error: "Please sign in as Super Admin to upload gift animations."
 		};
 		const endpoint = apiUrl(`/api/admin/gifts/upload-asset?kind=animation&ext=${encodeURIComponent(resolvedExt)}`);
+		const uploadedUrl = await new Promise((resolve, reject) => {
+			const xhr = new XMLHttpRequest();
+			xhr.open("PUT", endpoint, true);
+			xhr.setRequestHeader("Authorization", `Bearer ${token}`);
+			xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+			xhr.upload.onprogress = (ev) => {
+				if (ev.lengthComputable && ev.total > 0) onProgress?.(Math.min(98, Math.round(ev.loaded / ev.total * 100)));
+			};
+			xhr.onerror = () => reject(/* @__PURE__ */ new Error("Network error while uploading animation file."));
+			xhr.onload = () => {
+				try {
+					const parsed = JSON.parse(xhr.responseText || "{}");
+					if (xhr.status >= 200 && xhr.status < 300 && parsed?.url) {
+						onProgress?.(100);
+						resolve(String(parsed.url));
+					} else reject(new Error(parsed?.error || `Upload failed (HTTP ${xhr.status}).`));
+				} catch {
+					reject(/* @__PURE__ */ new Error(`Upload failed (HTTP ${xhr.status}).`));
+				}
+			};
+			xhr.send(file);
+		});
+		primeGiftMediaCacheFromBlob(uploadedUrl, file);
 		return {
 			success: true,
-			url: await new Promise((resolve, reject) => {
-				const xhr = new XMLHttpRequest();
-				xhr.open("PUT", endpoint, true);
-				xhr.setRequestHeader("Authorization", `Bearer ${token}`);
-				xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
-				xhr.upload.onprogress = (ev) => {
-					if (ev.lengthComputable && ev.total > 0) onProgress?.(Math.min(98, Math.round(ev.loaded / ev.total * 100)));
-				};
-				xhr.onerror = () => reject(/* @__PURE__ */ new Error("Network error while uploading animation file."));
-				xhr.onload = () => {
-					try {
-						const parsed = JSON.parse(xhr.responseText || "{}");
-						if (xhr.status >= 200 && xhr.status < 300 && parsed?.url) {
-							onProgress?.(100);
-							resolve(String(parsed.url));
-						} else reject(new Error(parsed?.error || `Upload failed (HTTP ${xhr.status}).`));
-					} catch {
-						reject(/* @__PURE__ */ new Error(`Upload failed (HTTP ${xhr.status}).`));
-					}
-				};
-				xhr.send(file);
-			}),
+			url: uploadedUrl,
 			format: resolvedExt
 		};
 	} catch (err) {
@@ -26266,11 +26486,17 @@ var AgoraRtcService = class {
 					remote.isCameraOn = Boolean(user.videoTrack);
 				}
 				if (mediaType === "audio") {
+					if (remote.audioTrack && remote.audioTrack !== user.audioTrack) try {
+						remote.audioTrack.stop();
+					} catch {}
 					remote.audioTrack = user.audioTrack;
 					remote.hasAudio = Boolean(user.audioTrack);
 					remote.isMicMuted = false;
 					if (!this.isSpeakerMuted && user.audioTrack) try {
-						if (typeof user.audioTrack.setVolume === "function") user.audioTrack.setVolume(100);
+						if (typeof user.audioTrack.setVolume === "function") {
+							const echoSafeVol = this.currentRole === "host" && !this.isMicMuted ? 85 : 95;
+							user.audioTrack.setVolume(echoSafeVol);
+						}
 						if (!user.audioTrack.isPlaying) {
 							const playResult = user.audioTrack.play();
 							if (playResult && typeof playResult.catch === "function") playResult.catch((e) => {
@@ -26463,7 +26689,15 @@ var AgoraRtcService = class {
 				this.micPermissionDenied = false;
 			} catch (nativeErr) {
 				try {
-					this.localAudioTrack = await import_AgoraRTC_N_production.default.createMicrophoneAudioTrack();
+					try {
+						this.localAudioTrack = await import_AgoraRTC_N_production.default.createMicrophoneAudioTrack({
+							AEC: true,
+							ANS: true,
+							AGC: true
+						});
+					} catch {
+						this.localAudioTrack = await import_AgoraRTC_N_production.default.createMicrophoneAudioTrack();
+					}
 					if (typeof this.localAudioTrack.setVolume === "function") this.localAudioTrack.setVolume(100);
 					await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
 					this.micPermissionDenied = false;
@@ -27069,34 +27303,28 @@ var AgoraRtcService = class {
 	*/
 	resumeRemoteAudio() {
 		if (this.isSpeakerMuted) return;
+		const echoSafeVol = this.currentRole === "host" && !this.isMicMuted ? 85 : 95;
 		this.remoteHosts.forEach((host) => {
 			if (host.audioTrack && !host.audioTrack.isPlaying) try {
-				if (typeof host.audioTrack.setVolume === "function") host.audioTrack.setVolume(100);
+				if (typeof host.audioTrack.setVolume === "function") host.audioTrack.setVolume(echoSafeVol);
 				host.audioTrack.play();
 			} catch {}
 		});
 		if (this.client?.connectionState === "CONNECTED" && Array.isArray(this.client.remoteUsers)) {
 			for (const remoteUser of this.client.remoteUsers) if (remoteUser.audioTrack && !remoteUser.audioTrack.isPlaying) try {
-				if (typeof remoteUser.audioTrack.setVolume === "function") remoteUser.audioTrack.setVolume(100);
+				if (typeof remoteUser.audioTrack.setVolume === "function") remoteUser.audioTrack.setVolume(echoSafeVol);
 				remoteUser.audioTrack.play();
 			} catch {}
 		}
 	}
 	/**
 	* Non-disruptive voice guardian called when secondary visuals/media (e.g. gift animations)
-	* start or finish. Never restarts active audio — only unpauses any DOM audio elements
-	* paused by mobile OS media focus and ensures the local mic track stays live if unmuted.
+	* start or finish. Never touches unrelated DOM <audio> elements (which causes double voice);
+	* only resumes paused Agora remote tracks and ensures local mic stays enabled if unmuted.
 	*/
 	keepVoiceAlive() {
 		if (!this.client || this.client.connectionState !== "CONNECTED") return;
-		if (!this.isSpeakerMuted) {
-			this.resumeRemoteAudio();
-			if (typeof document !== "undefined") try {
-				document.querySelectorAll("audio").forEach((el) => {
-					if (el.srcObject && el.paused && !el.muted) el.play().catch(() => {});
-				});
-			} catch {}
-		}
+		if (!this.isSpeakerMuted) this.resumeRemoteAudio();
 		if (this.currentRole === "host" && this.localAudioTrack && !this.isMicMuted) try {
 			if (!this.localAudioTrack.enabled) this.localAudioTrack.setEnabled(true).catch(() => {});
 		} catch {}
@@ -28460,14 +28688,14 @@ var WebRtcMediaService = class {
 		}
 	}
 	attachRemotePartyAudio(peerId, stream) {
-		if (typeof document === "undefined") return;
+		if (typeof document === "undefined" || !this.partyRoomId) return;
 		let audioEl = this.partyRemoteAudioEls.get(peerId);
 		if (!audioEl) {
 			audioEl = document.createElement("audio");
 			audioEl.autoplay = true;
 			audioEl.playsInline = true;
 			audioEl.setAttribute("playsinline", "true");
-			audioEl.volume = 1;
+			audioEl.volume = this.partyIsSpeaker ? .85 : 1;
 			audioEl.style.position = "fixed";
 			audioEl.style.width = "1px";
 			audioEl.style.height = "1px";
@@ -28478,10 +28706,16 @@ var WebRtcMediaService = class {
 			document.body.appendChild(audioEl);
 			this.partyRemoteAudioEls.set(peerId, audioEl);
 		}
-		audioEl.srcObject = stream;
+		if (audioEl.srcObject !== stream) {
+			try {
+				audioEl.pause();
+				audioEl.srcObject = null;
+			} catch {}
+			audioEl.srcObject = stream;
+		}
 		audioEl.muted = this.partySpeakerMuted;
-		audioEl.volume = 1;
-		audioEl.play().catch(() => {
+		audioEl.volume = this.partyIsSpeaker ? .85 : 1;
+		if (audioEl.paused) audioEl.play().catch(() => {
 			this.partyCallbacks?.onAutoplayBlocked?.();
 		});
 		if (!this.partyRemoteAnalysers.has(peerId) && typeof window !== "undefined") try {
@@ -35180,6 +35414,8 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 	const hostAwayAutoClosedRef = (0, import_react.useRef)(false);
 	const lastFsSeatsSignatureRef = (0, import_react.useRef)(null);
 	const allFsParticipantDocsRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const participantLastSeenValRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const participantLastChangedLocalAtRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
 	const seatOccupiedSinceRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
 	const lastRemoteAudioActiveRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
 	const kickedToastShownAtRef = (0, import_react.useRef)(0);
@@ -35627,6 +35863,8 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		hostAwayAutoClosedRef.current = false;
 		lastFsSeatsSignatureRef.current = null;
 		allFsParticipantDocsRef.current = /* @__PURE__ */ new Map();
+		participantLastSeenValRef.current = /* @__PURE__ */ new Map();
+		participantLastChangedLocalAtRef.current = /* @__PURE__ */ new Map();
 		seatOccupiedSinceRef.current = /* @__PURE__ */ new Map();
 		lastRemoteAudioActiveRef.current = /* @__PURE__ */ new Map();
 		setHostAwayClosesAt(null);
@@ -35828,7 +36066,18 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		const unsubFsParticipants = subscribeFirestoreRoomParticipants(room.id, (rawFsParticipants, _rawDocs, removedParticipants, allDocs) => {
 			if (!active) return;
 			hasFsParticipantsRef.current = true;
-			if (allDocs) allFsParticipantDocsRef.current = allDocs;
+			if (allDocs) {
+				allFsParticipantDocsRef.current = allDocs;
+				const observedNow = Date.now();
+				allDocs.forEach((doc, uid) => {
+					const lastSeenVal = typeof doc.lastSeen === "number" ? doc.lastSeen : 0;
+					const prevVal = participantLastSeenValRef.current.get(uid);
+					if (prevVal === void 0 || lastSeenVal !== prevVal) {
+						participantLastSeenValRef.current.set(uid, lastSeenVal);
+						participantLastChangedLocalAtRef.current.set(uid, observedNow);
+					}
+				});
+			}
 			const fsParticipants = isRoomHost ? rawFsParticipants.filter((p) => !blockedUserIdsRef.current.has(p.userId)) : rawFsParticipants;
 			const currentFsIds = /* @__PURE__ */ new Set();
 			fsParticipants.forEach((p) => {
@@ -36239,19 +36488,19 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		};
 		const heartbeatInterval = setInterval(() => fireDualHeartbeat(false), 8e3);
 		const staleSeatSweepInterval = setInterval(() => {
-			if (!active || hasExplicitlyLeftRef.current || !hasFsParticipantsRef.current) return;
+			if (!active || !isRoomHost || hasExplicitlyLeftRef.current || !hasFsParticipantsRef.current) return;
 			const now = Date.now();
 			const currentSeats = seatsRef.current;
 			const staleRemovals = [];
 			currentSeats.forEach((seatUser, idx) => {
-				if (!seatUser?.id || seatUser.id === currentUser.id) return;
+				if (!seatUser?.id || seatUser.id === currentUser.id || seatUser.id === room.host.id) return;
 				const seatedSince = seatOccupiedSinceRef.current.get(seatUser.id) || roomEnteredAtRef.current;
-				if (now - seatedSince < 18e3) return;
+				if (now - seatedSince < 3e4) return;
 				const lastAudioAt = lastRemoteAudioActiveRef.current.get(seatUser.id) || 0;
-				if (now - lastAudioAt < 25e3) return;
+				if (now - lastAudioAt < 6e4) return;
 				const participantDoc = allFsParticipantDocsRef.current.get(seatUser.id);
-				const lastSeenMs = participantDoc && typeof participantDoc.lastSeen === "number" ? participantDoc.lastSeen : 0;
-				if (!participantDoc || lastSeenMs > 0 && now - lastSeenMs > 35e3) staleRemovals.push({
+				const lastObservedLocalAt = participantLastChangedLocalAtRef.current.get(seatUser.id) || seatedSince;
+				if (!participantDoc ? now - seatedSince > 45e3 : now - lastObservedLocalAt > 9e4) staleRemovals.push({
 					idx,
 					user: seatUser
 				});
@@ -36263,6 +36512,8 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			seatsRef.current = nextSeats;
 			staleRemovals.forEach(({ idx, user }) => {
 				seatOccupiedSinceRef.current.delete(user.id);
+				participantLastSeenValRef.current.delete(user.id);
+				participantLastChangedLocalAtRef.current.delete(user.id);
 				vacateFirestoreSeat(room.id, user.id, idx, maxSeatsRef.current).catch(() => {});
 				liveAndRoomService.leaveOwnSeat(room.id, user.id).catch(() => {});
 				if (canModerate) evictFirestoreRoomParticipant(room.id, user.id).catch(() => {});
@@ -36276,10 +36527,6 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 					isHost: user.id === room.host.id,
 					type: "leave"
 				}]);
-				if (!isRoomHost && user.id === room.host.id) {
-					setHostAwayReason("host_left");
-					setHostAwayClosesAt((prev) => prev ?? Date.now() + 5e3);
-				}
 			});
 		}, 5e3);
 		let hiddenSinceMs = null;
@@ -36332,9 +36579,10 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			if (!uid) return false;
 			if (uid === currentUser.id && !hasExplicitlyLeftRef.current) return true;
 			const now = Date.now();
-			const doc = allFsParticipantDocsRef.current.get(uid);
-			if (doc && typeof doc.lastSeen === "number" && now - doc.lastSeen < 3e4) return true;
-			if (now - (lastRemoteAudioActiveRef.current.get(uid) || 0) < 2e4) return true;
+			if (allFsParticipantDocsRef.current.get(uid)) {
+				if (now - (participantLastChangedLocalAtRef.current.get(uid) || roomEnteredAtRef.current) < 9e4) return true;
+			}
+			if (now - (lastRemoteAudioActiveRef.current.get(uid) || 0) < 45e3) return true;
 			return false;
 		};
 		const unsubWs = liveAndRoomService.addEventListener((event, payload) => {
@@ -36759,8 +37007,6 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			realMicAnalyserRef.current.cleanup();
 			realMicAnalyserRef.current = null;
 		}
-		const rawMediaTrack = agoraRtcService.getLocalAudioTrack()?.getMediaStreamTrack?.();
-		if (rawMediaTrack && rawMediaTrack.readyState === "live") realMicAnalyserRef.current = createAudioAnalyser(new MediaStream([rawMediaTrack]));
 	};
 	(0, import_react.useEffect)(() => {
 		let isMounted = true;
@@ -37078,17 +37324,22 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		}
 		webrtcMediaService.setPartyMicMuted(effectiveMuted);
 		let active = true;
+		let lastReportedVol = -1;
 		if (!effectiveMuted) {
 			const pollVolume = () => {
 				if (!active) return;
-				if (realMicAnalyserRef.current) {
-					const vol = realMicAnalyserRef.current.getVolumeLevel();
+				let vol = 0;
+				if (voiceTransportRef.current === "agora") {
+					const track = agoraRtcService.getLocalAudioTrack();
+					if (track && typeof track.getVolumeLevel === "function") vol = Math.min(100, Math.round(track.getVolumeLevel() * 100));
+				} else if (realMicAnalyserRef.current) vol = realMicAnalyserRef.current.getVolumeLevel();
+				if (vol !== lastReportedVol && (vol === 0 || Math.abs(vol - lastReportedVol) >= 4)) {
+					lastReportedVol = vol;
 					setRealMicVolume(vol);
-					if (userSeatIndex !== -1) recordSeatAudioLevel(userSeatIndex, vol, 22, currentUser.id);
 				}
-				realMicRafRef.current = requestAnimationFrame(pollVolume);
+				if (userSeatIndex !== -1) recordSeatAudioLevel(userSeatIndex, vol, 22, currentUser.id);
 			};
-			realMicRafRef.current = requestAnimationFrame(pollVolume);
+			realMicRafRef.current = setInterval(pollVolume, 150);
 		} else {
 			setRealMicVolume(0);
 			if (userSeatIndex !== -1) setSpeakingSeats((prev) => {
@@ -37100,7 +37351,10 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		}
 		return () => {
 			active = false;
-			if (realMicRafRef.current) cancelAnimationFrame(realMicRafRef.current);
+			if (realMicRafRef.current) {
+				clearInterval(realMicRafRef.current);
+				realMicRafRef.current = null;
+			}
 		};
 	}, [
 		isMicMuted,
@@ -38836,12 +39090,8 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 				isVisible: !isMinimized,
 				voiceSafeAudio: true,
 				onPlaybackStateChange: () => {
-					agoraRtcService.keepVoiceAlive();
-					webrtcMediaService.resumePartyRemoteAudio();
-					window.setTimeout(() => {
-						agoraRtcService.keepVoiceAlive();
-						webrtcMediaService.resumePartyRemoteAudio();
-					}, 220);
+					if (voiceTransportRef.current === "agora") agoraRtcService.keepVoiceAlive();
+					else if (voiceTransportRef.current === "webrtc") webrtcMediaService.resumePartyRemoteAudio();
 				},
 				onEventFinished: onGiftCelebrationFinished
 			}),
@@ -53090,15 +53340,15 @@ var SecureAccountPasswordCard = ({ email, userName, onSuccess, onLater }) => {
 	});
 };
 // src/App.tsx
-var CreateLiveScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateLiveScreen-DV-9N4Ol.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
-var CreateRoomScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateRoomScreen-DXHBAoRi.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
-var RankingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./RankingsScreen-D7e4tqeu.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
-var StoreScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./StoreScreen-CMrUbB2o.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
-var SettingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./SettingsScreen-BhiHHpwR.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
-var UploadVideoScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./UploadVideoScreen-DdzT4J1w.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
-var WalletModal = (0, import_react.lazy)(() => __vitePreload(() => import("./WalletModal-C2JHgf7V.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
-var LevelAndVIPModal = (0, import_react.lazy)(() => __vitePreload(() => import("./LevelAndVIPModal-BnHM0jMx.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
-var AdminProgressionModal = (0, import_react.lazy)(() => __vitePreload(() => import("./AdminProgressionModal-D5ccVPYx.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
+var CreateLiveScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateLiveScreen-CyyEX4Y-.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
+var CreateRoomScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateRoomScreen-COmb_JCH.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
+var RankingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./RankingsScreen-DLKL9fQY.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
+var StoreScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./StoreScreen-VAItH49u.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
+var SettingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./SettingsScreen-Cy6lyC0r.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
+var UploadVideoScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./UploadVideoScreen-C4HIyLfe.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
+var WalletModal = (0, import_react.lazy)(() => __vitePreload(() => import("./WalletModal-BsvJeZ-P.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
+var LevelAndVIPModal = (0, import_react.lazy)(() => __vitePreload(() => import("./LevelAndVIPModal-CU5sCjF2.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
+var AdminProgressionModal = (0, import_react.lazy)(() => __vitePreload(() => import("./AdminProgressionModal-Cvu3uaxh.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
 /**
 * Monitors `partyRooms` and `liveStreams` and automatically removes any record
 * that has remained in `'empty'` status for more than 5 seconds (`PARTY_EMPTY_ROOM_CLEANUP_MS`).

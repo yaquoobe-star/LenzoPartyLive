@@ -1022,7 +1022,7 @@ export const AdminGiftsAndCoinsSection: React.FC<AdminGiftsAndCoinsSectionProps>
               <input
                 ref={animFileInputRef}
                 type="file"
-                accept=".webm,.svga,.mp4,video/webm,video/mp4,application/octet-stream"
+                accept=".webm,.svga,.mp4,.webp,.gif,video/webm,video/mp4,image/webp,image/gif,application/octet-stream"
                 className="hidden"
                 onChange={handleUploadAnimationFile}
               />

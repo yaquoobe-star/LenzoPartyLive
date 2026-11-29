@@ -2140,7 +2140,7 @@ service cloud.firestore {
       allow create, update: if isAdmin()
                             && isValidId(assetId)
                             && incoming().id == assetId
-                            && incoming().format in ['webm', 'mp4', 'svga']
+                            && incoming().format in ['webm', 'mp4', 'svga', 'webp', 'gif']
                             && incoming().chunkCount is number
                             && incoming().chunkCount >= 1
                             && incoming().chunkCount <= 60;

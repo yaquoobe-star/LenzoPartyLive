@@ -348,13 +348,21 @@ class AgoraRtcService {
           }
 
           if (mediaType === 'audio') {
+            if (remote.audioTrack && remote.audioTrack !== user.audioTrack) {
+              try {
+                remote.audioTrack.stop();
+              } catch {
+                // ignore
+              }
+            }
             remote.audioTrack = user.audioTrack;
             remote.hasAudio = Boolean(user.audioTrack);
             remote.isMicMuted = false;
             if (!this.isSpeakerMuted && user.audioTrack) {
               try {
                 if (typeof user.audioTrack.setVolume === 'function') {
-                  user.audioTrack.setVolume(100);
+                  const echoSafeVol = this.currentRole === 'host' && !this.isMicMuted ? 85 : 95;
+                  user.audioTrack.setVolume(echoSafeVol);
                 }
                 if (!user.audioTrack.isPlaying) {
                   const playResult: any = user.audioTrack.play();
@@ -635,9 +643,17 @@ class AgoraRtcService {
         await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
         this.micPermissionDenied = false;
       } catch (nativeErr: any) {
-        // Retry with minimal constraints before falling back (handles older Android WebView audio HALs)
+        // Retry with hardware AEC/ANS/AGC (without encoderConfig) before bare fallback
         try {
-          this.localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack();
+          try {
+            this.localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({
+              AEC: true,
+              ANS: true,
+              AGC: true,
+            });
+          } catch {
+            this.localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack();
+          }
           if (typeof this.localAudioTrack.setVolume === 'function') {
             this.localAudioTrack.setVolume(100);
           }
@@ -1489,11 +1505,12 @@ class AgoraRtcService {
    */
   resumeRemoteAudio(): void {
     if (this.isSpeakerMuted) return;
+    const echoSafeVol = this.currentRole === 'host' && !this.isMicMuted ? 85 : 95;
     this.remoteHosts.forEach((host) => {
       if (host.audioTrack && !host.audioTrack.isPlaying) {
         try {
           if (typeof host.audioTrack.setVolume === 'function') {
-            host.audioTrack.setVolume(100);
+            host.audioTrack.setVolume(echoSafeVol);
           }
           host.audioTrack.play();
         } catch {
@@ -1506,7 +1523,7 @@ class AgoraRtcService {
         if (remoteUser.audioTrack && !remoteUser.audioTrack.isPlaying) {
           try {
             if (typeof remoteUser.audioTrack.setVolume === 'function') {
-              remoteUser.audioTrack.setVolume(100);
+              remoteUser.audioTrack.setVolume(echoSafeVol);
             }
             remoteUser.audioTrack.play();
           } catch {
@@ -1519,27 +1536,14 @@ class AgoraRtcService {
 
   /**
    * Non-disruptive voice guardian called when secondary visuals/media (e.g. gift animations)
-   * start or finish. Never restarts active audio — only unpauses any DOM audio elements
-   * paused by mobile OS media focus and ensures the local mic track stays live if unmuted.
+   * start or finish. Never touches unrelated DOM <audio> elements (which causes double voice);
+   * only resumes paused Agora remote tracks and ensures local mic stays enabled if unmuted.
    */
   keepVoiceAlive(): void {
     if (!this.client || this.client.connectionState !== 'CONNECTED') return;
 
     if (!this.isSpeakerMuted) {
       this.resumeRemoteAudio();
-      // Resume any Agora-owned HTMLAudioElement that Android WebView / mobile Safari silently paused
-      if (typeof document !== 'undefined') {
-        try {
-          const audioEls = document.querySelectorAll<HTMLAudioElement>('audio');
-          audioEls.forEach((el) => {
-            if (el.srcObject && el.paused && !el.muted) {
-              el.play().catch(() => {});
-            }
-          });
-        } catch {
-          // ignore DOM errors
-        }
-      }
     }
 
     // Ensure seated speaker's microphone stays active if user did not mute themselves
