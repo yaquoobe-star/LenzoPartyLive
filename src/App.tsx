@@ -2142,12 +2142,16 @@ export default function App() {
     setIsVideoSourceModalOpen(true);
   };
 
-  // Handler: Update User Profile (Immediate UI update + Firestore persistence)
+  // Handler: Update User Profile (Immediate UI update + permanent Firestore & Account Switcher persistence)
   const handleUpdateProfile = async (updated: UserProfile) => {
     setCurrentUser(updated);
     saveStoredUserProfile(updated);
+    liveAndRoomService.syncUser(updated);
 
     if (auth.currentUser) {
+      const isGoogleProvider = auth.currentUser.providerData.some((p) => p.providerId === 'google.com');
+      rememberAuthenticatedAccount(updated, isGoogleProvider ? 'google' : 'password');
+
       try {
         const userRef = doc(db, 'users', auth.currentUser.uid);
         const payload: Record<string, any> = {
@@ -2170,11 +2174,11 @@ export default function App() {
           crewName: updated.crewName || '',
           crewBadge: updated.crewBadge || '',
         };
-        if (updated.avatar && updated.avatar.length <= 1500) {
-          payload.profileImage = updated.avatar;
+        if (updated.avatar && updated.avatar.trim() && updated.avatar.length <= 180000) {
+          payload.profileImage = updated.avatar.trim();
         }
-        if (typeof updated.coverImage === 'string' && updated.coverImage.length <= 1500) {
-          payload.coverImage = updated.coverImage;
+        if (typeof updated.coverImage === 'string' && updated.coverImage.length <= 180000) {
+          payload.coverImage = updated.coverImage.trim();
         }
         await updateDoc(userRef, payload);
       } catch (err) {
@@ -2183,7 +2187,7 @@ export default function App() {
     }
   };
 
-  // Handler: Send Gift
+  // Handler: Send Gift (True Real-Time: 0ms local playback + 0ms WS/Firestore broadcast, parallel atomic settlement)
   const handleSendGift = async (gift: GiftItem, quantity: number, recipient: UserProfile) => {
     if (recipient.id !== currentUser.id && isBlockedRelationship(recipient.id)) {
       setIsGiftShopOpen(false);
@@ -2200,26 +2204,131 @@ export default function App() {
       return;
     }
 
-    // Optimistic update for sender (rolled back automatically if Firestore transaction fails)
+    // Shared idempotency eventId so sender's local animation, direct WS relay, HTTP record & Firestore never double-play
+    const giftEventId = `gift_${currentUser.id.slice(0, 8)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const senderSnapshot = currentUser;
+    const inActiveLive = Boolean(activeLiveStream && !isLiveStreamMinimized && currentScreen === 'live_active');
+    const inActivePartyRoom = Boolean(activeAudioRoom && !isAudioRoomMinimized && currentScreen === 'audio_room');
+    const inVideosScreen = currentScreen === 'videos';
+    const targetRoomId = inActivePartyRoom && activeAudioRoom ? activeAudioRoom.id : undefined;
+    const targetStreamId = inActiveLive && activeLiveStream ? activeLiveStream.id : undefined;
+    const targetRoomHostId = inActivePartyRoom && activeAudioRoom ? activeAudioRoom.host.id : undefined;
+    const targetStreamHostId = inActiveLive && activeLiveStream ? activeLiveStream.host.id : undefined;
+
+    // 1. 0ms Optimistic Coin Deduction for Sender (rolled back automatically if Firestore transaction fails)
     setCurrentUser((prev) => {
       const next = {
         ...prev,
-        coins: prev.coins - cost,
+        coins: Math.max(0, prev.coins - cost),
       };
       saveStoredUserProfile(next);
       return next;
     });
 
-    // Atomic backend execution: Deducts 100% Coins from sender's Gifting Wallet,
-    // takes 40% App share, credits 60% as Diamonds to host's Earnings Wallet
-    let giftSucceeded = false;
-    try {
-      const result = await processGiftTransaction(
-        currentUser,
+    // 2. 0ms INSTANT Full-Screen Gift Animation for Sender (strictly scoped to THIS room/stream/screen)
+    setActiveGiftCelebration({
+      id: giftEventId,
+      gift,
+      sender: senderSnapshot.name,
+      senderId: senderSnapshot.id,
+      senderAvatar: senderSnapshot.avatar,
+      recipient: recipient.name,
+      recipientId: recipient.id,
+      quantity,
+      timestamp: Date.now(),
+      ...(targetRoomId
+        ? { roomId: targetRoomId, screenScope: 'party_room' as const }
+        : targetStreamId
+          ? { streamId: targetStreamId, screenScope: 'live_stream' as const }
+          : inVideosScreen
+            ? { screenScope: 'videos' as const }
+            : { screenScope: 'global' as const }),
+    });
+
+    // 3. 0ms INSTANT Real-Time Broadcast to Host, Seated Guests, and Audience Viewers in THIS room/stream
+    //    Fires zero-hop direct WebSocket push + Firestore subcollection + server ranking record simultaneously!
+    if (targetStreamId) {
+      liveAndRoomService.emitLiveGiftRealtime(
+        targetStreamId,
+        senderSnapshot,
         recipient,
         gift,
         quantity,
-        walletSettingsRef.current
+        giftEventId
+      );
+      void sendFirestoreLiveGiftEvent(
+        targetStreamId,
+        senderSnapshot,
+        recipient,
+        gift,
+        quantity,
+        giftEventId,
+        senderSnapshot.id === targetStreamHostId
+      );
+      liveAndRoomService
+        .recordLiveGift(targetStreamId, senderSnapshot, recipient, gift, quantity, giftEventId)
+        .then(() => liveAndRoomService.fetchTopBroadcasters())
+        .then(({ broadcasters }) => setTopBroadcasters(broadcasters))
+        .catch(() => {});
+    } else if (targetRoomId) {
+      liveAndRoomService.emitRoomGiftRealtime(
+        targetRoomId,
+        senderSnapshot,
+        recipient,
+        gift,
+        quantity,
+        giftEventId
+      );
+      void sendFirestoreRoomGiftEvent(
+        targetRoomId,
+        senderSnapshot,
+        recipient,
+        gift,
+        quantity,
+        giftEventId,
+        senderSnapshot.id === targetRoomHostId
+      );
+      liveAndRoomService
+        .recordRoomGift(targetRoomId, senderSnapshot, recipient, gift, quantity, giftEventId)
+        .catch(() => {});
+    }
+
+    // 4. Instant PK Battle Score Update (if active)
+    if (activePKSession) {
+      pkService
+        .sendPKGift(activePKSession.id, senderSnapshot, recipient.id, gift, quantity)
+        .then((res) => {
+          if (res?.host1Score !== undefined && res?.host2Score !== undefined) {
+            setActivePKSession((prev) => {
+              if (!prev) return null;
+              return {
+                ...prev,
+                host1: { ...prev.host1, score: res.host1Score },
+                host2: { ...prev.host2, score: res.host2Score },
+              };
+            });
+          }
+        })
+        .catch((err) => {
+          console.warn('PK gift error:', err);
+        });
+    }
+
+    // 5. Parallel Atomic Financial Settlement (Deducts 100% Coins, credits 60% Diamonds to Host, 40% App share)
+    //    Runs without blocking the animation or room broadcast; rolls back cleanly on any rejection.
+    let giftSucceeded = false;
+    try {
+      const result = await processGiftTransaction(
+        senderSnapshot,
+        recipient,
+        gift,
+        quantity,
+        walletSettingsRef.current,
+        {
+          context: targetRoomId ? 'party_room' : targetStreamId ? 'live_stream' : 'direct',
+          roomId: targetRoomId || targetStreamId || '',
+          idempotencyKey: giftEventId,
+        }
       );
       if (!result.success) {
         // Rollback optimistic deduction
@@ -2232,7 +2341,7 @@ export default function App() {
         return;
       }
       giftSucceeded = true;
-      if (recipient.id === currentUser.id) {
+      if (recipient.id === senderSnapshot.id) {
         setCurrentUser((prev) => {
           const next = {
             ...prev,
@@ -2252,164 +2361,75 @@ export default function App() {
       return;
     }
 
+    // 6. Non-blocking Authoritative 100-Level, 12-VIP, 6-Super-VIP & Achievement Progression Update
     if (giftSucceeded) {
-
-      // Authoritative 100-Level, 12-VIP, 6-Super-VIP & Achievement Progression Update
-      try {
-        const txId = `gift_prog_${currentUser.id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const levelRes = await addQualifyingGiftingCoins(currentUser.id, cost, {
-          transactionId: txId,
-          reason: `gift:${gift.name}x${quantity}`,
-          userSnapshot: {
-            name: currentUser.name,
-            avatar: currentUser.avatar,
-            email: currentUser.email,
-            metrics: {
-              diamondsEarned: currentUser.diamonds || 0,
-              followersCount: currentUser.followersCount || 0,
-              followingCount: currentUser.followingCount || 0,
-              totalLikesCount: currentUser.totalLikes || 0,
-              liveSessionsHosted: currentUser.liveSessionsHosted || 0,
-              loginStreakDays: currentUser.loginStreakDays || 1,
-              hasAgency: Boolean(currentUser.agencyId && currentUser.agencyStatus === 'active'),
-            },
+      const txId = `gift_prog_${senderSnapshot.id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      void addQualifyingGiftingCoins(senderSnapshot.id, cost, {
+        transactionId: txId,
+        reason: `gift:${gift.name}x${quantity}`,
+        userSnapshot: {
+          name: senderSnapshot.name,
+          avatar: senderSnapshot.avatar,
+          email: senderSnapshot.email,
+          metrics: {
+            diamondsEarned: senderSnapshot.diamonds || 0,
+            followersCount: senderSnapshot.followersCount || 0,
+            followingCount: senderSnapshot.followingCount || 0,
+            totalLikesCount: senderSnapshot.totalLikes || 0,
+            liveSessionsHosted: senderSnapshot.liveSessionsHosted || 0,
+            loginStreakDays: senderSnapshot.loginStreakDays || 1,
+            hasAgency: Boolean(senderSnapshot.agencyId && senderSnapshot.agencyStatus === 'active'),
           },
-        });
-        const prog = levelRes.progression;
-        setCurrentUser((prev) => {
-          const next = {
-            ...prev,
-            level: prog.currentLevel,
-            totalQualifyingCoinsSpent: prog.totalQualifyingCoinsSpent,
-            vipLevel: prog.highestUnlockedVipTier,
-            isVIP: prog.highestUnlockedVipTier > 0,
-            superVipLevel: prog.highestUnlockedSuperVipTier,
-            isSuperVIP: prog.highestUnlockedSuperVipTier > 0,
-            activeFrameType: prog.activeFrameType,
-            equippedVipFrame: prog.equippedVipFrame,
-            equippedSuperVipFrame: prog.equippedSuperVipFrame,
-            unlockedVipTiers: prog.unlockedVipTiers,
-            unlockedSuperVipTiers: prog.unlockedSuperVipTiers,
-            earnedAchievements: prog.earnedAchievements,
-            giftsSentCount: (prev.giftsSentCount || 0) + 1,
-          };
-          saveStoredUserProfile(next);
-          return next;
-        });
-
-        if (levelRes.levelUpEvent && levelRes.levelUpEvent.newLevel > levelRes.levelUpEvent.oldLevel) {
-          const event = levelRes.levelUpEvent;
-          setLevelUpData({
-            oldLevel: event.oldLevel,
-            newLevel: event.newLevel,
-            coinsSpent: cost,
-            unlockedVipFrames: event.unlockedVipFrames,
-            unlockedSuperVipFrames: event.unlockedSuperVipFrames,
-            newlyEarnedAchievements: event.newlyEarnedAchievements,
+        },
+      })
+        .then((levelRes) => {
+          const prog = levelRes.progression;
+          setCurrentUser((prev) => {
+            const next = {
+              ...prev,
+              level: prog.currentLevel,
+              totalQualifyingCoinsSpent: prog.totalQualifyingCoinsSpent,
+              vipLevel: prog.highestUnlockedVipTier,
+              isVIP: prog.highestUnlockedVipTier > 0,
+              superVipLevel: prog.highestUnlockedSuperVipTier,
+              isSuperVIP: prog.highestUnlockedSuperVipTier > 0,
+              activeFrameType: prog.activeFrameType,
+              equippedVipFrame: prog.equippedVipFrame,
+              equippedSuperVipFrame: prog.equippedSuperVipFrame,
+              unlockedVipTiers: prog.unlockedVipTiers,
+              unlockedSuperVipTiers: prog.unlockedSuperVipTiers,
+              earnedAchievements: prog.earnedAchievements,
+              giftsSentCount: (prev.giftsSentCount || 0) + 1,
+            };
+            saveStoredUserProfile(next);
+            return next;
           });
-          void sendPushNotification({
-            targetUserId: currentUser.id,
-            type: 'progression',
-            title: `🏆 Level ${event.newLevel} Unlocked!`,
-            message: `Congratulations! You reached Level ${event.newLevel} on Lenzo Party Live!`,
-            actionType: 'open_profile',
-            priority: 'high',
-            allowSelf: true,
-            eventKey: `level_up_${event.newLevel}`,
-          }).catch(() => {});
-        }
-      } catch (levelErr) {
-        console.warn('Level progression update error:', levelErr);
-      }
 
-      // Shared idempotency eventId so sender's local animation, WebSocket, and Firestore broadcast never double-play
-      const giftEventId = `gift_${currentUser.id}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-
-      const inActiveLive = Boolean(activeLiveStream && !isLiveStreamMinimized && currentScreen === 'live_active');
-      const inActivePartyRoom = Boolean(activeAudioRoom && !isAudioRoomMinimized && currentScreen === 'audio_room');
-      const inVideosScreen = currentScreen === 'videos';
-
-      // Broadcast real-time gift event over BOTH WebSocket AND Firestore subcollection
-      // so Host, Seated Guests, Audience Viewers, and Sender inside THIS room/stream all see it once in real time!
-      if (inActiveLive && activeLiveStream) {
-        liveAndRoomService
-          .recordLiveGift(activeLiveStream.id, currentUser, recipient, gift, quantity, giftEventId)
-          .then(() => liveAndRoomService.fetchTopBroadcasters())
-          .then(({ broadcasters }) => setTopBroadcasters(broadcasters))
-          .catch(() => {});
-        void sendFirestoreLiveGiftEvent(
-          activeLiveStream.id,
-          currentUser,
-          recipient,
-          gift,
-          quantity,
-          giftEventId,
-          currentUser.id === activeLiveStream.host.id
-        );
-      } else if (inActivePartyRoom && activeAudioRoom) {
-        liveAndRoomService
-          .recordRoomGift(activeAudioRoom.id, currentUser, recipient, gift, quantity, giftEventId)
-          .catch(() => {});
-        void sendFirestoreRoomGiftEvent(
-          activeAudioRoom.id,
-          currentUser,
-          recipient,
-          gift,
-          quantity,
-          giftEventId,
-          currentUser.id === activeAudioRoom.host.id
-        );
-      }
-
-      // If in active PK Battle, broadcast authoritative score update to match
-      if (activePKSession) {
-        pkService.sendPKGift(
-          activePKSession.id,
-          currentUser,
-          recipient.id,
-          gift,
-          quantity
-        ).then((res) => {
-          if (res?.host1Score !== undefined && res?.host2Score !== undefined) {
-            setActivePKSession((prev) => {
-              if (!prev) return null;
-              return {
-                ...prev,
-                host1: {
-                  ...prev.host1,
-                  score: res.host1Score
-                },
-                host2: {
-                  ...prev.host2,
-                  score: res.host2Score
-                }
-              };
+          if (levelRes.levelUpEvent && levelRes.levelUpEvent.newLevel > levelRes.levelUpEvent.oldLevel) {
+            const event = levelRes.levelUpEvent;
+            setLevelUpData({
+              oldLevel: event.oldLevel,
+              newLevel: event.newLevel,
+              coinsSpent: cost,
+              unlockedVipFrames: event.unlockedVipFrames,
+              unlockedSuperVipFrames: event.unlockedSuperVipFrames,
+              newlyEarnedAchievements: event.newlyEarnedAchievements,
             });
+            void sendPushNotification({
+              targetUserId: senderSnapshot.id,
+              type: 'progression',
+              title: `🏆 Level ${event.newLevel} Unlocked!`,
+              message: `Congratulations! You reached Level ${event.newLevel} on Lenzo Party Live!`,
+              actionType: 'open_profile',
+              priority: 'high',
+              allowSelf: true,
+              eventKey: `level_up_${event.newLevel}`,
+            }).catch(() => {});
           }
-        }).catch((err) => {
-          console.warn('PK gift error:', err);
+        })
+        .catch((levelErr) => {
+          console.warn('Level progression update error:', levelErr);
         });
-      }
-
-      // Trigger Full-Screen Gift Animation Engine immediately for sender, strictly scoped to THIS room/stream/screen
-      setActiveGiftCelebration({
-        id: giftEventId,
-        gift,
-        sender: currentUser.name,
-        senderId: currentUser.id,
-        senderAvatar: currentUser.avatar,
-        recipient: recipient.name,
-        recipientId: recipient.id,
-        quantity,
-        timestamp: Date.now(),
-        ...(inActivePartyRoom && activeAudioRoom
-          ? { roomId: activeAudioRoom.id, screenScope: 'party_room' as const }
-          : inActiveLive && activeLiveStream
-            ? { streamId: activeLiveStream.id, screenScope: 'live_stream' as const }
-            : inVideosScreen
-              ? { screenScope: 'videos' as const }
-              : { screenScope: 'global' as const }),
-      });
     }
   };
 

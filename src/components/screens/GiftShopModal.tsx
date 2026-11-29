@@ -15,6 +15,7 @@ import {
   mergeEffectiveGiftCatalog,
   subscribeGiftCatalogOverrides,
 } from '../../services/superAdminService';
+import { preloadAllGiftAssets, preloadGiftVideo } from '../../utils/giftMediaCache';
 
 interface GiftShopModalProps {
   isOpen: boolean;
@@ -58,21 +59,17 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
     return () => unsub();
   }, [isOpen]);
 
-  // Preload lightweight PNG thumbnails when Gift Drawer opens (keep WebM videos lazy until sent)
+  // Warm thumbnails + WebM animations in RAM when Gift Drawer opens so Send Gift plays at 0ms
   useEffect(() => {
     if (!isOpen) return;
-    const preloaded: HTMLImageElement[] = [];
-    effectiveGifts.forEach((g) => {
-      if (g.thumbnailUrl) {
-        const img = new Image();
-        img.src = g.thumbnailUrl;
-        preloaded.push(img);
-      }
-    });
-    return () => {
-      preloaded.length = 0;
-    };
+    preloadAllGiftAssets(effectiveGifts, { delayMs: 120 });
   }, [isOpen, effectiveGifts]);
+
+  // Immediately prioritize downloading the currently highlighted gift's WebM into RAM
+  useEffect(() => {
+    if (!isOpen || !selectedGift?.videoUrl) return;
+    void preloadGiftVideo(selectedGift.videoUrl, 'high');
+  }, [isOpen, selectedGift?.videoUrl]);
 
   useEffect(() => {
     if (insufficientBalance) setInsufficientBalance(false);

@@ -3,6 +3,7 @@ import { Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { GiftCelebrationEvent } from '../../types';
 import { hydrateGiftMetadata } from '../../data/giftCatalog';
 import { GiftSoundHandle, playGiftSound } from '../../utils/giftSoundEngine';
+import { getInstantGiftVideoSrc } from '../../utils/giftMediaCache';
 
 interface FullScreenGiftOverlayProps {
   /** Single incoming event (e.g. from local optimistic send or WS) — deduplicated automatically by event.id */
@@ -98,6 +99,9 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
 
   const isVisibleRef = useRef(isVisible);
   isVisibleRef.current = isVisible;
+
+  const activeEventRef = useRef<GiftCelebrationEvent | null>(activeEvent);
+  activeEventRef.current = activeEvent;
 
   // Track container dimensions dynamically for aspect-preserving cover/contain scaling
   useEffect(() => {
@@ -222,6 +226,21 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       }
 
       if (!fresh.length) return;
+
+      // Instant zero-tick promotion when overlay is idle (avoids extra queue -> effect render lag)
+      if (!activeEventRef.current) {
+        const [first, ...rest] = fresh;
+        activeEventRef.current = first;
+        finishedEventIdRef.current = null;
+        setVideoReady(false);
+        setIsFadingOut(false);
+        setActiveEvent(first);
+        if (rest.length > 0) {
+          setQueue((prev) => [...prev, ...rest].slice(-MAX_QUEUE_SIZE));
+        }
+        return;
+      }
+
       setQueue((prev) => [...prev, ...fresh].slice(-MAX_QUEUE_SIZE));
     },
     [previewEvent]
@@ -456,6 +475,10 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
   const isWideViewport = containerAspect > videoAspect * 1.42;
 
   const gift = currentEvent?.gift;
+  const resolvedVideoSrc = useMemo(
+    () => (gift?.videoUrl ? getInstantGiftVideoSrc(gift.videoUrl) : undefined),
+    [gift?.videoUrl]
+  );
   const opacity = Math.max(0.35, Math.min(1, typeof gift?.opacity === 'number' ? gift.opacity : 0.84));
   const blendMode = gift?.blendMode || 'normal';
   const featherEdges = gift?.featherEdges !== false;
@@ -532,7 +555,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                 <video
                   key={`${currentEvent.id}:${gift.videoUrl}`}
                   ref={videoRef}
-                  src={gift.videoUrl}
+                  src={resolvedVideoSrc || gift.videoUrl}
                   muted={!gift.hasNativeAudio || isAppMuted || gift.soundEnabled === false}
                   playsInline
                   autoPlay
@@ -557,6 +580,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                       }, Math.min(VIDEO_SAFETY_TIMEOUT_MS, Math.ceil(v.duration * 1000) + 1500));
                     }
                   }}
+                  onLoadedData={() => setVideoReady(true)}
                   onCanPlay={() => setVideoReady(true)}
                   onPlaying={() => {
                     setVideoReady(true);

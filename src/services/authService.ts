@@ -179,7 +179,11 @@ export function mapFirestoreUserToProfile(
     name: data.fullName || fallbackUser?.displayName || 'User',
     username: username,
     email: userEmail,
-    avatar: data.profileImage || fallbackUser?.photoURL || DEFAULT_AVATARS[0],
+    // Strictly preserve the user's saved Firestore profileImage; never revert to Google/default avatar while one exists
+    avatar:
+      typeof data.profileImage === 'string' && data.profileImage.trim().length > 0
+        ? data.profileImage.trim()
+        : fallbackUser?.photoURL || DEFAULT_AVATARS[0],
     coverImage: data.coverImage || '',
     bio: data.bio || '',
     level:
@@ -314,8 +318,10 @@ export async function syncUserInFirestore(
       if (!existingData.fullName || existingData.fullName.trim().length < 2) {
         updatePayload.fullName = normalizeDisplayName(extra?.fullName || user.displayName, 'Lenzo User');
       }
-      if (extra?.profileImage && !existingData.profileImage) {
-        updatePayload.profileImage = extra.profileImage;
+      // Never overwrite an existing saved custom DP on re-login or session change
+      const existingAvatar = typeof existingData.profileImage === 'string' ? existingData.profileImage.trim() : '';
+      if (extra?.profileImage && !existingAvatar) {
+        updatePayload.profileImage = extra.profileImage.slice(0, 180000);
       }
       if (extra?.emailOtpVerified === true && !existingData.emailOtpVerified) {
         updatePayload.emailOtpVerified = true;
@@ -341,7 +347,7 @@ export async function syncUserInFirestore(
         fullName: safeFullName,
         email: (user.email || '').slice(0, 120),
         ...(user.phoneNumber ? { phoneNumber: user.phoneNumber } : {}),
-        profileImage: (extra?.profileImage || user.photoURL || DEFAULT_AVATARS[Math.floor(Math.random() * DEFAULT_AVATARS.length)]).slice(0, 1500),
+        profileImage: (extra?.profileImage || user.photoURL || DEFAULT_AVATARS[Math.floor(Math.random() * DEFAULT_AVATARS.length)]).slice(0, 180000),
         authProvider: authProvider,
         ...(extra?.emailOtpVerified ? { emailOtpVerified: true } : {}),
         providerIds: providerIds.length > 0 ? providerIds : [authProvider === 'google' ? 'google.com' : 'password'],

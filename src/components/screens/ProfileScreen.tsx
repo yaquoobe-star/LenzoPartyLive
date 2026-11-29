@@ -402,8 +402,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         currentUser.id,
         kind === 'cover' ? { coverImage: uploadedUrl } : { avatar: uploadedUrl }
       );
-      onUpdateProfile(updated);
-      showToast(kind === 'cover' ? 'Cover photo updated' : 'Profile picture updated');
+      await onUpdateProfile(updated);
+      showToast(kind === 'cover' ? 'Cover photo saved permanently' : 'Profile picture saved permanently');
     } catch (err: any) {
       showToast(err?.message || 'Upload failed. Please try again.');
     } finally {
@@ -721,8 +721,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           currentUser={currentUser}
           onSaveProfile={async (updated) => {
             const saved = await profileService.updateProfile(currentUser.id, updated);
-            onUpdateProfile(saved);
-            showToast('Profile updated successfully');
+            await onUpdateProfile(saved);
+            showToast('Profile saved permanently');
           }}
         />
       )}

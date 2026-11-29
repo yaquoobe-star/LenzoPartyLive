@@ -48,7 +48,9 @@ import { AvatarWithFrame } from '../common/AvatarWithFrame';
 import { LevelBadge } from '../common/LevelBadge';
 import { LiveLeaderboardModal } from '../common/LiveLeaderboardModal';
 import { FullScreenGiftOverlay } from '../common/FullScreenGiftOverlay';
+import { NetworkLatencyBadge } from '../common/NetworkLatencyBadge';
 import { hydrateGiftMetadata } from '../../data/giftCatalog';
+import { preloadAllGiftAssets } from '../../utils/giftMediaCache';
 import { pkService } from '../../utils/pkService';
 import { 
   acquireRealDeviceCamera, 
@@ -499,6 +501,8 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
     let fsCommentsBaselineCaptured = false;
     const preEntryCommentIds = new Set<string>();
     setLiveGiftEvents([]);
+    // Gently warm all 7 animated gift WebMs into RAM after stream connects so incoming gifts render in <15ms
+    preloadAllGiftAssets(undefined, { delayMs: 800 });
 
     const unsubFsComments = subscribeFirestoreLiveComments(stream.id, (fsComments) => {
       if (!active) return;
@@ -2843,6 +2847,9 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                 <span className="font-mono text-[11px]">{liveViewerCount.toLocaleString()}</span>
               </button>
             </div>
+
+            {/* Live Backend RTT Latency Indicator */}
+            <NetworkLatencyBadge />
 
             {/* Real-Time Solo Live & Global Leaderboard Trigger */}
             <button

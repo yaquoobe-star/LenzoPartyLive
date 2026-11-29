@@ -52,7 +52,9 @@ import {
 } from '../common/PartyBackgroundPickerModal';
 import { PartySofaSeat } from '../common/PartySofaSeat';
 import { FullScreenGiftOverlay } from '../common/FullScreenGiftOverlay';
+import { NetworkLatencyBadge } from '../common/NetworkLatencyBadge';
 import { hydrateGiftMetadata } from '../../data/giftCatalog';
+import { preloadAllGiftAssets } from '../../utils/giftMediaCache';
 import { LevelBadge } from '../common/LevelBadge';
 import { SuperVipTierBadge, VipTierBadge } from '../common/AvatarWithFrame';
 import {
@@ -1322,6 +1324,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
 
     // Cloud Firestore real-time room messages & gift events subscription (strictly post-entry messages + real-time deletions)
     setRoomGiftEvents([]);
+    // Gently warm all 7 animated gift WebMs into RAM after voice connects so incoming gifts render in <15ms
+    preloadAllGiftAssets(undefined, { delayMs: 800 });
     const seenFsGiftMsgIds = new Set<string>();
     const unsubFsMessages = subscribeFirestoreRoomMessages(room.id, (fsMessages) => {
       if (!active) return;
@@ -4852,6 +4856,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         </div>
 
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          {/* Live Backend RTT Latency Indicator */}
+          <NetworkLatencyBadge />
+
           {/* Real-Time Top Viewers Avatar Stack + Participants Count Pill */}
           <button
             onClick={() => {

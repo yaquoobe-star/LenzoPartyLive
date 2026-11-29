@@ -1447,6 +1447,24 @@ function broadcastToRoom(roomId: string, event: string, payload: any) {
   });
 }
 
+// Short-lived deduplication registry so zero-hop WS gift relays and HTTP ranking posts never double-broadcast
+const recentBroadcastGiftEventIds = new Map<string, number>();
+function claimGiftBroadcastEventId(eventId: string): boolean {
+  if (!eventId) return true;
+  const now = Date.now();
+  if (recentBroadcastGiftEventIds.size > 500) {
+    recentBroadcastGiftEventIds.forEach((ts, key) => {
+      if (now - ts > 60000) recentBroadcastGiftEventIds.delete(key);
+    });
+  }
+  const existing = recentBroadcastGiftEventIds.get(eventId);
+  if (existing && now - existing < 60000) {
+    return false;
+  }
+  recentBroadcastGiftEventIds.set(eventId, now);
+  return true;
+}
+
 function broadcastToUser(userId: string, event: string, payload: any) {
   const message = JSON.stringify({ event, payload, timestamp: Date.now() });
   wss.clients.forEach((client: WebSocket) => {
@@ -1682,6 +1700,63 @@ pkWss.on('connection', (ws: ExtendedWebSocket) => {
           isMicMuted: Boolean(msg.isMicMuted),
           isFrontCamera: msg.isFrontCamera !== false,
         });
+      } else if (msg.type === 'room:gift_emit' && msg.roomId && msg.gift) {
+        // Zero-hop instant WebSocket gift relay strictly scoped to the sender's subscribed Party Room
+        const cleanRoomId = String(msg.roomId);
+        if (ws.subscribedRoomId && ws.subscribedRoomId !== cleanRoomId) return;
+        const eventId =
+          typeof msg.eventId === 'string' && msg.eventId.trim()
+            ? msg.eventId.trim().slice(0, 128)
+            : `ws_room_gift_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        if (!claimGiftBroadcastEventId(eventId)) return;
+        const qty = Math.max(1, Math.floor(Number(msg.quantity || 1)));
+        const unitCoins = Math.max(0, Number(msg.gift?.coins || 0));
+        broadcastToRoom(cleanRoomId, 'room:gift', {
+          eventId,
+          roomId: cleanRoomId,
+          sender: msg.sender || { id: ws.userId || 'guest', name: 'Guest' },
+          recipient: msg.recipient || { id: '', name: 'Host' },
+          gift: msg.gift,
+          quantity: qty,
+          totalCoins: unitCoins * qty,
+          timestamp: Date.now(),
+        });
+      } else if (msg.type === 'live:gift_emit' && msg.streamId && msg.gift) {
+        // Zero-hop instant WebSocket gift relay strictly scoped to the sender's subscribed Live Stream
+        const cleanStreamId = String(msg.streamId);
+        if (ws.subscribedStreamId && ws.subscribedStreamId !== cleanStreamId) return;
+        const eventId =
+          typeof msg.eventId === 'string' && msg.eventId.trim()
+            ? msg.eventId.trim().slice(0, 128)
+            : `ws_live_gift_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        if (!claimGiftBroadcastEventId(eventId)) return;
+        const qty = Math.max(1, Math.floor(Number(msg.quantity || 1)));
+        const unitCoins = Math.max(0, Number(msg.gift?.coins || 0));
+        broadcastToLive(cleanStreamId, 'live:gift', {
+          eventId,
+          streamId: cleanStreamId,
+          sender: msg.sender || { id: ws.userId || 'viewer', name: 'Viewer' },
+          recipient: msg.recipient || { id: '', name: 'Host' },
+          gift: msg.gift,
+          quantity: qty,
+          totalCoins: unitCoins * qty,
+          timestamp: Date.now(),
+        });
+      } else if (msg.type === 'ping') {
+        if (ws.readyState === WebSocket.OPEN) {
+          const now = Date.now();
+          ws.send(
+            JSON.stringify({
+              event: 'pong',
+              payload: {
+                id: typeof msg.id === 'string' ? msg.id : '',
+                clientSentAt: typeof msg.clientSentAt === 'number' ? msg.clientSentAt : now,
+                serverReceivedAt: now,
+              },
+              timestamp: now,
+            })
+          );
+        }
       }
     } catch {
       // ignore invalid message
@@ -2903,6 +2978,14 @@ app.post('/api/auth/email/verify-otp', (req: Request, res: Response) => {
     verified: true,
     email,
     verifiedAt: new Date().toISOString(),
+  });
+});
+
+app.get('/api/ping', (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    ok: true,
+    serverTime: Date.now(),
   });
 });
 
@@ -4926,7 +5009,9 @@ app.post('/api/rooms/:roomId/gift', (req: Request, res: Response) => {
     totalCoins,
     timestamp: Date.now(),
   };
-  broadcastToRoom(roomId, 'room:gift', eventPayload);
+  if (claimGiftBroadcastEventId(eventId)) {
+    broadcastToRoom(roomId, 'room:gift', eventPayload);
+  }
   res.json({ success: true, ...eventPayload });
 });
 
@@ -6601,7 +6686,9 @@ app.post('/api/live/:streamId/gift', (req: Request, res: Response) => {
     totalCoins,
     timestamp: Date.now(),
   };
-  broadcastToLive(streamId, 'live:gift', eventPayload);
+  if (claimGiftBroadcastEventId(eventId)) {
+    broadcastToLive(streamId, 'live:gift', eventPayload);
+  }
   res.json({ success: true, ...eventPayload });
 });
 
@@ -9530,9 +9617,15 @@ async function startServer() {
   const distDir = path.resolve(__dirname, 'dist');
   const distIndexPath = path.resolve(distDir, 'index.html');
 
+  // Immutable long-term browser caching for hashed gift WebM videos and PNG thumbnails
+  app.use('/assets/aistudio', (_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    next();
+  });
+
   if (isProduction) {
     if (fs.existsSync(distIndexPath)) {
-      app.use(express.static(distDir));
+      app.use(express.static(distDir, { maxAge: '7d' }));
       app.get('*', (req: Request, res: Response) => {
         if (req.path.startsWith('/api')) {
           return res.status(404).json({ error: 'API endpoint not found' });

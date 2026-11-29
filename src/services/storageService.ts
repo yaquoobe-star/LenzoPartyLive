@@ -185,10 +185,47 @@ export async function uploadUserImage(
     }
   }
 
-  // Fallback: compress cleanly and upload via backend /api/media/upload so URL stays short for Firestore
-  onProgress?.(45, {} as UploadTaskSnapshot);
-  const dataUrl = await compressImageToDataUrl(file, maxDim, 0.78);
+  // Permanent Cloud Firestore fallback for avatars & covers:
+  // NEVER route profile pictures or cover banners to volatile in-memory `/api/media/...` RAM URLs
+  // (which 404 after container restarts, scaling, or session changes). Instead, compress cleanly
+  // into a crisp JPEG data URL strictly sized for permanent Cloud Firestore `users/{uid}` storage!
+  onProgress?.(50, {} as UploadTaskSnapshot);
 
+  if (folder === 'avatars' || folder === 'covers') {
+    const maxChars = folder === 'covers' ? 155000 : 115000;
+    const compressionSteps: Array<{ dim: number; quality: number }> =
+      folder === 'covers'
+        ? [
+            { dim: 840, quality: 0.78 },
+            { dim: 680, quality: 0.68 },
+            { dim: 540, quality: 0.58 },
+            { dim: 420, quality: 0.5 },
+          ]
+        : [
+            { dim: 360, quality: 0.82 },
+            { dim: 300, quality: 0.74 },
+            { dim: 240, quality: 0.64 },
+            { dim: 180, quality: 0.55 },
+          ];
+
+    let dataUrl = '';
+    for (const step of compressionSteps) {
+      dataUrl = await compressImageToDataUrl(file, step.dim, step.quality);
+      if (dataUrl.length <= maxChars) {
+        break;
+      }
+    }
+
+    if (dataUrl.length > 175000) {
+      dataUrl = await compressImageToDataUrl(file, 160, 0.45);
+    }
+
+    onProgress?.(100, {} as UploadTaskSnapshot);
+    return dataUrl;
+  }
+
+  // Payment slips fallback: compress and upload via backend media endpoint (with dataUrl fallback)
+  const dataUrl = await compressImageToDataUrl(file, maxDim, 0.78);
   try {
     const res = await apiFetch('/api/media/upload', {
       method: 'POST',

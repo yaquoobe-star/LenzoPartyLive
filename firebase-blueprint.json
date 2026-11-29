@@ -24,13 +24,13 @@
         },
         "profileImage": {
           "type": "string",
-          "description": "URL or avatar path for user profile picture",
-          "maxLength": 1000
+          "description": "Permanent URL or compact compressed JPEG data URL for user profile picture",
+          "maxLength": 180000
         },
         "coverImage": {
           "type": "string",
-          "description": "URL for user cover banner picture",
-          "maxLength": 1000
+          "description": "Permanent URL or compact compressed JPEG data URL for user cover banner picture",
+          "maxLength": 180000
         },
         "bio": {
           "type": "string",

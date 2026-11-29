@@ -221,11 +221,11 @@ class ProfileService {
           fsUpdates.fullName = updates.name.trim().slice(0, 60);
         }
         if (typeof updates.username === 'string') fsUpdates.username = updates.username.slice(0, 40);
-        if (typeof updates.avatar === 'string' && updates.avatar.length <= 1500) {
-          fsUpdates.profileImage = updates.avatar;
+        if (typeof updates.avatar === 'string' && updates.avatar.trim() && updates.avatar.length <= 180000) {
+          fsUpdates.profileImage = updates.avatar.trim();
         }
-        if (typeof updates.coverImage === 'string' && updates.coverImage.length <= 1500) {
-          fsUpdates.coverImage = updates.coverImage;
+        if (typeof updates.coverImage === 'string' && updates.coverImage.length <= 180000) {
+          fsUpdates.coverImage = updates.coverImage.trim();
         }
         if (typeof updates.bio === 'string') fsUpdates.bio = updates.bio.slice(0, 300);
         if (typeof updates.gender === 'string') fsUpdates.gender = updates.gender.slice(0, 24);
@@ -255,15 +255,18 @@ class ProfileService {
         }
       } catch (err) {
         console.warn('[Firestore] Profile update sync notice:', err);
+        if ('avatar' in updates || 'coverImage' in updates) {
+          throw new Error('Could not permanently save photo to cloud profile. Please try again.');
+        }
       }
     }
 
     try {
       const apiPayload: Record<string, any> = { ...merged };
-      if (typeof apiPayload.avatar === 'string' && apiPayload.avatar.length > 1500) {
+      if (typeof apiPayload.avatar === 'string' && apiPayload.avatar.length > 180000) {
         delete apiPayload.avatar;
       }
-      if (typeof apiPayload.coverImage === 'string' && apiPayload.coverImage.length > 1500) {
+      if (typeof apiPayload.coverImage === 'string' && apiPayload.coverImage.length > 180000) {
         delete apiPayload.coverImage;
       }
       const res = await apiFetch(`/api/users/${encodeURIComponent(targetUid)}`, {

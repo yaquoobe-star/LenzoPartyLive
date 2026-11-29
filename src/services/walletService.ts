@@ -543,52 +543,27 @@ export async function processGiftTransaction(
     const idempotencyKey = options?.idempotencyKey || generateIdempotencyId(`gift_${senderUser.id.slice(0, 6)}`);
     const economyCfg = walletSettingsToEconomyConfig(settings);
 
-    // Authoritative server-side gift quote & split calculation (falls back to identical shared engine only if backend unreachable)
-    let split = calculateGiftSplit(unitCoins * qty, economyCfg);
-    let verifiedGrossCoins = unitCoins * qty;
+    // Deterministic shared financialEngine calculates the exact 60/40 split synchronously (0ms wait)
+    const verifiedGrossCoins = unitCoins * qty;
+    const split = calculateGiftSplit(verifiedGrossCoins, economyCfg);
 
-    try {
-      const headers = await getBearerAuthHeaders();
-      const resp = await fetch(apiUrl('/api/finance/quote-gift'), {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          receiverId: recipientUser.id,
-          giftId: gift.id,
-          giftName: gift.name,
-          quantity: qty,
-          customStoreGiftPriceCoins: unitCoins,
-          idempotencyKey,
-        }),
-      });
-      if (resp.status === 409) {
-        return {
-          success: false,
-          netEarnings: 0,
-          commission: 0,
-          error: 'Duplicate gift transaction prevented.',
-        };
-      }
-      if (resp.ok) {
-        const data = await resp.json();
-        if (data?.success && data?.quote) {
-          verifiedGrossCoins = Number(data.quote.grossCoins);
-          split = {
-            grossCoins: verifiedGrossCoins,
-            appSharePercent: Number(data.quote.appSharePercent),
-            hostSharePercent: Number(data.quote.hostSharePercent),
-            appBeansAmount: Number(data.quote.appBeansAmount),
-            hostShareCoins: Number(data.quote.hostShareCoins),
-            hostDiamondsAmount: Number(data.quote.hostDiamondsAmount),
-            appRevenuePkrEstimate: Number(data.quote.appRevenuePkrEstimate),
-            hostGrossPkrValue: Number(data.quote.hostGrossPkrValue),
-            configVersion: Number(data.quote.configVersion || economyCfg.configVersion),
-          };
-        }
-      }
-    } catch {
-      // Offline / static hosting fallback uses identical deterministic shared financialEngine
-    }
+    // Fire server-side quote audit receipt asynchronously without blocking real-time gift settlement
+    getBearerAuthHeaders()
+      .then((headers) =>
+        fetch(apiUrl('/api/finance/quote-gift'), {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            receiverId: recipientUser.id,
+            giftId: gift.id,
+            giftName: gift.name,
+            quantity: qty,
+            customStoreGiftPriceCoins: unitCoins,
+            idempotencyKey,
+          }),
+        })
+      )
+      .catch(() => {});
 
     const nowMillis = Date.now();
     const nowIso = new Date(nowMillis).toISOString();
@@ -605,15 +580,20 @@ export async function processGiftTransaction(
     const beansLedgerRef = doc(db, 'platform_beans_ledger', idempotencyKey);
 
     await runTransaction(db, async (tx) => {
+      // Execute all 4 transactional reads in parallel (1 RTT instead of 4 sequential RTTs)
+      const [existingGiftSnap, senderSnap, senderUserSnap, recipientSnap] = await Promise.all([
+        tx.get(giftTxRef),
+        tx.get(senderWalletRef),
+        tx.get(senderUserRef),
+        tx.get(recipientEarningsRef),
+      ]);
+
       // 1. Idempotency check: reject duplicate transaction replay
-      const existingGiftSnap = await tx.get(giftTxRef);
       if (existingGiftSnap.exists()) {
         throw new Error('This gift transaction was already processed.');
       }
 
       // 2. Verify sender available Coin Wallet balance
-      const senderSnap = await tx.get(senderWalletRef);
-      const senderUserSnap = await tx.get(senderUserRef);
       const walletCoins = senderSnap.exists() ? Number(senderSnap.data().walletPurchasedCoins ?? 0) : 0;
       const profileCoins = senderUserSnap.exists() ? Number(senderUserSnap.data().coins ?? 0) : 0;
       const senderCoins = senderSnap.exists() && walletCoins > 0 ? walletCoins : Math.max(walletCoins, profileCoins);
@@ -623,8 +603,6 @@ export async function processGiftTransaction(
           `Insufficient Coin Wallet balance. You have ${senderCoins.toLocaleString()} Coins, but need ${verifiedGrossCoins.toLocaleString()} Coins.`
         );
       }
-
-      const recipientSnap = await tx.get(recipientEarningsRef);
 
       // 3. Deduct 100% Coins from sender's Coin Wallet
       const newSenderCoins = senderCoins - verifiedGrossCoins;
