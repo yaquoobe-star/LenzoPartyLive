@@ -1,5 +1,5 @@
 import { t as __commonJSMin } from "./rolldown-runtime-DQp2zzRu.js";
-import { qn as require_react } from "./vendor-icons-DJnwk2Pg.js";
+import { Yn as require_react } from "./vendor-icons-DE59U-bV.js";
 // node_modules/scheduler/cjs/scheduler.production.js
 /**
 * @license React

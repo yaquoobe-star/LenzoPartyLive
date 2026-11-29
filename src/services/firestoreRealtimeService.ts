@@ -77,7 +77,7 @@ export interface FirestoreRoomParticipantDoc {
   rtcSignals?: Record<string, FirestoreRtcSignalPayload>;
 }
 
-const ACTIVE_PRESENCE_TTL_MS = 60000; // 60 seconds stale cutoff (4x 15s heartbeat)
+const ACTIVE_PRESENCE_TTL_MS = 35000; // 35 seconds stale cutoff (>4x 8s heartbeat)
 
 function mapViewerInfo(raw: any, fallbackId: string): LiveViewerInfo {
   const now = Date.now();
@@ -187,6 +187,8 @@ export async function syncFirestoreLiveStreamLifecycle(
   patch: {
     numericViewers?: number;
     hostPresent?: boolean;
+    hostLastSeen?: number;
+    updatedAt?: number;
     status?: 'active' | 'empty' | 'closed';
     emptySince?: number | null;
     closesAt?: number | null;
@@ -203,6 +205,12 @@ export async function syncFirestoreLiveStreamLifecycle(
     }
     if (typeof patch.hostPresent === 'boolean') {
       payload.hostPresent = patch.hostPresent;
+    }
+    if (typeof patch.hostLastSeen === 'number') {
+      payload.hostLastSeen = patch.hostLastSeen;
+    }
+    if (typeof patch.updatedAt === 'number') {
+      payload.updatedAt = patch.updatedAt;
     }
     if (patch.status) {
       payload.status = patch.status;
@@ -669,7 +677,8 @@ export function subscribeFirestoreRoomParticipants(
   onUpdate: (
     participants: LiveViewerInfo[],
     rawDocs: Map<string, FirestoreRoomParticipantDoc>,
-    removedParticipants: LiveViewerInfo[]
+    removedParticipants: LiveViewerInfo[],
+    allDocs?: Map<string, FirestoreRoomParticipantDoc>
   ) => void
 ): () => void {
   if (!auth.currentUser || !isValidFirestoreId(roomId)) {
@@ -682,6 +691,7 @@ export function subscribeFirestoreRoomParticipants(
       const now = Date.now();
       const participants: LiveViewerInfo[] = [];
       const rawDocs = new Map<string, FirestoreRoomParticipantDoc>();
+      const allDocs = new Map<string, FirestoreRoomParticipantDoc>();
       const removedParticipants: LiveViewerInfo[] = [];
 
       snap.docChanges().forEach((change) => {
@@ -694,15 +704,21 @@ export function subscribeFirestoreRoomParticipants(
       snap.docs.forEach((docSnap) => {
         const data = docSnap.data() as FirestoreRoomParticipantDoc;
         const lastSeen = typeof data.lastSeen === 'number' ? data.lastSeen : data.joinedAt || now;
+        const normalizedDoc: FirestoreRoomParticipantDoc = {
+          ...data,
+          userId: String(data.userId || docSnap.id),
+          lastSeen,
+        };
+        allDocs.set(docSnap.id, normalizedDoc);
         if (now - lastSeen > ACTIVE_PRESENCE_TTL_MS) {
           return;
         }
-        rawDocs.set(docSnap.id, { ...data, userId: String(data.userId || docSnap.id) });
+        rawDocs.set(docSnap.id, normalizedDoc);
         participants.push(mapViewerInfo(data, docSnap.id));
       });
 
       participants.sort((a, b) => (a.isHost ? -1 : b.isHost ? 1 : (a.joinedAt || 0) - (b.joinedAt || 0)));
-      onUpdate(participants, rawDocs, removedParticipants);
+      onUpdate(participants, rawDocs, removedParticipants, allDocs);
     },
     (err) => {
       console.warn('[Firestore Room] Participants subscription notice:', err?.message || err);
@@ -1004,6 +1020,8 @@ export async function syncFirestorePartyRoomLifecycle(
   patch: {
     numericParticipants?: number;
     hostPresent?: boolean;
+    hostLastSeen?: number;
+    updatedAt?: number;
     status?: 'active' | 'empty' | 'closed';
     emptySince?: number | null;
     closesAt?: number | null;
@@ -1021,6 +1039,12 @@ export async function syncFirestorePartyRoomLifecycle(
     if (typeof patch.hostPresent === 'boolean') {
       payload.hostPresent = patch.hostPresent;
       payload.isOwnerPresent = patch.hostPresent;
+    }
+    if (typeof patch.hostLastSeen === 'number') {
+      payload.hostLastSeen = patch.hostLastSeen;
+    }
+    if (typeof patch.updatedAt === 'number') {
+      payload.updatedAt = patch.updatedAt;
     }
     if (patch.status) {
       payload.status = patch.status;
@@ -1100,6 +1124,7 @@ export async function syncFirestorePartyRoomState(
     backgroundId?: string;
     backgroundImage?: string;
     seatTheme?: 'default' | 'gold' | 'green';
+    seatDesign?: 'sofa' | 'moon' | 'sun';
     chatClearedAt?: number;
     isModerator?: boolean;
   }
@@ -1192,6 +1217,13 @@ export async function syncFirestorePartyRoomState(
         patch.seatTheme === 'green'
       ) {
         payload.seatTheme = patch.seatTheme;
+      }
+      if (
+        patch.seatDesign === 'sofa' ||
+        patch.seatDesign === 'moon' ||
+        patch.seatDesign === 'sun'
+      ) {
+        payload.seatDesign = patch.seatDesign;
       }
     }
     if (Object.keys(payload).length === 0) return;
@@ -1334,7 +1366,7 @@ export async function respondFirestoreSeatRequest(
       const storedMax = typeof data.maxSeats === 'number' && [5, 8, 16].includes(data.maxSeats)
         ? data.maxSeats
         : clampPartyMaxSeatsForHostLevel(data.maxSeats ?? maxSeatsFallback, hostLevel);
-      const maxSeats = Math.max(storedMax, rawSeats.length);
+      const maxSeats = storedMax;
       const nextSeats: (UserProfile | null)[] = dedupeCompactSeats(rawSeats, maxSeats);
 
       const existingReqs: FirestoreSeatRequestEntry[] = Array.isArray(data.seatRequests)
@@ -1422,7 +1454,7 @@ export async function takeFirestoreSeatDirect(
       const storedMax = typeof data.maxSeats === 'number' && [5, 8, 16].includes(data.maxSeats)
         ? data.maxSeats
         : clampPartyMaxSeatsForHostLevel(data.maxSeats ?? maxSeatsFallback, hostLevel);
-      const maxSeats = Math.max(storedMax, rawSeats.length);
+      const maxSeats = storedMax;
       const seatTwoLocked = seatIndex === 1 && isSeatLockedByHostLevel(1, hostLevel) && maxSeats <= 5;
       if (seatIndex < 0 || seatIndex >= maxSeats || seatTwoLocked) {
         return { ok: false as const, error: 'Selected seat is unavailable.' };
@@ -1501,7 +1533,7 @@ export async function vacateFirestoreSeat(
       const storedMax = typeof data.maxSeats === 'number' && [5, 8, 16].includes(data.maxSeats)
         ? data.maxSeats
         : clampPartyMaxSeatsForHostLevel(data.maxSeats ?? maxSeatsFallback, sanitizeUserLevel(data.host?.level));
-      const maxSeats = Math.max(storedMax, rawSeats.length);
+      const maxSeats = storedMax;
       const seats: (UserProfile | null)[] = dedupeCompactSeats(rawSeats, maxSeats);
 
       const clearedIndices = new Set<number>();

@@ -1,12 +1,12 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-o6QNZd5M.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-DJnwk2Pg.js","assets/firebase-DU4Q1OWm.js","assets/vendor-firebase-AVvshUH2.js","assets/vendor-motion-Brq7fz0s.js","assets/CreateRoomScreen-CvwbyjL2.js","assets/partySeatRules-Dp183NTR.js","assets/RankingsScreen-DK03rHxh.js","assets/adminAuth-CA_CaX0H.js","assets/StoreScreen-BhnFcbiK.js","assets/StoreAssetPreview-eGdd8666.js","assets/pushNotificationService-DPPQ6TBI.js","assets/apiConfig-D9DfPH8k.js","assets/SettingsScreen-BPSTGd7_.js","assets/UploadVideoScreen-CS95T2tK.js","assets/WalletModal-NsTlubUs.js","assets/LevelAndVIPModal-BWpxVZ07.js","assets/AdminProgressionModal-qkHM4X6s.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-DV-9N4Ol.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-DE59U-bV.js","assets/firebase-DU4Q1OWm.js","assets/vendor-firebase-AVvshUH2.js","assets/vendor-motion-BSpwi-Of.js","assets/CreateRoomScreen-DXHBAoRi.js","assets/partySeatRules-Dp183NTR.js","assets/RankingsScreen-D7e4tqeu.js","assets/adminAuth-CA_CaX0H.js","assets/StoreScreen-CMrUbB2o.js","assets/StoreAssetPreview-CTQ2dk2C.js","assets/pushNotificationService-DPPQ6TBI.js","assets/apiConfig-D9DfPH8k.js","assets/SettingsScreen-BhiHHpwR.js","assets/UploadVideoScreen-DdzT4J1w.js","assets/WalletModal-C2JHgf7V.js","assets/LevelAndVIPModal-BnHM0jMx.js","assets/AdminProgressionModal-D5ccVPYx.js"])))=>i.map(i=>d[i]);
 import { a as __toESM, t as __commonJSMin } from "./rolldown-runtime-DQp2zzRu.js";
-import { t as require_client } from "./vendor-react-DTZYo-kw.js";
-import { $t as Eye, A as Sparkles, An as Calendar, B as ShieldCheck, Bn as AtSign, Bt as Hash, C as Timer, Cn as ChevronLeft, Ct as Lock, Dn as ChartColumn, Dt as LayoutGrid, E as Swords, En as CheckCheck, Et as Link2, F as SkipForward, Fn as BellRing, Ft as House, G as Search, H as Share2, Hn as ArrowRight, Ht as Gift, I as SkipBack, In as BellOff, It as History, J as Reply, Jt as Film, K as Save, Kt as Flame, L as ShoppingBag, Ln as Ban, Lt as Hexagon, M as Smartphone, Mn as Bookmark, Mt as Info, N as SlidersHorizontal, Nn as BookmarkCheck, Nt as Image$1, O as Star, On as Camera, Pn as Bell, Q as Radio, Qt as FileAudio, R as Shield, Rn as BadgeCheck, Rt as Heart, S as Trash2, Sn as ChevronRight, St as LogOut, Tn as Check, Tt as LoaderCircle, U as Settings, Un as ArrowRightLeft, Ut as Gem, V as ShieldAlert, Vt as Globe, W as Send, Wn as ArrowLeft, X as RefreshCw, Y as Repeat2, Yt as FileText, Z as Receipt, _ as Upload, at as Pen, b as TriangleAlert, bn as CircleAlert, c as VolumeX, cn as Crown, ct as Paperclip, dn as Copy, en as EyeOff, et as Plus, f as Users, fn as Compass, ft as Minimize2, g as UserCheck, gn as CircleX, gt as MessageCircle, h as UserPlus, hn as ClipboardPaste, ht as MessageSquare, i as X, it as Percent, j as Smile, jn as Building2, jt as KeyRound, k as Square, kn as CameraOff, l as Volume2, ln as Crop, lt as Music, m as UserX, mn as Clock, mt as MicOff, n as Zap, nn as Eraser, nt as Pin, o as WifiOff, ot as PenLine, p as User, pn as Coins, pt as Mic, q as RotateCcw, qn as require_react, qt as Flag, r as Youtube, rn as Ellipsis, rt as Phone, s as Wallet, st as Pause, t as ZoomIn, tn as ExternalLink, tt as Play, u as Video, un as CornerUpLeft, vn as CircleCheck, w as Target, wn as ChevronDown, wt as LockOpen, x as TrendingUp, xn as ChevronUp, xt as Mail, y as Trophy, yn as CircleArrowDown, yt as Maximize2, z as ShieldOff, zn as Award, zt as Headphones } from "./vendor-icons-DJnwk2Pg.js";
+import { t as require_client } from "./vendor-react-BH0NGhlN.js";
+import { $ as Radio, A as Square, An as Camera, B as ShieldOff, Bn as BadgeCheck, Bt as Heart, C as Timer, Cn as ChevronUp, Ct as Mail, D as Sun, Dn as Check, Dt as LoaderCircle, E as Swords, En as ChevronDown, Et as LockOpen, Fn as BookmarkCheck, Ft as Image$1, G as Send, Gn as ArrowRightLeft, Gt as Gem, H as ShieldAlert, Hn as AtSign, Ht as Hash, I as SkipForward, In as Bell, J as RotateCcw, Jt as Flame, K as Search, Kn as ArrowLeft, L as SkipBack, Ln as BellRing, Lt as House, M as Smile, Mn as Calendar, N as Smartphone, Nn as Building2, Nt as KeyRound, On as CheckCheck, Ot as Link2, P as SlidersHorizontal, Pn as Bookmark, Pt as Info, Q as Receipt, R as ShoppingBag, Rn as BellOff, Rt as History, S as Trash2, Sn as CircleAlert, Tn as ChevronLeft, Tt as Lock, U as Share2, Ut as Globe, V as ShieldCheck, Vn as Award, Vt as Headphones, W as Settings, Wn as ArrowRight, Wt as Gift, X as Repeat2, Xt as Film, Y as Reply, Yn as require_react, Yt as Flag, Z as RefreshCw, Zt as FileText, _ as Upload, _n as ClipboardPaste, _t as MessageSquare, an as Ellipsis, at as Percent, b as TriangleAlert, bn as CircleCheck, c as VolumeX, ct as Pause, dn as Crop, dt as Music, en as FileAudio, f as Users, fn as CornerUpLeft, ft as Moon, g as UserCheck, gn as Clock, gt as MicOff, h as UserPlus, hn as Coins, ht as Mic, i as X, in as Eraser, it as Phone, j as Sparkles, jn as CameraOff, k as Star, kn as ChartColumn, kt as LayoutGrid, l as Volume2, lt as Paperclip, m as UserX, mn as Compass, mt as Minimize2, n as Zap, nn as EyeOff, nt as Play, o as WifiOff, ot as Pen, p as User, pn as Copy, q as Save, r as Youtube, rn as ExternalLink, rt as Pin, s as Wallet, st as PenLine, t as ZoomIn, tn as Eye, tt as Plus, u as Video, un as Crown, ut as Palette, vn as CircleX, vt as MessageCircle, w as Target, wn as ChevronRight, wt as LogOut, x as TrendingUp, xn as CircleArrowDown, xt as Maximize2, y as Trophy, z as Shield, zn as Ban, zt as Hexagon } from "./vendor-icons-DE59U-bV.js";
 import { _ as subscribeRealTimeNotifications, a as getPushPermissionState, b as DEFAULT_NOTIFICATION_PREFERENCES, c as markNotificationAsRead, d as notifyFollowersOfLiveOrRoom, f as registerDeviceForPushNotifications, g as subscribeGlobalPushAnnouncements, i as deliverOsDeviceNotification, l as normalizeNotificationCategory, m as sendPushNotification, n as clearAllNotifications, o as isCategoryEnabledForUser, r as deleteSingleNotification, s as markAllNotificationsAsRead, t as bindNotificationClickListener, u as notifyAdminsOfEvent, y as __vitePreload } from "./pushNotificationService-DPPQ6TBI.js";
-import { i as require_jsx_runtime, n as useAnimationControls, r as AnimatePresence, t as motion } from "./vendor-motion-Brq7fz0s.js";
 import { a as getWsUrl, i as getApiBaseUrl, n as apiFetch, o as resolveMediaUrl, r as apiUrl, t as DEFAULT_BACKEND_API_ORIGIN } from "./apiConfig-D9DfPH8k.js";
-import { a as handleFirestoreError, i as db, n as OperationType, o as storage, r as auth, s as firebase_applet_config_default, t as FIREBASE_RUNTIME_INFO } from "./firebase-DU4Q1OWm.js";
 import { $ as signOut, B as getRedirectResult, C as startAfter, D as Timestamp, E as writeBatch, F as GoogleAuthProvider, G as reauthenticateWithPopup, H as linkWithPopup, I as browserLocalPersistence, J as setPersistence, K as sendEmailVerification, L as browserSessionPersistence, N as serverTimestamp, O as collection, P as EmailAuthProvider, Q as signInWithRedirect, R as createUserWithEmailAndPassword, S as setDoc, T as where, U as onAuthStateChanged, V as linkWithCredential, W as reauthenticateWithCredential, X as signInWithEmailAndPassword, Y as signInWithCredential, Z as signInWithPopup, b as query, d as addDoc, et as updateProfile, f as deleteDoc, g as limit, h as getDocs, j as increment, k as doc, l as ref, m as getDocFromServer, o as deleteObject, p as getDoc, q as sendPasswordResetEmail, s as getDownloadURL, u as uploadBytesResumable, v as onSnapshot, w as updateDoc, x as runTransaction, y as orderBy } from "./vendor-firebase-AVvshUH2.js";
+import { a as handleFirestoreError, i as db, n as OperationType, o as storage, r as auth, s as firebase_applet_config_default, t as FIREBASE_RUNTIME_INFO } from "./firebase-DU4Q1OWm.js";
+import { n as AnimatePresence, r as require_jsx_runtime, t as motion } from "./vendor-motion-BSpwi-Of.js";
 import { i as registerPlugin, n as CapacitorHttp, t as Capacitor } from "./dist-ChHZ0Ezz.js";
 import { a as isAuthorizedAdminEmail, i as getOrCreateDeviceId, n as getDeviceSummaryLabel, o as isCurrentAuthAdmin, r as getFirebaseUserEmail, s as isVerifiedAdminSession } from "./adminAuth-CA_CaX0H.js";
 import { a as enforcePartyRoomSeatPolicy, c as isSeatIndexAllowedForRoom, d as normalizePartyMaxSeats, f as sanitizePartySeatsForHostLevel, i as deduplicatePartySeats, l as isSeatLockedByHostLevel, n as clampPartyMaxSeatsForHostLevel, o as getActiveSeatCapacity, p as sanitizeUserLevel, r as countActiveOccupiedSeats, t as PARTY_SEAT_TIERS, u as isSeatModeUnlockedForLevel } from "./partySeatRules-Dp183NTR.js";
@@ -48,19 +48,18 @@ function isSvgaAssetUrl(url) {
 	if (!url || typeof url !== "string") return false;
 	const clean = url.trim().toLowerCase();
 	if (!clean) return false;
-	return clean.endsWith(".svga") || clean.includes(".svga?") || clean.includes("ext=svga") || clean.startsWith("data:application/octet-stream;base64,");
+	return clean.endsWith(".svga") || clean.includes(".svga?") || clean.includes(".svga#") || clean.includes("ext=svga") || clean.startsWith("data:application/octet-stream;base64,") || clean.startsWith("data:svga/");
 }
 function detectGiftAnimationFormat(videoUrl, svgaUrl, explicitFormat) {
-	if (explicitFormat && [
-		"webm",
-		"mp4",
-		"svga",
-		"emoji"
-	].includes(explicitFormat)) return explicitFormat;
-	if (svgaUrl?.trim() || isSvgaAssetUrl(videoUrl)) return "svga";
-	const cleanVideo = (videoUrl || "").trim().toLowerCase();
-	if (cleanVideo.endsWith(".mp4") || cleanVideo.includes(".mp4?")) return "mp4";
-	if (cleanVideo) return "webm";
+	const cleanSvga = (svgaUrl || "").trim();
+	const cleanVideo = (videoUrl || "").trim();
+	if (cleanSvga || isSvgaAssetUrl(cleanVideo)) return "svga";
+	if (cleanVideo) {
+		const lower = cleanVideo.toLowerCase();
+		if (lower.endsWith(".mp4") || lower.includes(".mp4?") || lower.includes("ext=mp4")) return "mp4";
+		if (explicitFormat === "mp4" || explicitFormat === "webm") return explicitFormat;
+		return "webm";
+	}
 	return "emoji";
 }
 /**
@@ -248,12 +247,18 @@ function hydrateGiftMetadata(partial) {
 	const byId = partial?.id ? GIFT_LOOKUP_BY_ID.get(partial.id) : void 0;
 	const byName = !byId && partial?.name ? GIFT_LOOKUP_BY_NAME.get(partial.name.toLowerCase()) : void 0;
 	const base = byId || byName;
+	const normalizeGiftUrl = (u) => {
+		const trimmed = typeof u === "string" ? u.trim() : "";
+		if (!trimmed) return void 0;
+		if (trimmed.startsWith("firestore_gift_media://")) return trimmed;
+		return resolveMediaUrl(trimmed) || trimmed;
+	};
 	const rawSvga = partial?.svgaUrl || base?.svgaUrl || (isSvgaAssetUrl(partial?.videoUrl) ? partial?.videoUrl : void 0);
 	const rawVideo = partial?.videoUrl || base?.videoUrl;
-	const videoUrl = isSvgaAssetUrl(rawVideo) ? void 0 : rawVideo;
-	const svgaUrl = rawSvga || (isSvgaAssetUrl(base?.videoUrl) ? base?.videoUrl : void 0);
+	const videoUrl = isSvgaAssetUrl(rawVideo) ? void 0 : normalizeGiftUrl(rawVideo);
+	const svgaUrl = normalizeGiftUrl(rawSvga || (isSvgaAssetUrl(base?.videoUrl) ? base?.videoUrl : void 0));
 	const animationFormat = detectGiftAnimationFormat(videoUrl, svgaUrl, partial?.animationFormat || base?.animationFormat);
-	const thumbnailUrl = partial?.thumbnailUrl || base?.thumbnailUrl;
+	const thumbnailUrl = normalizeGiftUrl(partial?.thumbnailUrl || base?.thumbnailUrl);
 	const coins = typeof partial?.coins === "number" && partial.coins > 0 ? partial.coins : base?.coins || 1;
 	const levelValue = typeof partial?.levelValue === "number" && partial.levelValue >= 0 ? partial.levelValue : typeof base?.levelValue === "number" && base.levelValue >= 0 ? base.levelValue : coins;
 	return {
@@ -4770,87 +4775,163 @@ function playGiftSound(giftId, options = {}) {
 	};
 }
 // src/utils/giftMediaCache.ts
+var FIRESTORE_GIFT_MEDIA_PREFIX = "firestore_gift_media://";
 /**
-* In-memory Blob URL cache for Full-Screen Animated Gift WebM files & thumbnails.
+* In-memory Blob URL cache for Full-Screen Animated Gift WebM/MP4/SVGA files & thumbnails.
 * Eliminates cold network buffering so gift animations render frame 1 in <15ms
-* for Sender, Host, Seated Guests, and Audience Viewers alike.
+* for Sender, Host, Seated Guests, and Audience Viewers alike — across Web, Cloudflare,
+* AI Studio Preview, and Capacitor Android APK.
 */
 var videoBlobUrlCache = /* @__PURE__ */ new Map();
 var inFlightVideoFetches = /* @__PURE__ */ new Map();
 var preloadedThumbnails = /* @__PURE__ */ new Set();
-var warmupStarted = false;
-/**
-* Returns a cached in-memory `blob:` URL synchronously if available (0ms playback start),
-* otherwise returns the original URL and triggers background caching for subsequent plays.
-*/
-function getInstantGiftVideoSrc(url) {
-	if (!url) return void 0;
-	const cached = videoBlobUrlCache.get(url);
-	if (cached) return cached;
-	preloadGiftVideo(url, "high");
-	return url;
+function isFirestoreGiftMediaUrl(url) {
+	return Boolean(url && typeof url === "string" && url.trim().startsWith("firestore_gift_media://"));
 }
-/**
-* Preloads a single gift WebM video into an in-memory Blob URL (deduplicated).
-*/
-function preloadGiftVideo(url, priority = "low") {
-	if (!url || typeof window === "undefined" || typeof fetch === "undefined") return Promise.resolve(url || "");
-	const existing = videoBlobUrlCache.get(url);
-	if (existing) return Promise.resolve(existing);
-	const pending = inFlightVideoFetches.get(url);
-	if (pending) return pending;
+function parseFirestoreGiftMediaUrl(url) {
+	if (!isFirestoreGiftMediaUrl(url)) return null;
+	const raw = String(url).trim().slice(23).split(/[?#]/)[0] || "";
+	const dotIdx = raw.lastIndexOf(".");
+	const assetId = (dotIdx > 0 ? raw.slice(0, dotIdx) : raw).trim();
+	const rawExt = (dotIdx > 0 ? raw.slice(dotIdx + 1) : "webm").toLowerCase().trim();
+	if (!/^[a-zA-Z0-9_-]{3,128}$/.test(assetId)) return null;
+	const ext = rawExt === "svga" ? "svga" : rawExt === "mp4" ? "mp4" : "webm";
+	return {
+		assetId,
+		ext,
+		mimeType: ext === "svga" ? "application/octet-stream" : ext === "mp4" ? "video/mp4" : "video/webm"
+	};
+}
+function resolveGiftMediaUrl(url) {
+	if (!url || typeof url !== "string") return void 0;
+	const trimmed = url.trim();
+	if (!trimmed) return void 0;
+	if (isFirestoreGiftMediaUrl(trimmed)) return trimmed;
+	return resolveMediaUrl(trimmed) || trimmed;
+}
+function base64ToUint8Array$1(base64) {
+	const binary = atob(base64);
+	const len = binary.length;
+	const bytes = new Uint8Array(len);
+	for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+	return bytes;
+}
+async function fetchGiftMediaBlobStrictly(rawUrl, priority) {
+	const normalized = resolveGiftMediaUrl(rawUrl);
+	if (!normalized) throw new Error("Empty gift media URL");
+	if (isFirestoreGiftMediaUrl(normalized)) {
+		const parsed = parseFirestoreGiftMediaUrl(normalized);
+		if (!parsed) throw new Error("Invalid Firestore gift media reference");
+		const snap = await getDocs(collection(db, "gift_media_assets", parsed.assetId, "chunks"));
+		if (snap.empty) throw new Error("Gift animation chunks not found in Firestore");
+		const ordered = snap.docs.map((d) => {
+			const data = d.data();
+			return {
+				index: typeof data.chunkIndex === "number" ? data.chunkIndex : Number.MAX_SAFE_INTEGER,
+				data: typeof data.data === "string" ? data.data : "",
+				mimeType: typeof data.mimeType === "string" ? data.mimeType : ""
+			};
+		}).filter((c) => c.data.length > 0).sort((a, b) => a.index - b.index);
+		if (ordered.length === 0) throw new Error("Gift animation payload is empty");
+		const mimeType = ordered[0].mimeType || parsed.mimeType;
+		const parts = ordered.map((c) => base64ToUint8Array$1(c.data));
+		const blob = new Blob(parts, { type: mimeType });
+		if (blob.size === 0) throw new Error("Decoded gift animation blob is empty");
+		return URL.createObjectURL(blob);
+	}
+	if (normalized.startsWith("blob:") || normalized.startsWith("data:")) return normalized;
 	const fetchInit = {
 		method: "GET",
 		cache: "force-cache",
 		...priority === "high" ? { priority: "high" } : { priority: "low" }
 	};
-	const task = fetch(url, fetchInit).then(async (res) => {
-		if (!res.ok) throw new Error(`HTTP ${res.status}`);
-		const blob = await res.blob();
-		const blobUrl = URL.createObjectURL(blob);
-		videoBlobUrlCache.set(url, blobUrl);
+	const res = await fetch(normalized, fetchInit);
+	if (!res.ok) throw new Error(`HTTP ${res.status} fetching gift media (${normalized})`);
+	const contentType = (res.headers.get("content-type") || "").toLowerCase();
+	if (contentType.includes("text/html") || contentType.includes("application/json")) throw new Error(`Unexpected content-type "${contentType}" for gift media (${normalized})`);
+	const blob = await res.blob();
+	if (!blob || blob.size === 0) throw new Error(`Empty response body for gift media (${normalized})`);
+	return URL.createObjectURL(blob);
+}
+/**
+* Resolves any gift animation URL (Firestore chunked, /api/gift-media/*, /assets/*, or https://*)
+* into a validated, in-memory `blob:` URL so both `<video>` and `SVGA.Parser` play reliably
+* with zero CORS or Android WebView relative-path failures.
+*/
+async function resolveGiftMediaToBlobUrl(url, priority = "high") {
+	const normalized = resolveGiftMediaUrl(url);
+	if (!normalized) throw new Error("Missing gift animation URL");
+	const existing = videoBlobUrlCache.get(normalized) || (url ? videoBlobUrlCache.get(url) : void 0);
+	if (existing) return existing;
+	const pending = inFlightVideoFetches.get(normalized);
+	if (pending) return pending;
+	const task = fetchGiftMediaBlobStrictly(normalized, priority).then((blobUrl) => {
+		videoBlobUrlCache.set(normalized, blobUrl);
+		if (url && url !== normalized) videoBlobUrlCache.set(url, blobUrl);
 		return blobUrl;
-	}).catch(() => url).finally(() => {
-		inFlightVideoFetches.delete(url);
+	}).finally(() => {
+		inFlightVideoFetches.delete(normalized);
 	});
-	inFlightVideoFetches.set(url, task);
+	inFlightVideoFetches.set(normalized, task);
 	return task;
 }
 /**
-* Preloads a PNG thumbnail into browser image cache.
+* Returns a cached in-memory `blob:` URL synchronously if available (0ms playback start).
+* - For `firestore_gift_media://` URLs not yet cached, kicks off high-priority async loading and
+*   returns `undefined` so `<video>` waits for the blob URL instead of throwing on a custom protocol.
+* - For HTTP/relative URLs not yet cached, returns the `resolveMediaUrl()`-normalized URL and warms RAM cache.
 */
-function preloadGiftThumbnail(url) {
-	if (!url || typeof window === "undefined" || preloadedThumbnails.has(url)) return;
-	preloadedThumbnails.add(url);
-	const img = new Image();
-	img.decoding = "async";
-	img.src = url;
+function getInstantGiftVideoSrc(url) {
+	const normalized = resolveGiftMediaUrl(url);
+	if (!normalized) return void 0;
+	const cached = videoBlobUrlCache.get(normalized) || (url ? videoBlobUrlCache.get(url) : void 0);
+	if (cached) return cached;
+	preloadGiftVideo(normalized, "high");
+	if (isFirestoreGiftMediaUrl(normalized)) return;
+	return normalized;
 }
 /**
-* Gently warms all animated gift assets in the background (concurrency = 2)
-* so entering a Party Room or Live Stream never competes with Agora voice/video setup,
-* yet every gift plays instantly in real time when triggered by anyone in the room.
+* Preloads a single gift animation (WebM, MP4, or SVGA) into an in-memory Blob URL (deduplicated).
+*/
+function preloadGiftVideo(url, priority = "low") {
+	const normalized = resolveGiftMediaUrl(url);
+	if (!normalized || typeof window === "undefined" || typeof fetch === "undefined") return Promise.resolve(normalized || "");
+	return resolveGiftMediaToBlobUrl(normalized, priority).catch(() => normalized);
+}
+/**
+* Preloads a PNG/WebP thumbnail into browser image cache.
+*/
+function preloadGiftThumbnail(url) {
+	const normalized = resolveGiftMediaUrl(url);
+	if (!normalized || typeof window === "undefined" || preloadedThumbnails.has(normalized)) return;
+	if (isFirestoreGiftMediaUrl(normalized)) return;
+	preloadedThumbnails.add(normalized);
+	const img = new Image();
+	img.decoding = "async";
+	img.src = normalized;
+}
+/**
+* Gently warms all animated gift assets (both WebM/MP4 and SVGA, including Super Admin custom gifts)
+* in the background (concurrency = 2) so every gift plays instantly in real time.
 */
 function preloadAllGiftAssets(gifts = PREMIUM_ANIMATED_GIFTS, options) {
 	if (typeof window === "undefined") return;
-	if (warmupStarted && !options?.force) return;
-	warmupStarted = true;
-	const videoUrls = Array.from(new Set(gifts.map((g) => g.videoUrl).filter((u) => typeof u === "string" && u.length > 0 && !videoBlobUrlCache.has(u))));
+	const mediaUrls = Array.from(new Set(gifts.flatMap((g) => [g.videoUrl, g.svgaUrl]).map((u) => resolveGiftMediaUrl(u)).filter((u) => typeof u === "string" && u.length > 0 && !videoBlobUrlCache.has(u) && !inFlightVideoFetches.has(u))));
 	gifts.forEach((g) => {
 		if (g.thumbnailUrl) preloadGiftThumbnail(g.thumbnailUrl);
 	});
-	if (videoUrls.length === 0) return;
+	if (mediaUrls.length === 0) return;
 	const runQueue = () => {
 		let cursor = 0;
 		const concurrency = 2;
 		const worker = async () => {
-			while (cursor < videoUrls.length) {
-				const nextUrl = videoUrls[cursor++];
+			while (cursor < mediaUrls.length) {
+				const nextUrl = mediaUrls[cursor++];
 				if (!nextUrl || videoBlobUrlCache.has(nextUrl)) continue;
 				await preloadGiftVideo(nextUrl, "low");
 			}
 		};
-		for (let i = 0; i < Math.min(concurrency, videoUrls.length); i++) worker();
+		for (let i = 0; i < Math.min(concurrency, mediaUrls.length); i++) worker();
 	};
 	const delayMs = typeof options?.delayMs === "number" ? options.delayMs : 500;
 	if (delayMs > 0) window.setTimeout(runQueue, delayMs);
@@ -4888,6 +4969,8 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 	const [queue, setQueue] = (0, import_react.useState)([]);
 	const [activeEvent, setActiveEvent] = (0, import_react.useState)(null);
 	const [videoReady, setVideoReady] = (0, import_react.useState)(false);
+	const [mediaFailed, setMediaFailed] = (0, import_react.useState)(false);
+	const [asyncResolvedVideoSrc, setAsyncResolvedVideoSrc] = (0, import_react.useState)(void 0);
 	const [isFadingOut, setIsFadingOut] = (0, import_react.useState)(false);
 	const [containerSize, setContainerSize] = (0, import_react.useState)({
 		width: typeof window !== "undefined" ? window.innerWidth : 390,
@@ -5084,12 +5167,18 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 	const svgaSrc = (0, import_react.useMemo)(() => {
 		const g = currentEvent?.gift;
 		if (!g) return void 0;
-		if (g.svgaUrl?.trim()) return g.svgaUrl.trim();
-		if (g.animationFormat === "svga" && g.videoUrl?.trim()) return g.videoUrl.trim();
-		if (isSvgaAssetUrl(g.videoUrl)) return g.videoUrl?.trim();
+		if (g.svgaUrl?.trim()) return resolveGiftMediaUrl(g.svgaUrl);
+		if (g.animationFormat === "svga" && g.videoUrl?.trim()) return resolveGiftMediaUrl(g.videoUrl);
+		if (isSvgaAssetUrl(g.videoUrl)) return resolveGiftMediaUrl(g.videoUrl);
 	}, [currentEvent?.gift]);
-	const hasSvga = Boolean(svgaSrc);
-	const hasVideo = Boolean(!hasSvga && currentEvent?.gift?.videoUrl);
+	const rawVideoSrc = (0, import_react.useMemo)(() => {
+		if (svgaSrc) return void 0;
+		const g = currentEvent?.gift;
+		if (!g?.videoUrl?.trim()) return void 0;
+		return resolveGiftMediaUrl(g.videoUrl);
+	}, [currentEvent?.gift, svgaSrc]);
+	const hasSvga = Boolean(svgaSrc && !mediaFailed);
+	const hasVideo = Boolean(!svgaSrc && rawVideoSrc && !mediaFailed);
 	const hasFullScreenMedia = hasVideo || hasSvga;
 	const completeCurrentEvent = (0, import_react.useCallback)((eventId) => {
 		if (previewEvent) return;
@@ -5113,13 +5202,48 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 		releaseVideoResources
 	]);
 	(0, import_react.useEffect)(() => {
+		setMediaFailed(false);
+		setVideoReady(false);
+		setAsyncResolvedVideoSrc(void 0);
+	}, [
+		currentEvent?.id,
+		rawVideoSrc,
+		svgaSrc
+	]);
+	(0, import_react.useEffect)(() => {
+		if (!currentEvent || !rawVideoSrc || svgaSrc) {
+			setAsyncResolvedVideoSrc(void 0);
+			return;
+		}
+		const instant = getInstantGiftVideoSrc(rawVideoSrc);
+		if (instant) {
+			setAsyncResolvedVideoSrc(instant);
+			return;
+		}
+		let cancelled = false;
+		setAsyncResolvedVideoSrc(void 0);
+		resolveGiftMediaToBlobUrl(rawVideoSrc, "high").then((blobUrl) => {
+			if (!cancelled) setAsyncResolvedVideoSrc(blobUrl);
+		}).catch((err) => {
+			console.warn("[Gift Overlay] Failed to resolve cloud gift video:", err);
+			if (!cancelled) setMediaFailed(true);
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [
+		currentEvent?.id,
+		rawVideoSrc,
+		svgaSrc
+	]);
+	(0, import_react.useEffect)(() => {
 		clearTimers();
 		if (!currentEvent) {
 			releaseVideoResources();
 			return;
 		}
 		const eventId = currentEvent.id;
-		if (!currentEvent.gift.videoUrl && !svgaSrc) {
+		if (!rawVideoSrc && !svgaSrc || mediaFailed) {
 			if (!previewEvent) finishTimerRef.current = setTimeout(() => {
 				completeCurrentEvent(eventId);
 			}, EMOJI_GIFT_DURATION_MS);
@@ -5137,8 +5261,9 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 		};
 	}, [
 		currentEvent?.id,
-		currentEvent?.gift.videoUrl,
+		rawVideoSrc,
 		svgaSrc,
+		mediaFailed,
 		Boolean(previewEvent),
 		clearTimers,
 		releaseVideoResources,
@@ -5203,25 +5328,28 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 	}, [currentEvent?.id]);
 	(0, import_react.useEffect)(() => {
 		const vid = videoRef.current;
-		if (!vid || !currentEvent?.gift.videoUrl) return;
+		if (!vid || !hasVideo || !asyncResolvedVideoSrc || mediaFailed) return;
 		let cancelled = false;
-		const soundEnabled = currentEvent.gift.soundEnabled !== false;
-		const rawVol = typeof currentEvent.gift.volume === "number" ? currentEvent.gift.volume : .85;
+		const soundEnabled = currentEvent?.gift.soundEnabled !== false;
+		const rawVol = typeof currentEvent?.gift.volume === "number" ? currentEvent.gift.volume : .85;
 		const clampedVol = Math.max(0, Math.min(1, rawVol));
 		const shouldMute = Boolean(isAppMuted || !soundEnabled || clampedVol <= 0);
 		vid.volume = clampedVol;
-		vid.muted = currentEvent.gift.hasNativeAudio ? shouldMute : true;
-		vid.currentTime = 0;
+		vid.muted = currentEvent?.gift.hasNativeAudio ? shouldMute : true;
+		try {
+			vid.currentTime = 0;
+		} catch {}
 		const startPlayback = async () => {
 			try {
 				await vid.play();
-			} catch {
+			} catch (err) {
 				if (cancelled) return;
+				if (err?.name === "AbortError") return;
 				try {
 					vid.muted = true;
 					await vid.play();
-				} catch {
-					if (!cancelled && !previewEvent) completeCurrentEvent(currentEvent.id);
+				} catch (err2) {
+					if (!cancelled && err2?.name !== "AbortError") setMediaFailed(true);
 				}
 			}
 		};
@@ -5231,18 +5359,25 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 		};
 	}, [
 		currentEvent?.id,
-		currentEvent?.gift.videoUrl,
-		hasSvga
+		asyncResolvedVideoSrc,
+		hasVideo,
+		mediaFailed
 	]);
 	(0, import_react.useEffect)(() => {
-		if (!currentEvent || !hasSvga || !svgaSrc) return;
+		if (!currentEvent || !hasSvga || !svgaSrc || mediaFailed) return;
 		const hostEl = svgaContainerRef.current;
 		if (!hostEl) return;
 		let cancelled = false;
 		const eventId = currentEvent.id;
 		hostEl.innerHTML = "";
-		const player = new import_svga_min.default.Player(hostEl);
-		const parser = new import_svga_min.default.Parser(hostEl);
+		const SVGAMod = import_svga_min.default?.Player ? import_svga_min.default : import_svga_min.default?.default || import_svga_min.default;
+		if (!SVGAMod?.Player || !SVGAMod?.Parser) {
+			console.warn("[SVGA Gift Player] SVGA library unavailable.");
+			setMediaFailed(true);
+			return;
+		}
+		const player = new SVGAMod.Player(hostEl);
+		const parser = new SVGAMod.Parser();
 		svgaPlayerRef.current = player;
 		player.loops = previewEvent && loopPreview ? 0 : 1;
 		player.clearsAfterStop = true;
@@ -5252,33 +5387,39 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 		player.onFinished(() => {
 			if (!cancelled && !previewEvent) completeCurrentEvent(eventId);
 		});
-		parser.load(svgaSrc, (videoItem) => {
+		resolveGiftMediaToBlobUrl(svgaSrc, "high").then((blobUrl) => {
 			if (cancelled) return;
-			try {
-				if (videoItem?.videoSize?.width && videoItem?.videoSize?.height) setVideoDimensions({
-					width: videoItem.videoSize.width,
-					height: videoItem.videoSize.height
-				});
-				const fps = typeof videoItem?.FPS === "number" && videoItem.FPS > 0 ? videoItem.FPS : 20;
-				const frames = typeof videoItem?.frames === "number" && videoItem.frames > 0 ? videoItem.frames : 0;
-				const durationSec = frames > 0 ? frames / fps : 0;
-				if (!previewEvent && durationSec > .5) {
-					if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
-					finishTimerRef.current = setTimeout(() => {
-						completeCurrentEvent(eventId);
-					}, Math.min(VIDEO_SAFETY_TIMEOUT_MS, Math.ceil(durationSec * 1e3) + 1500));
+			parser.load(blobUrl, (videoItem) => {
+				if (cancelled) return;
+				try {
+					if (videoItem?.videoSize?.width && videoItem?.videoSize?.height) setVideoDimensions({
+						width: videoItem.videoSize.width,
+						height: videoItem.videoSize.height
+					});
+					const fps = typeof videoItem?.FPS === "number" && videoItem.FPS > 0 ? videoItem.FPS : 20;
+					const frames = typeof videoItem?.frames === "number" && videoItem.frames > 0 ? videoItem.frames : 0;
+					const durationSec = frames > 0 ? frames / fps : 0;
+					if (!previewEvent && durationSec > .5) {
+						if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
+						finishTimerRef.current = setTimeout(() => {
+							completeCurrentEvent(eventId);
+						}, Math.min(VIDEO_SAFETY_TIMEOUT_MS, Math.ceil(durationSec * 1e3) + 1500));
+					}
+					player.setVideoItem(videoItem);
+					player.startAnimation();
+					setVideoReady(true);
+					onPlaybackStateChangeRef.current?.(true);
+				} catch (err) {
+					console.warn("[SVGA Gift Player] Failed to start SVGA playback:", err);
+					setMediaFailed(true);
 				}
-				player.setVideoItem(videoItem);
-				player.startAnimation();
-				setVideoReady(true);
-				onPlaybackStateChangeRef.current?.(true);
-			} catch (err) {
-				console.warn("[SVGA Gift Player] Failed to start SVGA playback:", err);
-				if (!previewEvent) completeCurrentEvent(eventId);
-			}
-		}, (err) => {
-			console.warn("[SVGA Gift Player] Failed to load SVGA file:", err);
-			if (!cancelled && !previewEvent) completeCurrentEvent(eventId);
+			}, (err) => {
+				console.warn("[SVGA Gift Player] Failed to parse SVGA file:", err);
+				if (!cancelled) setMediaFailed(true);
+			});
+		}).catch((err) => {
+			console.warn("[SVGA Gift Player] Failed to fetch SVGA asset:", err);
+			if (!cancelled) setMediaFailed(true);
 		});
 		return () => {
 			cancelled = true;
@@ -5293,6 +5434,7 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 		currentEvent?.id,
 		hasSvga,
 		svgaSrc,
+		mediaFailed,
 		Boolean(previewEvent),
 		loopPreview,
 		completeCurrentEvent
@@ -5308,7 +5450,8 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 	const videoAspect = videoDimensions.width / Math.max(1, videoDimensions.height);
 	const isWideViewport = containerAspect > videoAspect * 1.42;
 	const gift = currentEvent?.gift;
-	const resolvedVideoSrc = (0, import_react.useMemo)(() => gift?.videoUrl ? getInstantGiftVideoSrc(gift.videoUrl) : void 0, [gift?.videoUrl]);
+	const resolvedThumbUrl = (0, import_react.useMemo)(() => gift?.thumbnailUrl ? resolveGiftMediaUrl(gift.thumbnailUrl) : void 0, [gift?.thumbnailUrl]);
+	const effectiveVideoSrc = asyncResolvedVideoSrc || (rawVideoSrc && !isFirestoreGiftMediaUrl(rawVideoSrc) ? rawVideoSrc : void 0);
 	const opacity = Math.max(.35, Math.min(1, typeof gift?.opacity === "number" ? gift.opacity : .84));
 	const blendMode = gift?.blendMode || "normal";
 	const featherEdges = gift?.featherEdges !== false;
@@ -5332,17 +5475,17 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 		className: `${posClass} inset-0 z-[42] pointer-events-none overflow-hidden select-none`,
 		"aria-hidden": "true",
 		children: currentEvent && gift && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [hasSvga && svgaSrc ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "absolute inset-0 flex items-center justify-center transition-opacity duration-300 ease-out",
+			className: "absolute inset-0 transition-opacity duration-300 ease-out",
 			style: {
 				opacity: !videoReady || isFadingOut ? 0 : opacity,
 				mixBlendMode: blendMode
 			},
 			children: [featherEdges && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: `absolute inset-0 bg-gradient-to-b ${gift.imageColor} opacity-15 blur-3xl scale-110` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				ref: svgaContainerRef,
-				className: "relative w-full h-full flex items-center justify-center overflow-hidden",
+				className: "relative w-full h-full block overflow-hidden",
 				style: featherEdges ? featheredMaskStyle : void 0
 			})]
-		}) : hasVideo && gift.videoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		}) : hasVideo && rawVideoSrc ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "absolute inset-0 flex items-center justify-center transition-opacity duration-300 ease-out",
 			style: {
 				opacity: !videoReady || isFadingOut ? 0 : opacity,
@@ -5354,9 +5497,9 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 					...isWideViewport ? { width: `${Math.min(containerSize.width, Math.round(containerSize.height * videoAspect * 1.18))}px` } : {},
 					...featheredMaskStyle
 				},
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+				children: effectiveVideoSrc && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
 					ref: videoRef,
-					src: resolvedVideoSrc || gift.videoUrl,
+					src: effectiveVideoSrc,
 					muted: !gift.hasNativeAudio || isAppMuted || gift.soundEnabled === false,
 					playsInline: true,
 					autoPlay: true,
@@ -5380,7 +5523,14 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 						}
 					},
 					onLoadedData: () => setVideoReady(true),
-					onCanPlay: () => setVideoReady(true),
+					onCanPlay: (e) => {
+						setVideoReady(true);
+						const v = e.currentTarget;
+						if (v.paused && !isFadingOut) v.play().catch(() => {
+							v.muted = true;
+							v.play().catch(() => {});
+						});
+					},
 					onPlaying: () => {
 						setVideoReady(true);
 						onPlaybackStateChangeRef.current?.(true);
@@ -5394,17 +5544,17 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 						if (!previewEvent) completeCurrentEvent(currentEvent.id);
 					},
 					onError: () => {
-						if (!previewEvent) completeCurrentEvent(currentEvent.id);
+						setMediaFailed(true);
 					},
 					className: isWideViewport ? "h-full w-full object-cover will-change-transform" : "w-full h-full object-cover will-change-transform"
-				}, `${currentEvent.id}:${gift.videoUrl}`)
+				}, `${currentEvent.id}:${effectiveVideoSrc}`)
 			})]
 		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 			className: `absolute inset-0 flex flex-col items-center justify-center bg-black/35 backdrop-blur-[2px] transition-opacity duration-300 ${isFadingOut ? "opacity-0" : "opacity-100"}`,
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "flex flex-col items-center animate-bounce",
-				children: gift.thumbnailUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-					src: gift.thumbnailUrl,
+				children: resolvedThumbUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+					src: resolvedThumbUrl,
 					alt: gift.name,
 					className: "w-28 h-28 rounded-2xl object-cover shadow-2xl border border-white/25 mb-3"
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -5418,8 +5568,8 @@ var FullScreenGiftOverlay = ({ latestEvent = null, incomingEvents, isAppMuted = 
 				className: "flex items-center gap-3 px-3.5 py-2.5 rounded-2xl bg-[#120722]/85 backdrop-blur-xl border border-white/20 shadow-[0_12px_40px_rgba(0,0,0,0.55)]",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 					className: `w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-white/25 bg-gradient-to-br ${gift.imageColor} flex items-center justify-center shadow-lg`,
-					children: gift.thumbnailUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-						src: gift.thumbnailUrl,
+					children: resolvedThumbUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+						src: resolvedThumbUrl,
 						alt: gift.name,
 						className: "w-full h-full object-cover object-top"
 					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -8136,10 +8286,18 @@ function toMillis(val, fallback = Date.now()) {
 	if (val && typeof val.seconds === "number") return val.seconds * 1e3;
 	return fallback;
 }
+var FIRESTORE_STALE_SESSION_TTL_MS = 3e5;
+var FIRESTORE_EMPTY_ROOM_GRACE_MS = 5e3;
 function isFirestoreRoomStillVisible(data, now = Date.now()) {
 	if (!data) return false;
 	if (data.status === "closed" || data.status === "ended") return false;
-	if (data.status === "empty" && typeof data.closesAt === "number" && data.closesAt <= now) return false;
+	if (data.status === "empty") {
+		if (typeof data.closesAt === "number" && data.closesAt <= now) return false;
+		const emptyBase = toMillis(data.emptySince ?? data.updatedAt ?? data.startTime, 0);
+		if (emptyBase > 0 && now - emptyBase >= FIRESTORE_EMPTY_ROOM_GRACE_MS) return false;
+	}
+	const lastActivity = toMillis(data.hostLastSeen ?? data.updatedAt ?? data.startTime ?? data.createdAt, 0);
+	if (lastActivity > 0 && now - lastActivity >= FIRESTORE_STALE_SESSION_TTL_MS) return false;
 	return true;
 }
 function isFirestoreStreamStillVisible(data, now = Date.now()) {
@@ -8148,6 +8306,8 @@ function isFirestoreStreamStillVisible(data, now = Date.now()) {
 	if (data.status === "closed" || data.status === "ended" || data.status === "empty") return false;
 	if (data.hostPresent === false) return false;
 	if (typeof data.closesAt === "number" && data.closesAt <= now) return false;
+	const lastActivity = toMillis(data.hostLastSeen ?? data.updatedAt ?? data.startTime ?? data.createdAt, 0);
+	if (lastActivity > 0 && now - lastActivity >= FIRESTORE_STALE_SESSION_TTL_MS) return false;
 	return true;
 }
 function normalizeFirestorePartyRoom(id, data) {
@@ -8184,6 +8344,8 @@ function normalizeFirestorePartyRoom(id, data) {
 		allowJoin: data?.allowJoin !== false,
 		isOwnerPresent: hostPresent,
 		hostPresent,
+		hostLastSeen: toMillis(data?.hostLastSeen ?? data?.updatedAt ?? data?.startTime ?? data?.createdAt),
+		updatedAt: toMillis(data?.updatedAt ?? data?.hostLastSeen ?? data?.startTime ?? data?.createdAt),
 		status: normalizedStatus,
 		emptySince: typeof data?.emptySince === "number" ? data.emptySince : null,
 		closesAt: typeof data?.closesAt === "number" ? data.closesAt : null,
@@ -8191,7 +8353,9 @@ function normalizeFirestorePartyRoom(id, data) {
 		likesCount: typeof data?.likesCount === "number" ? data.likesCount : 0,
 		backgroundType: data?.backgroundType === "host_dp" || data?.backgroundType === "custom" ? data.backgroundType : "preset",
 		backgroundId: typeof data?.backgroundId === "string" && data.backgroundId.trim() ? data.backgroundId : "royal_neon",
-		backgroundImage: typeof data?.backgroundImage === "string" ? data.backgroundImage : ""
+		backgroundImage: typeof data?.backgroundImage === "string" ? data.backgroundImage : "",
+		seatTheme: data?.seatTheme === "gold" || data?.seatTheme === "green" ? data.seatTheme : "default",
+		seatDesign: data?.seatDesign === "moon" || data?.seatDesign === "sun" ? data.seatDesign : "sofa"
 	};
 }
 function normalizeFirestoreLiveStream(id, data) {
@@ -8209,6 +8373,8 @@ function normalizeFirestoreLiveStream(id, data) {
 		isLive: data?.isLive !== false && normalizedStatus !== "closed",
 		status: normalizedStatus,
 		hostPresent,
+		hostLastSeen: toMillis(data?.hostLastSeen ?? data?.updatedAt ?? data?.startTime ?? data?.createdAt),
+		updatedAt: toMillis(data?.updatedAt ?? data?.hostLastSeen ?? data?.startTime ?? data?.createdAt),
 		emptySince: typeof data?.emptySince === "number" ? data.emptySince : null,
 		closesAt: typeof data?.closesAt === "number" ? data.closesAt : null,
 		streamType: data?.streamType === "pk" ? "pk" : data?.streamType === "live" ? "live" : "solo",
@@ -8221,11 +8387,23 @@ function normalizeFirestoreLiveStream(id, data) {
 		isPrivate: Boolean(data?.isPrivate)
 	};
 }
+/**
+* 2. REAL PARTY ROOMS FIRESTORE SERVICE
+*/
+function dedupePartyRoomsByHost(rooms) {
+	const sorted = [...rooms].sort((a, b) => (b.hostLastSeen || b.updatedAt || b.startTime || 0) - (a.hostLastSeen || a.updatedAt || a.startTime || 0) || (b.startTime || 0) - (a.startTime || 0));
+	const byHost = /* @__PURE__ */ new Map();
+	for (const room of sorted) {
+		const hostKey = room.host?.id || room.id;
+		if (!byHost.has(hostKey)) byHost.set(hostKey, room);
+	}
+	return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+}
 function subscribeFirestorePartyRooms(onUpdate) {
 	const q = query(collection(db, "party_rooms"), limit(100));
 	return onSnapshot(q, (snap) => {
 		const now = Date.now();
-		onUpdate(snap.docs.filter((d) => isFirestoreRoomStillVisible(d.data(), now)).map((d) => normalizeFirestorePartyRoom(d.id, d.data())).sort((a, b) => (b.startTime || 0) - (a.startTime || 0)));
+		onUpdate(dedupePartyRoomsByHost(snap.docs.filter((d) => isFirestoreRoomStillVisible(d.data(), now)).map((d) => normalizeFirestorePartyRoom(d.id, d.data()))));
 	}, (err) => {
 		console.warn("[Firestore] subscribeFirestorePartyRooms notice:", err);
 	});
@@ -8235,8 +8413,8 @@ async function createFirestorePartyRoom(room) {
 	const uid = auth.currentUser?.uid;
 	if (!uid) throw new Error("Authentication required to create a party room.");
 	try {
-		const rawId = "id" in room && room.id ? String(room.id) : `room_${Date.now()}`;
-		const safeId = VALID_DOC_ID_REGEX.test(rawId) ? rawId : `room_${Date.now()}`;
+		const rawId = "id" in room && room.id ? String(room.id) : `party_${uid}`;
+		const safeId = VALID_DOC_ID_REGEX.test(rawId) ? rawId : `party_${uid}`;
 		const safeHost = sanitizeFirestoreUserCard(room.host, uid);
 		const maxSeats = clampPartyMaxSeatsForHostLevel(room.maxSeats, safeHost.level);
 		const rawSeats = Array.isArray(room.seats) ? room.seats : Array(maxSeats).fill(null);
@@ -8248,6 +8426,16 @@ async function createFirestorePartyRoom(room) {
 				safeSeats[i] = sanitizeFirestoreUserCard(occupant, isHostOccupant ? uid : occupant.id);
 			}
 		}
+		try {
+			const existingSnap = await getDocs(query(collection(db, collPath), limit(100)));
+			const staleDeletes = [];
+			existingSnap.docs.forEach((docSnap) => {
+				const data = docSnap.data();
+				if (docSnap.id !== safeId && data?.host?.id === uid) staleDeletes.push(deleteDoc(doc(db, collPath, docSnap.id)).catch(() => {}));
+			});
+			if (staleDeletes.length > 0) await Promise.all(staleDeletes);
+		} catch {}
+		const now = Date.now();
 		const payload = stripUndefinedDeep({
 			id: safeId,
 			displayId: room.displayId || String(Math.floor(1e4 + Math.random() * 9e4)),
@@ -8268,12 +8456,15 @@ async function createFirestorePartyRoom(room) {
 			seatRequests: [],
 			isLocked: Boolean(room.isLocked),
 			allowJoin: room.allowJoin !== false,
-			startTime: typeof room.startTime === "number" ? room.startTime : Date.now(),
-			updatedAt: Date.now(),
+			startTime: typeof room.startTime === "number" ? room.startTime : now,
+			updatedAt: now,
+			hostLastSeen: now,
 			likesCount: typeof room.likesCount === "number" ? room.likesCount : 0,
 			backgroundType: room.backgroundType === "host_dp" || room.backgroundType === "custom" ? room.backgroundType : "preset",
 			backgroundId: typeof room.backgroundId === "string" && room.backgroundId.trim() ? room.backgroundId.trim().slice(0, 48) : "royal_neon",
 			backgroundImage: room.backgroundType === "host_dp" ? safeImageUrlForCard(room.backgroundImage || safeHost.avatar, 16e4) || "" : room.backgroundType === "custom" ? safeImageUrlForCard(room.backgroundImage, 16e4) || "" : "",
+			seatTheme: room.seatTheme === "gold" || room.seatTheme === "green" ? room.seatTheme : "default",
+			seatDesign: room.seatDesign === "moon" || room.seatDesign === "sun" ? room.seatDesign : "sofa",
 			status: "active",
 			hostPresent: true,
 			isOwnerPresent: true,
@@ -8338,6 +8529,7 @@ async function createFirestoreLiveStream(stream) {
 			});
 			if (staleDeletes.length > 0) await Promise.all(staleDeletes);
 		} catch {}
+		const now = Date.now();
 		const payload = stripUndefinedDeep({
 			id: safeId,
 			title: String(stream.title || "Live Broadcast").trim().slice(0, 120),
@@ -8357,8 +8549,9 @@ async function createFirestoreLiveStream(stream) {
 			guests: [],
 			likesCount: typeof stream.likesCount === "number" ? stream.likesCount : 0,
 			commentsCount: typeof stream.commentsCount === "number" ? stream.commentsCount : 0,
-			startTime: typeof stream.startTime === "number" ? stream.startTime : Date.now(),
-			updatedAt: Date.now(),
+			startTime: typeof stream.startTime === "number" ? stream.startTime : now,
+			updatedAt: now,
+			hostLastSeen: now,
 			allowGuests: stream.allowGuests !== false,
 			isPrivate: Boolean(stream.isPrivate)
 		});
@@ -8380,6 +8573,28 @@ async function endFirestoreLiveStream(streamId) {
 	} catch (err) {
 		console.warn(`[Firestore] endFirestoreLiveStream (${streamId}) notice:`, err);
 	}
+}
+/**
+* Clean up any abandoned, expired, or duplicate Party Rooms / Solo Live docs belonging to this user
+* (e.g., if they force-closed the app or stayed away >5 minutes in an earlier session).
+*/
+async function cleanupStaleOwnFirestoreSessions(activeRoomId, activeStreamId) {
+	const uid = auth.currentUser?.uid;
+	if (!uid) return;
+	const now = Date.now();
+	try {
+		const [roomsSnap, streamsSnap] = await Promise.all([getDocs(query(collection(db, "party_rooms"), limit(100))), getDocs(query(collection(db, "live_streams"), limit(100)))]);
+		const deletes = [];
+		roomsSnap.docs.filter((d) => d.data()?.host?.id === uid).forEach((docSnap) => {
+			if (activeRoomId && docSnap.id === activeRoomId) return;
+			if (!isFirestoreRoomStillVisible(docSnap.data(), now) || !activeRoomId) deletes.push(deleteDoc(doc(db, "party_rooms", docSnap.id)).catch(() => {}));
+		});
+		streamsSnap.docs.filter((d) => d.data()?.host?.id === uid).forEach((docSnap) => {
+			if (activeStreamId && docSnap.id === activeStreamId) return;
+			if (!isFirestoreStreamStillVisible(docSnap.data(), now) || !activeStreamId) deletes.push(deleteDoc(doc(db, "live_streams", docSnap.id)).catch(() => {}));
+		});
+		if (deletes.length > 0) await Promise.all(deletes);
+	} catch {}
 }
 async function syncFirestoreFollow(followerId, followingId, follow) {
 	if (!auth.currentUser || !followerId || !followingId || followerId === followingId) return;
@@ -11464,7 +11679,7 @@ var VALID_ID_REGEX$1 = /^[a-zA-Z0-9_\-]+$/;
 function isValidFirestoreId(id) {
 	return typeof id === "string" && id.length > 0 && id.length <= 128 && VALID_ID_REGEX$1.test(id);
 }
-var ACTIVE_PRESENCE_TTL_MS = 6e4;
+var ACTIVE_PRESENCE_TTL_MS = 35e3;
 function mapViewerInfo(raw, fallbackId) {
 	const now = Date.now();
 	return {
@@ -11545,6 +11760,8 @@ async function syncFirestoreLiveStreamLifecycle(streamId, patch) {
 			payload.viewersCount = safe;
 		}
 		if (typeof patch.hostPresent === "boolean") payload.hostPresent = patch.hostPresent;
+		if (typeof patch.hostLastSeen === "number") payload.hostLastSeen = patch.hostLastSeen;
+		if (typeof patch.updatedAt === "number") payload.updatedAt = patch.updatedAt;
 		if (patch.status) payload.status = patch.status;
 		if (patch.emptySince !== void 0) payload.emptySince = patch.emptySince;
 		if (patch.closesAt !== void 0) payload.closesAt = patch.closesAt;
@@ -11847,6 +12064,7 @@ function subscribeFirestoreRoomParticipants(roomId, onUpdate) {
 		const now = Date.now();
 		const participants = [];
 		const rawDocs = /* @__PURE__ */ new Map();
+		const allDocs = /* @__PURE__ */ new Map();
 		const removedParticipants = [];
 		snap.docChanges().forEach((change) => {
 			if (change.type === "removed") {
@@ -11857,15 +12075,18 @@ function subscribeFirestoreRoomParticipants(roomId, onUpdate) {
 		snap.docs.forEach((docSnap) => {
 			const data = docSnap.data();
 			const lastSeen = typeof data.lastSeen === "number" ? data.lastSeen : data.joinedAt || now;
-			if (now - lastSeen > ACTIVE_PRESENCE_TTL_MS) return;
-			rawDocs.set(docSnap.id, {
+			const normalizedDoc = {
 				...data,
-				userId: String(data.userId || docSnap.id)
-			});
+				userId: String(data.userId || docSnap.id),
+				lastSeen
+			};
+			allDocs.set(docSnap.id, normalizedDoc);
+			if (now - lastSeen > ACTIVE_PRESENCE_TTL_MS) return;
+			rawDocs.set(docSnap.id, normalizedDoc);
 			participants.push(mapViewerInfo(data, docSnap.id));
 		});
 		participants.sort((a, b) => a.isHost ? -1 : b.isHost ? 1 : (a.joinedAt || 0) - (b.joinedAt || 0));
-		onUpdate(participants, rawDocs, removedParticipants);
+		onUpdate(participants, rawDocs, removedParticipants, allDocs);
 	}, (err) => {
 		console.warn("[Firestore Room] Participants subscription notice:", err?.message || err);
 	});
@@ -12092,6 +12313,8 @@ async function syncFirestorePartyRoomLifecycle(roomId, patch) {
 			payload.hostPresent = patch.hostPresent;
 			payload.isOwnerPresent = patch.hostPresent;
 		}
+		if (typeof patch.hostLastSeen === "number") payload.hostLastSeen = patch.hostLastSeen;
+		if (typeof patch.updatedAt === "number") payload.updatedAt = patch.updatedAt;
 		if (patch.status) payload.status = patch.status;
 		if (patch.emptySince !== void 0) payload.emptySince = patch.emptySince;
 		if (patch.closesAt !== void 0) payload.closesAt = patch.closesAt;
@@ -12181,6 +12404,7 @@ async function syncFirestorePartyRoomState(roomId, isHost, patch) {
 				payload.backgroundImage = !trimmed || !trimmed.startsWith("data:") || trimmed.length <= 16e4 ? trimmed.slice(0, 16e4) : "";
 			}
 			if (patch.seatTheme === "default" || patch.seatTheme === "gold" || patch.seatTheme === "green") payload.seatTheme = patch.seatTheme;
+			if (patch.seatDesign === "sofa" || patch.seatDesign === "moon" || patch.seatDesign === "sun") payload.seatDesign = patch.seatDesign;
 		}
 		if (Object.keys(payload).length === 0) return;
 		await updateDoc(doc(db, "party_rooms", roomId), payload);
@@ -12271,12 +12495,11 @@ async function respondFirestoreSeatRequest(roomId, applicant, approve, preferred
 				const data = snap.data();
 				const hostLevel = sanitizeUserLevel(data.host?.level);
 				const rawSeats = Array.isArray(data.seats) ? data.seats : [];
-				const storedMax = typeof data.maxSeats === "number" && [
+				const maxSeats = typeof data.maxSeats === "number" && [
 					5,
 					8,
 					16
 				].includes(data.maxSeats) ? data.maxSeats : clampPartyMaxSeatsForHostLevel(data.maxSeats ?? maxSeatsFallback, hostLevel);
-				const maxSeats = Math.max(storedMax, rawSeats.length);
 				const nextSeats = dedupeCompactSeats(rawSeats, maxSeats);
 				const nextRequests = (Array.isArray(data.seatRequests) ? data.seatRequests : []).filter((r) => r?.user?.id !== applicant.id);
 				let assignedSeatIndex = -1;
@@ -12335,12 +12558,11 @@ async function takeFirestoreSeatDirect(roomId, seatIndex, targetUser, maxSeatsFa
 			const data = snap.data();
 			const hostLevel = sanitizeUserLevel(data.host?.level);
 			const rawSeats = Array.isArray(data.seats) ? data.seats : [];
-			const storedMax = typeof data.maxSeats === "number" && [
+			const maxSeats = typeof data.maxSeats === "number" && [
 				5,
 				8,
 				16
 			].includes(data.maxSeats) ? data.maxSeats : clampPartyMaxSeatsForHostLevel(data.maxSeats ?? maxSeatsFallback, hostLevel);
-			const maxSeats = Math.max(storedMax, rawSeats.length);
 			const seatTwoLocked = seatIndex === 1 && isSeatLockedByHostLevel(1, hostLevel) && maxSeats <= 5;
 			if (seatIndex < 0 || seatIndex >= maxSeats || seatTwoLocked) return {
 				ok: false,
@@ -12405,12 +12627,11 @@ async function vacateFirestoreSeat(roomId, targetUserId, seatIndex, maxSeatsFall
 			const roomOwnerId = typeof data.host?.id === "string" ? data.host.id : "";
 			if (roomOwnerId && targetUserId === roomOwnerId && uid !== roomOwnerId) return null;
 			const rawSeats = Array.isArray(data.seats) ? data.seats : [];
-			const storedMax = typeof data.maxSeats === "number" && [
+			const maxSeats = typeof data.maxSeats === "number" && [
 				5,
 				8,
 				16
 			].includes(data.maxSeats) ? data.maxSeats : clampPartyMaxSeatsForHostLevel(data.maxSeats ?? maxSeatsFallback, sanitizeUserLevel(data.host?.level));
-			const maxSeats = Math.max(storedMax, rawSeats.length);
 			const seats = dedupeCompactSeats(rawSeats, maxSeats);
 			const clearedIndices = /* @__PURE__ */ new Set();
 			for (let i = 0; i < seats.length; i++) if (seats[i]?.id === targetUserId) {
@@ -13255,10 +13476,22 @@ var LiveAndRoomService = class {
 			};
 		}
 	}
-	async sendRoomHeartbeat(roomId, userId) {
+	async sendRoomHeartbeat(roomId, userId, options) {
+		if (this.socket && this.socket.readyState === WebSocket.OPEN) try {
+			this.socket.send(JSON.stringify({
+				type: "room:heartbeat",
+				roomId,
+				userId,
+				...typeof options?.seatIndex === "number" && options.seatIndex >= 0 ? { seatIndex: options.seatIndex } : {}
+			}));
+		} catch {}
 		await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/heartbeat`, {
 			method: "POST",
-			body: JSON.stringify({ userId })
+			body: JSON.stringify({
+				userId,
+				...options?.user ? { user: options.user } : {},
+				...typeof options?.seatIndex === "number" && options.seatIndex >= 0 ? { seatIndex: options.seatIndex } : {}
+			})
 		}).catch(() => {});
 	}
 	async leavePartyRoom(roomId, userId) {
@@ -13567,6 +13800,24 @@ var LiveAndRoomService = class {
 	}
 };
 var liveAndRoomService = new LiveAndRoomService();
+// src/shared/roomLifecycleConfig.ts
+/**
+* Duration (5 seconds) an empty or host-vacated Party Room stays open
+* before automatically closing cleanly.
+*/
+var PARTY_EMPTY_ROOM_CLEANUP_MS = 5e3;
+/**
+* Default duration (5 minutes) an empty Solo Live Room
+* stays visible before the backend automatically closes it.
+*/
+var EMPTY_ROOM_CLEANUP_MS = 3e5;
+/**
+* Format remaining countdown milliseconds as MM:SS (e.g. "04:59").
+*/
+function formatCountdownMMSS(remainingMs) {
+	const safeSec = Math.max(0, Math.ceil(remainingMs / 1e3));
+	return `${Math.floor(safeSec / 60)}:${(safeSec % 60).toString().padStart(2, "0")}`;
+}
 // src/shared/financialEngine.ts
 /**
 * LENZO PARTY — PRODUCTION FINANCIAL ENGINE (SHARED SINGLE SOURCE OF TRUTH)
@@ -16933,10 +17184,61 @@ function optimizeGiftThumbnailToDataUrl(file, maxDataUrlChars = 145e3) {
 		reader.readAsDataURL(file);
 	});
 }
+var FIRESTORE_GIFT_ANIM_MAX_BYTES = 20971520;
+var FIRESTORE_GIFT_CHUNK_RAW_BYTES = 491520;
+function uint8ArrayToBase64(bytes) {
+	const blockSize = 32768;
+	const parts = [];
+	for (let i = 0; i < bytes.length; i += blockSize) {
+		const slice = bytes.subarray(i, Math.min(bytes.length, i + blockSize));
+		parts.push(String.fromCharCode(...slice));
+	}
+	return btoa(parts.join(""));
+}
+async function uploadGiftAnimationToFirestoreChunks(file, ext, onProgress) {
+	const admin = assertVerifiedSuperAdmin();
+	const arrayBuffer = await file.arrayBuffer();
+	const totalBytes = arrayBuffer.byteLength;
+	if (totalBytes === 0) throw new Error("Animation file is empty.");
+	const chunkCount = Math.ceil(totalBytes / FIRESTORE_GIFT_CHUNK_RAW_BYTES);
+	if (chunkCount > 60) throw new Error("Animation file exceeds maximum Firestore chunk count.");
+	const assetId = `gmedia_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+	const mimeType = ext === "svga" ? "application/octet-stream" : ext === "mp4" ? "video/mp4" : "video/webm";
+	onProgress?.(6);
+	await setDoc(doc(db, "gift_media_assets", assetId), {
+		id: assetId,
+		format: ext,
+		mimeType,
+		fileName: file.name.slice(0, 140),
+		sizeBytes: totalBytes,
+		chunkCount,
+		createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+		uploadedBy: admin.email
+	});
+	const fullBytes = new Uint8Array(arrayBuffer);
+	for (let i = 0; i < chunkCount; i++) {
+		const start = i * FIRESTORE_GIFT_CHUNK_RAW_BYTES;
+		const end = Math.min(totalBytes, start + FIRESTORE_GIFT_CHUNK_RAW_BYTES);
+		const encoded = uint8ArrayToBase64(fullBytes.subarray(start, end));
+		const chunkDocId = `chunk_${String(i).padStart(4, "0")}`;
+		await setDoc(doc(db, "gift_media_assets", assetId, "chunks", chunkDocId), {
+			assetId,
+			chunkIndex: i,
+			mimeType,
+			data: encoded
+		});
+		const pct = Math.min(98, Math.round(10 + (i + 1) / chunkCount * 88));
+		onProgress?.(pct);
+	}
+	onProgress?.(100);
+	return `${FIRESTORE_GIFT_MEDIA_PREFIX}${assetId}.${ext}`;
+}
 /**
 * Uploads a Gift Thumbnail (WebP/PNG/JPG) or Animation (WebM/SVGA/MP4) with progress feedback.
 * - Thumbnails are optimized into transparent WebP/PNG data URLs stored permanently inside Firestore.
-* - Animations (.webm / .svga / .mp4) are uploaded via authenticated binary PUT to persistent server storage.
+* - Animations (.webm / .svga / .mp4 <= 20MB) are stored permanently inside Cloud Firestore chunks
+*   so they never vanish on server redeploys and play cleanly across Web, Cloudflare, and Android APK
+*   (falling back to authenticated server binary PUT for larger 20–35MB files).
 */
 async function adminUploadGiftAsset(file, kind, onProgress) {
 	try {
@@ -16981,6 +17283,15 @@ async function adminUploadGiftAsset(file, kind, onProgress) {
 			success: false,
 			error: "Animation file must be 35MB or smaller."
 		};
+		if (file.size <= FIRESTORE_GIFT_ANIM_MAX_BYTES) try {
+			return {
+				success: true,
+				url: await uploadGiftAnimationToFirestoreChunks(file, resolvedExt, onProgress),
+				format: resolvedExt
+			};
+		} catch (cloudErr) {
+			console.warn("[Admin Gift Upload] Firestore chunk upload unavailable, falling back to server storage:", cloudErr?.message || cloudErr);
+		}
 		const token = await auth.currentUser?.getIdToken();
 		if (!token) return {
 			success: false,
@@ -17073,7 +17384,9 @@ function subscribeGiftCatalogOverrides(onUpdate, onError) {
 				updatedBy: String(data.updatedBy || "")
 			};
 		}).sort((a, b) => a.sortOrder - b.sortOrder || a.coins - b.coins);
-		syncDynamicGiftCatalog(mergeEffectiveGiftCatalog(list));
+		const effective = mergeEffectiveGiftCatalog(list);
+		syncDynamicGiftCatalog(effective);
+		preloadAllGiftAssets(effective, { delayMs: 250 });
 		onUpdate(list);
 	}, (err) => {
 		onError?.(err?.message || "Unable to subscribe to gift catalog.");
@@ -17091,9 +17404,9 @@ function mergeEffectiveGiftCatalog(overrides) {
 	const merged = [];
 	const baseIds = new Set(ALL_500_GIFTS.map((g) => g.id));
 	overrides.filter((item) => !baseIds.has(item.id) && item.enabled).forEach((item) => {
-		const rawSvga = item.svgaUrl || (isSvgaAssetUrl(item.videoUrl || item.animationUrl) ? item.videoUrl || item.animationUrl : void 0);
-		const rawVideo = isSvgaAssetUrl(item.videoUrl || item.animationUrl) ? void 0 : item.videoUrl || item.animationUrl || void 0;
-		const thumbnailUrl = item.thumbnailUrl || item.iconUrl || void 0;
+		const rawSvga = normalizeEffectiveGiftAssetUrl(item.svgaUrl || (isSvgaAssetUrl(item.videoUrl || item.animationUrl) ? item.videoUrl || item.animationUrl : void 0));
+		const rawVideo = isSvgaAssetUrl(item.videoUrl || item.animationUrl) ? void 0 : normalizeEffectiveGiftAssetUrl(item.videoUrl || item.animationUrl || void 0);
+		const thumbnailUrl = normalizeEffectiveGiftAssetUrl(item.thumbnailUrl || item.iconUrl || void 0);
 		const animationFormat = detectGiftAnimationFormat(rawVideo, rawSvga, item.animationFormat);
 		merged.push({
 			id: item.id,
@@ -17125,9 +17438,9 @@ function mergeEffectiveGiftCatalog(overrides) {
 			return;
 		}
 		if (!ov.enabled) return;
-		const rawSvga = ov.svgaUrl || (isSvgaAssetUrl(ov.videoUrl || ov.animationUrl) ? ov.videoUrl || ov.animationUrl : void 0);
-		const rawVideo = rawSvga ? void 0 : ov.videoUrl || ov.animationUrl || base.videoUrl;
-		const thumbnailUrl = ov.thumbnailUrl || ov.iconUrl || base.thumbnailUrl;
+		const rawSvga = normalizeEffectiveGiftAssetUrl(ov.svgaUrl || (isSvgaAssetUrl(ov.videoUrl || ov.animationUrl) ? ov.videoUrl || ov.animationUrl : void 0));
+		const rawVideo = rawSvga ? void 0 : normalizeEffectiveGiftAssetUrl(ov.videoUrl || ov.animationUrl || base.videoUrl);
+		const thumbnailUrl = normalizeEffectiveGiftAssetUrl(ov.thumbnailUrl || ov.iconUrl || base.thumbnailUrl);
 		const animationFormat = detectGiftAnimationFormat(rawVideo, rawSvga, ov.animationFormat || base.animationFormat);
 		merged.push({
 			...base,
@@ -17154,9 +17467,16 @@ function mergeEffectiveGiftCatalog(overrides) {
 	});
 	return merged;
 }
+function normalizeEffectiveGiftAssetUrl(url) {
+	const trimmed = (url || "").trim();
+	if (!trimmed) return void 0;
+	if (trimmed.startsWith("firestore_gift_media://")) return trimmed;
+	return resolveMediaUrl(trimmed) || trimmed;
+}
 function isSafeGiftMediaUrl(url) {
 	const trimmed = url.trim();
 	if (!trimmed) return true;
+	if (trimmed.startsWith("firestore_gift_media://")) return true;
 	if (trimmed.startsWith("/")) return true;
 	if (/^https?:\/\//i.test(trimmed)) return true;
 	if (/^data:image\/(webp|png|jpeg|jpg|gif);base64,/i.test(trimmed)) return true;
@@ -23329,19 +23649,6 @@ var CoinSlipOrderModal = ({ isOpen, onClose, agency, currentUser, onSendMessage 
 		})]
 	});
 };
-// src/shared/roomLifecycleConfig.ts
-/**
-* Default duration (5 minutes) an empty Party Room or Solo Live Room
-* stays visible before the backend automatically closes it.
-*/
-var EMPTY_ROOM_CLEANUP_MS = 3e5;
-/**
-* Format remaining countdown milliseconds as MM:SS (e.g. "04:59").
-*/
-function formatCountdownMMSS(remainingMs) {
-	const safeSec = Math.max(0, Math.ceil(remainingMs / 1e3));
-	return `${Math.floor(safeSec / 60)}:${(safeSec % 60).toString().padStart(2, "0")}`;
-}
 // src/components/common/HDLiveRoomCard.tsx
 function resolveHostHdPhoto(host, fallbackCover) {
 	const avatar = typeof host?.avatar === "string" ? host.avatar.trim() : "";
@@ -28649,9 +28956,10 @@ var ActiveLiveScreen = ({ stream, currentUser, onClose, onEndLive, onUpdateStrea
 		const nextHostPresent = isActualHost ? false : stream.hostPresent !== false;
 		const totalActive = (nextHostPresent ? 1 : 0) + remainingViewers;
 		const now = Date.now();
-		const nextStatus = totalActive === 0 ? "empty" : "active";
-		const nextEmptySince = totalActive === 0 ? now : null;
-		const nextClosesAt = totalActive === 0 ? now + EMPTY_ROOM_CLEANUP_MS : null;
+		const shouldAutoClose = isActualHost || totalActive === 0;
+		const nextStatus = shouldAutoClose ? "empty" : "active";
+		const nextEmptySince = shouldAutoClose ? now : null;
+		const nextClosesAt = shouldAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
 		onUpdateStream?.({
 			...stream,
 			numericViewers: remainingViewers,
@@ -28690,11 +28998,16 @@ var ActiveLiveScreen = ({ stream, currentUser, onClose, onEndLive, onUpdateStrea
 		liveAndRoomService.setCurrentUser(currentUser.id);
 		liveAndRoomService.subscribeLive(stream.id, currentUser.id);
 		joinFirestoreLiveViewer(stream.id, currentUser, isActualHost);
+		const enterNow = Date.now();
 		syncFirestoreLiveStreamLifecycle(stream.id, {
 			status: "active",
 			emptySince: null,
 			closesAt: null,
-			...isActualHost ? { hostPresent: true } : {}
+			...isActualHost ? {
+				hostPresent: true,
+				hostLastSeen: enterNow,
+				updatedAt: enterNow
+			} : {}
 		});
 		liveAndRoomService.joinLiveStream(stream.id, currentUser, streamMeta).then((res) => {
 			if (!active) return;
@@ -28865,10 +29178,25 @@ var ActiveLiveScreen = ({ stream, currentUser, onClose, onEndLive, onUpdateStrea
 				}, 1500);
 			}
 		});
-		const heartbeat = setInterval(() => {
+		let liveHeartbeatTick = 0;
+		const fireLiveHeartbeat = (forceDocSync = false) => {
+			if (!active || hasExplicitlyLeftLiveRef.current) return;
+			liveHeartbeatTick += 1;
 			liveAndRoomService.sendLiveHeartbeat(stream.id, currentUser.id);
 			heartbeatFirestoreLiveViewer(stream.id, currentUser, isActualHost);
-		}, 15e3);
+			if (isActualHost && document.visibilityState === "visible" && (forceDocSync || liveHeartbeatTick % 2 === 1)) {
+				const nowTs = Date.now();
+				syncFirestoreLiveStreamLifecycle(stream.id, {
+					hostPresent: true,
+					status: "active",
+					emptySince: null,
+					closesAt: null,
+					hostLastSeen: nowTs,
+					updatedAt: nowTs
+				});
+			}
+		};
+		const heartbeat = setInterval(() => fireLiveHeartbeat(false), 15e3);
 		const unsubscribeWs = liveAndRoomService.addEventListener((event, payload) => {
 			if (!active) return;
 			if (event === "user:blocked_by" && !isActualHost && payload?.blockerId === stream.host.id) {
@@ -29014,9 +29342,10 @@ var ActiveLiveScreen = ({ stream, currentUser, onClose, onEndLive, onUpdateStrea
 			const nextHostPresent = isActualHost ? false : stream.hostPresent !== false;
 			const totalActive = (nextHostPresent ? 1 : 0) + remainingViewers;
 			const now = Date.now();
-			const nextStatus = totalActive === 0 ? "empty" : "active";
-			const nextEmptySince = totalActive === 0 ? now : null;
-			const nextClosesAt = totalActive === 0 ? now + EMPTY_ROOM_CLEANUP_MS : null;
+			const shouldAutoClose = isActualHost || totalActive === 0;
+			const nextStatus = shouldAutoClose ? "empty" : "active";
+			const nextEmptySince = shouldAutoClose ? now : null;
+			const nextClosesAt = shouldAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
 			onUpdateStream?.({
 				...stream,
 				numericViewers: remainingViewers,
@@ -29036,10 +29365,67 @@ var ActiveLiveScreen = ({ stream, currentUser, onClose, onEndLive, onUpdateStrea
 				closesAt: nextClosesAt
 			}).catch(() => {});
 		};
+		const handleLivePageHide = (ev) => {
+			if (ev.persisted) return;
+			cleanupOnUnexpectedLiveExit();
+		};
+		let liveHiddenSinceMs = null;
+		let liveBackgroundCloseTimer = null;
+		const autoCloseLiveAfterBackgroundTimeout = () => {
+			if (!active || hasExplicitlyLeftLiveRef.current || !isActualHost) return;
+			hasExplicitlyLeftLiveRef.current = true;
+			if (audioAnalyserControllerRef.current) {
+				audioAnalyserControllerRef.current.cleanup();
+				audioAnalyserControllerRef.current = null;
+			}
+			if (mediaStreamRef.current) {
+				stopMediaStream(mediaStreamRef.current);
+				mediaStreamRef.current = null;
+			}
+			webrtcMediaService.stopLive();
+			agoraRtcService.leaveChannel().catch(() => {});
+			releasePartyScreenWakeLock(`live_stream_${stream.id}_${currentUser.id}`);
+			setNativeLiveAudioMode(false);
+			leaveFirestoreLiveViewer(stream.id).catch(() => {});
+			liveAndRoomService.endLiveStream(stream.id, currentUser.id).catch(() => {});
+			showToast("Live closed automatically after 5 minutes away");
+			onEndLive?.(stream.id);
+			onClose();
+		};
+		const handleLiveVisibilityChange = () => {
+			if (hasExplicitlyLeftLiveRef.current) return;
+			if (document.visibilityState === "hidden") {
+				liveHiddenSinceMs = Date.now();
+				if (isActualHost && !liveBackgroundCloseTimer) liveBackgroundCloseTimer = setTimeout(() => {
+					liveBackgroundCloseTimer = null;
+					if (document.visibilityState === "hidden") autoCloseLiveAfterBackgroundTimeout();
+				}, EMPTY_ROOM_CLEANUP_MS);
+			} else if (document.visibilityState === "visible") {
+				if (liveBackgroundCloseTimer) {
+					clearTimeout(liveBackgroundCloseTimer);
+					liveBackgroundCloseTimer = null;
+				}
+				const awayMs = liveHiddenSinceMs ? Date.now() - liveHiddenSinceMs : 0;
+				liveHiddenSinceMs = null;
+				if (isActualHost && awayMs >= 3e5) {
+					autoCloseLiveAfterBackgroundTimeout();
+					return;
+				}
+				fireLiveHeartbeat(true);
+			}
+		};
 		window.addEventListener("beforeunload", cleanupOnUnexpectedLiveExit);
+		window.addEventListener("pagehide", handleLivePageHide);
+		document.addEventListener("visibilitychange", handleLiveVisibilityChange);
 		return () => {
 			active = false;
 			window.removeEventListener("beforeunload", cleanupOnUnexpectedLiveExit);
+			window.removeEventListener("pagehide", handleLivePageHide);
+			document.removeEventListener("visibilitychange", handleLiveVisibilityChange);
+			if (liveBackgroundCloseTimer) {
+				clearTimeout(liveBackgroundCloseTimer);
+				liveBackgroundCloseTimer = null;
+			}
 			clearInterval(heartbeat);
 			if (entryTimerRef.current) clearTimeout(entryTimerRef.current);
 			unsubscribeWs();
@@ -33281,6 +33667,110 @@ function formatCompactSeatCoins(coins) {
 	const val = safe / 1e6;
 	return `${val >= 100 || safe % 1e6 === 0 ? Math.floor(val) : val.toFixed(1)}M`;
 }
+function getCelestialPalette(design, seatTheme, isSpeaking) {
+	if (design === "moon") {
+		if (seatTheme === "gold") return {
+			primaryLight: "#FFFDF0",
+			primaryMid: "#FDE047",
+			primaryDeep: "#B45309",
+			cavityTop: "#2E1C06",
+			cavityBottom: "#140B02",
+			rimHighlight: "#FFF7C2",
+			accentSparkle: "#FEF9C3",
+			glowColor: isSpeaking ? "rgba(52, 211, 153, 0.72)" : "rgba(250, 204, 21, 0.52)",
+			floorGlow: isSpeaking ? "radial-gradient(ellipse at center, rgba(52,211,153,0.6) 0%, rgba(250,204,21,0.34) 48%, transparent 76%)" : "radial-gradient(ellipse at center, rgba(250,204,21,0.48) 0%, rgba(180,83,9,0.22) 52%, transparent 76%)",
+			avatarRingClass: isSpeaking ? "bg-gradient-to-tr from-emerald-400 via-yellow-200 to-amber-300 shadow-[0_0_16px_rgba(52,211,153,0.62)]" : "bg-gradient-to-tr from-[#B45309] via-[#FDE047] to-[#FFFBEB] shadow-[0_0_16px_rgba(250,204,21,0.48)]"
+		};
+		if (seatTheme === "green") return {
+			primaryLight: "#F0FDF4",
+			primaryMid: "#6EE7B7",
+			primaryDeep: "#047857",
+			cavityTop: "#0B2F25",
+			cavityBottom: "#041712",
+			rimHighlight: "#DCFCE7",
+			accentSparkle: "#A7F3D0",
+			glowColor: isSpeaking ? "rgba(52, 211, 153, 0.78)" : "rgba(110, 231, 183, 0.5)",
+			floorGlow: isSpeaking ? "radial-gradient(ellipse at center, rgba(52,211,153,0.62) 0%, rgba(16,185,129,0.32) 48%, transparent 76%)" : "radial-gradient(ellipse at center, rgba(110,231,183,0.46) 0%, rgba(5,150,105,0.22) 52%, transparent 76%)",
+			avatarRingClass: isSpeaking ? "bg-gradient-to-tr from-emerald-300 via-teal-200 to-cyan-200 shadow-[0_0_16px_rgba(52,211,153,0.65)]" : "bg-gradient-to-tr from-[#047857] via-[#6EE7B7] to-[#ECFDF5] shadow-[0_0_16px_rgba(110,231,183,0.48)]"
+		};
+		return {
+			primaryLight: "#F8FAFC",
+			primaryMid: "#93C5FD",
+			primaryDeep: "#4338CA",
+			cavityTop: "#16113D",
+			cavityBottom: "#09061E",
+			rimHighlight: "#E0F2FE",
+			accentSparkle: "#FEF08A",
+			glowColor: isSpeaking ? "rgba(52, 211, 153, 0.72)" : "rgba(129, 140, 248, 0.55)",
+			floorGlow: isSpeaking ? "radial-gradient(ellipse at center, rgba(52,211,153,0.6) 0%, rgba(99,102,241,0.32) 48%, transparent 76%)" : "radial-gradient(ellipse at center, rgba(147,197,253,0.48) 0%, rgba(79,70,229,0.26) 50%, transparent 76%)",
+			avatarRingClass: isSpeaking ? "bg-gradient-to-tr from-emerald-400 via-sky-200 to-indigo-300 shadow-[0_0_16px_rgba(52,211,153,0.62)]" : "bg-gradient-to-tr from-[#4338CA] via-[#93C5FD] to-[#F8FAFC] shadow-[0_0_16px_rgba(147,197,253,0.52)]"
+		};
+	}
+	if (seatTheme === "green") return {
+		primaryLight: "#ECFDF5",
+		primaryMid: "#6EE7B7",
+		primaryDeep: "#059669",
+		cavityTop: "#0F3D2E",
+		cavityBottom: "#051D15",
+		rimHighlight: "#D1FAE5",
+		accentSparkle: "#FEF08A",
+		glowColor: isSpeaking ? "rgba(52, 211, 153, 0.8)" : "rgba(52, 211, 153, 0.55)",
+		floorGlow: isSpeaking ? "radial-gradient(ellipse at center, rgba(52,211,153,0.66) 0%, rgba(16,185,129,0.34) 48%, transparent 76%)" : "radial-gradient(ellipse at center, rgba(110,231,183,0.52) 0%, rgba(16,185,129,0.24) 50%, transparent 76%)",
+		avatarRingClass: isSpeaking ? "bg-gradient-to-tr from-emerald-300 via-yellow-200 to-teal-300 shadow-[0_0_18px_rgba(52,211,153,0.68)]" : "bg-gradient-to-tr from-[#059669] via-[#6EE7B7] to-[#FEF08A] shadow-[0_0_16px_rgba(110,231,183,0.52)]"
+	};
+	if (seatTheme === "gold") return {
+		primaryLight: "#FFFFFF",
+		primaryMid: "#FFD700",
+		primaryDeep: "#B45309",
+		cavityTop: "#422006",
+		cavityBottom: "#1C0D02",
+		rimHighlight: "#FFFBEB",
+		accentSparkle: "#FFF7C2",
+		glowColor: isSpeaking ? "rgba(52, 211, 153, 0.72)" : "rgba(255, 215, 0, 0.65)",
+		floorGlow: isSpeaking ? "radial-gradient(ellipse at center, rgba(52,211,153,0.6) 0%, rgba(255,215,0,0.38) 48%, transparent 76%)" : "radial-gradient(ellipse at center, rgba(255,215,0,0.58) 0%, rgba(217,119,6,0.28) 50%, transparent 76%)",
+		avatarRingClass: isSpeaking ? "bg-gradient-to-tr from-emerald-400 via-yellow-300 to-amber-300 shadow-[0_0_18px_rgba(52,211,153,0.65)]" : "bg-gradient-to-tr from-[#B45309] via-[#FFD700] to-[#FFFBEB] shadow-[0_0_18px_rgba(255,215,0,0.6)]"
+	};
+	return {
+		primaryLight: "#FFFBEB",
+		primaryMid: "#FACC15",
+		primaryDeep: "#EA580C",
+		cavityTop: "#451A03",
+		cavityBottom: "#1F0A02",
+		rimHighlight: "#FEF08A",
+		accentSparkle: "#FFFFFF",
+		glowColor: isSpeaking ? "rgba(52, 211, 153, 0.72)" : "rgba(251, 146, 60, 0.62)",
+		floorGlow: isSpeaking ? "radial-gradient(ellipse at center, rgba(52,211,153,0.6) 0%, rgba(251,146,60,0.36) 48%, transparent 76%)" : "radial-gradient(ellipse at center, rgba(250,204,21,0.55) 0%, rgba(234,88,12,0.28) 50%, transparent 76%)",
+		avatarRingClass: isSpeaking ? "bg-gradient-to-tr from-emerald-400 via-amber-300 to-yellow-200 shadow-[0_0_18px_rgba(52,211,153,0.65)]" : "bg-gradient-to-tr from-[#EA580C] via-[#FACC15] to-[#FFFBEB] shadow-[0_0_18px_rgba(251,146,60,0.58)]"
+	};
+}
+var SUN_PRIMARY_ANGLES = [
+	0,
+	30,
+	60,
+	90,
+	120,
+	150,
+	180,
+	210,
+	240,
+	270,
+	300,
+	330
+];
+var SUN_SECONDARY_ANGLES = [
+	15,
+	45,
+	75,
+	105,
+	135,
+	165,
+	195,
+	225,
+	255,
+	285,
+	315,
+	345
+];
 function getSofaPalette(variant, occupied, isSpeaking, isLevelLocked, seatTheme = "default") {
 	if (seatTheme === "gold") {
 		if (isLevelLocked && variant === "cohost") return {
@@ -33453,238 +33943,350 @@ function getSofaPalette(variant, occupied, isSpeaking, isLevelLocked, seatTheme 
 		badgeClass: "bg-[#170A2E]/90 text-white/80"
 	};
 }
-var PartySofaSeat = ({ seatIndex, variant, occupant, isSpeaking, isMuted, isLocked, isLevelLocked = false, levelLockText = "Lv.5", badgeText, isModerator = false, label, compact = false, seatTheme = "default", receivedCoins = 0, onGiftClick, onClick }) => {
+var PartySofaSeat = ({ seatIndex, variant, occupant, isSpeaking, isMuted, isLocked, isLevelLocked = false, levelLockText = "Lv.5", badgeText, isModerator = false, label, compact = false, seatTheme = "default", seatDesign = "sofa", receivedCoins = 0, onGiftClick, onClick }) => {
 	const isHero = variant === "host" || variant === "cohost";
 	const occupied = Boolean(occupant) && !isLevelLocked;
-	const occupantKey = occupied && occupant ? occupant.id : null;
-	const palette = getSofaPalette(variant, occupied, isSpeaking, isLevelLocked, seatTheme);
-	const sofaCushionControls = useAnimationControls();
-	const frontLipControls = useAnimationControls();
-	const prevOccupantIdRef = (0, import_react.useRef)(occupantKey);
-	const [cushionPuffId, setCushionPuffId] = (0, import_react.useState)(0);
-	(0, import_react.useEffect)(() => {
-		if (prevOccupantIdRef.current === occupantKey) return;
-		prevOccupantIdRef.current = occupantKey;
-		if (occupantKey !== null) {
-			setCushionPuffId((n) => n + 1);
-			sofaCushionControls.start({
-				scaleX: [
-					1,
-					1.15,
-					.93,
-					1.05,
-					.985,
-					1
-				],
-				scaleY: [
-					1,
-					.81,
-					1.1,
-					.955,
-					1.02,
-					1
-				],
-				y: [
-					0,
-					4.5,
-					-2.5,
-					1,
-					-.5,
-					0
-				],
-				transition: {
-					duration: .68,
-					times: [
-						0,
-						.22,
-						.48,
-						.7,
-						.86,
-						1
-					],
-					ease: "easeInOut"
-				}
-			});
-			frontLipControls.start({
-				scaleX: [
-					1,
-					1.12,
-					.95,
-					1.03,
-					1
-				],
-				scaleY: [
-					1,
-					.84,
-					1.09,
-					.97,
-					1
-				],
-				y: [
-					0,
-					3.2,
-					-1.4,
-					.5,
-					0
-				],
-				transition: {
-					duration: .66,
-					times: [
-						0,
-						.24,
-						.52,
-						.76,
-						1
-					],
-					ease: "easeInOut"
-				}
-			});
-		} else {
-			setCushionPuffId((n) => n + 1);
-			sofaCushionControls.start({
-				scaleX: [
-					1,
-					.9,
-					1.08,
-					.97,
-					1.015,
-					1
-				],
-				scaleY: [
-					1,
-					1.16,
-					.92,
-					1.04,
-					.99,
-					1
-				],
-				y: [
-					0,
-					-4.5,
-					1.8,
-					-.8,
-					.3,
-					0
-				],
-				transition: {
-					duration: .62,
-					times: [
-						0,
-						.24,
-						.5,
-						.72,
-						.88,
-						1
-					],
-					ease: "easeInOut"
-				}
-			});
-			frontLipControls.start({
-				scaleY: [
-					1,
-					1.14,
-					.94,
-					1.03,
-					1
-				],
-				y: [
-					0,
-					-3,
-					1.2,
-					-.4,
-					0
-				],
-				transition: {
-					duration: .58,
-					times: [
-						0,
-						.25,
-						.55,
-						.8,
-						1
-					],
-					ease: "easeInOut"
-				}
-			});
-		}
-	}, [
-		occupantKey,
-		sofaCushionControls,
-		frontLipControls
-	]);
-	const uid = `sofa_${seatIndex}_${variant}`;
-	const delaySec = `${(seatIndex % 6 * .42).toFixed(2)}s`;
+	const activeSpeaking = Boolean(isSpeaking && occupied && !isMuted);
+	const palette = getSofaPalette(variant, occupied, false, isLevelLocked, seatTheme);
+	const isCelestial = seatDesign === "moon" || seatDesign === "sun";
+	const celestialPalette = isCelestial ? getCelestialPalette(seatDesign, seatTheme, false) : null;
+	const uid = `seat_${seatDesign}_${seatIndex}_${variant}`;
 	const stageBoxClass = isHero ? "w-[106px] h-[94px] sm:w-[116px] sm:h-[102px]" : compact ? "w-[72px] h-[66px] sm:w-[82px] sm:h-[74px]" : "w-[86px] h-[78px] sm:w-[96px] sm:h-[84px]";
 	const avatarOuterClass = isHero ? "w-[58px] h-[58px] sm:w-[64px] sm:h-[64px]" : compact ? "w-[40px] h-[40px] sm:w-[44px] sm:h-[44px]" : "w-[48px] h-[48px] sm:w-[52px] sm:h-[52px]";
-	const avatarOffsetClass = isHero ? "top-[9px] sm:top-[10px]" : compact ? "top-[6px] sm:top-[7px]" : "top-[7px] sm:top-[8px]";
-	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(motion.div, {
+	const avatarOffsetClass = isCelestial ? isHero ? "top-[14px] sm:top-[15px]" : compact ? "top-[10px] sm:top-[11px]" : "top-[12px] sm:top-[13px]" : isHero ? "top-[9px] sm:top-[10px]" : compact ? "top-[6px] sm:top-[7px]" : "top-[7px] sm:top-[8px]";
+	const effectiveFloorGlow = celestialPalette ? celestialPalette.floorGlow : palette.floorGlow;
+	const effectiveAvatarRing = celestialPalette ? celestialPalette.avatarRingClass : palette.avatarRingClass;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		"data-seat-interactive": "true",
 		onClick,
-		whileTap: {
-			scaleX: 1.07,
-			scaleY: .91,
-			y: 2,
-			transition: {
-				type: "spring",
-				stiffness: 520,
-				damping: 18
-			}
-		},
-		style: { transformOrigin: "50% 78%" },
 		className: "flex flex-col items-center cursor-pointer group select-none",
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: `relative flex items-center justify-center ${stageBoxClass}`,
 				children: [
 					variant === "host" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "absolute -top-3.5 left-1/2 z-30 text-base sm:text-lg drop-shadow-[0_0_8px_rgba(255,215,0,0.85)] pointer-events-none animate-sofa-crown",
+						className: "absolute -top-3.5 left-1/2 -translate-x-1/2 z-30 text-base sm:text-lg drop-shadow-[0_0_8px_rgba(255,215,0,0.85)] pointer-events-none",
 						"aria-hidden": "true",
 						children: "👑"
 					}),
-					isSpeaking && occupied && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "absolute inset-x-1 bottom-1 top-3 rounded-full border-2 border-emerald-400/75 animate-audio-wave pointer-events-none z-0",
-						style: { boxShadow: "0 0 18px rgba(52,211,153,0.45)" }
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatePresence, { children: cushionPuffId > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(motion.div, {
-						initial: {
-							opacity: .72,
-							scaleX: .7,
-							scaleY: .6
-						},
-						animate: {
-							opacity: 0,
-							scaleX: 1.42,
-							scaleY: 1.15
-						},
-						exit: { opacity: 0 },
-						transition: {
-							duration: .56,
-							ease: [
-								.22,
-								1,
-								.36,
-								1
-							]
-						},
-						className: "absolute bottom-1 left-1/2 -translate-x-1/2 w-[88%] h-7 rounded-full blur-md pointer-events-none z-0",
-						style: { background: `radial-gradient(ellipse at center, ${palette.puffColor} 0%, transparent 72%)` }
-					}, cushionPuffId) }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "absolute -bottom-1 left-1/2 -translate-x-1/2 w-[92%] h-5 rounded-full blur-md pointer-events-none z-0 animate-sofa-floor",
-						style: {
-							background: palette.floorGlow,
-							animationDelay: delaySec
-						}
+						className: "absolute -bottom-1 left-1/2 -translate-x-1/2 w-[92%] h-5 rounded-full blur-md pointer-events-none z-0 opacity-75",
+						style: { background: effectiveFloorGlow }
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: `relative w-full h-full flex items-center justify-center ${isSpeaking && occupied ? "animate-sofa-speak" : "animate-sofa-breathe"}`,
-						style: { animationDelay: isSpeaking ? "0s" : delaySec },
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(motion.div, {
-							animate: sofaCushionControls,
-							style: { transformOrigin: "50% 82%" },
+						className: "relative w-full h-full flex items-center justify-center",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "relative w-full h-full flex items-center justify-center",
 							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+								seatDesign === "moon" && celestialPalette ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+									viewBox: "0 0 120 100",
+									className: "absolute inset-0 w-full h-full overflow-visible pointer-events-none z-0",
+									style: { filter: `drop-shadow(0 6px 10px rgba(4, 1, 14, 0.72)) drop-shadow(0 0 12px ${celestialPalette.glowColor})` },
+									"aria-hidden": "true",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("defs", { children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+												id: `${uid}_moon_body`,
+												x1: "0",
+												y1: "0",
+												x2: "1",
+												y2: "1",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "0%",
+														stopColor: celestialPalette.primaryLight
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "52%",
+														stopColor: celestialPalette.primaryMid
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "100%",
+														stopColor: celestialPalette.primaryDeep
+													})
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("radialGradient", {
+												id: `${uid}_moon_cavity`,
+												cx: "50%",
+												cy: "42%",
+												r: "58%",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+													offset: "0%",
+													stopColor: celestialPalette.cavityTop,
+													stopOpacity: "0.92"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+													offset: "100%",
+													stopColor: celestialPalette.cavityBottom,
+													stopOpacity: "0.96"
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("radialGradient", {
+												id: `${uid}_moon_halo`,
+												cx: "50%",
+												cy: "50%",
+												r: "50%",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "0%",
+														stopColor: celestialPalette.primaryMid,
+														stopOpacity: "0.34"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "68%",
+														stopColor: celestialPalette.primaryDeep,
+														stopOpacity: "0.12"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "100%",
+														stopColor: celestialPalette.primaryDeep,
+														stopOpacity: "0"
+													})
+												]
+											})
+										] }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+											cx: "60",
+											cy: "49",
+											r: "48",
+											fill: `url(#${uid}_moon_halo)`,
+											className: "animate-celestial-shimmer"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+											style: { transformOrigin: "60px 49px" },
+											className: "animate-moon-orbit-spin",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+													cx: "60",
+													cy: "49",
+													r: "44",
+													fill: "none",
+													stroke: celestialPalette.rimHighlight,
+													strokeWidth: "0.9",
+													strokeDasharray: "3 6",
+													strokeOpacity: "0.55"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+													cx: "60",
+													cy: "5",
+													r: "2.1",
+													fill: celestialPalette.accentSparkle,
+													opacity: "0.95"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+													cx: "104",
+													cy: "49",
+													r: "1.5",
+													fill: celestialPalette.rimHighlight,
+													opacity: "0.8"
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+													cx: "29",
+													cy: "80",
+													r: "1.7",
+													fill: celestialPalette.accentSparkle,
+													opacity: "0.85"
+												})
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+											cx: "60",
+											cy: "49",
+											r: "31",
+											fill: `url(#${uid}_moon_cavity)`,
+											stroke: celestialPalette.primaryMid,
+											strokeWidth: "1.2",
+											strokeOpacity: "0.45"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M 46 8 C 19 13, 6 39, 13 65 C 21 89, 51 98, 79 91 C 96 87, 108 74, 111 57 C 102 70, 85 78, 66 76 C 42 74, 27 56, 30 33 C 32 21, 38 13, 46 8 Z",
+											fill: `url(#${uid}_moon_body)`,
+											stroke: celestialPalette.rimHighlight,
+											strokeWidth: "1.6"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
+											opacity: "0.28",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+													cx: "23",
+													cy: "44",
+													r: "3.4",
+													fill: celestialPalette.primaryDeep
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+													cx: "21",
+													cy: "58",
+													r: "2.2",
+													fill: celestialPalette.primaryDeep
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+													cx: "32",
+													cy: "73",
+													r: "2.8",
+													fill: celestialPalette.primaryDeep
+												})
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M 40 14 C 24 22, 16 42, 22 61 C 28 79, 49 88, 73 84",
+											fill: "none",
+											stroke: "#FFFFFF",
+											strokeWidth: "1.3",
+											strokeLinecap: "round",
+											strokeOpacity: "0.65",
+											className: "animate-celestial-shimmer"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M 94 12 L 95.8 16.2 L 100 18 L 95.8 19.8 L 94 24 L 92.2 19.8 L 88 18 L 92.2 16.2 Z",
+											fill: celestialPalette.accentSparkle,
+											className: "animate-moon-star-twinkle",
+											style: {
+												transformOrigin: "94px 18px",
+												animationDelay: "0s"
+											}
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M 106 30 L 107.2 32.8 L 110 34 L 107.2 35.2 L 106 38 L 104.8 35.2 L 102 34 L 104.8 32.8 Z",
+											fill: celestialPalette.rimHighlight,
+											className: "animate-moon-star-twinkle",
+											style: {
+												transformOrigin: "106px 34px",
+												animationDelay: "0.65s"
+											}
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M 14 18 L 15.1 20.6 L 17.8 21.7 L 15.1 22.8 L 14 25.4 L 12.9 22.8 L 10.2 21.7 L 12.9 20.6 Z",
+											fill: celestialPalette.accentSparkle,
+											className: "animate-moon-star-twinkle",
+											style: {
+												transformOrigin: "14px 21.7px",
+												animationDelay: "1.2s"
+											}
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M 81 9 L 81.9 11.1 L 84 12 L 81.9 12.9 L 81 15 L 80.1 12.9 L 78 12 L 80.1 11.1 Z",
+											fill: "#FFFFFF",
+											className: "animate-moon-star-twinkle",
+											style: {
+												transformOrigin: "81px 12px",
+												animationDelay: "1.75s"
+											}
+										})
+									]
+								}) : seatDesign === "sun" && celestialPalette ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+									viewBox: "0 0 120 100",
+									className: "absolute inset-0 w-full h-full overflow-visible pointer-events-none z-0",
+									style: { filter: `drop-shadow(0 6px 10px rgba(4, 1, 14, 0.72)) drop-shadow(0 0 13px ${celestialPalette.glowColor})` },
+									"aria-hidden": "true",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("defs", { children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+												id: `${uid}_sun_ray`,
+												x1: "0",
+												y1: "0",
+												x2: "0",
+												y2: "1",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "0%",
+														stopColor: celestialPalette.primaryLight
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "55%",
+														stopColor: celestialPalette.primaryMid
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "100%",
+														stopColor: celestialPalette.primaryDeep
+													})
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("radialGradient", {
+												id: `${uid}_sun_orb`,
+												cx: "50%",
+												cy: "40%",
+												r: "58%",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+													offset: "0%",
+													stopColor: celestialPalette.cavityTop,
+													stopOpacity: "0.94"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+													offset: "100%",
+													stopColor: celestialPalette.cavityBottom,
+													stopOpacity: "0.98"
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("radialGradient", {
+												id: `${uid}_sun_corona`,
+												cx: "50%",
+												cy: "50%",
+												r: "50%",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "0%",
+														stopColor: celestialPalette.primaryMid,
+														stopOpacity: "0.46"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "62%",
+														stopColor: celestialPalette.primaryDeep,
+														stopOpacity: "0.18"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "100%",
+														stopColor: celestialPalette.primaryDeep,
+														stopOpacity: "0"
+													})
+												]
+											})
+										] }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+											cx: "60",
+											cy: "49",
+											r: "52",
+											fill: `url(#${uid}_sun_corona)`,
+											className: "animate-sun-corona-glow"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("g", {
+											style: { transformOrigin: "60px 49px" },
+											className: "animate-sun-rays-spin",
+											children: SUN_PRIMARY_ANGLES.map((angle) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
+												points: "55.5,18 60,1 64.5,18",
+												fill: `url(#${uid}_sun_ray)`,
+												stroke: celestialPalette.rimHighlight,
+												strokeWidth: "0.6",
+												transform: `rotate(${angle} 60 49)`
+											}, `ray_p_${angle}`))
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("g", {
+											style: { transformOrigin: "60px 49px" },
+											className: "animate-sun-rays-reverse",
+											children: SUN_SECONDARY_ANGLES.map((angle) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
+												points: "57.2,21 60,7 62.8,21",
+												fill: celestialPalette.primaryLight,
+												opacity: "0.72",
+												transform: `rotate(${angle} 60 49)`
+											}, `ray_s_${angle}`))
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+											cx: "60",
+											cy: "49",
+											r: "35.5",
+											fill: `url(#${uid}_sun_ray)`,
+											stroke: celestialPalette.rimHighlight,
+											strokeWidth: "1.6"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+											cx: "60",
+											cy: "49",
+											r: "31.5",
+											fill: `url(#${uid}_sun_orb)`,
+											stroke: celestialPalette.primaryMid,
+											strokeWidth: "1.2",
+											strokeOpacity: "0.85"
+										})
+									]
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
 									viewBox: "0 0 120 100",
 									className: "absolute inset-0 w-full h-full overflow-visible pointer-events-none z-0",
 									style: { filter: `drop-shadow(0 6px 10px rgba(4, 1, 14, 0.72)) drop-shadow(0 0 10px ${palette.glowColor})` },
@@ -33803,15 +34405,14 @@ var PartySofaSeat = ({ seatIndex, variant, occupant, isSpeaking, isMuted, isLock
 											fill: `url(#${uid}_sheen)`
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("g", {
-											opacity: occupied ? .5 : .75,
+											opacity: occupied ? .48 : .7,
 											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
 												d: isHero ? "M 33 22 Q 60 13 87 22" : "M 35 26 Q 60 19 85 26",
 												fill: "none",
 												stroke: "#FFFFFF",
 												strokeWidth: "1.2",
 												strokeLinecap: "round",
-												strokeOpacity: "0.45",
-												className: "animate-pulse"
+												strokeOpacity: "0.4"
 											})
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("g", {
@@ -33874,46 +34475,40 @@ var PartySofaSeat = ({ seatIndex, variant, occupant, isSpeaking, isMuted, isLock
 										})
 									]
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: `absolute left-1/2 -translate-x-1/2 ${avatarOffsetClass} ${avatarOuterClass} z-10`,
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatePresence, {
+									children: [activeSpeaking && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "absolute -inset-1 rounded-full border-2 border-emerald-400/90 animate-speaker-wave-ring pointer-events-none",
+										style: { boxShadow: "0 0 14px rgba(52,211,153,0.65)" },
+										"aria-hidden": "true"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "absolute -inset-1 rounded-full border-2 border-cyan-300/75 animate-speaker-wave-ring pointer-events-none",
+										style: {
+											animationDelay: "0.45s",
+											boxShadow: "0 0 12px rgba(34,211,238,0.5)"
+										},
+										"aria-hidden": "true"
+									})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatePresence, {
 										initial: false,
 										children: occupied && occupant ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(motion.div, {
 											initial: {
 												opacity: 0,
-												y: -18,
-												scaleX: .84,
-												scaleY: 1.16
+												scale: .9
 											},
 											animate: {
 												opacity: 1,
-												y: 0,
-												scaleX: 1,
-												scaleY: 1
+												scale: 1
 											},
 											exit: {
 												opacity: 0,
-												y: -16,
-												scaleX: .82,
-												scaleY: 1.15,
-												transition: {
-													duration: .26,
-													ease: [
-														.32,
-														0,
-														.67,
-														0
-													]
-												}
+												scale: .9,
+												transition: { duration: .16 }
 											},
 											transition: {
-												type: "spring",
-												stiffness: 410,
-												damping: 15,
-												mass: .88
+												duration: .18,
+												ease: "easeOut"
 											},
-											style: { transformOrigin: "50% 85%" },
-											className: `absolute inset-0 rounded-full p-[2.5px] ${palette.avatarRingClass}`,
+											className: `absolute inset-0 rounded-full p-[2.5px] ${effectiveAvatarRing}`,
 											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 												className: "w-full h-full rounded-full overflow-hidden bg-[#140826] border border-white/25 flex items-center justify-center",
 												children: occupant.avatar ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
@@ -33967,11 +34562,108 @@ var PartySofaSeat = ({ seatIndex, variant, occupant, isSpeaking, isMuted, isLock
 												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: `${isHero ? "w-5 h-5" : compact ? "w-3.5 h-3.5" : "w-4 h-4"} ${palette.emptyIconColor} transition-transform group-hover:rotate-90 duration-200` })
 											})
 										}, `empty_${seatIndex}_${isLevelLocked ? "lv" : isLocked ? "lock" : "open"}`)
-									})
+									})]
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(motion.svg, {
-									animate: frontLipControls,
-									style: { transformOrigin: "50% 84%" },
+								seatDesign === "moon" && celestialPalette ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+									viewBox: "0 0 120 100",
+									className: "absolute inset-0 w-full h-full overflow-visible pointer-events-none z-20",
+									"aria-hidden": "true",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+											id: `${uid}_moon_front`,
+											x1: "0",
+											y1: "0",
+											x2: "1",
+											y2: "0",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+													offset: "0%",
+													stopColor: celestialPalette.primaryLight
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+													offset: "50%",
+													stopColor: celestialPalette.primaryMid
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+													offset: "100%",
+													stopColor: celestialPalette.primaryDeep
+												})
+											]
+										}) }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M 18 71 C 32 88, 63 95, 88 86 C 98 82, 106 72, 110 60 C 101 72, 85 80, 64 79 C 45 78, 29 76, 18 71 Z",
+											fill: `url(#${uid}_moon_front)`,
+											stroke: celestialPalette.rimHighlight,
+											strokeWidth: "1.3"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M 27 78 C 46 86, 73 87, 94 77",
+											fill: "none",
+											stroke: "#FFFFFF",
+											strokeWidth: "1.2",
+											strokeLinecap: "round",
+											strokeOpacity: "0.82",
+											className: "animate-celestial-shimmer"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M 96 77 L 97 79.4 L 99.4 80.4 L 97 81.4 L 96 83.8 L 95 81.4 L 92.6 80.4 L 95 79.4 Z",
+											fill: celestialPalette.accentSparkle,
+											className: "animate-moon-star-twinkle",
+											style: {
+												transformOrigin: "96px 80.4px",
+												animationDelay: "0.9s"
+											}
+										})
+									]
+								}) : seatDesign === "sun" && celestialPalette ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+									viewBox: "0 0 120 100",
+									className: "absolute inset-0 w-full h-full overflow-visible pointer-events-none z-20",
+									"aria-hidden": "true",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+											id: `${uid}_sun_front`,
+											x1: "0",
+											y1: "0",
+											x2: "1",
+											y2: "0",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+													offset: "0%",
+													stopColor: celestialPalette.primaryDeep
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+													offset: "50%",
+													stopColor: celestialPalette.primaryMid
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+													offset: "100%",
+													stopColor: celestialPalette.primaryDeep
+												})
+											]
+										}) }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M 25 69 Q 60 87 95 69 Q 84 89 60 91 Q 36 89 25 69 Z",
+											fill: `url(#${uid}_sun_front)`,
+											stroke: celestialPalette.rimHighlight,
+											strokeWidth: "1.3"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M 34 77 Q 60 88 86 77",
+											fill: "none",
+											stroke: "#FFFFFF",
+											strokeWidth: "1.2",
+											strokeLinecap: "round",
+											strokeOpacity: "0.85",
+											className: "animate-celestial-shimmer"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
+											points: "60,78.5 63.2,83 60,87.5 56.8,83",
+											fill: celestialPalette.primaryLight,
+											stroke: celestialPalette.primaryDeep,
+											strokeWidth: "0.9"
+										})
+									]
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
 									viewBox: "0 0 120 100",
 									className: "absolute inset-0 w-full h-full overflow-visible pointer-events-none z-20",
 									"aria-hidden": "true",
@@ -34065,62 +34757,23 @@ var PartySofaSeat = ({ seatIndex, variant, occupant, isSpeaking, isMuted, isLock
 										})
 									]
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatePresence, { children: isSpeaking && occupied && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(motion.div, {
-									initial: {
-										opacity: 0,
-										scaleY: .4
-									},
-									animate: {
-										opacity: 1,
-										scaleY: 1
-									},
-									exit: {
-										opacity: 0,
-										scaleY: .4
-									},
-									transition: { duration: .18 },
-									className: "absolute bottom-[13px] left-1/2 -translate-x-1/2 z-30 flex items-end gap-[2px] pointer-events-none",
-									"aria-hidden": "true",
-									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "w-[2.5px] h-2 rounded-full bg-emerald-300 shadow-[0_0_6px_#34D399] animate-sofa-wave",
-											style: { animationDelay: "0s" }
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "w-[2.5px] h-3 rounded-full bg-emerald-200 shadow-[0_0_6px_#6EE7B7] animate-sofa-wave",
-											style: { animationDelay: "0.15s" }
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "w-[2.5px] h-2 rounded-full bg-emerald-300 shadow-[0_0_6px_#34D399] animate-sofa-wave",
-											style: { animationDelay: "0.3s" }
-										})
-									]
-								}) }),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AnimatePresence, { children: occupied && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(motion.div, {
 									initial: {
 										scale: 0,
-										opacity: 0,
-										rotate: -25
+										opacity: 0
 									},
 									animate: {
 										scale: 1,
-										opacity: 1,
-										rotate: 0
+										opacity: 1
 									},
 									exit: {
 										scale: 0,
 										opacity: 0,
-										rotate: 20,
-										transition: { duration: .16 }
+										transition: { duration: .14 }
 									},
-									transition: {
-										type: "spring",
-										stiffness: 480,
-										damping: 16,
-										delay: .08
-									},
-									className: `absolute z-30 ${isHero ? "bottom-[14px] right-[9px] w-5 h-5" : compact ? "bottom-[9px] right-[4px] w-4 h-4" : "bottom-[11px] right-[6px] w-4 h-4"} rounded-full border border-white/80 flex items-center justify-center shadow-md ${isMuted ? "bg-rose-600" : isSpeaking ? "bg-emerald-500" : "bg-[#120724]"}`,
-									children: isMuted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MicOff, { className: `${isHero ? "w-3 h-3" : "w-2.5 h-2.5"} text-white` }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: `${isHero ? "w-3 h-3" : "w-2.5 h-2.5"} ${isSpeaking ? "text-white" : "text-emerald-300"}` })
+									transition: { duration: .16 },
+									className: `absolute z-30 ${isHero ? "bottom-[14px] right-[9px] w-5 h-5" : compact ? "bottom-[9px] right-[4px] w-4 h-4" : "bottom-[11px] right-[6px] w-4 h-4"} rounded-full border border-white/80 flex items-center justify-center shadow-md ${isMuted ? "bg-rose-600" : activeSpeaking ? "bg-emerald-500 shadow-[0_0_10px_rgba(52,211,153,0.85)]" : "bg-[#120724]"}`,
+									children: isMuted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MicOff, { className: `${isHero ? "w-3 h-3" : "w-2.5 h-2.5"} text-white` }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: `${isHero ? "w-3 h-3" : "w-2.5 h-2.5"} ${activeSpeaking ? "text-white" : "text-emerald-300"}` })
 								}, "mic_indicator") })
 							]
 						})
@@ -34506,6 +35159,9 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 	const [micPermissionDenied, setMicPermissionDenied] = (0, import_react.useState)(false);
 	const [partyEntryNotice, setPartyEntryNotice] = (0, import_react.useState)(null);
 	const [speakingSeats, setSpeakingSeats] = (0, import_react.useState)({});
+	const [hostAwayClosesAt, setHostAwayClosesAt] = (0, import_react.useState)(null);
+	const [hostAwayReason, setHostAwayReason] = (0, import_react.useState)("host_left");
+	const [hostAwayRemainingSec, setHostAwayRemainingSec] = (0, import_react.useState)(5);
 	const [realMicVolume, setRealMicVolume] = (0, import_react.useState)(0);
 	const [agoraVoiceState, setAgoraVoiceState] = (0, import_react.useState)("connecting");
 	const [voiceTransport, setVoiceTransport] = (0, import_react.useState)("connecting");
@@ -34520,6 +35176,12 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 	const hadPendingSeatReqRef = (0, import_react.useRef)(false);
 	const cancelledOwnReqRef = (0, import_react.useRef)(false);
 	const selfLeftSeatRef = (0, import_react.useRef)(false);
+	const kickedByHostRef = (0, import_react.useRef)(false);
+	const hostAwayAutoClosedRef = (0, import_react.useRef)(false);
+	const lastFsSeatsSignatureRef = (0, import_react.useRef)(null);
+	const allFsParticipantDocsRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const seatOccupiedSinceRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const lastRemoteAudioActiveRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
 	const kickedToastShownAtRef = (0, import_react.useRef)(0);
 	const seenHeartEventIdsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
 	const lastStageTapRef = (0, import_react.useRef)(null);
@@ -34547,6 +35209,34 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 	const fsMessagesBaselineCapturedRef = (0, import_react.useRef)(false);
 	const optimisticSentMsgIdsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
 	const RECENTLY_LEFT_TTL_MS = 4e3;
+	const recordSeatAudioLevel = (seatIdx, level, threshold, speakerUserId) => {
+		if (seatIdx < 0) return;
+		const now = Date.now();
+		if (speakerUserId && level >= 12) lastRemoteAudioActiveRef.current.set(speakerUserId, now);
+		if (mutedSeatIndicesRef.current.includes(seatIdx) || seatsRef.current[seatIdx]?.id === currentUser.id && isMicMutedRef.current || !seatsRef.current[seatIdx] || level < 16) {
+			setSpeakingSeats((prev) => {
+				if (!prev[seatIdx]) return prev;
+				const next = { ...prev };
+				delete next[seatIdx];
+				return next;
+			});
+			return;
+		}
+		if (level < threshold) return;
+		setSpeakingSeats((prev) => {
+			const cutoff = now - 420;
+			let peakOtherLevel = 0;
+			for (const [k, entry] of Object.entries(prev)) if (Number(k) !== seatIdx && entry.ts > cutoff && entry.level > peakOtherLevel) peakOtherLevel = entry.level;
+			if (peakOtherLevel >= 35 && level < peakOtherLevel * .45 && level < 38) return prev;
+			return {
+				...prev,
+				[seatIdx]: {
+					ts: now,
+					level
+				}
+			};
+		});
+	};
 	const isUserRecentlyLeft = (userId) => {
 		const leftAt = recentlyLeftUserIdsRef.current.get(userId);
 		if (!leftAt) return false;
@@ -34646,6 +35336,8 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 	const [backgroundId, setBackgroundId] = (0, import_react.useState)(initialBg.backgroundId);
 	const [backgroundImage, setBackgroundImage] = (0, import_react.useState)(initialBg.backgroundImage);
 	const [seatTheme, setSeatTheme] = (0, import_react.useState)(room.seatTheme === "gold" || room.seatTheme === "green" ? room.seatTheme : "default");
+	const [seatDesign, setSeatDesign] = (0, import_react.useState)(room.seatDesign === "moon" || room.seatDesign === "sun" ? room.seatDesign : "sofa");
+	const [showHostControlsModal, setShowHostControlsModal] = (0, import_react.useState)(false);
 	const backgroundRef = (0, import_react.useRef)({
 		backgroundType: initialBg.backgroundType,
 		backgroundId: initialBg.backgroundId,
@@ -34718,6 +35410,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		setBackgroundId(nextBg.backgroundId);
 		setBackgroundImage(nextBg.backgroundImage);
 		setSeatTheme(room.seatTheme === "gold" || room.seatTheme === "green" ? room.seatTheme : "default");
+		setSeatDesign(room.seatDesign === "moon" || room.seatDesign === "sun" ? room.seatDesign : "sofa");
 		seenSeatReqIdsRef.current = new Set((room.seatRequests || []).map((r) => r.id));
 		seatReqHydratedRef.current = false;
 	}, [room.id]);
@@ -34887,8 +35580,56 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		partyMusicState.serverTime
 	]);
 	(0, import_react.useEffect)(() => {
+		if (hostAwayClosesAt === null) {
+			hostAwayAutoClosedRef.current = false;
+			return;
+		}
+		const tick = () => {
+			const remainingMs = Math.max(0, hostAwayClosesAt - Date.now());
+			setHostAwayRemainingSec(Math.ceil(remainingMs / 1e3));
+			if (remainingMs <= 0 && !hostAwayAutoClosedRef.current) {
+				hostAwayAutoClosedRef.current = true;
+				hasExplicitlyLeftRef.current = true;
+				webrtcMediaService.stopPartyVoice(room.id);
+				agoraRtcService.leaveChannel(buildPartyAgoraChannelName(room.id)).catch(() => {});
+				leaveFirestoreRoomParticipant(room.id).catch(() => {});
+				syncFirestorePartyRoomLifecycle(room.id, {
+					status: "closed",
+					hostPresent: false,
+					numericParticipants: 0,
+					closesAt: Date.now()
+				}).catch(() => {});
+				onUpdateRoom?.({
+					...room,
+					status: "closed",
+					hostPresent: false,
+					isOwnerPresent: false,
+					numericParticipants: 0,
+					participantCount: "0"
+				});
+				showToast(hostAwayReason === "host_left" ? "Host left the room — closed automatically" : "Empty party room closed automatically");
+				onClose();
+			}
+		};
+		tick();
+		const timer = setInterval(tick, 200);
+		return () => clearInterval(timer);
+	}, [
+		hostAwayClosesAt,
+		hostAwayReason,
+		room.id
+	]);
+	(0, import_react.useEffect)(() => {
 		let active = true;
 		hasExplicitlyLeftRef.current = false;
+		selfLeftSeatRef.current = false;
+		kickedByHostRef.current = false;
+		hostAwayAutoClosedRef.current = false;
+		lastFsSeatsSignatureRef.current = null;
+		allFsParticipantDocsRef.current = /* @__PURE__ */ new Map();
+		seatOccupiedSinceRef.current = /* @__PURE__ */ new Map();
+		lastRemoteAudioActiveRef.current = /* @__PURE__ */ new Map();
+		setHostAwayClosesAt(null);
 		roomEnteredAtRef.current = Date.now();
 		preEntryMsgIdsRef.current = /* @__PURE__ */ new Set();
 		fsMessagesBaselineCapturedRef.current = false;
@@ -34945,6 +35686,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			if (typeof nextRoom.backgroundId === "string" && nextRoom.backgroundId.trim()) setBackgroundId(nextRoom.backgroundId.trim());
 			if (typeof nextRoom.backgroundImage === "string") setBackgroundImage(nextRoom.backgroundImage);
 			if (nextRoom.seatTheme === "default" || nextRoom.seatTheme === "gold" || nextRoom.seatTheme === "green") setSeatTheme(nextRoom.seatTheme);
+			if (nextRoom.seatDesign === "sofa" || nextRoom.seatDesign === "moon" || nextRoom.seatDesign === "sun") setSeatDesign(nextRoom.seatDesign);
 			const excludeSet = excludeUserId ? /* @__PURE__ */ new Set([excludeUserId]) : void 0;
 			const nextParticipants = reconcileParticipantsWithSeats(participantsListRef.current, mergedSeats, excludeSet);
 			setParticipantsList(nextParticipants);
@@ -35083,9 +35825,10 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			}]);
 			setTimeout(() => activityBottomRef.current?.scrollIntoView({ behavior: "smooth" }), 40);
 		};
-		const unsubFsParticipants = subscribeFirestoreRoomParticipants(room.id, (rawFsParticipants, _rawDocs, removedParticipants) => {
+		const unsubFsParticipants = subscribeFirestoreRoomParticipants(room.id, (rawFsParticipants, _rawDocs, removedParticipants, allDocs) => {
 			if (!active) return;
 			hasFsParticipantsRef.current = true;
+			if (allDocs) allFsParticipantDocsRef.current = allDocs;
 			const fsParticipants = isRoomHost ? rawFsParticipants.filter((p) => !blockedUserIdsRef.current.has(p.userId)) : rawFsParticipants;
 			const currentFsIds = /* @__PURE__ */ new Set();
 			fsParticipants.forEach((p) => {
@@ -35118,6 +35861,10 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 						isVIP: Boolean(removedUser.isVIP || cachedPrev?.isVIP || seatedPrev?.isVIP),
 						isHost: Boolean(removedUser.isHost || removedUser.userId === room.host.id)
 					});
+					if (!isRoomHost && removedUser.userId === room.host.id) {
+						setHostAwayReason("host_left");
+						setHostAwayClosesAt((prev) => prev ?? Date.now() + 5e3);
+					}
 				});
 				prevFsParticipantIds.forEach((prevId) => {
 					if (!currentFsIds.has(prevId) && prevId !== currentUser.id) {
@@ -35185,7 +35932,8 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			participantsListRef.current = reconciledParticipants;
 			setParticipantTotal(reconciledParticipants.length);
 			participantTotalRef.current = reconciledParticipants.length;
-			const hostStillPresent = reconciledParticipants.some((p) => p.userId === room.host.id);
+			const hostStillPresent = fsParticipants.some((p) => p.userId === room.host.id);
+			if (hostStillPresent) setHostAwayClosesAt(null);
 			onUpdateRoom?.({
 				...room,
 				maxSeats: maxSeatsRef.current,
@@ -35323,6 +36071,23 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			if (!active) return;
 			if (exists && data) {
 				roomDocEverExisted = true;
+				if (data.status === "closed" && !isRoomHost) {
+					hasExplicitlyLeftRef.current = true;
+					showToast("Party room was closed");
+					webrtcMediaService.stopPartyVoice(room.id);
+					agoraRtcService.leaveChannel(buildPartyAgoraChannelName(room.id)).catch(() => {});
+					leaveFirestoreRoomParticipant(room.id).catch(() => {});
+					setTimeout(() => {
+						if (active) onClose();
+					}, 600);
+					return;
+				}
+				if (!isRoomHost && (data.hostPresent === false || data.status === "empty")) {
+					const nowTs = Date.now();
+					const targetClose = typeof data.closesAt === "number" && data.closesAt > 0 ? Math.min(data.closesAt, nowTs + PARTY_EMPTY_ROOM_CLEANUP_MS) : nowTs + PARTY_EMPTY_ROOM_CLEANUP_MS;
+					setHostAwayReason(data.hostPresent === false ? "host_left" : "room_empty");
+					setHostAwayClosesAt((prev) => prev ? Math.min(prev, targetClose) : targetClose);
+				} else if (data.hostPresent === true && data.status === "active") setHostAwayClosesAt(null);
 				const effectiveLevel = isRoomHost ? hostLevelRef.current : typeof data.host?.level === "number" ? sanitizeUserLevel(data.host.level) : hostLevelRef.current;
 				if (!isRoomHost && typeof data.host?.level === "number") setLiveHostLevel(effectiveLevel);
 				const rawFsSeats = Array.isArray(data.seats) ? data.seats : [];
@@ -35334,32 +36099,47 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 				const nextMax = Math.max(storedFsMax, rawFsSeats.length);
 				setMaxSeats(nextMax);
 				if (Array.isArray(data.seats)) {
-					const prevSeats = seatsRef.current;
-					const preservedSeats = deduplicatePartySeats(Array.from({ length: nextMax }, (_, idx) => {
-						const occupant = rawFsSeats[idx] || null;
-						if (occupant?.id && isUserRecentlyLeft(occupant.id)) return null;
-						return occupant;
-					}), nextMax);
-					const wasSelfSeated = prevSeats.some((s) => s?.id === currentUser.id);
-					const isSelfNowSeated = preservedSeats.some((s) => s?.id === currentUser.id);
-					setSeats(preservedSeats);
-					seatsRef.current = preservedSeats;
-					if (!wasSelfSeated && isSelfNowSeated) {
-						clearUserRecentlyLeft(currentUser.id);
-						joinFirestoreRoomParticipant(room.id, currentUser, isRoomHost, true);
+					const incomingSeatSig = Array.from({ length: nextMax }, (_, idx) => `${idx}:${rawFsSeats[idx]?.id || ""}`).join("|");
+					if (incomingSeatSig !== lastFsSeatsSignatureRef.current) {
+						lastFsSeatsSignatureRef.current = incomingSeatSig;
+						const prevSeats = seatsRef.current;
+						const preservedSeats = deduplicatePartySeats(Array.from({ length: nextMax }, (_, idx) => {
+							const occupant = rawFsSeats[idx] || null;
+							if (occupant?.id && isUserRecentlyLeft(occupant.id)) return null;
+							return occupant;
+						}), nextMax);
+						const nowSeatTs = Date.now();
+						const currentSeatedIds = /* @__PURE__ */ new Set();
+						preservedSeats.forEach((s) => {
+							if (s?.id) {
+								currentSeatedIds.add(s.id);
+								if (!seatOccupiedSinceRef.current.has(s.id)) seatOccupiedSinceRef.current.set(s.id, nowSeatTs);
+							}
+						});
+						for (const trackedId of Array.from(seatOccupiedSinceRef.current.keys())) if (!currentSeatedIds.has(trackedId)) seatOccupiedSinceRef.current.delete(trackedId);
+						const wasSelfSeated = prevSeats.some((s) => s?.id === currentUser.id);
+						const isSelfNowSeated = preservedSeats.some((s) => s?.id === currentUser.id);
+						setSeats(preservedSeats);
+						seatsRef.current = preservedSeats;
+						if (!wasSelfSeated && isSelfNowSeated) {
+							selfLeftSeatRef.current = false;
+							kickedByHostRef.current = false;
+							clearUserRecentlyLeft(currentUser.id);
+							joinFirestoreRoomParticipant(room.id, currentUser, isRoomHost, true);
+						}
+						const nextParticipants = reconcileParticipantsWithSeats(participantsListRef.current, preservedSeats);
+						setParticipantsList(nextParticipants);
+						participantsListRef.current = nextParticipants;
+						setParticipantTotal(nextParticipants.length);
+						participantTotalRef.current = nextParticipants.length;
+						onUpdateRoom?.({
+							...room,
+							maxSeats: nextMax,
+							seats: preservedSeats,
+							numericParticipants: nextParticipants.length,
+							participantCount: String(nextParticipants.length)
+						});
 					}
-					const nextParticipants = reconcileParticipantsWithSeats(participantsListRef.current, preservedSeats);
-					setParticipantsList(nextParticipants);
-					participantsListRef.current = nextParticipants;
-					setParticipantTotal(nextParticipants.length);
-					participantTotalRef.current = nextParticipants.length;
-					onUpdateRoom?.({
-						...room,
-						maxSeats: nextMax,
-						seats: preservedSeats,
-						numericParticipants: nextParticipants.length,
-						participantCount: String(nextParticipants.length)
-					});
 				}
 				if (Array.isArray(data.mutedSeatIndices)) setMutedSeatIndices(data.mutedSeatIndices.filter((i) => i < nextMax));
 				if (data.seatCoinsReceived && typeof data.seatCoinsReceived === "object") setSeatCoinsReceived((prev) => {
@@ -35420,6 +36200,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 				if (typeof data.backgroundId === "string" && data.backgroundId.trim()) setBackgroundId(data.backgroundId.trim());
 				if (typeof data.backgroundImage === "string") setBackgroundImage(data.backgroundImage);
 				if (data.seatTheme === "default" || data.seatTheme === "gold" || data.seatTheme === "green") setSeatTheme(data.seatTheme);
+				if (data.seatDesign === "sofa" || data.seatDesign === "moon" || data.seatDesign === "sun") setSeatDesign(data.seatDesign);
 				if (typeof data.chatClearedAt === "number" && data.chatClearedAt > lastChatClearedAtRef.current) {
 					lastChatClearedAtRef.current = data.chatClearedAt;
 					setActivities([]);
@@ -35434,17 +36215,128 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 				}, 1200);
 			}
 		});
-		const heartbeatInterval = setInterval(() => {
-			liveAndRoomService.sendRoomHeartbeat(room.id, currentUser.id);
-			updateFirestoreRoomParticipantState(room.id, { isSpeaker: seatsRef.current.some((s) => s?.id === currentUser.id) });
-		}, 15e3);
+		let heartbeatTick = 0;
+		const fireDualHeartbeat = (forceHostDocSync = false) => {
+			if (!active || hasExplicitlyLeftRef.current) return;
+			heartbeatTick += 1;
+			const mySeatIdx = seatsRef.current.findIndex((s) => s?.id === currentUser.id);
+			liveAndRoomService.sendRoomHeartbeat(room.id, currentUser.id, {
+				user: currentUser,
+				seatIndex: mySeatIdx >= 0 ? mySeatIdx : void 0
+			});
+			updateFirestoreRoomParticipantState(room.id, { isSpeaker: mySeatIdx !== -1 });
+			if (isRoomHost && document.visibilityState === "visible" && (forceHostDocSync || heartbeatTick % 3 === 1)) {
+				const nowTs = Date.now();
+				syncFirestorePartyRoomLifecycle(room.id, {
+					hostPresent: true,
+					status: "active",
+					emptySince: null,
+					closesAt: null,
+					hostLastSeen: nowTs,
+					updatedAt: nowTs
+				});
+			}
+		};
+		const heartbeatInterval = setInterval(() => fireDualHeartbeat(false), 8e3);
+		const staleSeatSweepInterval = setInterval(() => {
+			if (!active || hasExplicitlyLeftRef.current || !hasFsParticipantsRef.current) return;
+			const now = Date.now();
+			const currentSeats = seatsRef.current;
+			const staleRemovals = [];
+			currentSeats.forEach((seatUser, idx) => {
+				if (!seatUser?.id || seatUser.id === currentUser.id) return;
+				const seatedSince = seatOccupiedSinceRef.current.get(seatUser.id) || roomEnteredAtRef.current;
+				if (now - seatedSince < 18e3) return;
+				const lastAudioAt = lastRemoteAudioActiveRef.current.get(seatUser.id) || 0;
+				if (now - lastAudioAt < 25e3) return;
+				const participantDoc = allFsParticipantDocsRef.current.get(seatUser.id);
+				const lastSeenMs = participantDoc && typeof participantDoc.lastSeen === "number" ? participantDoc.lastSeen : 0;
+				if (!participantDoc || lastSeenMs > 0 && now - lastSeenMs > 35e3) staleRemovals.push({
+					idx,
+					user: seatUser
+				});
+			});
+			if (staleRemovals.length === 0) return;
+			const staleIds = new Set(staleRemovals.map((r) => r.user.id));
+			const nextSeats = currentSeats.map((s) => s?.id && staleIds.has(s.id) ? null : s);
+			setSeats(nextSeats);
+			seatsRef.current = nextSeats;
+			staleRemovals.forEach(({ idx, user }) => {
+				seatOccupiedSinceRef.current.delete(user.id);
+				vacateFirestoreSeat(room.id, user.id, idx, maxSeatsRef.current).catch(() => {});
+				liveAndRoomService.leaveOwnSeat(room.id, user.id).catch(() => {});
+				if (canModerate) evictFirestoreRoomParticipant(room.id, user.id).catch(() => {});
+				setActivities((prev) => [...prev.slice(-49), {
+					id: `disc_seat_${user.id}_${now}`,
+					userId: user.id,
+					name: user.name || "Member",
+					avatar: user.avatar || "",
+					text: `disconnected and left Seat #${idx + 1}`,
+					level: user.level ?? 0,
+					isHost: user.id === room.host.id,
+					type: "leave"
+				}]);
+				if (!isRoomHost && user.id === room.host.id) {
+					setHostAwayReason("host_left");
+					setHostAwayClosesAt((prev) => prev ?? Date.now() + 5e3);
+				}
+			});
+		}, 5e3);
+		let hiddenSinceMs = null;
+		let backgroundCloseTimer = null;
+		const autoCloseAfterBackgroundTimeout = () => {
+			if (!active || hasExplicitlyLeftRef.current || !isRoomHost) return;
+			hasExplicitlyLeftRef.current = true;
+			partyMusicEngine.stop().catch(() => {});
+			releasePartyScreenWakeLock(`party_room_${room.id}_${currentUser.id}`).catch(() => {});
+			if (realMicAnalyserRef.current) {
+				realMicAnalyserRef.current.cleanup();
+				realMicAnalyserRef.current = null;
+			}
+			if (realMicStreamRef.current) {
+				stopMediaStream(realMicStreamRef.current);
+				realMicStreamRef.current = null;
+			}
+			webrtcMediaService.stopPartyVoice(room.id);
+			agoraRtcService.leaveChannel(buildPartyAgoraChannelName(room.id)).catch(() => {});
+			leaveFirestoreRoomParticipant(room.id).catch(() => {});
+			liveAndRoomService.endPartyRoom(room.id, currentUser.id).catch(() => {});
+			showToast("Room closed automatically after 5 minutes away");
+			onCloseRoom?.(room.id);
+			onClose();
+		};
 		const handleVisibilityChange = () => {
-			if (document.visibilityState === "visible" && !hasExplicitlyLeftRef.current) {
-				liveAndRoomService.sendRoomHeartbeat(room.id, currentUser.id);
-				updateFirestoreRoomParticipantState(room.id, { isSpeaker: seatsRef.current.some((s) => s?.id === currentUser.id) });
+			if (hasExplicitlyLeftRef.current) return;
+			if (document.visibilityState === "hidden") {
+				hiddenSinceMs = Date.now();
+				if (isRoomHost && !backgroundCloseTimer) backgroundCloseTimer = setTimeout(() => {
+					backgroundCloseTimer = null;
+					if (document.visibilityState === "hidden") autoCloseAfterBackgroundTimeout();
+				}, EMPTY_ROOM_CLEANUP_MS);
+			} else if (document.visibilityState === "visible") {
+				if (backgroundCloseTimer) {
+					clearTimeout(backgroundCloseTimer);
+					backgroundCloseTimer = null;
+				}
+				const awayMs = hiddenSinceMs ? Date.now() - hiddenSinceMs : 0;
+				hiddenSinceMs = null;
+				if (isRoomHost && awayMs >= 3e5) {
+					autoCloseAfterBackgroundTimeout();
+					return;
+				}
+				fireDualHeartbeat(true);
 			}
 		};
 		document.addEventListener("visibilitychange", handleVisibilityChange);
+		const isUserStillAliveInFirestoreOrAudio = (uid) => {
+			if (!uid) return false;
+			if (uid === currentUser.id && !hasExplicitlyLeftRef.current) return true;
+			const now = Date.now();
+			const doc = allFsParticipantDocsRef.current.get(uid);
+			if (doc && typeof doc.lastSeen === "number" && now - doc.lastSeen < 3e4) return true;
+			if (now - (lastRemoteAudioActiveRef.current.get(uid) || 0) < 2e4) return true;
+			return false;
+		};
 		const unsubWs = liveAndRoomService.addEventListener((event, payload) => {
 			if (!active || !payload) return;
 			if (event === "user:blocked_by" && !isRoomHost && payload.blockerId === room.host.id) {
@@ -35458,8 +36350,26 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 				return;
 			}
 			if (payload.roomId && payload.roomId !== room.id) return;
+			if (event === "room:empty_countdown_started") {
+				if (!isRoomHost) {
+					const nowTs = Date.now();
+					const targetClose = typeof payload.closesAt === "number" && payload.closesAt > 0 ? Math.min(payload.closesAt, nowTs + PARTY_EMPTY_ROOM_CLEANUP_MS) : nowTs + PARTY_EMPTY_ROOM_CLEANUP_MS;
+					setHostAwayReason(payload.reason === "host_left" ? "host_left" : "room_empty");
+					setHostAwayClosesAt((prev) => prev ? Math.min(prev, targetClose) : targetClose);
+				}
+			} else if (event === "room:reactivated") setHostAwayClosesAt(null);
 			if ((event === "room:updated" || event === "room:state_updated" || event === "room:sync_state" || event === "room:settings_updated" || event === "room:seat_occupied" || event === "room:seat_vacated" || event === "room:empty_countdown_started" || event === "room:reactivated") && payload.room) {
-				if (event === "room:seat_occupied" && payload.user?.id) clearUserRecentlyLeft(payload.user.id);
+				if (event === "room:seat_occupied" && payload.user?.id) {
+					clearUserRecentlyLeft(payload.user.id);
+					seatOccupiedSinceRef.current.set(payload.user.id, Date.now());
+				}
+				if (event === "room:seat_vacated" && (payload.reason === "disconnect_timeout" || payload.reason === "heartbeat_timeout")) {
+					const targetUid = String(payload.removedUser?.id || "");
+					if (targetUid && isUserStillAliveInFirestoreOrAudio(targetUid)) {
+						if (targetUid === currentUser.id) fireDualHeartbeat();
+						return;
+					}
+				}
 				applyServerRoomState(payload.room, event === "room:seat_vacated");
 				if (Array.isArray(payload.participants)) {
 					const reconciled = reconcileParticipantsWithSeats(payload.participants, seatsRef.current);
@@ -35552,6 +36462,14 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 					return;
 				}
 				const departedUserId = typeof payload.userId === "string" ? payload.userId : "";
+				if (departedUserId && (payload.reason === "disconnect_timeout" || payload.reason === "heartbeat_timeout") && isUserStillAliveInFirestoreOrAudio(departedUserId)) {
+					if (departedUserId === currentUser.id) fireDualHeartbeat();
+					return;
+				}
+				if (!isRoomHost && departedUserId === room.host.id) {
+					setHostAwayReason("host_left");
+					setHostAwayClosesAt((prev) => prev ?? Date.now() + 5e3);
+				}
 				const cachedParticipantBeforeLeave = departedUserId ? participantsListRef.current.find((p) => p.userId === departedUserId) : void 0;
 				const cachedSeatBeforeLeave = departedUserId ? seatsRef.current.find((s) => s?.id === departedUserId) : void 0;
 				const serverDeparted = payload.participant;
@@ -35644,6 +36562,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 				}
 			} else if (event === "room:seat_kicked") {
 				if (!isRoomHost && currentUser.id !== room.host.id) {
+					kickedByHostRef.current = true;
 					const now = Date.now();
 					if (now - kickedToastShownAtRef.current > 2500) {
 						kickedToastShownAtRef.current = now;
@@ -35728,12 +36647,13 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 				setTimeout(() => activityBottomRef.current?.scrollIntoView({ behavior: "smooth" }), 40);
 			} else if (event === "room:closed") {
 				if (!isRoomHost || payload.autoClosed) {
-					showToast(payload.autoClosed ? "Party room closed automatically after 5 minutes of inactivity" : "Host has closed this party room");
+					hasExplicitlyLeftRef.current = true;
+					showToast(typeof payload.reason === "string" && payload.reason.trim() ? payload.reason : payload.autoClosed ? "Party room closed automatically after 5 seconds" : "Host has closed this party room");
 					webrtcMediaService.stopPartyVoice(room.id);
 					agoraRtcService.leaveChannel(buildPartyAgoraChannelName(room.id)).catch(() => {});
 					setTimeout(() => {
 						if (active) onClose();
-					}, 1200);
+					}, 900);
 				}
 			}
 		});
@@ -35745,9 +36665,10 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			const nextSeats = seatsRef.current.map((s, idx) => s?.id === currentUser.id || isRoomHost && idx === 0 ? null : s);
 			const nextCount = Math.max(0, participantTotalRef.current - 1);
 			const now = Date.now();
-			const nextStatus = nextCount === 0 ? "empty" : "active";
-			const nextEmptySince = nextCount === 0 ? now : null;
-			const nextClosesAt = nextCount === 0 ? now + EMPTY_ROOM_CLEANUP_MS : null;
+			const shouldStartAutoClose = isRoomHost || nextCount === 0;
+			const nextStatus = shouldStartAutoClose ? "empty" : "active";
+			const nextEmptySince = shouldStartAutoClose ? now : null;
+			const nextClosesAt = shouldStartAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
 			const nextHostPresent = isRoomHost ? false : room.hostPresent;
 			onUpdateRoom?.({
 				...room,
@@ -35798,14 +36719,28 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			liveAndRoomService.leavePartyRoom(room.id, currentUser.id).catch(() => {});
 			leaveFirestoreRoomParticipant(room.id).catch(() => {});
 		};
+		const handlePageHide = (ev) => {
+			if (ev.persisted) return;
+			cleanupOnUnexpectedExit();
+		};
+		const handlePageShow = () => {
+			if (!hasExplicitlyLeftRef.current) fireDualHeartbeat();
+		};
 		window.addEventListener("beforeunload", cleanupOnUnexpectedExit);
-		window.addEventListener("pagehide", cleanupOnUnexpectedExit);
+		window.addEventListener("pagehide", handlePageHide);
+		window.addEventListener("pageshow", handlePageShow);
 		return () => {
 			active = false;
 			window.removeEventListener("beforeunload", cleanupOnUnexpectedExit);
-			window.removeEventListener("pagehide", cleanupOnUnexpectedExit);
+			window.removeEventListener("pagehide", handlePageHide);
+			window.removeEventListener("pageshow", handlePageShow);
 			document.removeEventListener("visibilitychange", handleVisibilityChange);
+			if (backgroundCloseTimer) {
+				clearTimeout(backgroundCloseTimer);
+				backgroundCloseTimer = null;
+			}
 			clearInterval(heartbeatInterval);
+			clearInterval(staleSeatSweepInterval);
 			if (partyEntryTimerRef.current) clearTimeout(partyEntryTimerRef.current);
 			unsubWs();
 			unsubFsParticipants();
@@ -35944,12 +36879,9 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 						setAutoplayBlocked(true);
 					},
 					onRemoteVolume: (peerId, level) => {
-						if (!isMounted || level <= 12) return;
+						if (!isMounted) return;
 						const remoteSeatIdx = seatsRef.current.findIndex((s) => s && String(s.id) === String(peerId));
-						if (remoteSeatIdx !== -1 && !mutedSeatIndicesRef.current.includes(remoteSeatIdx)) setSpeakingSeats((prev) => ({
-							...prev,
-							[remoteSeatIdx]: Date.now()
-						}));
+						if (remoteSeatIdx !== -1) recordSeatAudioLevel(remoteSeatIdx, level, 24, String(peerId));
 					}
 				});
 				voiceJoinedRef.current = true;
@@ -35974,26 +36906,20 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		});
 		const unsubVolumes = agoraRtcService.onVolumeIndicator((volumes) => {
 			if (!isMounted || agoraRtcService.getCurrentChannel() !== partyAgoraChannel) return;
-			const now = Date.now();
 			for (const v of volumes) {
-				if (v.level <= 12) continue;
 				const uidStr = String(v.uid);
 				if (v.uid === 0 || uidStr === String(currentUser.id)) {
 					const mySeatIdx = seatsRef.current.findIndex((s) => s && String(s.id) === String(currentUser.id));
 					const locallyMuted = isMicMutedRef.current || mySeatIdx !== -1 && mutedSeatIndicesRef.current.includes(mySeatIdx);
-					if (mySeatIdx !== -1 && !locallyMuted) {
-						setRealMicVolume(v.level);
-						setSpeakingSeats((prev) => ({
-							...prev,
-							[mySeatIdx]: now
-						}));
+					if (mySeatIdx !== -1) {
+						if (!locallyMuted) {
+							setRealMicVolume(v.level);
+							recordSeatAudioLevel(mySeatIdx, v.level, 24, currentUser.id);
+						} else recordSeatAudioLevel(mySeatIdx, 0, 24, currentUser.id);
 					}
 				} else {
 					const remoteSeatIdx = seatsRef.current.findIndex((s) => s && String(s.id) === uidStr);
-					if (remoteSeatIdx !== -1 && !mutedSeatIndicesRef.current.includes(remoteSeatIdx)) setSpeakingSeats((prev) => ({
-						...prev,
-						[remoteSeatIdx]: now
-					}));
+					if (remoteSeatIdx !== -1) recordSeatAudioLevel(remoteSeatIdx, v.level, 24, uidStr);
 				}
 			}
 		});
@@ -36158,15 +37084,20 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 				if (realMicAnalyserRef.current) {
 					const vol = realMicAnalyserRef.current.getVolumeLevel();
 					setRealMicVolume(vol);
-					if (vol > 8 && userSeatIndex !== -1) setSpeakingSeats((prev) => ({
-						...prev,
-						[userSeatIndex]: Date.now()
-					}));
+					if (userSeatIndex !== -1) recordSeatAudioLevel(userSeatIndex, vol, 22, currentUser.id);
 				}
 				realMicRafRef.current = requestAnimationFrame(pollVolume);
 			};
 			realMicRafRef.current = requestAnimationFrame(pollVolume);
-		} else setRealMicVolume(0);
+		} else {
+			setRealMicVolume(0);
+			if (userSeatIndex !== -1) setSpeakingSeats((prev) => {
+				if (!prev[userSeatIndex]) return prev;
+				const next = { ...prev };
+				delete next[userSeatIndex];
+				return next;
+			});
+		}
 		return () => {
 			active = false;
 			if (realMicRafRef.current) cancelAnimationFrame(realMicRafRef.current);
@@ -36179,15 +37110,20 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 	]);
 	(0, import_react.useEffect)(() => {
 		const timer = setInterval(() => {
-			const cutoff = Date.now() - 1100;
+			const cutoff = Date.now() - 420;
 			setSpeakingSeats((prev) => {
 				const next = {};
 				let changed = false;
-				for (const [k, ts] of Object.entries(prev)) if (ts > cutoff) next[Number(k)] = ts;
-				else changed = true;
+				for (const [k, entry] of Object.entries(prev)) {
+					const idx = Number(k);
+					const occupant = seatsRef.current[idx];
+					const muted = mutedSeatIndicesRef.current.includes(idx) || occupant?.id === currentUser.id && isMicMutedRef.current;
+					if (entry.ts > cutoff && occupant && !muted) next[idx] = entry;
+					else changed = true;
+				}
 				return changed ? next : prev;
 			});
-		}, 600);
+		}, 180);
 		return () => clearInterval(timer);
 	}, []);
 	(0, import_react.useEffect)(() => {
@@ -36393,9 +37329,10 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		const remainingParticipants = participantsListRef.current.filter((p) => p.userId !== currentUser.id);
 		const remainingCount = remainingParticipants.length;
 		const now = Date.now();
-		const nextStatus = remainingCount === 0 ? "empty" : "active";
-		const nextEmptySince = remainingCount === 0 ? now : null;
-		const nextClosesAt = remainingCount === 0 ? now + EMPTY_ROOM_CLEANUP_MS : null;
+		const shouldStartAutoClose = isRoomHost || remainingCount === 0;
+		const nextStatus = shouldStartAutoClose ? "empty" : "active";
+		const nextEmptySince = shouldStartAutoClose ? now : null;
+		const nextClosesAt = shouldStartAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
 		const nextHostPresent = isRoomHost ? false : room.hostPresent;
 		setSeats(nextSeats);
 		seatsRef.current = nextSeats;
@@ -36649,6 +37586,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		if (srvRes?.seats) {
 			const nextSeats = normalizeSeats(srvRes.seats, maxSeats);
 			const nextRequests = seatRequests.filter((r) => r.user.id !== req.user.id);
+			const assignedIdx = typeof srvRes.seatIndex === "number" ? srvRes.seatIndex : req.seatIndex;
 			setSeats(nextSeats);
 			seatsRef.current = nextSeats;
 			setSeatRequests(nextRequests);
@@ -36658,7 +37596,8 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			setParticipantTotal(nextParticipants.length);
 			participantTotalRef.current = nextParticipants.length;
 			syncRoom(nextSeats, nextRequests, void 0, void 0, void 0, true);
-			showToast(`Approved ${req.user.name} for Seat #${(srvRes.seatIndex ?? req.seatIndex) + 1}`);
+			takeFirestoreSeatDirect(room.id, assignedIdx, req.user, maxSeats).catch(() => {});
+			showToast(`Approved ${req.user.name} for Seat #${assignedIdx + 1}`);
 			return;
 		}
 		setSeats(prevSeatsSnapshot);
@@ -36705,8 +37644,23 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			...room,
 			seatTheme: nextTheme
 		});
-		if (isRoomHost) syncFirestorePartyRoomState(room.id, true, { seatTheme: nextTheme });
-		showToast(nextTheme === "gold" ? "Seats changed to Golden theme" : nextTheme === "green" ? "Seats changed to Light Green theme" : "Seats reset to Default color");
+		if (isRoomHost) {
+			syncFirestorePartyRoomState(room.id, true, { seatTheme: nextTheme });
+			liveAndRoomService.updateRoomSettings(room.id, currentUser.id, { seatTheme: nextTheme }).catch(() => null);
+		}
+		showToast(nextTheme === "gold" ? "Seats changed to Golden color" : nextTheme === "green" ? "Seats changed to Light Green color" : "Seats reset to Default color");
+	};
+	const handleSelectSeatDesign = (nextDesign) => {
+		setSeatDesign(nextDesign);
+		onUpdateRoom?.({
+			...room,
+			seatDesign: nextDesign
+		});
+		if (isRoomHost) {
+			syncFirestorePartyRoomState(room.id, true, { seatDesign: nextDesign });
+			liveAndRoomService.updateRoomSettings(room.id, currentUser.id, { seatDesign: nextDesign }).catch(() => null);
+		}
+		showToast(nextDesign === "moon" ? "Seats changed to Animated Moon design" : nextDesign === "sun" ? "Seats changed to Animated Sun design" : "Seats changed to Classic Sofa design");
 	};
 	const closeModerationModal = () => {
 		setSelectedSeatMember(null);
@@ -37411,6 +38365,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 				setParticipantTotal(nextParticipants.length);
 				participantTotalRef.current = nextParticipants.length;
 				syncRoom(nextSeats, void 0, void 0, void 0, void 0, true);
+				takeFirestoreSeatDirect(room.id, targetSeat, targetUser, maxSeats).catch(() => {});
 				showToast(`Seated ${targetUser.name} on Seat #${targetSeat + 1}`);
 				return;
 			}
@@ -37554,6 +38509,8 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			showToast(fsRes.error || srvRes.error || `Could not join Seat #${idx + 1}`);
 			return;
 		}
+		selfLeftSeatRef.current = false;
+		kickedByHostRef.current = false;
 		setSeats(updated);
 		seatsRef.current = updated;
 		const nextParticipants = reconcileParticipantsWithSeats(participantsListRef.current, updated);
@@ -37562,6 +38519,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		setParticipantTotal(nextParticipants.length);
 		participantTotalRef.current = nextParticipants.length;
 		syncRoom(updated, void 0, void 0, void 0, void 0, true);
+		if (!fsRes.success) takeFirestoreSeatDirect(room.id, idx, invitedUser, maxSeats).catch(() => {});
 		showToast(`Joined Seat #${idx + 1} — mic is live`);
 	};
 	const handleOwnerTakeSeat = async (index) => {
@@ -37608,6 +38566,8 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			return;
 		}
 		if (fsRes.success && Array.isArray(fsRes.seats)) {
+			selfLeftSeatRef.current = false;
+			kickedByHostRef.current = false;
 			const nextSeats = normalizeSeats(fsRes.seats, maxSeats, hostLevel);
 			setSeats(nextSeats);
 			seatsRef.current = nextSeats;
@@ -37621,6 +38581,8 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			return;
 		}
 		if (Array.isArray(srvSeats)) {
+			selfLeftSeatRef.current = false;
+			kickedByHostRef.current = false;
 			const nextSeats = normalizeSeats(srvSeats, maxSeats, hostLevel);
 			setSeats(nextSeats);
 			seatsRef.current = nextSeats;
@@ -37630,6 +38592,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			setParticipantTotal(nextParticipants.length);
 			participantTotalRef.current = nextParticipants.length;
 			syncRoom(nextSeats, void 0, void 0, void 0, void 0, true);
+			takeFirestoreSeatDirect(room.id, index, currentUser, maxSeats).catch(() => {});
 			showToast(`Took Seat #${index + 1}`);
 			return;
 		}
@@ -38005,13 +38968,6 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 							title: "Invite Users to Room or Seat",
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserPlus, { className: "w-3.5 h-3.5" })
 						}),
-						isRoomHost && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							type: "button",
-							onClick: () => setShowBackgroundPicker(true),
-							className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F0C3B]/80 hover:bg-[#2C1252] border border-[#FA26A0]/45 flex items-center justify-center text-[#FFB8E2] transition-all active:scale-95 shrink-0",
-							title: "Change Party Background (Themes, Host DP, Gallery)",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image$1, { className: "w-3.5 h-3.5" })
-						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 							onClick: () => setShowSettingsSheet(true),
 							className: "relative w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F0C3B]/80 hover:bg-[#2C1252] border border-white/15 flex items-center justify-center text-white transition-all active:scale-95 shrink-0",
@@ -38050,45 +39006,31 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 								className: "text-white/85",
 								children: agoraVoiceState === "connected" ? isCurrentlySeated ? isMicMuted || isHostMutedOnMySeat ? "Seated • Mic Muted" : "Voice Live" : "Listening Live" : agoraVoiceState === "connecting" ? "Connecting Voice..." : "Voice Reconnecting"
 							})]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 							className: "flex items-center gap-1.5",
 							"data-no-doubletap": "true",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center gap-1 px-2 py-1 rounded-full bg-[#17092E]/88 border border-white/15 shadow-md backdrop-blur-md",
-								title: "Tap a Star to change Party Seat colors",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => handleSelectSeatTheme("gold"),
-										"aria-label": "Golden Seats Theme",
-										title: "Golden Seats",
-										className: `w-5 h-5 rounded-full flex items-center justify-center transition-all active:scale-90 ${seatTheme === "gold" ? "bg-amber-400/25 ring-2 ring-[#FFD700] scale-110 shadow-[0_0_10px_rgba(255,215,0,0.75)]" : "hover:bg-white/10 opacity-85 hover:opacity-100"}`,
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Star, { className: "w-3.5 h-3.5 text-[#FFD700] fill-[#FFD700]" })
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => handleSelectSeatTheme("green"),
-										"aria-label": "Light Green Seats Theme",
-										title: "Light Green Seats",
-										className: `w-5 h-5 rounded-full flex items-center justify-center transition-all active:scale-90 ${seatTheme === "green" ? "bg-emerald-300/25 ring-2 ring-[#6EE7B7] scale-110 shadow-[0_0_10px_rgba(110,231,183,0.75)]" : "hover:bg-white/10 opacity-85 hover:opacity-100"}`,
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Star, { className: "w-3.5 h-3.5 text-[#6EE7B7] fill-[#6EE7B7]" })
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => handleSelectSeatTheme("default"),
-										"aria-label": "Default Seats Theme",
-										title: "Default Seat Color",
-										className: `w-5 h-5 rounded-full flex items-center justify-center transition-all active:scale-90 ${seatTheme === "default" ? "bg-purple-400/25 ring-2 ring-[#A855F7] scale-110 shadow-[0_0_10px_rgba(168,85,247,0.75)]" : "hover:bg-white/10 opacity-85 hover:opacity-100"}`,
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Star, { className: "w-3.5 h-3.5 text-[#A855F7] fill-[#A855F7]" })
-									})
-								]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#240B3D]/85 border border-[#FA26A0]/35 text-[10px] font-black text-[#FFB3DE]",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "💖" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 									className: "font-mono",
 									children: roomLikesCount.toLocaleString()
 								})]
-							})]
+							})
+						})]
+					}),
+					isRoomHost && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						"data-no-doubletap": "true",
+						onClick: () => setShowHostControlsModal(true),
+						"aria-label": "Open Host Control",
+						title: "Host Control — Seat Design, Seat Color & Background",
+						className: "fixed right-0 top-[118px] sm:top-[128px] z-30 min-h-[44px] pl-3 pr-2.5 py-2 rounded-l-2xl bg-gradient-to-r from-[#5B1696]/95 via-[#B5179E]/95 to-[#F72585]/95 border border-r-0 border-amber-300/65 shadow-[0_6px_22px_rgba(247,37,133,0.42)] backdrop-blur-md flex items-center gap-1.5 text-white hover:brightness-110 active:scale-95 transition-all",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "w-6 h-6 rounded-full bg-white/15 border border-amber-200/50 flex items-center justify-center shrink-0",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-3.5 h-3.5 text-amber-200" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[10.5px] font-black tracking-wide leading-none whitespace-nowrap",
+							children: "Host Control"
 						})]
 					}),
 					roomAnnouncement && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -38356,7 +39298,14 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 							})
 						]
 					}),
-					seats.every((s) => !s) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					hostAwayClosesAt !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "max-w-md mx-auto w-full flex justify-center pt-1",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-950/85 border border-rose-400/60 text-[11px] font-extrabold text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.35)] backdrop-blur-md",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: hostAwayReason === "host_left" ? `Host left the room · Closing in ${Math.max(1, hostAwayRemainingSec)}s` : `Room is empty · Closing in ${Math.max(1, hostAwayRemainingSec)}s` })]
+						})
+					}),
+					hostAwayClosesAt === null && seats.every((s) => !s) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "flex items-center justify-center pt-1.5",
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/45 border border-white/15 text-[11px] font-semibold text-white/80 backdrop-blur-md",
@@ -38375,6 +39324,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 							badgeText: "Host",
 							label: seatZero ? seatZero.name : isRoomHost ? "Take Seat" : "Empty",
 							seatTheme,
+							seatDesign,
 							receivedCoins: seatZero ? seatCoinsReceived[seatZero.id] || 0 : 0,
 							onGiftClick: seatZero && onOpenGiftShop ? () => onOpenGiftShop(seatZero) : void 0,
 							onClick: () => handleSeatClick(0)
@@ -38390,6 +39340,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 							isModerator: Boolean(seatOne && moderatorIdsSet.has(seatOne.id)),
 							label: seatOne ? seatOne.name : "Join",
 							seatTheme,
+							seatDesign,
 							receivedCoins: seatOne ? seatCoinsReceived[seatOne.id] || 0 : 0,
 							onGiftClick: seatOne && onOpenGiftShop ? () => onOpenGiftShop(seatOne) : void 0,
 							onClick: () => handleSeatClick(1)
@@ -38412,6 +39363,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 								isModerator: Boolean(member && moderatorIdsSet.has(member.id)),
 								label: member ? member.name.split(" ")[0] : `No.${idx + 1}`,
 								seatTheme,
+								seatDesign,
 								receivedCoins: member ? seatCoinsReceived[member.id] || 0 : 0,
 								onGiftClick: member && onOpenGiftShop ? () => onOpenGiftShop(member) : void 0,
 								onClick: () => handleSeatClick(idx)
@@ -40183,6 +41135,318 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 				contextTitle: room.title,
 				currentUser,
 				onSelectUser
+			}),
+			isRoomHost && showHostControlsModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				"data-no-doubletap": "true",
+				onClick: () => setShowHostControlsModal(false),
+				className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4 animate-fade-in",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					onClick: (e) => e.stopPropagation(),
+					className: "w-full max-w-md bg-[#140728]/98 border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "flex justify-center pt-2.5 pb-1 sm:hidden",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-10 h-1 rounded-full bg-white/25" })
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between px-5 py-3.5 border-b border-white/10",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "w-9 h-9 rounded-2xl bg-gradient-to-br from-[#7B2CBF] via-[#FA26A0] to-[#F59E0B] flex items-center justify-center shadow-[0_0_14px_rgba(250,38,160,0.4)]",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-4.5 h-4.5 text-white" })
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+									className: "text-sm font-black text-white leading-tight",
+									children: "Host Control"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-[11px] text-white/60",
+									children: "Customize seat design, color & room background"
+								})] })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								onClick: () => setShowHostControlsModal(false),
+								"aria-label": "Close Host Control",
+								className: "w-9 h-9 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center text-white/80 active:scale-95 transition-all",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-4 h-4" })
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-5 space-y-5 max-h-[78dvh] overflow-y-auto no-scrollbar",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-2.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-[11px] font-black uppercase tracking-wider text-white/75 flex items-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-3.5 h-3.5 text-amber-300" }), "Seat Design"]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-[10px] font-bold text-pink-300",
+											children: seatDesign === "moon" ? "Animated Moon" : seatDesign === "sun" ? "Animated Sun" : "Classic Sofa"
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "grid grid-cols-3 gap-2.5",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => handleSelectSeatDesign("sofa"),
+												className: `relative rounded-2xl p-2.5 flex flex-col items-center gap-1.5 border transition-all active:scale-95 ${seatDesign === "sofa" ? "bg-purple-500/20 border-purple-400 shadow-[0_0_16px_rgba(168,85,247,0.35)]" : "bg-white/[0.04] border-white/10 hover:bg-white/[0.08]"}`,
+												children: [
+													seatDesign === "sofa" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-purple-500 text-white flex items-center justify-center",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-2.5 h-2.5" })
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "w-12 h-11 flex items-center justify-center",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+															viewBox: "0 0 120 100",
+															className: "w-12 h-11 overflow-visible",
+															children: [
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+																	d: "M 24 68 C 21 42, 28 19, 60 17 C 92 19, 99 42, 96 68 Z",
+																	fill: "#5E1B89",
+																	stroke: "#FFD700",
+																	strokeWidth: "2.5"
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("rect", {
+																	x: "21",
+																	y: "60",
+																	width: "78",
+																	height: "20",
+																	rx: "10",
+																	fill: "#7B25A8",
+																	stroke: "#FFD700",
+																	strokeWidth: "2"
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+																	d: "M 12 52 C 12 42, 27 42, 27 53 L 26 78 C 26 83, 14 83, 13 76 Z",
+																	fill: "#4A1270",
+																	stroke: "#FFD700",
+																	strokeWidth: "2"
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+																	d: "M 108 52 C 108 42, 93 42, 93 53 L 94 78 C 94 83, 106 83, 107 76 Z",
+																	fill: "#4A1270",
+																	stroke: "#FFD700",
+																	strokeWidth: "2"
+																})
+															]
+														})
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[11px] font-extrabold text-white leading-none",
+														children: "Sofa"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[9px] text-white/55 leading-none",
+														children: "Classic"
+													})
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => handleSelectSeatDesign("moon"),
+												className: `relative rounded-2xl p-2.5 flex flex-col items-center gap-1.5 border transition-all active:scale-95 ${seatDesign === "moon" ? "bg-indigo-500/25 border-sky-300 shadow-[0_0_16px_rgba(147,197,253,0.4)]" : "bg-white/[0.04] border-white/10 hover:bg-white/[0.08]"}`,
+												children: [
+													seatDesign === "moon" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-sky-400 text-[#09061E] flex items-center justify-center",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-2.5 h-2.5" })
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "w-12 h-11 flex items-center justify-center",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+															viewBox: "0 0 120 100",
+															className: "w-12 h-11 overflow-visible",
+															children: [
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("g", {
+																	style: { transformOrigin: "60px 50px" },
+																	className: "animate-moon-orbit-spin",
+																	children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+																		cx: "60",
+																		cy: "50",
+																		r: "42",
+																		fill: "none",
+																		stroke: "#E0F2FE",
+																		strokeWidth: "1.2",
+																		strokeDasharray: "3 6",
+																		strokeOpacity: "0.6"
+																	})
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+																	d: "M 46 10 C 20 15, 8 40, 15 65 C 23 88, 52 96, 79 89 C 95 85, 106 73, 109 57 C 100 69, 84 77, 66 75 C 43 73, 29 55, 32 33 C 34 22, 39 15, 46 10 Z",
+																	fill: "#93C5FD",
+																	stroke: "#F8FAFC",
+																	strokeWidth: "2.2"
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+																	d: "M 94 14 L 96 19 L 101 21 L 96 23 L 94 28 L 92 23 L 87 21 L 92 19 Z",
+																	fill: "#FEF08A",
+																	className: "animate-moon-star-twinkle",
+																	style: { transformOrigin: "94px 21px" }
+																})
+															]
+														})
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+														className: "text-[11px] font-extrabold text-white leading-none flex items-center gap-1",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Moon, { className: "w-3 h-3 text-sky-300" }), "Moon"]
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[9px] text-sky-200/80 leading-none",
+														children: "Animated"
+													})
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => handleSelectSeatDesign("sun"),
+												className: `relative rounded-2xl p-2.5 flex flex-col items-center gap-1.5 border transition-all active:scale-95 ${seatDesign === "sun" ? "bg-amber-500/25 border-amber-300 shadow-[0_0_16px_rgba(250,204,21,0.45)]" : "bg-white/[0.04] border-white/10 hover:bg-white/[0.08]"}`,
+												children: [
+													seatDesign === "sun" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-amber-400 text-[#1F0A02] flex items-center justify-center",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-2.5 h-2.5" })
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "w-12 h-11 flex items-center justify-center",
+														children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+															viewBox: "0 0 120 100",
+															className: "w-12 h-11 overflow-visible",
+															children: [
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("g", {
+																	style: { transformOrigin: "60px 50px" },
+																	className: "animate-sun-rays-spin",
+																	children: [
+																		0,
+																		45,
+																		90,
+																		135,
+																		180,
+																		225,
+																		270,
+																		315
+																	].map((a) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("polygon", {
+																		points: "54,20 60,4 66,20",
+																		fill: "#FACC15",
+																		transform: `rotate(${a} 60 50)`
+																	}, a))
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+																	cx: "60",
+																	cy: "50",
+																	r: "28",
+																	fill: "#EA580C",
+																	stroke: "#FEF08A",
+																	strokeWidth: "3"
+																}),
+																/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+																	cx: "60",
+																	cy: "50",
+																	r: "21",
+																	fill: "#451A03"
+																})
+															]
+														})
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+														className: "text-[11px] font-extrabold text-white leading-none flex items-center gap-1",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sun, { className: "w-3 h-3 text-amber-300" }), "Sun"]
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[9px] text-amber-200/80 leading-none",
+														children: "Animated"
+													})
+												]
+											})
+										]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-2.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-[11px] font-black uppercase tracking-wider text-white/75 flex items-center gap-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Palette, { className: "w-3.5 h-3.5 text-pink-300" }), "Seat Color"]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "grid grid-cols-3 gap-2.5",
+										children: [
+											{
+												id: "default",
+												label: "Royal",
+												starColor: "text-[#C084FC] fill-[#A855F7]",
+												activeClass: "bg-purple-500/20 border-purple-400 shadow-[0_0_12px_rgba(168,85,247,0.35)]"
+											},
+											{
+												id: "gold",
+												label: "Golden",
+												starColor: "text-[#FFD700] fill-[#FFD700]",
+												activeClass: "bg-amber-400/20 border-amber-300 shadow-[0_0_12px_rgba(255,215,0,0.38)]"
+											},
+											{
+												id: "green",
+												label: "Emerald",
+												starColor: "text-[#6EE7B7] fill-[#6EE7B7]",
+												activeClass: "bg-emerald-400/20 border-emerald-300 shadow-[0_0_12px_rgba(110,231,183,0.38)]"
+											}
+										].map((colorOpt) => {
+											const active = seatTheme === colorOpt.id;
+											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => handleSelectSeatTheme(colorOpt.id),
+												className: `relative min-h-[48px] px-3 py-2.5 rounded-2xl border flex items-center justify-center gap-2 transition-all active:scale-95 ${active ? colorOpt.activeClass : "bg-white/[0.04] border-white/10 hover:bg-white/[0.08]"}`,
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Star, { className: `w-4 h-4 shrink-0 ${colorOpt.starColor}` }),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-xs font-extrabold text-white",
+														children: colorOpt.label
+													}),
+													active && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5 text-white shrink-0" })
+												]
+											}, colorOpt.id);
+										})
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-2.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-[11px] font-black uppercase tracking-wider text-white/75 flex items-center gap-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Image$1, { className: "w-3.5 h-3.5 text-cyan-300" }), "Room Background"]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => {
+											setShowHostControlsModal(false);
+											setShowBackgroundPicker(true);
+										},
+										className: "w-full p-3 rounded-2xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/12 flex items-center justify-between gap-3 transition-all active:scale-[0.98]",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center gap-3 min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "w-12 h-12 rounded-xl overflow-hidden border border-white/20 shrink-0 relative",
+												style: { background: activeStageBackground.preset.gradient },
+												children: activeStageBackground.imageUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+													src: activeStageBackground.imageUrl,
+													alt: activeStageBackground.label,
+													referrerPolicy: "no-referrer",
+													className: "w-full h-full object-cover"
+												})
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "text-left min-w-0",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+													className: "text-xs font-black text-white truncate",
+													children: activeStageBackground.label
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+													className: "text-[10.5px] text-white/55 truncate",
+													children: "Themes, Host DP, or Gallery Photo"
+												})]
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FA26A0] to-[#7B2CBF] text-[11px] font-black text-white shrink-0",
+											children: "Change"
+										})]
+									})]
+								})
+							]
+						})
+					]
+				})
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PartyBackgroundPickerModal, {
 				isOpen: showBackgroundPicker,
@@ -49304,9 +50568,14 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, gifts: propG
 		preloadAllGiftAssets(effectiveGifts, { delayMs: 120 });
 	}, [isOpen, effectiveGifts]);
 	(0, import_react.useEffect)(() => {
-		if (!isOpen || !selectedGift?.videoUrl) return;
-		preloadGiftVideo(selectedGift.videoUrl, "high");
-	}, [isOpen, selectedGift?.videoUrl]);
+		const targetMedia = selectedGift?.svgaUrl || selectedGift?.videoUrl;
+		if (!isOpen || !targetMedia) return;
+		preloadGiftVideo(targetMedia, "high");
+	}, [
+		isOpen,
+		selectedGift?.videoUrl,
+		selectedGift?.svgaUrl
+	]);
 	(0, import_react.useEffect)(() => {
 		if (insufficientBalance) setInsufficientBalance(false);
 	}, [selectedGiftId, quantity]);
@@ -51821,15 +53090,115 @@ var SecureAccountPasswordCard = ({ email, userName, onSuccess, onLater }) => {
 	});
 };
 // src/App.tsx
-var CreateLiveScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateLiveScreen-o6QNZd5M.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
-var CreateRoomScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateRoomScreen-CvwbyjL2.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
-var RankingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./RankingsScreen-DK03rHxh.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
-var StoreScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./StoreScreen-BhnFcbiK.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
-var SettingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./SettingsScreen-BPSTGd7_.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
-var UploadVideoScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./UploadVideoScreen-CS95T2tK.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
-var WalletModal = (0, import_react.lazy)(() => __vitePreload(() => import("./WalletModal-NsTlubUs.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
-var LevelAndVIPModal = (0, import_react.lazy)(() => __vitePreload(() => import("./LevelAndVIPModal-BWpxVZ07.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
-var AdminProgressionModal = (0, import_react.lazy)(() => __vitePreload(() => import("./AdminProgressionModal-qkHM4X6s.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
+var CreateLiveScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateLiveScreen-DV-9N4Ol.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
+var CreateRoomScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./CreateRoomScreen-DXHBAoRi.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
+var RankingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./RankingsScreen-D7e4tqeu.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
+var StoreScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./StoreScreen-CMrUbB2o.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
+var SettingsScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./SettingsScreen-BhiHHpwR.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
+var UploadVideoScreen = (0, import_react.lazy)(() => __vitePreload(() => import("./UploadVideoScreen-DdzT4J1w.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
+var WalletModal = (0, import_react.lazy)(() => __vitePreload(() => import("./WalletModal-C2JHgf7V.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
+var LevelAndVIPModal = (0, import_react.lazy)(() => __vitePreload(() => import("./LevelAndVIPModal-BnHM0jMx.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
+var AdminProgressionModal = (0, import_react.lazy)(() => __vitePreload(() => import("./AdminProgressionModal-D5ccVPYx.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
+/**
+* Monitors `partyRooms` and `liveStreams` and automatically removes any record
+* that has remained in `'empty'` status for more than 5 seconds (`PARTY_EMPTY_ROOM_CLEANUP_MS`).
+*/
+function useAutoRemoveEmptySessions({ partyRooms, liveStreams, setPartyRooms, setLiveStreams, onRoomPruned, onLivePruned, emptyTimeoutMs = PARTY_EMPTY_ROOM_CLEANUP_MS }) {
+	const emptyRoomSinceRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const emptyLiveSinceRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const onRoomPrunedRef = (0, import_react.useRef)(onRoomPruned);
+	const onLivePrunedRef = (0, import_react.useRef)(onLivePruned);
+	onRoomPrunedRef.current = onRoomPruned;
+	onLivePrunedRef.current = onLivePruned;
+	(0, import_react.useEffect)(() => {
+		const now = Date.now();
+		const roomTracker = emptyRoomSinceRef.current;
+		const liveTracker = emptyLiveSinceRef.current;
+		const getExpiryAt = (item, tracker) => {
+			if (item.status !== "empty") {
+				tracker.delete(item.id);
+				return null;
+			}
+			const recordedStart = typeof item.emptySince === "number" && item.emptySince > 0 ? item.emptySince : tracker.get(item.id) ?? now;
+			tracker.set(item.id, recordedStart);
+			const emptyDeadline = recordedStart + emptyTimeoutMs;
+			if (typeof item.closesAt === "number" && item.closesAt > 0) return Math.min(emptyDeadline, item.closesAt);
+			return emptyDeadline;
+		};
+		const currentRoomIds = new Set(partyRooms.map((r) => r.id));
+		for (const id of roomTracker.keys()) if (!currentRoomIds.has(id)) roomTracker.delete(id);
+		const currentLiveIds = new Set(liveStreams.map((s) => s.id));
+		for (const id of liveTracker.keys()) if (!currentLiveIds.has(id)) liveTracker.delete(id);
+		let earliestExpiryAt = Infinity;
+		let hasImmediateExpiry = false;
+		for (const room of partyRooms) {
+			const expiryAt = getExpiryAt(room, roomTracker);
+			if (expiryAt !== null) {
+				if (expiryAt <= now) hasImmediateExpiry = true;
+				else if (expiryAt < earliestExpiryAt) earliestExpiryAt = expiryAt;
+			}
+		}
+		for (const stream of liveStreams) {
+			const expiryAt = getExpiryAt(stream, liveTracker);
+			if (expiryAt !== null) {
+				if (expiryAt <= now) hasImmediateExpiry = true;
+				else if (expiryAt < earliestExpiryAt) earliestExpiryAt = expiryAt;
+			}
+		}
+		const pruneExpired = (checkNow) => {
+			const expiredRoomIds = /* @__PURE__ */ new Set();
+			for (const r of partyRooms) {
+				if (r.status !== "empty") continue;
+				const startedAt = typeof r.emptySince === "number" && r.emptySince > 0 ? r.emptySince : roomTracker.get(r.id) ?? checkNow;
+				if ((typeof r.closesAt === "number" && r.closesAt > 0 ? Math.min(startedAt + emptyTimeoutMs, r.closesAt) : startedAt + emptyTimeoutMs) <= checkNow) expiredRoomIds.add(r.id);
+			}
+			if (expiredRoomIds.size > 0) {
+				expiredRoomIds.forEach((id) => {
+					roomTracker.delete(id);
+					onRoomPrunedRef.current?.(id);
+				});
+				setPartyRooms((prev) => {
+					const next = prev.filter((r) => !(expiredRoomIds.has(r.id) && r.status === "empty"));
+					return next.length === prev.length ? prev : next;
+				});
+			}
+			const expiredLiveIds = /* @__PURE__ */ new Set();
+			for (const s of liveStreams) {
+				if (s.status !== "empty") continue;
+				const startedAt = typeof s.emptySince === "number" && s.emptySince > 0 ? s.emptySince : liveTracker.get(s.id) ?? checkNow;
+				if ((typeof s.closesAt === "number" && s.closesAt > 0 ? Math.min(startedAt + emptyTimeoutMs, s.closesAt) : startedAt + emptyTimeoutMs) <= checkNow) expiredLiveIds.add(s.id);
+			}
+			if (expiredLiveIds.size > 0) {
+				expiredLiveIds.forEach((id) => {
+					liveTracker.delete(id);
+					onLivePrunedRef.current?.(id);
+				});
+				setLiveStreams((prev) => {
+					const next = prev.filter((s) => !(expiredLiveIds.has(s.id) && s.status === "empty"));
+					return next.length === prev.length ? prev : next;
+				});
+			}
+		};
+		if (hasImmediateExpiry) {
+			pruneExpired(now);
+			return;
+		}
+		if (!Number.isFinite(earliestExpiryAt)) return;
+		const delayMs = Math.max(50, earliestExpiryAt - now);
+		const timer = setTimeout(() => {
+			pruneExpired(Date.now());
+		}, delayMs);
+		return () => {
+			clearTimeout(timer);
+		};
+	}, [
+		partyRooms,
+		liveStreams,
+		setPartyRooms,
+		setLiveStreams,
+		emptyTimeoutMs
+	]);
+}
 function App() {
 	const [currentScreen, setCurrentScreen] = (0, import_react.useState)("splash");
 	const [viewMode, setViewMode] = (0, import_react.useState)("responsive");
@@ -51851,6 +53220,23 @@ function App() {
 	const endedRoomIdsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
 	const backendLiveIdsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
 	const backendRoomIdsRef = (0, import_react.useRef)(/* @__PURE__ */ new Set());
+	const hostLeftRoomCleanupTimersRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const hostLeftLiveCleanupTimersRef = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	useAutoRemoveEmptySessions({
+		partyRooms,
+		liveStreams,
+		setPartyRooms,
+		setLiveStreams,
+		emptyTimeoutMs: PARTY_EMPTY_ROOM_CLEANUP_MS,
+		onRoomPruned: (roomId) => {
+			endedRoomIdsRef.current.add(roomId);
+			backendRoomIdsRef.current.delete(roomId);
+		},
+		onLivePruned: (streamId) => {
+			endedLiveIdsRef.current.add(streamId);
+			backendLiveIdsRef.current.delete(streamId);
+		}
+	});
 	const [conversations, setConversations] = (0, import_react.useState)([]);
 	const [gifts, setGifts] = (0, import_react.useState)(ALL_500_GIFTS);
 	const [activeLiveStream, setActiveLiveStream] = (0, import_react.useState)(null);
@@ -52591,16 +53977,37 @@ function App() {
 				...incoming
 			} : prev);
 		};
+		const dedupePartyRoomsByHost = (items) => {
+			const now = Date.now();
+			const sorted = [...items].filter((r) => {
+				if (!r?.id || endedRoomIdsRef.current.has(r.id) || r.status === "closed") return false;
+				if (r.status === "empty" && typeof r.closesAt === "number" && r.closesAt <= now) return false;
+				const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
+				if (lastBeat > 0 && now - lastBeat >= 3e5) return false;
+				return true;
+			}).sort((a, b) => (b.hostLastSeen || b.updatedAt || b.startTime || 0) - (a.hostLastSeen || a.updatedAt || a.startTime || 0) || (b.startTime || 0) - (a.startTime || 0));
+			const byHost = /* @__PURE__ */ new Map();
+			for (const r of sorted) {
+				const hostKey = r.host?.id || r.id;
+				if (!byHost.has(hostKey)) byHost.set(hostKey, enforcePartyRoomSeatPolicy(r));
+			}
+			return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+		};
 		const upsertRoom = (rawIncoming) => {
 			if (!rawIncoming?.id || endedRoomIdsRef.current.has(rawIncoming.id)) return;
 			const incoming = enforcePartyRoomSeatPolicy(rawIncoming);
+			if (incoming.status === "closed") {
+				backendRoomIdsRef.current.delete(incoming.id);
+				setPartyRooms((prev) => prev.filter((r) => r.id !== incoming.id));
+				return;
+			}
 			backendRoomIdsRef.current.add(incoming.id);
 			setPartyRooms((prev) => {
-				if (prev.some((r) => r.id === incoming.id)) return prev.map((r) => r.id === incoming.id ? enforcePartyRoomSeatPolicy({
+				const updated = prev.some((r) => r.id === incoming.id) ? prev.map((r) => r.id === incoming.id ? enforcePartyRoomSeatPolicy({
 					...r,
 					...incoming
-				}) : r);
-				return [incoming, ...prev];
+				}) : r) : [incoming, ...prev];
+				return dedupePartyRoomsByHost(updated);
 			});
 			setActiveAudioRoom((prev) => prev && prev.id === incoming.id ? enforcePartyRoomSeatPolicy({
 				...prev,
@@ -52634,7 +54041,7 @@ function App() {
 				rooms.forEach((r) => {
 					if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
 				});
-				return Array.from(mergedMap.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+				return dedupePartyRoomsByHost(Array.from(mergedMap.values()));
 			});
 			setTopBroadcasters(rankings.broadcasters);
 		};
@@ -52746,7 +54153,8 @@ function App() {
 			setPartyRooms((prev) => {
 				const filtered = prev.filter((r) => {
 					if (r.status === "closed") return false;
-					if (r.status === "empty" && typeof r.closesAt === "number" && r.closesAt <= now) {
+					const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
+					if (lastBeat > 0 && now - lastBeat >= 3e5) {
 						endedRoomIdsRef.current.add(r.id);
 						backendRoomIdsRef.current.delete(r.id);
 						return false;
@@ -52757,7 +54165,14 @@ function App() {
 			});
 			setLiveStreams((prev) => {
 				const filtered = prev.filter((s) => {
-					if (s.status === "closed" || s.status === "empty" || s.isLive !== true || s.hostPresent === false) {
+					if (s.status === "empty") return true;
+					if (s.status === "closed" || s.isLive !== true || s.hostPresent === false) {
+						endedLiveIdsRef.current.add(s.id);
+						backendLiveIdsRef.current.delete(s.id);
+						return false;
+					}
+					const lastBeat = s.hostLastSeen || s.updatedAt || s.startTime || 0;
+					if (lastBeat > 0 && now - lastBeat >= 3e5) {
 						endedLiveIdsRef.current.add(s.id);
 						backendLiveIdsRef.current.delete(s.id);
 						return false;
@@ -52766,7 +54181,7 @@ function App() {
 				});
 				return filtered.length === prev.length ? prev : filtered;
 			});
-		}, 3e3);
+		}, 1e3);
 		return () => {
 			active = false;
 			clearInterval(expirySweep);
@@ -52878,16 +54293,20 @@ function App() {
 				return Array.from(byHost.values()).sort((a, b) => (b.numericViewers || 0) - (a.numericViewers || 0) || (b.startTime || 0) - (a.startTime || 0));
 			});
 		});
+		cleanupStaleOwnFirestoreSessions(activeAudioRoom?.id || null, activeLiveStream?.id || null);
 		const unsubRooms = subscribeFirestorePartyRooms((remoteRooms) => {
 			const now = Date.now();
 			setPartyRooms((prev) => {
 				const merged = /* @__PURE__ */ new Map();
 				remoteRooms.forEach((r) => {
-					if (!endedRoomIdsRef.current.has(r.id) && r.status !== "closed" && !(r.status === "empty" && typeof r.closesAt === "number" && r.closesAt <= now)) merged.set(r.id, enforcePartyRoomSeatPolicy(r));
+					const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
+					if (!endedRoomIdsRef.current.has(r.id) && r.status !== "closed" && !(r.status === "empty" && typeof r.closesAt === "number" && r.closesAt <= now) && !(lastBeat > 0 && now - lastBeat >= 3e5)) merged.set(r.id, enforcePartyRoomSeatPolicy(r));
 				});
 				prev.forEach((existing) => {
 					if (endedRoomIdsRef.current.has(existing.id) || existing.status === "closed") return;
 					if (existing.status === "empty" && typeof existing.closesAt === "number" && existing.closesAt <= now) return;
+					const lastBeat = existing.hostLastSeen || existing.updatedAt || existing.startTime || 0;
+					if (lastBeat > 0 && now - lastBeat >= 3e5) return;
 					if (backendRoomIdsRef.current.has(existing.id)) {
 						const fsItem = merged.get(existing.id);
 						if (fsItem) merged.set(existing.id, enforcePartyRoomSeatPolicy({
@@ -52899,7 +54318,12 @@ function App() {
 						else merged.set(existing.id, enforcePartyRoomSeatPolicy(existing));
 					}
 				});
-				return Array.from(merged.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+				const byHost = /* @__PURE__ */ new Map();
+				Array.from(merged.values()).sort((a, b) => (b.hostLastSeen || b.updatedAt || b.startTime || 0) - (a.hostLastSeen || a.updatedAt || a.startTime || 0) || (b.startTime || 0) - (a.startTime || 0)).forEach((r) => {
+					const hostKey = r.host?.id || r.id;
+					if (!byHost.has(hostKey)) byHost.set(hostKey, r);
+				});
+				return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
 			});
 		});
 		const unsubReels = subscribeReelsFeed(authenticatedUid, 12, (snapshot) => {
@@ -52961,12 +54385,17 @@ function App() {
 				setPartyRooms((prev) => {
 					const mergedMap = /* @__PURE__ */ new Map();
 					prev.forEach((r) => {
-						if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, r);
+						if (!endedRoomIdsRef.current.has(r.id) && r.status !== "closed") mergedMap.set(r.id, r);
 					});
 					rooms.forEach((r) => {
-						if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, r);
+						if (!endedRoomIdsRef.current.has(r.id) && r.status !== "closed") mergedMap.set(r.id, r);
 					});
-					return Array.from(mergedMap.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+					const byHost = /* @__PURE__ */ new Map();
+					Array.from(mergedMap.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0)).forEach((r) => {
+						const hostKey = r.host?.id || r.id;
+						if (!byHost.has(hostKey)) byHost.set(hostKey, r);
+					});
+					return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
 				});
 			}
 			if (rankings && Array.isArray(rankings.broadcasters)) setTopBroadcasters(rankings.broadcasters);
@@ -53179,16 +54608,35 @@ function App() {
 			setActiveLiveStream(null);
 			setIsLiveStreamMinimized(false);
 		}
+		const pendingHostCleanup = hostLeftRoomCleanupTimersRef.current.get(room.id);
+		if (pendingHostCleanup) {
+			clearTimeout(pendingHostCleanup);
+			hostLeftRoomCleanupTimersRef.current.delete(room.id);
+		}
 		setActiveAudioRoom(room);
 		setIsAudioRoomMinimized(false);
 		setCurrentScreen("audio_room");
 	};
 	const handleStartLive = async (newStream) => {
 		const activeUid = auth.currentUser?.uid || newStream.host.id;
+		const canonicalStreamId = `live_${activeUid.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 96) || Date.now()}`;
+		const pendingLiveCleanup = hostLeftLiveCleanupTimersRef.current.get(canonicalStreamId);
+		if (pendingLiveCleanup) {
+			clearTimeout(pendingLiveCleanup);
+			hostLeftLiveCleanupTimersRef.current.delete(canonicalStreamId);
+		}
+		const now = Date.now();
 		const normalizedStream = {
 			...newStream,
+			id: canonicalStreamId,
 			isLive: true,
-			startTime: newStream.startTime || Date.now(),
+			status: "active",
+			hostPresent: true,
+			emptySince: null,
+			closesAt: null,
+			startTime: now,
+			updatedAt: now,
+			hostLastSeen: now,
 			host: {
 				...newStream.host,
 				id: activeUid
@@ -53271,6 +54719,12 @@ function App() {
 	};
 	const handleCreateRoom = async (newRoom) => {
 		const activeUid = auth.currentUser?.uid || newRoom.host.id;
+		const canonicalRoomId = `party_${activeUid.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 96) || Date.now()}`;
+		const pendingRoomCleanup = hostLeftRoomCleanupTimersRef.current.get(canonicalRoomId);
+		if (pendingRoomCleanup) {
+			clearTimeout(pendingRoomCleanup);
+			hostLeftRoomCleanupTimersRef.current.delete(canonicalRoomId);
+		}
 		const normalizedHost = {
 			...newRoom.host,
 			id: activeUid
@@ -53282,12 +54736,21 @@ function App() {
 			if (seat && !isSeatLockedByHostLevel(idx, normalizedHost.level)) normalizedSeats[idx] = idx === 0 || seat.id === newRoom.host.id ? normalizedHost : seat;
 		}
 		if (!normalizedSeats[0]) normalizedSeats[0] = normalizedHost;
+		const now = Date.now();
 		const normalizedRoom = {
 			...newRoom,
+			id: canonicalRoomId,
 			maxSeats: safeMaxSeats,
 			host: normalizedHost,
 			seats: normalizedSeats,
-			startTime: newRoom.startTime || Date.now()
+			status: "active",
+			hostPresent: true,
+			isOwnerPresent: true,
+			emptySince: null,
+			closesAt: null,
+			startTime: now,
+			updatedAt: now,
+			hostLastSeen: now
 		};
 		endedRoomIdsRef.current.delete(normalizedRoom.id);
 		backendRoomIdsRef.current.add(normalizedRoom.id);
@@ -53323,6 +54786,13 @@ function App() {
 			...confirmedRoom,
 			id: normalizedRoom.id,
 			maxSeats: safeMaxSeats,
+			status: "active",
+			hostPresent: true,
+			isOwnerPresent: true,
+			emptySince: null,
+			closesAt: null,
+			hostLastSeen: now,
+			updatedAt: now,
 			host: {
 				...confirmedRoom.host || normalizedHost,
 				id: activeUid,
@@ -53330,7 +54800,16 @@ function App() {
 			},
 			seats: normalizedRoom.seats
 		});
-		setPartyRooms((prev) => [finalRoom, ...prev.filter((r) => r.id !== finalRoom.id)]);
+		setPartyRooms((prev) => {
+			prev.forEach((old) => {
+				if (old.id !== finalRoom.id && old.host?.id === activeUid) {
+					endedRoomIdsRef.current.add(old.id);
+					backendRoomIdsRef.current.delete(old.id);
+					deleteFirestorePartyRoom(old.id).catch(() => {});
+				}
+			});
+			return [finalRoom, ...prev.filter((r) => r.id !== finalRoom.id && r.host?.id !== activeUid)];
+		});
 		setActiveLiveStream(null);
 		setIsLiveStreamMinimized(false);
 		setActivePKSession(null);
@@ -53768,9 +55247,36 @@ function App() {
 					},
 					onUpdateStream: (updatedStream) => {
 						setActiveLiveStream(updatedStream);
-						setLiveStreams((prev) => prev.map((s) => s.id === updatedStream.id ? updatedStream : s));
+						setLiveStreams((prev) => updatedStream.status === "closed" || updatedStream.hostPresent === false ? prev.filter((s) => s.id !== updatedStream.id) : prev.map((s) => s.id === updatedStream.id ? updatedStream : s));
+						if (updatedStream.host?.id === currentUser.id) {
+							const existingTimer = hostLeftLiveCleanupTimersRef.current.get(updatedStream.id);
+							if (updatedStream.status === "empty" && updatedStream.hostPresent === false) {
+								if (!existingTimer) {
+									const delayMs = typeof updatedStream.closesAt === "number" && updatedStream.closesAt > 0 ? Math.max(0, Math.min(updatedStream.closesAt - Date.now(), 5e3)) : 5e3;
+									const timer = setTimeout(() => {
+										hostLeftLiveCleanupTimersRef.current.delete(updatedStream.id);
+										endedLiveIdsRef.current.add(updatedStream.id);
+										backendLiveIdsRef.current.delete(updatedStream.id);
+										setLiveStreams((prev) => prev.filter((s) => s.id !== updatedStream.id));
+										endFirestoreLiveStream(updatedStream.id).catch((err) => {
+											console.warn("[Firestore] Auto-close empty live stream notice:", err);
+										});
+										liveAndRoomService.endLiveStream(updatedStream.id, currentUser.id).catch(() => {});
+									}, delayMs);
+									hostLeftLiveCleanupTimersRef.current.set(updatedStream.id, timer);
+								}
+							} else if (updatedStream.status === "active" && updatedStream.hostPresent === true && existingTimer) {
+								clearTimeout(existingTimer);
+								hostLeftLiveCleanupTimersRef.current.delete(updatedStream.id);
+							}
+						}
 					},
 					onEndLive: (streamId) => {
+						const pendingTimer = hostLeftLiveCleanupTimersRef.current.get(streamId);
+						if (pendingTimer) {
+							clearTimeout(pendingTimer);
+							hostLeftLiveCleanupTimersRef.current.delete(streamId);
+						}
 						setActiveGiftCelebration(null);
 						setIsLiveStreamMinimized(false);
 						handleEndLive(streamId);
@@ -53814,9 +55320,36 @@ function App() {
 					onUpdateRoom: (updatedRoom) => {
 						const enforced = enforcePartyRoomSeatPolicy(updatedRoom);
 						setActiveAudioRoom(enforced);
-						setPartyRooms((prev) => prev.map((r) => r.id === enforced.id ? enforced : r));
+						setPartyRooms((prev) => enforced.status === "closed" ? prev.filter((r) => r.id !== enforced.id) : prev.map((r) => r.id === enforced.id ? enforced : r));
+						if (enforced.host?.id === currentUser.id) {
+							const existingTimer = hostLeftRoomCleanupTimersRef.current.get(enforced.id);
+							if (enforced.status === "empty" && enforced.hostPresent === false) {
+								if (!existingTimer) {
+									const delayMs = typeof enforced.closesAt === "number" && enforced.closesAt > 0 ? Math.max(0, Math.min(enforced.closesAt - Date.now(), 5e3)) : 5e3;
+									const timer = setTimeout(() => {
+										hostLeftRoomCleanupTimersRef.current.delete(enforced.id);
+										endedRoomIdsRef.current.add(enforced.id);
+										backendRoomIdsRef.current.delete(enforced.id);
+										setPartyRooms((prev) => prev.filter((r) => r.id !== enforced.id));
+										deleteFirestorePartyRoom(enforced.id).catch((err) => {
+											console.warn("[Firestore] Auto-close empty party room notice:", err);
+										});
+										liveAndRoomService.endPartyRoom(enforced.id, currentUser.id).catch(() => {});
+									}, delayMs);
+									hostLeftRoomCleanupTimersRef.current.set(enforced.id, timer);
+								}
+							} else if (enforced.status === "active" && enforced.hostPresent === true && existingTimer) {
+								clearTimeout(existingTimer);
+								hostLeftRoomCleanupTimersRef.current.delete(enforced.id);
+							}
+						}
 					},
 					onCloseRoom: (roomId) => {
+						const pendingTimer = hostLeftRoomCleanupTimersRef.current.get(roomId);
+						if (pendingTimer) {
+							clearTimeout(pendingTimer);
+							hostLeftRoomCleanupTimersRef.current.delete(roomId);
+						}
 						setActiveGiftCelebration(null);
 						endedRoomIdsRef.current.add(roomId);
 						backendRoomIdsRef.current.delete(roomId);

@@ -132,11 +132,12 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
     preloadAllGiftAssets(effectiveGifts, { delayMs: 120 });
   }, [isOpen, effectiveGifts]);
 
-  // Immediately prioritize downloading the currently highlighted gift's WebM into RAM
+  // Immediately prioritize downloading the currently highlighted gift's WebM/MP4/SVGA into RAM
   useEffect(() => {
-    if (!isOpen || !selectedGift?.videoUrl) return;
-    void preloadGiftVideo(selectedGift.videoUrl, 'high');
-  }, [isOpen, selectedGift?.videoUrl]);
+    const targetMedia = selectedGift?.svgaUrl || selectedGift?.videoUrl;
+    if (!isOpen || !targetMedia) return;
+    void preloadGiftVideo(targetMedia, 'high');
+  }, [isOpen, selectedGift?.videoUrl, selectedGift?.svgaUrl]);
 
   useEffect(() => {
     if (insufficientBalance) setInsufficientBalance(false);

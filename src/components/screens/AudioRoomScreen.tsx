@@ -39,6 +39,10 @@ import {
   Play,
   Pause,
   Radio,
+  Sparkles,
+  Moon,
+  Sun,
+  Palette,
 } from 'lucide-react';
 import { collection, getDocs, limit, query } from 'firebase/firestore';
 import { db } from '../../firebase';
@@ -69,6 +73,7 @@ import {
   PartyMusicState,
   PartyMusicTrackMeta,
   PartyRoom,
+  PartySeatDesign,
   PartySofaTheme,
   RoomKickDuration,
   RoomKickRecord,
@@ -112,6 +117,7 @@ import {
   editFirestoreRoomMessage,
   evictFirestoreRoomParticipant,
   FirestoreRoomHeartEvent,
+  FirestoreRoomParticipantDoc,
   joinFirestoreRoomParticipant,
   leaveFirestoreRoomParticipant,
   respondFirestoreSeatRequest,
@@ -130,7 +136,7 @@ import {
   updateFirestoreRoomParticipantState,
   vacateFirestoreSeat,
 } from '../../services/firestoreRealtimeService';
-import { EMPTY_ROOM_CLEANUP_MS } from '../../shared/roomLifecycleConfig';
+import { EMPTY_ROOM_CLEANUP_MS, PARTY_EMPTY_ROOM_CLEANUP_MS } from '../../shared/roomLifecycleConfig';
 import {
   ROOM_KICK_OPTIONS,
   assignHostModerator,
@@ -442,7 +448,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     superVipLevel?: number;
     isVIP?: boolean;
   } | null>(null);
-  const [speakingSeats, setSpeakingSeats] = useState<Record<number, number>>({});
+  const [speakingSeats, setSpeakingSeats] = useState<Record<number, { ts: number; level: number }>>({});
+  const [hostAwayClosesAt, setHostAwayClosesAt] = useState<number | null>(null);
+  const [hostAwayReason, setHostAwayReason] = useState<'host_left' | 'room_empty'>('host_left');
+  const [hostAwayRemainingSec, setHostAwayRemainingSec] = useState<number>(5);
   const [realMicVolume, setRealMicVolume] = useState(0);
   const [agoraVoiceState, setAgoraVoiceState] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
   const [voiceTransport, setVoiceTransport] = useState<'agora' | 'webrtc' | 'connecting'>('connecting');
@@ -458,6 +467,12 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   const hadPendingSeatReqRef = useRef<boolean>(false);
   const cancelledOwnReqRef = useRef<boolean>(false);
   const selfLeftSeatRef = useRef<boolean>(false);
+  const kickedByHostRef = useRef<boolean>(false);
+  const hostAwayAutoClosedRef = useRef<boolean>(false);
+  const lastFsSeatsSignatureRef = useRef<string | null>(null);
+  const allFsParticipantDocsRef = useRef<Map<string, FirestoreRoomParticipantDoc>>(new Map());
+  const seatOccupiedSinceRef = useRef<Map<string, number>>(new Map());
+  const lastRemoteAudioActiveRef = useRef<Map<string, number>>(new Map());
   const kickedToastShownAtRef = useRef<number>(0);
   const seenHeartEventIdsRef = useRef<Set<string>>(new Set());
   const lastStageTapRef = useRef<{ time: number; x: number; y: number } | null>(null);
@@ -486,6 +501,54 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   const optimisticSentMsgIdsRef = useRef<Set<string>>(new Set());
 
   const RECENTLY_LEFT_TTL_MS = 4000;
+
+  // Strict active-speaker voice activity gate: ignores background noise floor and quiet mic bleed
+  const recordSeatAudioLevel = (
+    seatIdx: number,
+    level: number,
+    threshold: number,
+    speakerUserId?: string
+  ) => {
+    if (seatIdx < 0) return;
+    const now = Date.now();
+    if (speakerUserId && level >= 12) {
+      lastRemoteAudioActiveRef.current.set(speakerUserId, now);
+    }
+    const isMutedSeat =
+      mutedSeatIndicesRef.current.includes(seatIdx) ||
+      (seatsRef.current[seatIdx]?.id === currentUser.id && isMicMutedRef.current);
+
+    if (isMutedSeat || !seatsRef.current[seatIdx] || level < 16) {
+      setSpeakingSeats((prev) => {
+        if (!prev[seatIdx]) return prev;
+        const next = { ...prev };
+        delete next[seatIdx];
+        return next;
+      });
+      return;
+    }
+
+    if (level < threshold) return;
+
+    setSpeakingSeats((prev) => {
+      const cutoff = now - 420;
+      let peakOtherLevel = 0;
+      for (const [k, entry] of Object.entries(prev)) {
+        const idxNum = Number(k);
+        if (idxNum !== seatIdx && entry.ts > cutoff && entry.level > peakOtherLevel) {
+          peakOtherLevel = entry.level;
+        }
+      }
+      // Suppress acoustic echo / room mic bleed when another seat is clearly the dominant speaker
+      if (peakOtherLevel >= 35 && level < peakOtherLevel * 0.45 && level < 38) {
+        return prev;
+      }
+      return {
+        ...prev,
+        [seatIdx]: { ts: now, level },
+      };
+    });
+  };
 
   const isUserRecentlyLeft = (userId: string): boolean => {
     const leftAt = recentlyLeftUserIdsRef.current.get(userId);
@@ -616,6 +679,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   const [seatTheme, setSeatTheme] = useState<PartySofaTheme>(
     room.seatTheme === 'gold' || room.seatTheme === 'green' ? room.seatTheme : 'default'
   );
+  const [seatDesign, setSeatDesign] = useState<PartySeatDesign>(
+    room.seatDesign === 'moon' || room.seatDesign === 'sun' ? room.seatDesign : 'sofa'
+  );
+  const [showHostControlsModal, setShowHostControlsModal] = useState(false);
   const backgroundRef = useRef({
     backgroundType: initialBg.backgroundType,
     backgroundId: initialBg.backgroundId,
@@ -706,6 +773,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     setBackgroundId(nextBg.backgroundId);
     setBackgroundImage(nextBg.backgroundImage);
     setSeatTheme(room.seatTheme === 'gold' || room.seatTheme === 'green' ? room.seatTheme : 'default');
+    setSeatDesign(room.seatDesign === 'moon' || room.seatDesign === 'sun' ? room.seatDesign : 'sofa');
     seenSeatReqIdsRef.current = new Set((room.seatRequests || []).map((r) => r.id));
     seatReqHydratedRef.current = false;
   }, [room.id]);
@@ -900,10 +968,60 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     partyMusicState.serverTime,
   ]);
 
-  // Real-Time Backend, WebSocket & Cloud Firestore Room Lifecycle (15s Heartbeat + Strict Real-Time Participants Only)
+  // 5-second automatic room closure countdown whenever Host leaves or the room becomes empty
+  useEffect(() => {
+    if (hostAwayClosesAt === null) {
+      hostAwayAutoClosedRef.current = false;
+      return;
+    }
+    const tick = () => {
+      const remainingMs = Math.max(0, hostAwayClosesAt - Date.now());
+      setHostAwayRemainingSec(Math.ceil(remainingMs / 1000));
+      if (remainingMs <= 0 && !hostAwayAutoClosedRef.current) {
+        hostAwayAutoClosedRef.current = true;
+        hasExplicitlyLeftRef.current = true;
+        webrtcMediaService.stopPartyVoice(room.id);
+        agoraRtcService.leaveChannel(buildPartyAgoraChannelName(room.id)).catch(() => {});
+        void leaveFirestoreRoomParticipant(room.id).catch(() => {});
+        void syncFirestorePartyRoomLifecycle(room.id, {
+          status: 'closed',
+          hostPresent: false,
+          numericParticipants: 0,
+          closesAt: Date.now(),
+        }).catch(() => {});
+        onUpdateRoom?.({
+          ...room,
+          status: 'closed',
+          hostPresent: false,
+          isOwnerPresent: false,
+          numericParticipants: 0,
+          participantCount: '0',
+        });
+        showToast(
+          hostAwayReason === 'host_left'
+            ? 'Host left the room — closed automatically'
+            : 'Empty party room closed automatically'
+        );
+        onClose();
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 200);
+    return () => clearInterval(timer);
+  }, [hostAwayClosesAt, hostAwayReason, room.id]);
+
+  // Real-Time Backend, WebSocket & Cloud Firestore Room Lifecycle (8s Dual Heartbeat + Strict Real-Time Participants)
   useEffect(() => {
     let active = true;
     hasExplicitlyLeftRef.current = false;
+    selfLeftSeatRef.current = false;
+    kickedByHostRef.current = false;
+    hostAwayAutoClosedRef.current = false;
+    lastFsSeatsSignatureRef.current = null;
+    allFsParticipantDocsRef.current = new Map();
+    seatOccupiedSinceRef.current = new Map();
+    lastRemoteAudioActiveRef.current = new Map();
+    setHostAwayClosesAt(null);
     // Reset comments & establish fresh entry baseline so users never see historical messages from before entry
     roomEnteredAtRef.current = Date.now();
     preEntryMsgIdsRef.current = new Set();
@@ -990,6 +1108,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       }
       if (nextRoom.seatTheme === 'default' || nextRoom.seatTheme === 'gold' || nextRoom.seatTheme === 'green') {
         setSeatTheme(nextRoom.seatTheme);
+      }
+      if (nextRoom.seatDesign === 'sofa' || nextRoom.seatDesign === 'moon' || nextRoom.seatDesign === 'sun') {
+        setSeatDesign(nextRoom.seatDesign);
       }
       const excludeSet = excludeUserId ? new Set([excludeUserId]) : undefined;
       const nextParticipants = reconcileParticipantsWithSeats(
@@ -1185,12 +1306,15 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       setTimeout(() => activityBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
     };
 
-    // Cloud Firestore real-time participants subscription (authoritative for live joins & leaves)
+    // Cloud Firestore real-time participants subscription (authoritative for live joins, leaves & stale-disconnect cleanup)
     const unsubFsParticipants = subscribeFirestoreRoomParticipants(
       room.id,
-      (rawFsParticipants, _rawDocs, removedParticipants) => {
+      (rawFsParticipants, _rawDocs, removedParticipants, allDocs) => {
       if (!active) return;
       hasFsParticipantsRef.current = true;
+      if (allDocs) {
+        allFsParticipantDocsRef.current = allDocs;
+      }
       const fsParticipants = isRoomHost
         ? rawFsParticipants.filter((p) => !blockedUserIdsRef.current.has(p.userId))
         : rawFsParticipants;
@@ -1234,6 +1358,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             isVIP: Boolean(removedUser.isVIP || cachedPrev?.isVIP || seatedPrev?.isVIP),
             isHost: Boolean(removedUser.isHost || removedUser.userId === room.host.id),
           });
+          // If the Host explicitly left, start the 5-second auto-close countdown immediately for everyone inside
+          if (!isRoomHost && removedUser.userId === room.host.id) {
+            setHostAwayReason('host_left');
+            setHostAwayClosesAt((prev) => prev ?? Date.now() + PARTY_EMPTY_ROOM_CLEANUP_MS);
+          }
         });
 
         // Track users missing from active participant snapshot (without prematurely evicting seated speakers on brief hiccups)
@@ -1318,7 +1447,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       setParticipantTotal(reconciledParticipants.length);
       participantTotalRef.current = reconciledParticipants.length;
 
-      const hostStillPresent = reconciledParticipants.some((p) => p.userId === room.host.id);
+      const hostStillPresent = fsParticipants.some((p) => p.userId === room.host.id);
+      if (hostStillPresent) {
+        setHostAwayClosesAt(null);
+      }
       onUpdateRoom?.({
         ...room,
         maxSeats: maxSeatsRef.current,
@@ -1497,6 +1629,29 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       if (!active) return;
       if (exists && data) {
         roomDocEverExisted = true;
+        if (data.status === 'closed' && !isRoomHost) {
+          hasExplicitlyLeftRef.current = true;
+          showToast('Party room was closed');
+          webrtcMediaService.stopPartyVoice(room.id);
+          agoraRtcService.leaveChannel(buildPartyAgoraChannelName(room.id)).catch(() => {});
+          void leaveFirestoreRoomParticipant(room.id).catch(() => {});
+          setTimeout(() => {
+            if (active) onClose();
+          }, 600);
+          return;
+        }
+        if (!isRoomHost && (data.hostPresent === false || data.status === 'empty')) {
+          const nowTs = Date.now();
+          const targetClose =
+            typeof data.closesAt === 'number' && data.closesAt > 0
+              ? Math.min(data.closesAt, nowTs + PARTY_EMPTY_ROOM_CLEANUP_MS)
+              : nowTs + PARTY_EMPTY_ROOM_CLEANUP_MS;
+          setHostAwayReason(data.hostPresent === false ? 'host_left' : 'room_empty');
+          setHostAwayClosesAt((prev) => (prev ? Math.min(prev, targetClose) : targetClose));
+        } else if (data.hostPresent === true && data.status === 'active') {
+          setHostAwayClosesAt(null);
+        }
+
         const effectiveLevel = isRoomHost
           ? hostLevelRef.current
           : typeof data.host?.level === 'number'
@@ -1512,42 +1667,69 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         const nextMax = Math.max(storedFsMax, rawFsSeats.length);
         setMaxSeats(nextMax as PartySeatCount);
         if (Array.isArray(data.seats)) {
-          const prevSeats = seatsRef.current;
-          const preservedSeats: (UserProfile | null)[] = deduplicatePartySeats(
-            Array.from({ length: nextMax }, (_, idx) => {
-              const occupant = rawFsSeats[idx] || null;
-              if (occupant?.id && isUserRecentlyLeft(occupant.id)) return null;
-              return occupant;
-            }),
-            nextMax
-          );
-          const wasSelfSeated = prevSeats.some((s) => s?.id === currentUser.id);
-          const isSelfNowSeated = preservedSeats.some((s) => s?.id === currentUser.id);
-          setSeats(preservedSeats);
-          seatsRef.current = preservedSeats;
+          // Only overwrite local seats when Firestore's actual seat occupancy changed!
+          // This guarantees gift coin updates (seatCoinsReceived), hearts, music & chat clears NEVER drop a seated user.
+          const incomingSeatSig = Array.from(
+            { length: nextMax },
+            (_, idx) => `${idx}:${rawFsSeats[idx]?.id || ''}`
+          ).join('|');
+          if (incomingSeatSig !== lastFsSeatsSignatureRef.current) {
+            lastFsSeatsSignatureRef.current = incomingSeatSig;
+            const prevSeats = seatsRef.current;
+            const preservedSeats: (UserProfile | null)[] = deduplicatePartySeats(
+              Array.from({ length: nextMax }, (_, idx) => {
+                const occupant = rawFsSeats[idx] || null;
+                if (occupant?.id && isUserRecentlyLeft(occupant.id)) return null;
+                return occupant;
+              }),
+              nextMax
+            );
+            const nowSeatTs = Date.now();
+            const currentSeatedIds = new Set<string>();
+            preservedSeats.forEach((s) => {
+              if (s?.id) {
+                currentSeatedIds.add(s.id);
+                if (!seatOccupiedSinceRef.current.has(s.id)) {
+                  seatOccupiedSinceRef.current.set(s.id, nowSeatTs);
+                }
+              }
+            });
+            for (const trackedId of Array.from(seatOccupiedSinceRef.current.keys())) {
+              if (!currentSeatedIds.has(trackedId)) {
+                seatOccupiedSinceRef.current.delete(trackedId);
+              }
+            }
 
-          // If current user just joined a seat (e.g. approved/seated remotely), immediately refresh Firestore presence
-          if (!wasSelfSeated && isSelfNowSeated) {
-            clearUserRecentlyLeft(currentUser.id);
-            void joinFirestoreRoomParticipant(room.id, currentUser, isRoomHost, true);
+            const wasSelfSeated = prevSeats.some((s) => s?.id === currentUser.id);
+            const isSelfNowSeated = preservedSeats.some((s) => s?.id === currentUser.id);
+            setSeats(preservedSeats);
+            seatsRef.current = preservedSeats;
+
+            // If current user just joined a seat (e.g. approved/seated remotely), immediately refresh Firestore presence
+            if (!wasSelfSeated && isSelfNowSeated) {
+              selfLeftSeatRef.current = false;
+              kickedByHostRef.current = false;
+              clearUserRecentlyLeft(currentUser.id);
+              void joinFirestoreRoomParticipant(room.id, currentUser, isRoomHost, true);
+            }
+
+            // Immediately synchronize seated users into participants display & room card
+            const nextParticipants = reconcileParticipantsWithSeats(
+              participantsListRef.current,
+              preservedSeats
+            );
+            setParticipantsList(nextParticipants);
+            participantsListRef.current = nextParticipants;
+            setParticipantTotal(nextParticipants.length);
+            participantTotalRef.current = nextParticipants.length;
+            onUpdateRoom?.({
+              ...room,
+              maxSeats: nextMax as PartySeatCount,
+              seats: preservedSeats,
+              numericParticipants: nextParticipants.length,
+              participantCount: String(nextParticipants.length),
+            });
           }
-
-          // Immediately synchronize seated users into participants display & room card
-          const nextParticipants = reconcileParticipantsWithSeats(
-            participantsListRef.current,
-            preservedSeats
-          );
-          setParticipantsList(nextParticipants);
-          participantsListRef.current = nextParticipants;
-          setParticipantTotal(nextParticipants.length);
-          participantTotalRef.current = nextParticipants.length;
-          onUpdateRoom?.({
-            ...room,
-            maxSeats: nextMax as PartySeatCount,
-            seats: preservedSeats,
-            numericParticipants: nextParticipants.length,
-            participantCount: String(nextParticipants.length),
-          });
         }
         if (Array.isArray(data.mutedSeatIndices)) {
           setMutedSeatIndices(data.mutedSeatIndices.filter((i: number) => i < nextMax));
@@ -1654,6 +1836,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         if (data.seatTheme === 'default' || data.seatTheme === 'gold' || data.seatTheme === 'green') {
           setSeatTheme(data.seatTheme);
         }
+        if (data.seatDesign === 'sofa' || data.seatDesign === 'moon' || data.seatDesign === 'sun') {
+          setSeatDesign(data.seatDesign);
+        }
         if (
           typeof data.chatClearedAt === 'number' &&
           data.chatClearedAt > lastChatClearedAtRef.current
@@ -1672,22 +1857,160 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       }
     });
 
-    const heartbeatInterval = setInterval(() => {
-      liveAndRoomService.sendRoomHeartbeat(room.id, currentUser.id);
-      void updateFirestoreRoomParticipantState(room.id, {
-        isSpeaker: seatsRef.current.some((s) => s?.id === currentUser.id),
+    let heartbeatTick = 0;
+    const fireDualHeartbeat = (forceHostDocSync = false) => {
+      if (!active || hasExplicitlyLeftRef.current) return;
+      heartbeatTick += 1;
+      const mySeatIdx = seatsRef.current.findIndex((s) => s?.id === currentUser.id);
+      liveAndRoomService.sendRoomHeartbeat(room.id, currentUser.id, {
+        user: currentUser,
+        seatIndex: mySeatIdx >= 0 ? mySeatIdx : undefined,
       });
-    }, 15000);
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && !hasExplicitlyLeftRef.current) {
-        liveAndRoomService.sendRoomHeartbeat(room.id, currentUser.id);
-        void updateFirestoreRoomParticipantState(room.id, {
-          isSpeaker: seatsRef.current.some((s) => s?.id === currentUser.id),
+      void updateFirestoreRoomParticipantState(room.id, {
+        isSpeaker: mySeatIdx !== -1,
+      });
+      // Keep parent Firestore party_rooms card alive with fresh hostLastSeen/updatedAt while host is present
+      if (
+        isRoomHost &&
+        document.visibilityState === 'visible' &&
+        (forceHostDocSync || heartbeatTick % 3 === 1)
+      ) {
+        const nowTs = Date.now();
+        void syncFirestorePartyRoomLifecycle(room.id, {
+          hostPresent: true,
+          status: 'active',
+          emptySince: null,
+          closesAt: null,
+          hostLastSeen: nowTs,
+          updatedAt: nowTs,
         });
       }
     };
+
+    const heartbeatInterval = setInterval(() => fireDualHeartbeat(false), 8000);
+
+    // Automatic stale-disconnect sweeper: cleanly removes seated users ONLY when their internet genuinely drops
+    // or they force-close the app (no Firestore heartbeat >35s AND no active voice audio)
+    const staleSeatSweepInterval = setInterval(() => {
+      if (!active || hasExplicitlyLeftRef.current || !hasFsParticipantsRef.current) return;
+      const now = Date.now();
+      const currentSeats = seatsRef.current;
+      const staleRemovals: Array<{ idx: number; user: UserProfile }> = [];
+
+      currentSeats.forEach((seatUser, idx) => {
+        if (!seatUser?.id || seatUser.id === currentUser.id) return;
+        const seatedSince = seatOccupiedSinceRef.current.get(seatUser.id) || roomEnteredAtRef.current;
+        if (now - seatedSince < 18000) return; // Initial 18s grace period after taking seat / entering room
+        const lastAudioAt = lastRemoteAudioActiveRef.current.get(seatUser.id) || 0;
+        if (now - lastAudioAt < 25000) return; // Actively streaming audio — never evict!
+
+        const participantDoc = allFsParticipantDocsRef.current.get(seatUser.id);
+        const lastSeenMs =
+          participantDoc && typeof participantDoc.lastSeen === 'number' ? participantDoc.lastSeen : 0;
+        const isGenuinelyOffline = !participantDoc || (lastSeenMs > 0 && now - lastSeenMs > 35000);
+        if (isGenuinelyOffline) {
+          staleRemovals.push({ idx, user: seatUser });
+        }
+      });
+
+      if (staleRemovals.length === 0) return;
+
+      const staleIds = new Set(staleRemovals.map((r) => r.user.id));
+      const nextSeats = currentSeats.map((s) => (s?.id && staleIds.has(s.id) ? null : s));
+      setSeats(nextSeats);
+      seatsRef.current = nextSeats;
+
+      staleRemovals.forEach(({ idx, user }) => {
+        seatOccupiedSinceRef.current.delete(user.id);
+        void vacateFirestoreSeat(room.id, user.id, idx, maxSeatsRef.current).catch(() => {});
+        void liveAndRoomService.leaveOwnSeat(room.id, user.id).catch(() => {});
+        if (canModerate) {
+          void evictFirestoreRoomParticipant(room.id, user.id).catch(() => {});
+        }
+        setActivities((prev) => [
+          ...prev.slice(-49),
+          {
+            id: `disc_seat_${user.id}_${now}`,
+            userId: user.id,
+            name: user.name || 'Member',
+            avatar: user.avatar || '',
+            text: `disconnected and left Seat #${idx + 1}`,
+            level: user.level ?? 0,
+            isHost: user.id === room.host.id,
+            type: 'leave',
+          },
+        ]);
+        // If the Host disconnected & went offline, start the 5-second auto-close countdown
+        if (!isRoomHost && user.id === room.host.id) {
+          setHostAwayReason('host_left');
+          setHostAwayClosesAt((prev) => prev ?? Date.now() + PARTY_EMPTY_ROOM_CLEANUP_MS);
+        }
+      });
+    }, 5000);
+
+    let hiddenSinceMs: number | null = null;
+    let backgroundCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const autoCloseAfterBackgroundTimeout = () => {
+      if (!active || hasExplicitlyLeftRef.current || !isRoomHost) return;
+      hasExplicitlyLeftRef.current = true;
+      void partyMusicEngine.stop().catch(() => {});
+      void releasePartyScreenWakeLock(`party_room_${room.id}_${currentUser.id}`).catch(() => {});
+      if (realMicAnalyserRef.current) {
+        realMicAnalyserRef.current.cleanup();
+        realMicAnalyserRef.current = null;
+      }
+      if (realMicStreamRef.current) {
+        stopMediaStream(realMicStreamRef.current);
+        realMicStreamRef.current = null;
+      }
+      webrtcMediaService.stopPartyVoice(room.id);
+      void agoraRtcService.leaveChannel(buildPartyAgoraChannelName(room.id)).catch(() => {});
+      void leaveFirestoreRoomParticipant(room.id).catch(() => {});
+      void liveAndRoomService.endPartyRoom(room.id, currentUser.id).catch(() => {});
+      showToast('Room closed automatically after 5 minutes away');
+      onCloseRoom?.(room.id);
+      onClose();
+    };
+
+    const handleVisibilityChange = () => {
+      if (hasExplicitlyLeftRef.current) return;
+      if (document.visibilityState === 'hidden') {
+        hiddenSinceMs = Date.now();
+        if (isRoomHost && !backgroundCloseTimer) {
+          backgroundCloseTimer = setTimeout(() => {
+            backgroundCloseTimer = null;
+            if (document.visibilityState === 'hidden') {
+              autoCloseAfterBackgroundTimeout();
+            }
+          }, EMPTY_ROOM_CLEANUP_MS);
+        }
+      } else if (document.visibilityState === 'visible') {
+        if (backgroundCloseTimer) {
+          clearTimeout(backgroundCloseTimer);
+          backgroundCloseTimer = null;
+        }
+        const awayMs = hiddenSinceMs ? Date.now() - hiddenSinceMs : 0;
+        hiddenSinceMs = null;
+        if (isRoomHost && awayMs >= EMPTY_ROOM_CLEANUP_MS) {
+          autoCloseAfterBackgroundTimeout();
+          return;
+        }
+        fireDualHeartbeat(true);
+      }
+    };
     document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    const isUserStillAliveInFirestoreOrAudio = (uid: string): boolean => {
+      if (!uid) return false;
+      if (uid === currentUser.id && !hasExplicitlyLeftRef.current) return true;
+      const now = Date.now();
+      const doc = allFsParticipantDocsRef.current.get(uid);
+      if (doc && typeof doc.lastSeen === 'number' && now - doc.lastSeen < 30000) return true;
+      const lastAudio = lastRemoteAudioActiveRef.current.get(uid) || 0;
+      if (now - lastAudio < 20000) return true;
+      return false;
+    };
 
     const unsubWs = liveAndRoomService.addEventListener((event, payload) => {
       if (!active || !payload) return;
@@ -1709,6 +2032,20 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
 
       if (payload.roomId && payload.roomId !== room.id) return;
 
+      if (event === 'room:empty_countdown_started') {
+        if (!isRoomHost) {
+          const nowTs = Date.now();
+          const targetClose =
+            typeof payload.closesAt === 'number' && payload.closesAt > 0
+              ? Math.min(payload.closesAt, nowTs + PARTY_EMPTY_ROOM_CLEANUP_MS)
+              : nowTs + PARTY_EMPTY_ROOM_CLEANUP_MS;
+          setHostAwayReason(payload.reason === 'host_left' ? 'host_left' : 'room_empty');
+          setHostAwayClosesAt((prev) => (prev ? Math.min(prev, targetClose) : targetClose));
+        }
+      } else if (event === 'room:reactivated') {
+        setHostAwayClosesAt(null);
+      }
+
       if (
         (event === 'room:updated' ||
           event === 'room:state_updated' ||
@@ -1722,6 +2059,18 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       ) {
         if (event === 'room:seat_occupied' && payload.user?.id) {
           clearUserRecentlyLeft(payload.user.id);
+          seatOccupiedSinceRef.current.set(payload.user.id, Date.now());
+        }
+        // Protect active seated speakers from false Express WS disconnect/heartbeat timeouts while still alive on Firestore/Agora!
+        if (
+          event === 'room:seat_vacated' &&
+          (payload.reason === 'disconnect_timeout' || payload.reason === 'heartbeat_timeout')
+        ) {
+          const targetUid = String(payload.removedUser?.id || '');
+          if (targetUid && isUserStillAliveInFirestoreOrAudio(targetUid)) {
+            if (targetUid === currentUser.id) fireDualHeartbeat();
+            return;
+          }
         }
         applyServerRoomState(
           payload.room as PartyRoom,
@@ -1853,6 +2202,19 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           return;
         }
         const departedUserId = typeof payload.userId === 'string' ? payload.userId : '';
+        // Ignore transient Express WS timeout evictions if the user is still alive on Firestore or Agora voice
+        if (
+          departedUserId &&
+          (payload.reason === 'disconnect_timeout' || payload.reason === 'heartbeat_timeout') &&
+          isUserStillAliveInFirestoreOrAudio(departedUserId)
+        ) {
+          if (departedUserId === currentUser.id) fireDualHeartbeat();
+          return;
+        }
+        if (!isRoomHost && departedUserId === room.host.id) {
+          setHostAwayReason('host_left');
+          setHostAwayClosesAt((prev) => prev ?? Date.now() + PARTY_EMPTY_ROOM_CLEANUP_MS);
+        }
         // Capture departing user metadata BEFORE removing them so leave notification has the exact username
         const cachedParticipantBeforeLeave = departedUserId
           ? participantsListRef.current.find((p) => p.userId === departedUserId)
@@ -2002,6 +2364,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       } else if (event === 'room:seat_kicked') {
         // Room Owner is permanently immune to seat kick events
         if (!isRoomHost && currentUser.id !== room.host.id) {
+          kickedByHostRef.current = true;
           const now = Date.now();
           if (now - kickedToastShownAtRef.current > 2500) {
             kickedToastShownAtRef.current = now;
@@ -2121,16 +2484,19 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         setTimeout(() => activityBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
       } else if (event === 'room:closed') {
         if (!isRoomHost || payload.autoClosed) {
+          hasExplicitlyLeftRef.current = true;
           showToast(
-            payload.autoClosed
-              ? 'Party room closed automatically after 5 minutes of inactivity'
+            typeof payload.reason === 'string' && payload.reason.trim()
+              ? payload.reason
+              : payload.autoClosed
+              ? 'Party room closed automatically after 5 seconds'
               : 'Host has closed this party room'
           );
           webrtcMediaService.stopPartyVoice(room.id);
           agoraRtcService.leaveChannel(buildPartyAgoraChannelName(room.id)).catch(() => {});
           setTimeout(() => {
             if (active) onClose();
-          }, 1200);
+          }, 900);
         }
       }
     });
@@ -2145,9 +2511,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       );
       const nextCount = Math.max(0, participantTotalRef.current - 1);
       const now = Date.now();
-      const nextStatus: 'active' | 'empty' = nextCount === 0 ? 'empty' : 'active';
-      const nextEmptySince = nextCount === 0 ? now : null;
-      const nextClosesAt = nextCount === 0 ? now + EMPTY_ROOM_CLEANUP_MS : null;
+      const shouldStartAutoClose = isRoomHost || nextCount === 0;
+      const nextStatus: 'active' | 'empty' = shouldStartAutoClose ? 'empty' : 'active';
+      const nextEmptySince = shouldStartAutoClose ? now : null;
+      const nextClosesAt = shouldStartAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
       const nextHostPresent = isRoomHost ? false : room.hostPresent;
 
       onUpdateRoom?.({
@@ -2200,15 +2567,33 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       void leaveFirestoreRoomParticipant(room.id).catch(() => {});
     };
 
+    const handlePageHide = (ev: PageTransitionEvent) => {
+      // Ignore bfcache/focus transitions on mobile WebView — only clean up on genuine page unload/close!
+      if (ev.persisted) return;
+      cleanupOnUnexpectedExit();
+    };
+    const handlePageShow = () => {
+      if (!hasExplicitlyLeftRef.current) {
+        fireDualHeartbeat();
+      }
+    };
+
     window.addEventListener('beforeunload', cleanupOnUnexpectedExit);
-    window.addEventListener('pagehide', cleanupOnUnexpectedExit);
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('pageshow', handlePageShow);
 
     return () => {
       active = false;
       window.removeEventListener('beforeunload', cleanupOnUnexpectedExit);
-      window.removeEventListener('pagehide', cleanupOnUnexpectedExit);
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('pageshow', handlePageShow);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (backgroundCloseTimer) {
+        clearTimeout(backgroundCloseTimer);
+        backgroundCloseTimer = null;
+      }
       clearInterval(heartbeatInterval);
+      clearInterval(staleSeatSweepInterval);
       if (partyEntryTimerRef.current) clearTimeout(partyEntryTimerRef.current);
       unsubWs();
       unsubFsParticipants();
@@ -2395,10 +2780,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               setAutoplayBlocked(true);
             },
             onRemoteVolume: (peerId, level) => {
-              if (!isMounted || level <= 12) return;
+              if (!isMounted) return;
               const remoteSeatIdx = seatsRef.current.findIndex((s) => s && String(s.id) === String(peerId));
-              if (remoteSeatIdx !== -1 && !mutedSeatIndicesRef.current.includes(remoteSeatIdx)) {
-                setSpeakingSeats((prev) => ({ ...prev, [remoteSeatIdx]: Date.now() }));
+              if (remoteSeatIdx !== -1) {
+                recordSeatAudioLevel(remoteSeatIdx, level, 24, String(peerId));
               }
             },
           }
@@ -2435,21 +2820,23 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
 
     const unsubVolumes = agoraRtcService.onVolumeIndicator((volumes) => {
       if (!isMounted || agoraRtcService.getCurrentChannel() !== partyAgoraChannel) return;
-      const now = Date.now();
       for (const v of volumes) {
-        if (v.level <= 12) continue;
         const uidStr = String(v.uid);
         if (v.uid === 0 || uidStr === String(currentUser.id)) {
           const mySeatIdx = seatsRef.current.findIndex((s) => s && String(s.id) === String(currentUser.id));
           const locallyMuted = isMicMutedRef.current || (mySeatIdx !== -1 && mutedSeatIndicesRef.current.includes(mySeatIdx));
-          if (mySeatIdx !== -1 && !locallyMuted) {
-            setRealMicVolume(v.level);
-            setSpeakingSeats((prev) => ({ ...prev, [mySeatIdx]: now }));
+          if (mySeatIdx !== -1) {
+            if (!locallyMuted) {
+              setRealMicVolume(v.level);
+              recordSeatAudioLevel(mySeatIdx, v.level, 24, currentUser.id);
+            } else {
+              recordSeatAudioLevel(mySeatIdx, 0, 24, currentUser.id);
+            }
           }
         } else {
           const remoteSeatIdx = seatsRef.current.findIndex((s) => s && String(s.id) === uidStr);
-          if (remoteSeatIdx !== -1 && !mutedSeatIndicesRef.current.includes(remoteSeatIdx)) {
-            setSpeakingSeats((prev) => ({ ...prev, [remoteSeatIdx]: now }));
+          if (remoteSeatIdx !== -1) {
+            recordSeatAudioLevel(remoteSeatIdx, v.level, 24, uidStr);
           }
         }
       }
@@ -2654,8 +3041,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         if (realMicAnalyserRef.current) {
           const vol = realMicAnalyserRef.current.getVolumeLevel();
           setRealMicVolume(vol);
-          if (vol > 8 && userSeatIndex !== -1) {
-            setSpeakingSeats((prev) => ({ ...prev, [userSeatIndex]: Date.now() }));
+          if (userSeatIndex !== -1) {
+            recordSeatAudioLevel(userSeatIndex, vol, 22, currentUser.id);
           }
         }
         realMicRafRef.current = requestAnimationFrame(pollVolume);
@@ -2663,6 +3050,14 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       realMicRafRef.current = requestAnimationFrame(pollVolume);
     } else {
       setRealMicVolume(0);
+      if (userSeatIndex !== -1) {
+        setSpeakingSeats((prev) => {
+          if (!prev[userSeatIndex]) return prev;
+          const next = { ...prev };
+          delete next[userSeatIndex];
+          return next;
+        });
+      }
     }
 
     return () => {
@@ -2671,23 +3066,28 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     };
   }, [isMicMuted, isHostMutedOnMySeat, isCurrentlySeated, userSeatIndex]);
 
-  // Expire speaking rings naturally after 1.1s of silence
+  // Crisp active-speaker wave expiration (420ms silence cutoff, also clears muted/vacant seats immediately)
   useEffect(() => {
     const timer = setInterval(() => {
-      const cutoff = Date.now() - 1100;
+      const cutoff = Date.now() - 420;
       setSpeakingSeats((prev) => {
-        const next: Record<number, number> = {};
+        const next: Record<number, { ts: number; level: number }> = {};
         let changed = false;
-        for (const [k, ts] of Object.entries(prev)) {
-          if (ts > cutoff) {
-            next[Number(k)] = ts;
+        for (const [k, entry] of Object.entries(prev)) {
+          const idx = Number(k);
+          const occupant = seatsRef.current[idx];
+          const muted =
+            mutedSeatIndicesRef.current.includes(idx) ||
+            (occupant?.id === currentUser.id && isMicMutedRef.current);
+          if (entry.ts > cutoff && occupant && !muted) {
+            next[idx] = entry;
           } else {
             changed = true;
           }
         }
         return changed ? next : prev;
       });
-    }, 600);
+    }, 180);
     return () => clearInterval(timer);
   }, []);
 
@@ -2951,9 +3351,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     const remainingParticipants = participantsListRef.current.filter((p) => p.userId !== currentUser.id);
     const remainingCount = remainingParticipants.length;
     const now = Date.now();
-    const nextStatus: 'active' | 'empty' = remainingCount === 0 ? 'empty' : 'active';
-    const nextEmptySince = remainingCount === 0 ? now : null;
-    const nextClosesAt = remainingCount === 0 ? now + EMPTY_ROOM_CLEANUP_MS : null;
+    const shouldStartAutoClose = isRoomHost || remainingCount === 0;
+    const nextStatus: 'active' | 'empty' = shouldStartAutoClose ? 'empty' : 'active';
+    const nextEmptySince = shouldStartAutoClose ? now : null;
+    const nextClosesAt = shouldStartAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
     const nextHostPresent = isRoomHost ? false : room.hostPresent;
 
     // Immediately reflect empty host seat, cleared avatar, updated participants & count in UI + parent room directory
@@ -3279,11 +3680,12 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       return;
     }
 
-    // Fallback to authoritative Express response ONLY (never blindly force-overwrite Firestore with stale optimistic seats!)
+    // Fallback to authoritative Express response ONLY + background Firestore sync retry so gifts never wipe seat
     const srvRes = await serverPromise;
     if (srvRes?.seats) {
       const nextSeats = normalizeSeats(srvRes.seats, maxSeats);
       const nextRequests = seatRequests.filter((r) => r.user.id !== req.user.id);
+      const assignedIdx = typeof srvRes.seatIndex === 'number' ? srvRes.seatIndex : req.seatIndex;
       setSeats(nextSeats);
       seatsRef.current = nextSeats;
       setSeatRequests(nextRequests);
@@ -3293,7 +3695,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       setParticipantTotal(nextParticipants.length);
       participantTotalRef.current = nextParticipants.length;
       syncRoom(nextSeats, nextRequests, undefined, undefined, undefined, true);
-      showToast(`Approved ${req.user.name} for Seat #${(srvRes.seatIndex ?? req.seatIndex) + 1}`);
+      void takeFirestoreSeatDirect(room.id, assignedIdx, req.user, maxSeats).catch(() => {});
+      showToast(`Approved ${req.user.name} for Seat #${assignedIdx + 1}`);
       return;
     }
 
@@ -3363,13 +3766,34 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     onUpdateRoom?.({ ...room, seatTheme: nextTheme });
     if (isRoomHost) {
       void syncFirestorePartyRoomState(room.id, true, { seatTheme: nextTheme });
+      void liveAndRoomService
+        .updateRoomSettings(room.id, currentUser.id, { seatTheme: nextTheme })
+        .catch(() => null);
     }
     showToast(
       nextTheme === 'gold'
-        ? 'Seats changed to Golden theme'
+        ? 'Seats changed to Golden color'
         : nextTheme === 'green'
-        ? 'Seats changed to Light Green theme'
+        ? 'Seats changed to Light Green color'
         : 'Seats reset to Default color'
+    );
+  };
+
+  const handleSelectSeatDesign = (nextDesign: PartySeatDesign) => {
+    setSeatDesign(nextDesign);
+    onUpdateRoom?.({ ...room, seatDesign: nextDesign });
+    if (isRoomHost) {
+      void syncFirestorePartyRoomState(room.id, true, { seatDesign: nextDesign });
+      void liveAndRoomService
+        .updateRoomSettings(room.id, currentUser.id, { seatDesign: nextDesign })
+        .catch(() => null);
+    }
+    showToast(
+      nextDesign === 'moon'
+        ? 'Seats changed to Animated Moon design'
+        : nextDesign === 'sun'
+        ? 'Seats changed to Animated Sun design'
+        : 'Seats changed to Classic Sofa design'
     );
   };
 
@@ -4226,6 +4650,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         setParticipantTotal(nextParticipants.length);
         participantTotalRef.current = nextParticipants.length;
         syncRoom(nextSeats, undefined, undefined, undefined, undefined, true);
+        void takeFirestoreSeatDirect(room.id, targetSeat, targetUser, maxSeats).catch(() => {});
         showToast(`Seated ${targetUser.name} on Seat #${targetSeat + 1}`);
         return;
       }
@@ -4415,6 +4840,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       return;
     }
 
+    selfLeftSeatRef.current = false;
+    kickedByHostRef.current = false;
     setSeats(updated);
     seatsRef.current = updated;
     const nextParticipants = reconcileParticipantsWithSeats(participantsListRef.current, updated);
@@ -4423,6 +4850,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     setParticipantTotal(nextParticipants.length);
     participantTotalRef.current = nextParticipants.length;
     syncRoom(updated, undefined, undefined, undefined, undefined, true);
+    if (!fsRes.success) {
+      void takeFirestoreSeatDirect(room.id, idx, invitedUser, maxSeats).catch(() => {});
+    }
     showToast(`Joined Seat #${idx + 1} — mic is live`);
   };
 
@@ -4486,6 +4916,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     }
 
     if (fsRes.success && Array.isArray(fsRes.seats)) {
+      selfLeftSeatRef.current = false;
+      kickedByHostRef.current = false;
       const nextSeats = normalizeSeats(fsRes.seats, maxSeats, hostLevel);
       setSeats(nextSeats);
       seatsRef.current = nextSeats;
@@ -4500,6 +4932,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     }
 
     if (Array.isArray(srvSeats)) {
+      selfLeftSeatRef.current = false;
+      kickedByHostRef.current = false;
       const nextSeats = normalizeSeats(srvSeats, maxSeats, hostLevel);
       setSeats(nextSeats);
       seatsRef.current = nextSeats;
@@ -4509,6 +4943,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       setParticipantTotal(nextParticipants.length);
       participantTotalRef.current = nextParticipants.length;
       syncRoom(nextSeats, undefined, undefined, undefined, undefined, true);
+      void takeFirestoreSeatDirect(room.id, index, currentUser, maxSeats).catch(() => {});
       showToast(`Took Seat #${index + 1}`);
       return;
     }
@@ -5050,18 +5485,6 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             </button>
           )}
 
-          {/* Host Quick Background Picker Button */}
-          {isRoomHost && (
-            <button
-              type="button"
-              onClick={() => setShowBackgroundPicker(true)}
-              className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F0C3B]/80 hover:bg-[#2C1252] border border-[#FA26A0]/45 flex items-center justify-center text-[#FFB8E2] transition-all active:scale-95 shrink-0"
-              title="Change Party Background (Themes, Host DP, Gallery)"
-            >
-              <ImageIcon className="w-3.5 h-3.5" />
-            </button>
-          )}
-
           {/* More / Room Settings */}
           <button
             onClick={() => setShowSettingsSheet(true)}
@@ -5131,58 +5554,31 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5" data-no-doubletap="true">
-            {/* 3-Star Seat Color Switcher (Golden, Light Green, Default Seat Color) next to Heart */}
-            <div
-              className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#17092E]/88 border border-white/15 shadow-md backdrop-blur-md"
-              title="Tap a Star to change Party Seat colors"
-            >
-              <button
-                type="button"
-                onClick={() => handleSelectSeatTheme('gold')}
-                aria-label="Golden Seats Theme"
-                title="Golden Seats"
-                className={`w-5 h-5 rounded-full flex items-center justify-center transition-all active:scale-90 ${
-                  seatTheme === 'gold'
-                    ? 'bg-amber-400/25 ring-2 ring-[#FFD700] scale-110 shadow-[0_0_10px_rgba(255,215,0,0.75)]'
-                    : 'hover:bg-white/10 opacity-85 hover:opacity-100'
-                }`}
-              >
-                <Star className="w-3.5 h-3.5 text-[#FFD700] fill-[#FFD700]" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectSeatTheme('green')}
-                aria-label="Light Green Seats Theme"
-                title="Light Green Seats"
-                className={`w-5 h-5 rounded-full flex items-center justify-center transition-all active:scale-90 ${
-                  seatTheme === 'green'
-                    ? 'bg-emerald-300/25 ring-2 ring-[#6EE7B7] scale-110 shadow-[0_0_10px_rgba(110,231,183,0.75)]'
-                    : 'hover:bg-white/10 opacity-85 hover:opacity-100'
-                }`}
-              >
-                <Star className="w-3.5 h-3.5 text-[#6EE7B7] fill-[#6EE7B7]" />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleSelectSeatTheme('default')}
-                aria-label="Default Seats Theme"
-                title="Default Seat Color"
-                className={`w-5 h-5 rounded-full flex items-center justify-center transition-all active:scale-90 ${
-                  seatTheme === 'default'
-                    ? 'bg-purple-400/25 ring-2 ring-[#A855F7] scale-110 shadow-[0_0_10px_rgba(168,85,247,0.75)]'
-                    : 'hover:bg-white/10 opacity-85 hover:opacity-100'
-                }`}
-              >
-                <Star className="w-3.5 h-3.5 text-[#A855F7] fill-[#A855F7]" />
-              </button>
-            </div>
-
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#240B3D]/85 border border-[#FA26A0]/35 text-[10px] font-black text-[#FFB3DE]">
               <span>💖</span>
               <span className="font-mono">{roomLikesCount.toLocaleString()}</span>
             </div>
           </div>
         </div>
+
+        {/* Stylish Side Host Control Button (Consolidates Seat Design, Seat Color & Background) */}
+        {isRoomHost && (
+          <button
+            type="button"
+            data-no-doubletap="true"
+            onClick={() => setShowHostControlsModal(true)}
+            aria-label="Open Host Control"
+            title="Host Control — Seat Design, Seat Color & Background"
+            className="fixed right-0 top-[118px] sm:top-[128px] z-30 min-h-[44px] pl-3 pr-2.5 py-2 rounded-l-2xl bg-gradient-to-r from-[#5B1696]/95 via-[#B5179E]/95 to-[#F72585]/95 border border-r-0 border-amber-300/65 shadow-[0_6px_22px_rgba(247,37,133,0.42)] backdrop-blur-md flex items-center gap-1.5 text-white hover:brightness-110 active:scale-95 transition-all"
+          >
+            <span className="w-6 h-6 rounded-full bg-white/15 border border-amber-200/50 flex items-center justify-center shrink-0">
+              <Sparkles className="w-3.5 h-3.5 text-amber-200" />
+            </span>
+            <span className="text-[10.5px] font-black tracking-wide leading-none whitespace-nowrap">
+              Host Control
+            </span>
+          </button>
+        )}
 
         {roomAnnouncement && (
           <div className="max-w-md mx-auto w-full px-3 py-1.5 rounded-full bg-[#17092E]/85 border border-white/10 text-[11px] text-[#E6DCF8] text-center truncate">
@@ -5507,8 +5903,22 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           </div>
         )}
 
+        {/* 5-Second Automatic Close Banner when Host Leaves or Room Becomes Empty */}
+        {hostAwayClosesAt !== null && (
+          <div className="max-w-md mx-auto w-full flex justify-center pt-1">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-950/85 border border-rose-400/60 text-[11px] font-extrabold text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.35)] backdrop-blur-md">
+              <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>
+                {hostAwayReason === 'host_left'
+                  ? `Host left the room · Closing in ${Math.max(1, hostAwayRemainingSec)}s`
+                  : `Room is empty · Closing in ${Math.max(1, hostAwayRemainingSec)}s`}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Empty Room Notice when all seats (including Host Seat #1) are vacant */}
-        {seats.every((s) => !s) && (
+        {hostAwayClosesAt === null && seats.every((s) => !s) && (
           <div className="flex items-center justify-center pt-1.5">
             <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/45 border border-white/15 text-[11px] font-semibold text-white/80 backdrop-blur-md">
               <span className="w-1.5 h-1.5 rounded-full bg-white/40" />
@@ -5541,6 +5951,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             badgeText="Host"
             label={seatZero ? seatZero.name : isRoomHost ? 'Take Seat' : 'Empty'}
             seatTheme={seatTheme}
+            seatDesign={seatDesign}
             receivedCoins={seatZero ? seatCoinsReceived[seatZero.id] || 0 : 0}
             onGiftClick={seatZero && onOpenGiftShop ? () => onOpenGiftShop(seatZero) : undefined}
             onClick={() => handleSeatClick(0)}
@@ -5566,6 +5977,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             isModerator={Boolean(seatOne && moderatorIdsSet.has(seatOne.id))}
             label={seatOne ? seatOne.name : 'Join'}
             seatTheme={seatTheme}
+            seatDesign={seatDesign}
             receivedCoins={seatOne ? seatCoinsReceived[seatOne.id] || 0 : 0}
             onGiftClick={seatOne && onOpenGiftShop ? () => onOpenGiftShop(seatOne) : undefined}
             onClick={() => handleSeatClick(1)}
@@ -5597,6 +6009,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                 isModerator={Boolean(member && moderatorIdsSet.has(member.id))}
                 label={member ? member.name.split(' ')[0] : `No.${idx + 1}`}
                 seatTheme={seatTheme}
+                seatDesign={seatDesign}
                 receivedCoins={member ? seatCoinsReceived[member.id] || 0 : 0}
                 onGiftClick={member && onOpenGiftShop ? () => onOpenGiftShop(member) : undefined}
                 onClick={() => handleSeatClick(idx)}
@@ -7556,6 +7969,273 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         currentUser={currentUser}
         onSelectUser={onSelectUser}
       />
+      {/* UNIFIED HOST CONTROL SHEET (Seat Design, Seat Color & Room Background) */}
+      {isRoomHost && showHostControlsModal && (
+        <div
+          data-no-doubletap="true"
+          onClick={() => setShowHostControlsModal(false)}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4 animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-[#140728]/98 border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden"
+          >
+            {/* Mobile Drag Handle */}
+            <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+              <span className="w-10 h-1 rounded-full bg-white/25" />
+            </div>
+
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#7B2CBF] via-[#FA26A0] to-[#F59E0B] flex items-center justify-center shadow-[0_0_14px_rgba(250,38,160,0.4)]">
+                  <Sparkles className="w-4.5 h-4.5 text-white" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black text-white leading-tight">Host Control</h3>
+                  <p className="text-[11px] text-white/60">
+                    Customize seat design, color & room background
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowHostControlsModal(false)}
+                aria-label="Close Host Control"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/15 flex items-center justify-center text-white/80 active:scale-95 transition-all"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5 max-h-[78dvh] overflow-y-auto no-scrollbar">
+              {/* 1. SEAT DESIGN (Classic Sofa, Animated Moon, Animated Sun) */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-white/75 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+                    Seat Design
+                  </span>
+                  <span className="text-[10px] font-bold text-pink-300">
+                    {seatDesign === 'moon'
+                      ? 'Animated Moon'
+                      : seatDesign === 'sun'
+                      ? 'Animated Sun'
+                      : 'Classic Sofa'}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5">
+                  {/* Classic Sofa Option */}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSeatDesign('sofa')}
+                    className={`relative rounded-2xl p-2.5 flex flex-col items-center gap-1.5 border transition-all active:scale-95 ${
+                      seatDesign === 'sofa'
+                        ? 'bg-purple-500/20 border-purple-400 shadow-[0_0_16px_rgba(168,85,247,0.35)]'
+                        : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {seatDesign === 'sofa' && (
+                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-purple-500 text-white flex items-center justify-center">
+                        <Check className="w-2.5 h-2.5" />
+                      </span>
+                    )}
+                    <div className="w-12 h-11 flex items-center justify-center">
+                      <svg viewBox="0 0 120 100" className="w-12 h-11 overflow-visible">
+                        <path
+                          d="M 24 68 C 21 42, 28 19, 60 17 C 92 19, 99 42, 96 68 Z"
+                          fill="#5E1B89"
+                          stroke="#FFD700"
+                          strokeWidth="2.5"
+                        />
+                        <rect x="21" y="60" width="78" height="20" rx="10" fill="#7B25A8" stroke="#FFD700" strokeWidth="2" />
+                        <path d="M 12 52 C 12 42, 27 42, 27 53 L 26 78 C 26 83, 14 83, 13 76 Z" fill="#4A1270" stroke="#FFD700" strokeWidth="2" />
+                        <path d="M 108 52 C 108 42, 93 42, 93 53 L 94 78 C 94 83, 106 83, 107 76 Z" fill="#4A1270" stroke="#FFD700" strokeWidth="2" />
+                      </svg>
+                    </div>
+                    <span className="text-[11px] font-extrabold text-white leading-none">Sofa</span>
+                    <span className="text-[9px] text-white/55 leading-none">Classic</span>
+                  </button>
+
+                  {/* Animated Moon Option */}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSeatDesign('moon')}
+                    className={`relative rounded-2xl p-2.5 flex flex-col items-center gap-1.5 border transition-all active:scale-95 ${
+                      seatDesign === 'moon'
+                        ? 'bg-indigo-500/25 border-sky-300 shadow-[0_0_16px_rgba(147,197,253,0.4)]'
+                        : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {seatDesign === 'moon' && (
+                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-sky-400 text-[#09061E] flex items-center justify-center">
+                        <Check className="w-2.5 h-2.5" />
+                      </span>
+                    )}
+                    <div className="w-12 h-11 flex items-center justify-center">
+                      <svg viewBox="0 0 120 100" className="w-12 h-11 overflow-visible">
+                        <g style={{ transformOrigin: '60px 50px' }} className="animate-moon-orbit-spin">
+                          <circle cx="60" cy="50" r="42" fill="none" stroke="#E0F2FE" strokeWidth="1.2" strokeDasharray="3 6" strokeOpacity="0.6" />
+                        </g>
+                        <path
+                          d="M 46 10 C 20 15, 8 40, 15 65 C 23 88, 52 96, 79 89 C 95 85, 106 73, 109 57 C 100 69, 84 77, 66 75 C 43 73, 29 55, 32 33 C 34 22, 39 15, 46 10 Z"
+                          fill="#93C5FD"
+                          stroke="#F8FAFC"
+                          strokeWidth="2.2"
+                        />
+                        <path
+                          d="M 94 14 L 96 19 L 101 21 L 96 23 L 94 28 L 92 23 L 87 21 L 92 19 Z"
+                          fill="#FEF08A"
+                          className="animate-moon-star-twinkle"
+                          style={{ transformOrigin: '94px 21px' }}
+                        />
+                      </svg>
+                    </div>
+                    <span className="text-[11px] font-extrabold text-white leading-none flex items-center gap-1">
+                      <Moon className="w-3 h-3 text-sky-300" />
+                      Moon
+                    </span>
+                    <span className="text-[9px] text-sky-200/80 leading-none">Animated</span>
+                  </button>
+
+                  {/* Animated Sun Option */}
+                  <button
+                    type="button"
+                    onClick={() => handleSelectSeatDesign('sun')}
+                    className={`relative rounded-2xl p-2.5 flex flex-col items-center gap-1.5 border transition-all active:scale-95 ${
+                      seatDesign === 'sun'
+                        ? 'bg-amber-500/25 border-amber-300 shadow-[0_0_16px_rgba(250,204,21,0.45)]'
+                        : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {seatDesign === 'sun' && (
+                      <span className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-amber-400 text-[#1F0A02] flex items-center justify-center">
+                        <Check className="w-2.5 h-2.5" />
+                      </span>
+                    )}
+                    <div className="w-12 h-11 flex items-center justify-center">
+                      <svg viewBox="0 0 120 100" className="w-12 h-11 overflow-visible">
+                        <g style={{ transformOrigin: '60px 50px' }} className="animate-sun-rays-spin">
+                          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+                            <polygon
+                              key={a}
+                              points="54,20 60,4 66,20"
+                              fill="#FACC15"
+                              transform={`rotate(${a} 60 50)`}
+                            />
+                          ))}
+                        </g>
+                        <circle cx="60" cy="50" r="28" fill="#EA580C" stroke="#FEF08A" strokeWidth="3" />
+                        <circle cx="60" cy="50" r="21" fill="#451A03" />
+                      </svg>
+                    </div>
+                    <span className="text-[11px] font-extrabold text-white leading-none flex items-center gap-1">
+                      <Sun className="w-3 h-3 text-amber-300" />
+                      Sun
+                    </span>
+                    <span className="text-[9px] text-amber-200/80 leading-none">Animated</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* 2. SEAT COLOR THEME (Default Royal, Golden, Light Green) */}
+              <div className="space-y-2.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-white/75 flex items-center gap-1.5">
+                  <Palette className="w-3.5 h-3.5 text-pink-300" />
+                  Seat Color
+                </span>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {[
+                    {
+                      id: 'default' as PartySofaTheme,
+                      label: 'Royal',
+                      starColor: 'text-[#C084FC] fill-[#A855F7]',
+                      activeClass: 'bg-purple-500/20 border-purple-400 shadow-[0_0_12px_rgba(168,85,247,0.35)]',
+                    },
+                    {
+                      id: 'gold' as PartySofaTheme,
+                      label: 'Golden',
+                      starColor: 'text-[#FFD700] fill-[#FFD700]',
+                      activeClass: 'bg-amber-400/20 border-amber-300 shadow-[0_0_12px_rgba(255,215,0,0.38)]',
+                    },
+                    {
+                      id: 'green' as PartySofaTheme,
+                      label: 'Emerald',
+                      starColor: 'text-[#6EE7B7] fill-[#6EE7B7]',
+                      activeClass: 'bg-emerald-400/20 border-emerald-300 shadow-[0_0_12px_rgba(110,231,183,0.38)]',
+                    },
+                  ].map((colorOpt) => {
+                    const active = seatTheme === colorOpt.id;
+                    return (
+                      <button
+                        key={colorOpt.id}
+                        type="button"
+                        onClick={() => handleSelectSeatTheme(colorOpt.id)}
+                        className={`relative min-h-[48px] px-3 py-2.5 rounded-2xl border flex items-center justify-center gap-2 transition-all active:scale-95 ${
+                          active
+                            ? colorOpt.activeClass
+                            : 'bg-white/[0.04] border-white/10 hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        <Star className={`w-4 h-4 shrink-0 ${colorOpt.starColor}`} />
+                        <span className="text-xs font-extrabold text-white">{colorOpt.label}</span>
+                        {active && (
+                          <Check className="w-3.5 h-3.5 text-white shrink-0" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* 3. ROOM BACKGROUND */}
+              <div className="space-y-2.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-white/75 flex items-center gap-1.5">
+                  <ImageIcon className="w-3.5 h-3.5 text-cyan-300" />
+                  Room Background
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowHostControlsModal(false);
+                    setShowBackgroundPicker(true);
+                  }}
+                  className="w-full p-3 rounded-2xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/12 flex items-center justify-between gap-3 transition-all active:scale-[0.98]"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div
+                      className="w-12 h-12 rounded-xl overflow-hidden border border-white/20 shrink-0 relative"
+                      style={{ background: activeStageBackground.preset.gradient }}
+                    >
+                      {activeStageBackground.imageUrl && (
+                        <img
+                          src={activeStageBackground.imageUrl}
+                          alt={activeStageBackground.label}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </div>
+                    <div className="text-left min-w-0">
+                      <p className="text-xs font-black text-white truncate">
+                        {activeStageBackground.label}
+                      </p>
+                      <p className="text-[10.5px] text-white/55 truncate">
+                        Themes, Host DP, or Gallery Photo
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#FA26A0] to-[#7B2CBF] text-[11px] font-black text-white shrink-0">
+                    Change
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <PartyBackgroundPickerModal
         isOpen={showBackgroundPicker}
         onClose={() => setShowBackgroundPicker(false)}

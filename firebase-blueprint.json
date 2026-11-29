@@ -266,6 +266,11 @@
           "description": "Party room sofa seat color theme chosen by host",
           "enum": ["default", "gold", "green"]
         },
+        "seatDesign": {
+          "type": "string",
+          "description": "Party room seat shape and celestial animation design chosen by host",
+          "enum": ["sofa", "moon", "sun"]
+        },
         "chatClearedAt": {
           "type": "number",
           "description": "Epoch milliseconds timestamp when host or moderator last cleared the room chat history"

@@ -77,7 +77,7 @@ import {
   updateFirestoreLiveLikes,
   updateFirestoreLiveViewerCount,
 } from '../../services/firestoreRealtimeService';
-import { EMPTY_ROOM_CLEANUP_MS } from '../../shared/roomLifecycleConfig';
+import { EMPTY_ROOM_CLEANUP_MS, PARTY_EMPTY_ROOM_CLEANUP_MS } from '../../shared/roomLifecycleConfig';
 import { getUserLevelProgress } from '../../utils/levelSystem';
 import {
   acquirePartyScreenWakeLock,
@@ -338,9 +338,10 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
     const nextHostPresent = isActualHost ? false : stream.hostPresent !== false;
     const totalActive = (nextHostPresent ? 1 : 0) + remainingViewers;
     const now = Date.now();
-    const nextStatus: 'active' | 'empty' = totalActive === 0 ? 'empty' : 'active';
-    const nextEmptySince = totalActive === 0 ? now : null;
-    const nextClosesAt = totalActive === 0 ? now + EMPTY_ROOM_CLEANUP_MS : null;
+    const shouldAutoClose = isActualHost || totalActive === 0;
+    const nextStatus: 'active' | 'empty' = shouldAutoClose ? 'empty' : 'active';
+    const nextEmptySince = shouldAutoClose ? now : null;
+    const nextClosesAt = shouldAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
 
     onUpdateStream?.({
       ...stream,
@@ -389,11 +390,12 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
 
     // Always write real-time presence to Cloud Firestore (works even when Railway API is 502)
     void joinFirestoreLiveViewer(stream.id, currentUser, isActualHost);
+    const enterNow = Date.now();
     void syncFirestoreLiveStreamLifecycle(stream.id, {
       status: 'active',
       emptySince: null,
       closesAt: null,
-      ...(isActualHost ? { hostPresent: true } : {}),
+      ...(isActualHost ? { hostPresent: true, hostLastSeen: enterNow, updatedAt: enterNow } : {}),
     });
 
     liveAndRoomService
@@ -610,10 +612,30 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       }
     });
 
-    const heartbeat = setInterval(() => {
+    let liveHeartbeatTick = 0;
+    const fireLiveHeartbeat = (forceDocSync = false) => {
+      if (!active || hasExplicitlyLeftLiveRef.current) return;
+      liveHeartbeatTick += 1;
       liveAndRoomService.sendLiveHeartbeat(stream.id, currentUser.id);
       void heartbeatFirestoreLiveViewer(stream.id, currentUser, isActualHost);
-    }, 15000);
+      if (
+        isActualHost &&
+        document.visibilityState === 'visible' &&
+        (forceDocSync || liveHeartbeatTick % 2 === 1)
+      ) {
+        const nowTs = Date.now();
+        void syncFirestoreLiveStreamLifecycle(stream.id, {
+          hostPresent: true,
+          status: 'active',
+          emptySince: null,
+          closesAt: null,
+          hostLastSeen: nowTs,
+          updatedAt: nowTs,
+        });
+      }
+    };
+
+    const heartbeat = setInterval(() => fireLiveHeartbeat(false), 15000);
 
     const unsubscribeWs = liveAndRoomService.addEventListener((event, payload) => {
       if (!active) return;
@@ -836,9 +858,10 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       const nextHostPresent = isActualHost ? false : stream.hostPresent !== false;
       const totalActive = (nextHostPresent ? 1 : 0) + remainingViewers;
       const now = Date.now();
-      const nextStatus: 'active' | 'empty' = totalActive === 0 ? 'empty' : 'active';
-      const nextEmptySince = totalActive === 0 ? now : null;
-      const nextClosesAt = totalActive === 0 ? now + EMPTY_ROOM_CLEANUP_MS : null;
+      const shouldAutoClose = isActualHost || totalActive === 0;
+      const nextStatus: 'active' | 'empty' = shouldAutoClose ? 'empty' : 'active';
+      const nextEmptySince = shouldAutoClose ? now : null;
+      const nextClosesAt = shouldAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
 
       onUpdateStream?.({
         ...stream,
@@ -860,11 +883,76 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       }).catch(() => {});
     };
 
+    const handleLivePageHide = (ev: PageTransitionEvent) => {
+      if (ev.persisted) return;
+      cleanupOnUnexpectedLiveExit();
+    };
+
+    let liveHiddenSinceMs: number | null = null;
+    let liveBackgroundCloseTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const autoCloseLiveAfterBackgroundTimeout = () => {
+      if (!active || hasExplicitlyLeftLiveRef.current || !isActualHost) return;
+      hasExplicitlyLeftLiveRef.current = true;
+      if (audioAnalyserControllerRef.current) {
+        audioAnalyserControllerRef.current.cleanup();
+        audioAnalyserControllerRef.current = null;
+      }
+      if (mediaStreamRef.current) {
+        stopMediaStream(mediaStreamRef.current);
+        mediaStreamRef.current = null;
+      }
+      webrtcMediaService.stopLive();
+      void agoraRtcService.leaveChannel().catch(() => {});
+      void releasePartyScreenWakeLock(`live_stream_${stream.id}_${currentUser.id}`);
+      void setNativeLiveAudioMode(false);
+      void leaveFirestoreLiveViewer(stream.id).catch(() => {});
+      void liveAndRoomService.endLiveStream(stream.id, currentUser.id).catch(() => {});
+      showToast('Live closed automatically after 5 minutes away');
+      onEndLive?.(stream.id);
+      onClose();
+    };
+
+    const handleLiveVisibilityChange = () => {
+      if (hasExplicitlyLeftLiveRef.current) return;
+      if (document.visibilityState === 'hidden') {
+        liveHiddenSinceMs = Date.now();
+        if (isActualHost && !liveBackgroundCloseTimer) {
+          liveBackgroundCloseTimer = setTimeout(() => {
+            liveBackgroundCloseTimer = null;
+            if (document.visibilityState === 'hidden') {
+              autoCloseLiveAfterBackgroundTimeout();
+            }
+          }, EMPTY_ROOM_CLEANUP_MS);
+        }
+      } else if (document.visibilityState === 'visible') {
+        if (liveBackgroundCloseTimer) {
+          clearTimeout(liveBackgroundCloseTimer);
+          liveBackgroundCloseTimer = null;
+        }
+        const awayMs = liveHiddenSinceMs ? Date.now() - liveHiddenSinceMs : 0;
+        liveHiddenSinceMs = null;
+        if (isActualHost && awayMs >= EMPTY_ROOM_CLEANUP_MS) {
+          autoCloseLiveAfterBackgroundTimeout();
+          return;
+        }
+        fireLiveHeartbeat(true);
+      }
+    };
+
     window.addEventListener('beforeunload', cleanupOnUnexpectedLiveExit);
+    window.addEventListener('pagehide', handleLivePageHide);
+    document.addEventListener('visibilitychange', handleLiveVisibilityChange);
 
     return () => {
       active = false;
       window.removeEventListener('beforeunload', cleanupOnUnexpectedLiveExit);
+      window.removeEventListener('pagehide', handleLivePageHide);
+      document.removeEventListener('visibilitychange', handleLiveVisibilityChange);
+      if (liveBackgroundCloseTimer) {
+        clearTimeout(liveBackgroundCloseTimer);
+        liveBackgroundCloseTimer = null;
+      }
       clearInterval(heartbeat);
       if (entryTimerRef.current) clearTimeout(entryTimerRef.current);
       unsubscribeWs();

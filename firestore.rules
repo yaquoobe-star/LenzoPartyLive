@@ -450,10 +450,12 @@ service cloud.firestore {
                     && isValidId(roomId)
                     && incoming().host.id == request.auth.uid
                     && (!('seatTheme' in incoming()) || incoming().seatTheme in ['default', 'gold', 'green'])
+                    && (!('seatDesign' in incoming()) || incoming().seatDesign in ['sofa', 'moon', 'sun'])
                     && isValidPartyRoomSeatConfig(incoming(), request.auth.uid);
       allow update: if isSignedIn()
                     && isValidId(roomId)
                     && (!('seatTheme' in incoming()) || incoming().seatTheme in ['default', 'gold', 'green'])
+                    && (!('seatDesign' in incoming()) || incoming().seatDesign in ['sofa', 'moon', 'sun'])
                     && (!('seatInvites' in incoming()) || (incoming().seatInvites is list && incoming().seatInvites.size() <= 20))
                     && (!('seatCoinsReceived' in incoming()) || (incoming().seatCoinsReceived is map && incoming().seatCoinsReceived.size() <= 100))
                     && (
@@ -2130,6 +2132,35 @@ service cloud.firestore {
       allow get, list: if isSignedIn();
       allow create, update: if isAdmin() && isValidId(giftId) && isValidGiftCatalogItem(incoming(), giftId);
       allow delete: if isAdmin() && isValidId(giftId);
+    }
+
+    // Permanent Cloud Firestore storage for Super Admin uploaded gift animations (.webm / .svga / .mp4)
+    match /gift_media_assets/{assetId} {
+      allow get, list: if isSignedIn() && isValidId(assetId);
+      allow create, update: if isAdmin()
+                            && isValidId(assetId)
+                            && incoming().id == assetId
+                            && incoming().format in ['webm', 'mp4', 'svga']
+                            && incoming().chunkCount is number
+                            && incoming().chunkCount >= 1
+                            && incoming().chunkCount <= 60;
+      allow delete: if isAdmin() && isValidId(assetId);
+
+      match /chunks/{chunkId} {
+        allow get: if isSignedIn() && isValidId(assetId) && isValidId(chunkId);
+        allow list: if isSignedIn() && isValidId(assetId);
+        allow create, update: if isAdmin()
+                              && isValidId(assetId)
+                              && isValidId(chunkId)
+                              && incoming().assetId == assetId
+                              && incoming().chunkIndex is number
+                              && incoming().chunkIndex >= 0
+                              && incoming().chunkIndex < 60
+                              && incoming().data is string
+                              && incoming().data.size() > 0
+                              && incoming().data.size() <= 750000;
+        allow delete: if isAdmin() && isValidId(assetId) && isValidId(chunkId);
+      }
     }
 
     function isValidGiftCategory(data, categoryId) {

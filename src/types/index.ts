@@ -202,12 +202,15 @@ export interface LiveStream {
   isPrivate?: boolean;
   status?: 'active' | 'empty' | 'closed';
   hostPresent?: boolean;
+  hostLastSeen?: number;
+  updatedAt?: number;
   emptySince?: number | null;
   closesAt?: number | null;
   streamType?: 'solo' | 'live' | 'pk';
 }
 
 export type PartySofaTheme = 'default' | 'gold' | 'green';
+export type PartySeatDesign = 'sofa' | 'moon' | 'sun';
 
 export type RoomKickDuration = 'session' | '24h' | '15d' | '30d';
 
@@ -302,9 +305,12 @@ export interface PartyRoom {
   backgroundId?: string;
   backgroundImage?: string;
   seatTheme?: PartySofaTheme;
+  seatDesign?: PartySeatDesign;
   seatCoinsReceived?: Record<string, number>;
   status?: 'active' | 'empty' | 'closed';
   hostPresent?: boolean;
+  hostLastSeen?: number;
+  updatedAt?: number;
   emptySince?: number | null;
   closesAt?: number | null;
   musicState?: PartyMusicState;

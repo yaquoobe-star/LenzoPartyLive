@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useAnimationControls } from 'motion/react';
+import React from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Gift, Lock, Mic, MicOff, Plus, ShieldCheck } from 'lucide-react';
-import { PartySofaTheme, UserProfile } from '../../types';
+import { PartySeatDesign, PartySofaTheme, UserProfile } from '../../types';
 
 export type PartySofaVariant = 'host' | 'cohost' | 'guest';
 
@@ -30,10 +30,142 @@ interface PartySofaSeatProps {
   label: string;
   compact?: boolean;
   seatTheme?: PartySofaTheme;
+  seatDesign?: PartySeatDesign;
   receivedCoins?: number;
   onGiftClick?: () => void;
   onClick: () => void;
 }
+
+interface CelestialPalette {
+  primaryLight: string;
+  primaryMid: string;
+  primaryDeep: string;
+  cavityTop: string;
+  cavityBottom: string;
+  rimHighlight: string;
+  accentSparkle: string;
+  glowColor: string;
+  floorGlow: string;
+  avatarRingClass: string;
+}
+
+function getCelestialPalette(
+  design: 'moon' | 'sun',
+  seatTheme: PartySofaTheme,
+  isSpeaking: boolean
+): CelestialPalette {
+  if (design === 'moon') {
+    if (seatTheme === 'gold') {
+      return {
+        primaryLight: '#FFFDF0',
+        primaryMid: '#FDE047',
+        primaryDeep: '#B45309',
+        cavityTop: '#2E1C06',
+        cavityBottom: '#140B02',
+        rimHighlight: '#FFF7C2',
+        accentSparkle: '#FEF9C3',
+        glowColor: isSpeaking ? 'rgba(52, 211, 153, 0.72)' : 'rgba(250, 204, 21, 0.52)',
+        floorGlow: isSpeaking
+          ? 'radial-gradient(ellipse at center, rgba(52,211,153,0.6) 0%, rgba(250,204,21,0.34) 48%, transparent 76%)'
+          : 'radial-gradient(ellipse at center, rgba(250,204,21,0.48) 0%, rgba(180,83,9,0.22) 52%, transparent 76%)',
+        avatarRingClass: isSpeaking
+          ? 'bg-gradient-to-tr from-emerald-400 via-yellow-200 to-amber-300 shadow-[0_0_16px_rgba(52,211,153,0.62)]'
+          : 'bg-gradient-to-tr from-[#B45309] via-[#FDE047] to-[#FFFBEB] shadow-[0_0_16px_rgba(250,204,21,0.48)]',
+      };
+    }
+    if (seatTheme === 'green') {
+      return {
+        primaryLight: '#F0FDF4',
+        primaryMid: '#6EE7B7',
+        primaryDeep: '#047857',
+        cavityTop: '#0B2F25',
+        cavityBottom: '#041712',
+        rimHighlight: '#DCFCE7',
+        accentSparkle: '#A7F3D0',
+        glowColor: isSpeaking ? 'rgba(52, 211, 153, 0.78)' : 'rgba(110, 231, 183, 0.5)',
+        floorGlow: isSpeaking
+          ? 'radial-gradient(ellipse at center, rgba(52,211,153,0.62) 0%, rgba(16,185,129,0.32) 48%, transparent 76%)'
+          : 'radial-gradient(ellipse at center, rgba(110,231,183,0.46) 0%, rgba(5,150,105,0.22) 52%, transparent 76%)',
+        avatarRingClass: isSpeaking
+          ? 'bg-gradient-to-tr from-emerald-300 via-teal-200 to-cyan-200 shadow-[0_0_16px_rgba(52,211,153,0.65)]'
+          : 'bg-gradient-to-tr from-[#047857] via-[#6EE7B7] to-[#ECFDF5] shadow-[0_0_16px_rgba(110,231,183,0.48)]',
+      };
+    }
+    return {
+      primaryLight: '#F8FAFC',
+      primaryMid: '#93C5FD',
+      primaryDeep: '#4338CA',
+      cavityTop: '#16113D',
+      cavityBottom: '#09061E',
+      rimHighlight: '#E0F2FE',
+      accentSparkle: '#FEF08A',
+      glowColor: isSpeaking ? 'rgba(52, 211, 153, 0.72)' : 'rgba(129, 140, 248, 0.55)',
+      floorGlow: isSpeaking
+        ? 'radial-gradient(ellipse at center, rgba(52,211,153,0.6) 0%, rgba(99,102,241,0.32) 48%, transparent 76%)'
+        : 'radial-gradient(ellipse at center, rgba(147,197,253,0.48) 0%, rgba(79,70,229,0.26) 50%, transparent 76%)',
+      avatarRingClass: isSpeaking
+        ? 'bg-gradient-to-tr from-emerald-400 via-sky-200 to-indigo-300 shadow-[0_0_16px_rgba(52,211,153,0.62)]'
+        : 'bg-gradient-to-tr from-[#4338CA] via-[#93C5FD] to-[#F8FAFC] shadow-[0_0_16px_rgba(147,197,253,0.52)]',
+    };
+  }
+
+  // Sun design
+  if (seatTheme === 'green') {
+    return {
+      primaryLight: '#ECFDF5',
+      primaryMid: '#6EE7B7',
+      primaryDeep: '#059669',
+      cavityTop: '#0F3D2E',
+      cavityBottom: '#051D15',
+      rimHighlight: '#D1FAE5',
+      accentSparkle: '#FEF08A',
+      glowColor: isSpeaking ? 'rgba(52, 211, 153, 0.8)' : 'rgba(52, 211, 153, 0.55)',
+      floorGlow: isSpeaking
+        ? 'radial-gradient(ellipse at center, rgba(52,211,153,0.66) 0%, rgba(16,185,129,0.34) 48%, transparent 76%)'
+        : 'radial-gradient(ellipse at center, rgba(110,231,183,0.52) 0%, rgba(16,185,129,0.24) 50%, transparent 76%)',
+      avatarRingClass: isSpeaking
+        ? 'bg-gradient-to-tr from-emerald-300 via-yellow-200 to-teal-300 shadow-[0_0_18px_rgba(52,211,153,0.68)]'
+        : 'bg-gradient-to-tr from-[#059669] via-[#6EE7B7] to-[#FEF08A] shadow-[0_0_16px_rgba(110,231,183,0.52)]',
+    };
+  }
+  if (seatTheme === 'gold') {
+    return {
+      primaryLight: '#FFFFFF',
+      primaryMid: '#FFD700',
+      primaryDeep: '#B45309',
+      cavityTop: '#422006',
+      cavityBottom: '#1C0D02',
+      rimHighlight: '#FFFBEB',
+      accentSparkle: '#FFF7C2',
+      glowColor: isSpeaking ? 'rgba(52, 211, 153, 0.72)' : 'rgba(255, 215, 0, 0.65)',
+      floorGlow: isSpeaking
+        ? 'radial-gradient(ellipse at center, rgba(52,211,153,0.6) 0%, rgba(255,215,0,0.38) 48%, transparent 76%)'
+        : 'radial-gradient(ellipse at center, rgba(255,215,0,0.58) 0%, rgba(217,119,6,0.28) 50%, transparent 76%)',
+      avatarRingClass: isSpeaking
+        ? 'bg-gradient-to-tr from-emerald-400 via-yellow-300 to-amber-300 shadow-[0_0_18px_rgba(52,211,153,0.65)]'
+        : 'bg-gradient-to-tr from-[#B45309] via-[#FFD700] to-[#FFFBEB] shadow-[0_0_18px_rgba(255,215,0,0.6)]',
+    };
+  }
+  return {
+    primaryLight: '#FFFBEB',
+    primaryMid: '#FACC15',
+    primaryDeep: '#EA580C',
+    cavityTop: '#451A03',
+    cavityBottom: '#1F0A02',
+    rimHighlight: '#FEF08A',
+    accentSparkle: '#FFFFFF',
+    glowColor: isSpeaking ? 'rgba(52, 211, 153, 0.72)' : 'rgba(251, 146, 60, 0.62)',
+    floorGlow: isSpeaking
+      ? 'radial-gradient(ellipse at center, rgba(52,211,153,0.6) 0%, rgba(251,146,60,0.36) 48%, transparent 76%)'
+      : 'radial-gradient(ellipse at center, rgba(250,204,21,0.55) 0%, rgba(234,88,12,0.28) 50%, transparent 76%)',
+    avatarRingClass: isSpeaking
+      ? 'bg-gradient-to-tr from-emerald-400 via-amber-300 to-yellow-200 shadow-[0_0_18px_rgba(52,211,153,0.65)]'
+      : 'bg-gradient-to-tr from-[#EA580C] via-[#FACC15] to-[#FFFBEB] shadow-[0_0_18px_rgba(251,146,60,0.58)]',
+  };
+}
+
+const SUN_PRIMARY_ANGLES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
+const SUN_SECONDARY_ANGLES = [15, 45, 75, 105, 135, 165, 195, 225, 255, 285, 315, 345];
 
 interface SofaPalette {
   backTop: string;
@@ -303,77 +435,22 @@ export const PartySofaSeat: React.FC<PartySofaSeatProps> = ({
   label,
   compact = false,
   seatTheme = 'default',
+  seatDesign = 'sofa',
   receivedCoins = 0,
   onGiftClick,
   onClick,
 }) => {
   const isHero = variant === 'host' || variant === 'cohost';
   const occupied = Boolean(occupant) && !isLevelLocked;
-  const occupantKey = occupied && occupant ? occupant.id : null;
-  const palette = getSofaPalette(variant, occupied, isSpeaking, isLevelLocked, seatTheme);
+  const activeSpeaking = Boolean(isSpeaking && occupied && !isMuted);
+  const palette = getSofaPalette(variant, occupied, false, isLevelLocked, seatTheme);
+  const isCelestial = seatDesign === 'moon' || seatDesign === 'sun';
+  const celestialPalette = isCelestial
+    ? getCelestialPalette(seatDesign, seatTheme, false)
+    : null;
 
-  // Motion controllers for physical "plump" cushion squish (join) & fluff-up rebound (leave)
-  const sofaCushionControls = useAnimationControls();
-  const frontLipControls = useAnimationControls();
-  const prevOccupantIdRef = useRef<string | null>(occupantKey);
-  const [cushionPuffId, setCushionPuffId] = useState<number>(0);
-
-  useEffect(() => {
-    const prevId = prevOccupantIdRef.current;
-    if (prevId === occupantKey) return;
-    prevOccupantIdRef.current = occupantKey;
-
-    if (occupantKey !== null) {
-      // USER JOINED SEAT: Plump downward cushion squash under weight, then soft pillowy rebound
-      setCushionPuffId((n) => n + 1);
-      void sofaCushionControls.start({
-        scaleX: [1, 1.15, 0.93, 1.05, 0.985, 1],
-        scaleY: [1, 0.81, 1.1, 0.955, 1.02, 1],
-        y: [0, 4.5, -2.5, 1, -0.5, 0],
-        transition: {
-          duration: 0.68,
-          times: [0, 0.22, 0.48, 0.7, 0.86, 1],
-          ease: 'easeInOut',
-        },
-      });
-      void frontLipControls.start({
-        scaleX: [1, 1.12, 0.95, 1.03, 1],
-        scaleY: [1, 0.84, 1.09, 0.97, 1],
-        y: [0, 3.2, -1.4, 0.5, 0],
-        transition: {
-          duration: 0.66,
-          times: [0, 0.24, 0.52, 0.76, 1],
-          ease: 'easeInOut',
-        },
-      });
-    } else {
-      // USER LEFT SEAT: Cushion uncompresses & fluffs upward, then settles softly into resting shape
-      setCushionPuffId((n) => n + 1);
-      void sofaCushionControls.start({
-        scaleX: [1, 0.9, 1.08, 0.97, 1.015, 1],
-        scaleY: [1, 1.16, 0.92, 1.04, 0.99, 1],
-        y: [0, -4.5, 1.8, -0.8, 0.3, 0],
-        transition: {
-          duration: 0.62,
-          times: [0, 0.24, 0.5, 0.72, 0.88, 1],
-          ease: 'easeInOut',
-        },
-      });
-      void frontLipControls.start({
-        scaleY: [1, 1.14, 0.94, 1.03, 1],
-        y: [0, -3, 1.2, -0.4, 0],
-        transition: {
-          duration: 0.58,
-          times: [0, 0.25, 0.55, 0.8, 1],
-          ease: 'easeInOut',
-        },
-      });
-    }
-  }, [occupantKey, sofaCushionControls, frontLipControls]);
-
-  // Unique SVG gradient IDs per seat so multiple sofas never collide
-  const uid = `sofa_${seatIndex}_${variant}`;
-  const delaySec = `${((seatIndex % 6) * 0.42).toFixed(2)}s`;
+  // Unique SVG gradient IDs per seat so multiple seats never collide
+  const uid = `seat_${seatDesign}_${seatIndex}_${variant}`;
 
   // Sizing tuned cleanly for Hero thrones, standard 5/8-seat grid, and 16-seat compact grid
   const stageBoxClass = isHero
@@ -388,237 +465,401 @@ export const PartySofaSeat: React.FC<PartySofaSeatProps> = ({
     ? 'w-[40px] h-[40px] sm:w-[44px] sm:h-[44px]'
     : 'w-[48px] h-[48px] sm:w-[52px] sm:h-[52px]';
 
-  const avatarOffsetClass = isHero
+  const avatarOffsetClass = isCelestial
+    ? isHero
+      ? 'top-[14px] sm:top-[15px]'
+      : compact
+      ? 'top-[10px] sm:top-[11px]'
+      : 'top-[12px] sm:top-[13px]'
+    : isHero
     ? 'top-[9px] sm:top-[10px]'
     : compact
     ? 'top-[6px] sm:top-[7px]'
     : 'top-[7px] sm:top-[8px]';
 
+  const effectiveFloorGlow = celestialPalette ? celestialPalette.floorGlow : palette.floorGlow;
+  const effectiveAvatarRing = celestialPalette ? celestialPalette.avatarRingClass : palette.avatarRingClass;
+
   return (
-    <motion.div
+    <div
       data-seat-interactive="true"
       onClick={onClick}
-      whileTap={{
-        scaleX: 1.07,
-        scaleY: 0.91,
-        y: 2,
-        transition: { type: 'spring', stiffness: 520, damping: 18 },
-      }}
-      style={{ transformOrigin: '50% 78%' }}
       className="flex flex-col items-center cursor-pointer group select-none"
     >
       <div className={`relative flex items-center justify-center ${stageBoxClass}`}>
-        {/* Floating Crown for Host Throne */}
+        {/* Stationary Crown for Host Throne */}
         {variant === 'host' && (
           <div
-            className="absolute -top-3.5 left-1/2 z-30 text-base sm:text-lg drop-shadow-[0_0_8px_rgba(255,215,0,0.85)] pointer-events-none animate-sofa-crown"
+            className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-30 text-base sm:text-lg drop-shadow-[0_0_8px_rgba(255,215,0,0.85)] pointer-events-none"
             aria-hidden="true"
           >
             👑
           </div>
         )}
 
-        {/* Speaking Outer Sonic Ripple Merged Into Stage */}
-        {isSpeaking && occupied && (
-          <div
-            className="absolute inset-x-1 bottom-1 top-3 rounded-full border-2 border-emerald-400/75 animate-audio-wave pointer-events-none z-0"
-            style={{ boxShadow: '0 0 18px rgba(52,211,153,0.45)' }}
-          />
-        )}
-
-        {/* Plump Cushion Impact Puff Halo (triggers cleanly on Join or Leave) */}
-        <AnimatePresence>
-          {cushionPuffId > 0 && (
-            <motion.div
-              key={cushionPuffId}
-              initial={{ opacity: 0.72, scaleX: 0.7, scaleY: 0.6 }}
-              animate={{ opacity: 0, scaleX: 1.42, scaleY: 1.15 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.56, ease: [0.22, 1, 0.36, 1] }}
-              className="absolute bottom-1 left-1/2 -translate-x-1/2 w-[88%] h-7 rounded-full blur-md pointer-events-none z-0"
-              style={{
-                background: `radial-gradient(ellipse at center, ${palette.puffColor} 0%, transparent 72%)`,
-              }}
-            />
-          )}
-        </AnimatePresence>
-
-        {/* Organic Under-Sofa Stage Floor Aura (Merges Sofa Into Any Room Background) */}
+        {/* Stationary Under-Seat Stage Floor Aura (Zero breathing/scaling) */}
         <div
-          className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-[92%] h-5 rounded-full blur-md pointer-events-none z-0 animate-sofa-floor"
+          className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-[92%] h-5 rounded-full blur-md pointer-events-none z-0 opacity-75"
           style={{
-            background: palette.floorGlow,
-            animationDelay: delaySec,
+            background: effectiveFloorGlow,
           }}
         />
 
-        {/* Animated Plush Velvet Sofa Wrapper (Idle Breath / Speaking Pulse) */}
-        <div
-          className={`relative w-full h-full flex items-center justify-center ${
-            isSpeaking && occupied ? 'animate-sofa-speak' : 'animate-sofa-breathe'
-          }`}
-          style={{ animationDelay: isSpeaking ? '0s' : delaySec }}
-        >
-          {/* Physical Plump Cushion Physics Container (Squashes on Sit, Fluffs Up on Leave) */}
-          <motion.div
-            animate={sofaCushionControls}
-            style={{ transformOrigin: '50% 82%' }}
-            className="relative w-full h-full flex items-center justify-center"
-          >
-            {/* BACK LAYER SVG: Plush Tufted Backrest + Soft Inner Cavity + Curved Armrests */}
-            <svg
-              viewBox="0 0 120 100"
-              className="absolute inset-0 w-full h-full overflow-visible pointer-events-none z-0"
-              style={{
-                filter: `drop-shadow(0 6px 10px rgba(4, 1, 14, 0.72)) drop-shadow(0 0 10px ${palette.glowColor})`,
-              }}
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient id={`${uid}_back`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={palette.backTop} stopOpacity="0.96" />
-                  <stop offset="55%" stopColor={palette.backMid} stopOpacity="0.94" />
-                  <stop offset="100%" stopColor={palette.backBottom} stopOpacity="0.98" />
-                </linearGradient>
-                <linearGradient id={`${uid}_cushion`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={palette.cushionTop} stopOpacity="0.95" />
-                  <stop offset="100%" stopColor={palette.cushionBottom} stopOpacity="0.98" />
-                </linearGradient>
-                <linearGradient id={`${uid}_arm`} x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor={palette.armTop} stopOpacity="0.98" />
-                  <stop offset="100%" stopColor={palette.armBottom} stopOpacity="0.98" />
-                </linearGradient>
-                <linearGradient id={`${uid}_trim`} x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor={palette.trimStart} />
-                  <stop offset="50%" stopColor={palette.trimMid} />
-                  <stop offset="100%" stopColor={palette.trimEnd} />
-                </linearGradient>
-                <radialGradient id={`${uid}_sheen`} cx="50%" cy="18%" r="60%">
-                  <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
-                  <stop offset="60%" stopColor="#FFFFFF" stopOpacity="0.06" />
-                  <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
-                </radialGradient>
-              </defs>
+        {/* Completely Stationary Seat Wrapper (No breathing, no scaling of seat body) */}
+        <div className="relative w-full h-full flex items-center justify-center">
+          <div className="relative w-full h-full flex items-center justify-center">
+            {/* BACK LAYER SVG: Classic Sofa OR Animated Moon OR Animated Sun */}
+            {seatDesign === 'moon' && celestialPalette ? (
+              <svg
+                viewBox="0 0 120 100"
+                className="absolute inset-0 w-full h-full overflow-visible pointer-events-none z-0"
+                style={{
+                  filter: `drop-shadow(0 6px 10px rgba(4, 1, 14, 0.72)) drop-shadow(0 0 12px ${celestialPalette.glowColor})`,
+                }}
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id={`${uid}_moon_body`} x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor={celestialPalette.primaryLight} />
+                    <stop offset="52%" stopColor={celestialPalette.primaryMid} />
+                    <stop offset="100%" stopColor={celestialPalette.primaryDeep} />
+                  </linearGradient>
+                  <radialGradient id={`${uid}_moon_cavity`} cx="50%" cy="42%" r="58%">
+                    <stop offset="0%" stopColor={celestialPalette.cavityTop} stopOpacity="0.92" />
+                    <stop offset="100%" stopColor={celestialPalette.cavityBottom} stopOpacity="0.96" />
+                  </radialGradient>
+                  <radialGradient id={`${uid}_moon_halo`} cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor={celestialPalette.primaryMid} stopOpacity="0.34" />
+                    <stop offset="68%" stopColor={celestialPalette.primaryDeep} stopOpacity="0.12" />
+                    <stop offset="100%" stopColor={celestialPalette.primaryDeep} stopOpacity="0" />
+                  </radialGradient>
+                </defs>
 
-              {/* Sculpted Throne/Lounge Backrest */}
-              <path
-                d={
-                  isHero
-                    ? 'M 22 66 C 18 38, 25 14, 60 11 C 95 14, 102 38, 98 66 Z'
-                    : 'M 23 68 C 20 42, 27 19, 60 17 C 93 19, 100 42, 97 68 Z'
-                }
-                fill={`url(#${uid}_back)`}
-                stroke={`url(#${uid}_trim)`}
-                strokeWidth={isHero ? '2.2' : '1.8'}
-              />
+                {/* Shimmering Lunar Aura */}
+                <circle
+                  cx="60"
+                  cy="49"
+                  r="48"
+                  fill={`url(#${uid}_moon_halo)`}
+                  className="animate-celestial-shimmer"
+                />
 
-              {/* Soft Velvet Specular Sheen on Backrest */}
-              <path
-                d={
-                  isHero
-                    ? 'M 26 60 C 23 38, 30 18, 60 15 C 90 18, 97 38, 94 60 Z'
-                    : 'M 27 62 C 25 42, 32 23, 60 21 C 88 23, 95 42, 93 62 Z'
-                }
-                fill={`url(#${uid}_sheen)`}
-              />
+                {/* Smoothly Orbiting Lunar Stardust Ring */}
+                <g
+                  style={{ transformOrigin: '60px 49px' }}
+                  className="animate-moon-orbit-spin"
+                >
+                  <circle
+                    cx="60"
+                    cy="49"
+                    r="44"
+                    fill="none"
+                    stroke={celestialPalette.rimHighlight}
+                    strokeWidth="0.9"
+                    strokeDasharray="3 6"
+                    strokeOpacity="0.55"
+                  />
+                  <circle cx="60" cy="5" r="2.1" fill={celestialPalette.accentSparkle} opacity="0.95" />
+                  <circle cx="104" cy="49" r="1.5" fill={celestialPalette.rimHighlight} opacity="0.8" />
+                  <circle cx="29" cy="80" r="1.7" fill={celestialPalette.accentSparkle} opacity="0.85" />
+                </g>
 
-              {/* Animated Velvet Rim Glint */}
-              <g opacity={occupied ? 0.5 : 0.75}>
+                {/* Stationary Night-Sky Seat Cavity Backing */}
+                <circle
+                  cx="60"
+                  cy="49"
+                  r="31"
+                  fill={`url(#${uid}_moon_cavity)`}
+                  stroke={celestialPalette.primaryMid}
+                  strokeWidth="1.2"
+                  strokeOpacity="0.45"
+                />
+
+                {/* Sculpted Crescent Moon Throne Cradle */}
                 <path
-                  d={isHero ? 'M 33 22 Q 60 13 87 22' : 'M 35 26 Q 60 19 85 26'}
+                  d="M 46 8 C 19 13, 6 39, 13 65 C 21 89, 51 98, 79 91 C 96 87, 108 74, 111 57 C 102 70, 85 78, 66 76 C 42 74, 27 56, 30 33 C 32 21, 38 13, 46 8 Z"
+                  fill={`url(#${uid}_moon_body)`}
+                  stroke={celestialPalette.rimHighlight}
+                  strokeWidth="1.6"
+                />
+
+                {/* Soft Lunar Craters along the Crescent Spine */}
+                <g opacity="0.28">
+                  <circle cx="23" cy="44" r="3.4" fill={celestialPalette.primaryDeep} />
+                  <circle cx="21" cy="58" r="2.2" fill={celestialPalette.primaryDeep} />
+                  <circle cx="32" cy="73" r="2.8" fill={celestialPalette.primaryDeep} />
+                </g>
+
+                {/* Shimmering Inner Crescent Rim Highlight */}
+                <path
+                  d="M 40 14 C 24 22, 16 42, 22 61 C 28 79, 49 88, 73 84"
                   fill="none"
                   stroke="#FFFFFF"
-                  strokeWidth="1.2"
+                  strokeWidth="1.3"
                   strokeLinecap="round"
-                  strokeOpacity="0.45"
-                  className="animate-pulse"
+                  strokeOpacity="0.65"
+                  className="animate-celestial-shimmer"
                 />
-              </g>
 
-              {/* Subtle Royal Tufting Buttons on Backrest */}
-              <g opacity={occupied ? 0.25 : 0.65}>
-                <circle cx="46" cy="36" r="1.6" fill={palette.trimStart} />
-                <circle cx="60" cy="31" r="1.8" fill={palette.trimStart} />
-                <circle cx="74" cy="36" r="1.6" fill={palette.trimStart} />
+                {/* Twinkling Celestial 4-Point Stars around the Crescent Moon */}
                 <path
-                  d="M 46 36 L 60 31 L 74 36"
-                  fill="none"
-                  stroke={palette.trimMid}
-                  strokeWidth="0.6"
-                  strokeOpacity="0.45"
+                  d="M 94 12 L 95.8 16.2 L 100 18 L 95.8 19.8 L 94 24 L 92.2 19.8 L 88 18 L 92.2 16.2 Z"
+                  fill={celestialPalette.accentSparkle}
+                  className="animate-moon-star-twinkle"
+                  style={{ transformOrigin: '94px 18px', animationDelay: '0s' }}
                 />
-              </g>
+                <path
+                  d="M 106 30 L 107.2 32.8 L 110 34 L 107.2 35.2 L 106 38 L 104.8 35.2 L 102 34 L 104.8 32.8 Z"
+                  fill={celestialPalette.rimHighlight}
+                  className="animate-moon-star-twinkle"
+                  style={{ transformOrigin: '106px 34px', animationDelay: '0.65s' }}
+                />
+                <path
+                  d="M 14 18 L 15.1 20.6 L 17.8 21.7 L 15.1 22.8 L 14 25.4 L 12.9 22.8 L 10.2 21.7 L 12.9 20.6 Z"
+                  fill={celestialPalette.accentSparkle}
+                  className="animate-moon-star-twinkle"
+                  style={{ transformOrigin: '14px 21.7px', animationDelay: '1.2s' }}
+                />
+                <path
+                  d="M 81 9 L 81.9 11.1 L 84 12 L 81.9 12.9 L 81 15 L 80.1 12.9 L 78 12 L 80.1 11.1 Z"
+                  fill="#FFFFFF"
+                  className="animate-moon-star-twinkle"
+                  style={{ transformOrigin: '81px 12px', animationDelay: '1.75s' }}
+                />
+              </svg>
+            ) : seatDesign === 'sun' && celestialPalette ? (
+              <svg
+                viewBox="0 0 120 100"
+                className="absolute inset-0 w-full h-full overflow-visible pointer-events-none z-0"
+                style={{
+                  filter: `drop-shadow(0 6px 10px rgba(4, 1, 14, 0.72)) drop-shadow(0 0 13px ${celestialPalette.glowColor})`,
+                }}
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id={`${uid}_sun_ray`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={celestialPalette.primaryLight} />
+                    <stop offset="55%" stopColor={celestialPalette.primaryMid} />
+                    <stop offset="100%" stopColor={celestialPalette.primaryDeep} />
+                  </linearGradient>
+                  <radialGradient id={`${uid}_sun_orb`} cx="50%" cy="40%" r="58%">
+                    <stop offset="0%" stopColor={celestialPalette.cavityTop} stopOpacity="0.94" />
+                    <stop offset="100%" stopColor={celestialPalette.cavityBottom} stopOpacity="0.98" />
+                  </radialGradient>
+                  <radialGradient id={`${uid}_sun_corona`} cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor={celestialPalette.primaryMid} stopOpacity="0.46" />
+                    <stop offset="62%" stopColor={celestialPalette.primaryDeep} stopOpacity="0.18" />
+                    <stop offset="100%" stopColor={celestialPalette.primaryDeep} stopOpacity="0" />
+                  </radialGradient>
+                </defs>
 
-              {/* Seat Base Cushion */}
-              <rect
-                x="21"
-                y="60"
-                width="78"
-                height="20"
-                rx="10"
-                fill={`url(#${uid}_cushion)`}
-                stroke={`url(#${uid}_trim)`}
-                strokeWidth="1.2"
-                strokeOpacity="0.7"
-              />
+                {/* Pulsing Radiant Solar Corona Glow (Opacity-only, zero geometry scaling) */}
+                <circle
+                  cx="60"
+                  cy="49"
+                  r="52"
+                  fill={`url(#${uid}_sun_corona)`}
+                  className="animate-sun-corona-glow"
+                />
 
-              {/* Left Rolled Armrest */}
-              <path
-                d="M 11 52 C 11 41, 27 41, 27 53 L 26 78 C 26 83, 13 83, 12 76 Z"
-                fill={`url(#${uid}_arm)`}
-                stroke={`url(#${uid}_trim)`}
-                strokeWidth="1.6"
-              />
+                {/* Smoothly Rotating 12-Point Primary Golden Sunbeams */}
+                <g
+                  style={{ transformOrigin: '60px 49px' }}
+                  className="animate-sun-rays-spin"
+                >
+                  {SUN_PRIMARY_ANGLES.map((angle) => (
+                    <polygon
+                      key={`ray_p_${angle}`}
+                      points="55.5,18 60,1 64.5,18"
+                      fill={`url(#${uid}_sun_ray)`}
+                      stroke={celestialPalette.rimHighlight}
+                      strokeWidth="0.6"
+                      transform={`rotate(${angle} 60 49)`}
+                    />
+                  ))}
+                </g>
 
-              {/* Right Rolled Armrest */}
-              <path
-                d="M 109 52 C 109 41, 93 41, 93 53 L 94 78 C 94 83, 107 83, 108 76 Z"
-                fill={`url(#${uid}_arm)`}
-                stroke={`url(#${uid}_trim)`}
-                strokeWidth="1.6"
-              />
+                {/* Counter-Rotating 12-Point Inner Filigree Solar Rays */}
+                <g
+                  style={{ transformOrigin: '60px 49px' }}
+                  className="animate-sun-rays-reverse"
+                >
+                  {SUN_SECONDARY_ANGLES.map((angle) => (
+                    <polygon
+                      key={`ray_s_${angle}`}
+                      points="57.2,21 60,7 62.8,21"
+                      fill={celestialPalette.primaryLight}
+                      opacity="0.72"
+                      transform={`rotate(${angle} 60 49)`}
+                    />
+                  ))}
+                </g>
 
-              {/* Metallic Feet Under Sofa */}
-              <path
-                d="M 22 83 L 25 91 L 30 91 L 31 84 Z M 98 83 L 95 91 L 90 91 L 89 84 Z"
-                fill={`url(#${uid}_trim)`}
-                opacity="0.9"
-              />
-            </svg>
+                {/* Stationary Sculpted Golden Solar Bezel & Cradle */}
+                <circle
+                  cx="60"
+                  cy="49"
+                  r="35.5"
+                  fill={`url(#${uid}_sun_ray)`}
+                  stroke={celestialPalette.rimHighlight}
+                  strokeWidth="1.6"
+                />
+                <circle
+                  cx="60"
+                  cy="49"
+                  r="31.5"
+                  fill={`url(#${uid}_sun_orb)`}
+                  stroke={celestialPalette.primaryMid}
+                  strokeWidth="1.2"
+                  strokeOpacity="0.85"
+                />
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 120 100"
+                className="absolute inset-0 w-full h-full overflow-visible pointer-events-none z-0"
+                style={{
+                  filter: `drop-shadow(0 6px 10px rgba(4, 1, 14, 0.72)) drop-shadow(0 0 10px ${palette.glowColor})`,
+                }}
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id={`${uid}_back`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={palette.backTop} stopOpacity="0.96" />
+                    <stop offset="55%" stopColor={palette.backMid} stopOpacity="0.94" />
+                    <stop offset="100%" stopColor={palette.backBottom} stopOpacity="0.98" />
+                  </linearGradient>
+                  <linearGradient id={`${uid}_cushion`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={palette.cushionTop} stopOpacity="0.95" />
+                    <stop offset="100%" stopColor={palette.cushionBottom} stopOpacity="0.98" />
+                  </linearGradient>
+                  <linearGradient id={`${uid}_arm`} x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor={palette.armTop} stopOpacity="0.98" />
+                    <stop offset="100%" stopColor={palette.armBottom} stopOpacity="0.98" />
+                  </linearGradient>
+                  <linearGradient id={`${uid}_trim`} x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor={palette.trimStart} />
+                    <stop offset="50%" stopColor={palette.trimMid} />
+                    <stop offset="100%" stopColor={palette.trimEnd} />
+                  </linearGradient>
+                  <radialGradient id={`${uid}_sheen`} cx="50%" cy="18%" r="60%">
+                    <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.34" />
+                    <stop offset="60%" stopColor="#FFFFFF" stopOpacity="0.06" />
+                    <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+                  </radialGradient>
+                </defs>
 
-            {/* MIDDLE LAYER: AnimatePresence Seated Avatar / Empty Cushion Plump Spring Transitions */}
+                {/* Sculpted Throne/Lounge Backrest */}
+                <path
+                  d={
+                    isHero
+                      ? 'M 22 66 C 18 38, 25 14, 60 11 C 95 14, 102 38, 98 66 Z'
+                      : 'M 23 68 C 20 42, 27 19, 60 17 C 93 19, 100 42, 97 68 Z'
+                  }
+                  fill={`url(#${uid}_back)`}
+                  stroke={`url(#${uid}_trim)`}
+                  strokeWidth={isHero ? '2.2' : '1.8'}
+                />
+
+                {/* Soft Velvet Specular Sheen on Backrest */}
+                <path
+                  d={
+                    isHero
+                      ? 'M 26 60 C 23 38, 30 18, 60 15 C 90 18, 97 38, 94 60 Z'
+                      : 'M 27 62 C 25 42, 32 23, 60 21 C 88 23, 95 42, 93 62 Z'
+                  }
+                  fill={`url(#${uid}_sheen)`}
+                />
+
+                {/* Stationary Velvet Rim Highlight */}
+                <g opacity={occupied ? 0.48 : 0.7}>
+                  <path
+                    d={isHero ? 'M 33 22 Q 60 13 87 22' : 'M 35 26 Q 60 19 85 26'}
+                    fill="none"
+                    stroke="#FFFFFF"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                    strokeOpacity="0.4"
+                  />
+                </g>
+
+                {/* Subtle Royal Tufting Buttons on Backrest */}
+                <g opacity={occupied ? 0.25 : 0.65}>
+                  <circle cx="46" cy="36" r="1.6" fill={palette.trimStart} />
+                  <circle cx="60" cy="31" r="1.8" fill={palette.trimStart} />
+                  <circle cx="74" cy="36" r="1.6" fill={palette.trimStart} />
+                  <path
+                    d="M 46 36 L 60 31 L 74 36"
+                    fill="none"
+                    stroke={palette.trimMid}
+                    strokeWidth="0.6"
+                    strokeOpacity="0.45"
+                  />
+                </g>
+
+                {/* Seat Base Cushion */}
+                <rect
+                  x="21"
+                  y="60"
+                  width="78"
+                  height="20"
+                  rx="10"
+                  fill={`url(#${uid}_cushion)`}
+                  stroke={`url(#${uid}_trim)`}
+                  strokeWidth="1.2"
+                  strokeOpacity="0.7"
+                />
+
+                {/* Left Rolled Armrest */}
+                <path
+                  d="M 11 52 C 11 41, 27 41, 27 53 L 26 78 C 26 83, 13 83, 12 76 Z"
+                  fill={`url(#${uid}_arm)`}
+                  stroke={`url(#${uid}_trim)`}
+                  strokeWidth="1.6"
+                />
+
+                {/* Right Rolled Armrest */}
+                <path
+                  d="M 109 52 C 109 41, 93 41, 93 53 L 94 78 C 94 83, 107 83, 108 76 Z"
+                  fill={`url(#${uid}_arm)`}
+                  stroke={`url(#${uid}_trim)`}
+                  strokeWidth="1.6"
+                />
+
+                {/* Metallic Feet Under Sofa */}
+                <path
+                  d="M 22 83 L 25 91 L 30 91 L 31 84 Z M 98 83 L 95 91 L 90 91 L 89 84 Z"
+                  fill={`url(#${uid}_trim)`}
+                  opacity="0.9"
+                />
+              </svg>
+            )}
+
+            {/* MIDDLE LAYER: Seated Avatar + Active-Speaker-Only Expanding Voice Waves */}
             <div className={`absolute left-1/2 -translate-x-1/2 ${avatarOffsetClass} ${avatarOuterClass} z-10`}>
+              {activeSpeaking && (
+                <>
+                  <span
+                    className="absolute -inset-1 rounded-full border-2 border-emerald-400/90 animate-speaker-wave-ring pointer-events-none"
+                    style={{ boxShadow: '0 0 14px rgba(52,211,153,0.65)' }}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className="absolute -inset-1 rounded-full border-2 border-cyan-300/75 animate-speaker-wave-ring pointer-events-none"
+                    style={{ animationDelay: '0.45s', boxShadow: '0 0 12px rgba(34,211,238,0.5)' }}
+                    aria-hidden="true"
+                  />
+                </>
+              )}
               <AnimatePresence initial={false}>
                 {occupied && occupant ? (
                   <motion.div
                     key={`seated_${occupant.id}`}
-                    initial={{
-                      opacity: 0,
-                      y: -18,
-                      scaleX: 0.84,
-                      scaleY: 1.16,
-                    }}
-                    animate={{
-                      opacity: 1,
-                      y: 0,
-                      scaleX: 1,
-                      scaleY: 1,
-                    }}
-                    exit={{
-                      opacity: 0,
-                      y: -16,
-                      scaleX: 0.82,
-                      scaleY: 1.15,
-                      transition: { duration: 0.26, ease: [0.32, 0, 0.67, 0] },
-                    }}
-                    transition={{
-                      type: 'spring',
-                      stiffness: 410,
-                      damping: 15,
-                      mass: 0.88,
-                    }}
-                    style={{ transformOrigin: '50% 85%' }}
-                    className={`absolute inset-0 rounded-full p-[2.5px] ${palette.avatarRingClass}`}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.16 } }}
+                    transition={{ duration: 0.18, ease: 'easeOut' }}
+                    className={`absolute inset-0 rounded-full p-[2.5px] ${effectiveAvatarRing}`}
                   >
                     <div className="w-full h-full rounded-full overflow-hidden bg-[#140826] border border-white/25 flex items-center justify-center">
                       {occupant.avatar ? (
@@ -681,103 +922,149 @@ export const PartySofaSeat: React.FC<PartySofaSeatProps> = ({
               </AnimatePresence>
             </div>
 
-            {/* FRONT LAYER SVG (Self-contained defs + Independent Plump Cushion Rim Dip) */}
-            <motion.svg
-              animate={frontLipControls}
-              style={{ transformOrigin: '50% 84%' }}
-              viewBox="0 0 120 100"
-              className="absolute inset-0 w-full h-full overflow-visible pointer-events-none z-20"
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient id={`${uid}_front_cushion`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={palette.cushionTop} stopOpacity="0.96" />
-                  <stop offset="100%" stopColor={palette.cushionBottom} stopOpacity="0.99" />
-                </linearGradient>
-                <linearGradient id={`${uid}_front_arm`} x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor={palette.armTop} stopOpacity="0.98" />
-                  <stop offset="100%" stopColor={palette.armBottom} stopOpacity="0.99" />
-                </linearGradient>
-                <linearGradient id={`${uid}_front_trim`} x1="0" y1="0" x2="1" y2="0">
-                  <stop offset="0%" stopColor={palette.trimStart} />
-                  <stop offset="50%" stopColor={palette.trimMid} />
-                  <stop offset="100%" stopColor={palette.trimEnd} />
-                </linearGradient>
-              </defs>
+            {/* FRONT LAYER SVG: Moon Rim OR Sun Rim OR Classic Sofa Front Cushion */}
+            {seatDesign === 'moon' && celestialPalette ? (
+              <svg
+                viewBox="0 0 120 100"
+                className="absolute inset-0 w-full h-full overflow-visible pointer-events-none z-20"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id={`${uid}_moon_front`} x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor={celestialPalette.primaryLight} />
+                    <stop offset="50%" stopColor={celestialPalette.primaryMid} />
+                    <stop offset="100%" stopColor={celestialPalette.primaryDeep} />
+                  </linearGradient>
+                </defs>
+                {/* Lower Crescent Moon Lip Overlapping Bottom Edge of Avatar */}
+                <path
+                  d="M 18 71 C 32 88, 63 95, 88 86 C 98 82, 106 72, 110 60 C 101 72, 85 80, 64 79 C 45 78, 29 76, 18 71 Z"
+                  fill={`url(#${uid}_moon_front)`}
+                  stroke={celestialPalette.rimHighlight}
+                  strokeWidth="1.3"
+                />
+                <path
+                  d="M 27 78 C 46 86, 73 87, 94 77"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  strokeOpacity="0.82"
+                  className="animate-celestial-shimmer"
+                />
+                <path
+                  d="M 96 77 L 97 79.4 L 99.4 80.4 L 97 81.4 L 96 83.8 L 95 81.4 L 92.6 80.4 L 95 79.4 Z"
+                  fill={celestialPalette.accentSparkle}
+                  className="animate-moon-star-twinkle"
+                  style={{ transformOrigin: '96px 80.4px', animationDelay: '0.9s' }}
+                />
+              </svg>
+            ) : seatDesign === 'sun' && celestialPalette ? (
+              <svg
+                viewBox="0 0 120 100"
+                className="absolute inset-0 w-full h-full overflow-visible pointer-events-none z-20"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id={`${uid}_sun_front`} x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor={celestialPalette.primaryDeep} />
+                    <stop offset="50%" stopColor={celestialPalette.primaryMid} />
+                    <stop offset="100%" stopColor={celestialPalette.primaryDeep} />
+                  </linearGradient>
+                </defs>
+                {/* Sculpted Golden Solar Throne Rim Cradling Lower Edge of Avatar */}
+                <path
+                  d="M 25 69 Q 60 87 95 69 Q 84 89 60 91 Q 36 89 25 69 Z"
+                  fill={`url(#${uid}_sun_front)`}
+                  stroke={celestialPalette.rimHighlight}
+                  strokeWidth="1.3"
+                />
+                <path
+                  d="M 34 77 Q 60 88 86 77"
+                  fill="none"
+                  stroke="#FFFFFF"
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  strokeOpacity="0.85"
+                  className="animate-celestial-shimmer"
+                />
+                {/* Solar Center Crest Jewel */}
+                <polygon
+                  points="60,78.5 63.2,83 60,87.5 56.8,83"
+                  fill={celestialPalette.primaryLight}
+                  stroke={celestialPalette.primaryDeep}
+                  strokeWidth="0.9"
+                />
+              </svg>
+            ) : (
+              <svg
+                viewBox="0 0 120 100"
+                className="absolute inset-0 w-full h-full overflow-visible pointer-events-none z-20"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id={`${uid}_front_cushion`} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor={palette.cushionTop} stopOpacity="0.96" />
+                    <stop offset="100%" stopColor={palette.cushionBottom} stopOpacity="0.99" />
+                  </linearGradient>
+                  <linearGradient id={`${uid}_front_arm`} x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stopColor={palette.armTop} stopOpacity="0.98" />
+                    <stop offset="100%" stopColor={palette.armBottom} stopOpacity="0.99" />
+                  </linearGradient>
+                  <linearGradient id={`${uid}_front_trim`} x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor={palette.trimStart} />
+                    <stop offset="50%" stopColor={palette.trimMid} />
+                    <stop offset="100%" stopColor={palette.trimEnd} />
+                  </linearGradient>
+                </defs>
 
-              {/* Front Cushion Rim Overlapping Lower Edge of Avatar so User Looks Truly Seated */}
-              <path
-                d="M 19 71 Q 60 77 101 71 L 99 81 Q 60 87 21 81 Z"
-                fill={`url(#${uid}_front_cushion)`}
-                stroke={`url(#${uid}_front_trim)`}
-                strokeWidth="1.5"
-              />
-              {/* Front Armrest Caps */}
-              <ellipse
-                cx="19"
-                cy="67"
-                rx="6.2"
-                ry="7.8"
-                fill={`url(#${uid}_front_arm)`}
-                stroke={`url(#${uid}_front_trim)`}
-                strokeWidth="1.4"
-              />
-              <ellipse
-                cx="101"
-                cy="67"
-                rx="6.2"
-                ry="7.8"
-                fill={`url(#${uid}_front_arm)`}
-                stroke={`url(#${uid}_front_trim)`}
-                strokeWidth="1.4"
-              />
-              {/* Specular Front Piped Edge */}
-              <path
-                d="M 27 74.5 Q 60 79.5 93 74.5"
-                fill="none"
-                stroke={palette.trimStart}
-                strokeWidth="1.2"
-                strokeLinecap="round"
-                strokeOpacity="0.85"
-              />
-            </motion.svg>
+                {/* Front Cushion Rim Overlapping Lower Edge of Avatar so User Looks Truly Seated */}
+                <path
+                  d="M 19 71 Q 60 77 101 71 L 99 81 Q 60 87 21 81 Z"
+                  fill={`url(#${uid}_front_cushion)`}
+                  stroke={`url(#${uid}_front_trim)`}
+                  strokeWidth="1.5"
+                />
+                {/* Front Armrest Caps */}
+                <ellipse
+                  cx="19"
+                  cy="67"
+                  rx="6.2"
+                  ry="7.8"
+                  fill={`url(#${uid}_front_arm)`}
+                  stroke={`url(#${uid}_front_trim)`}
+                  strokeWidth="1.4"
+                />
+                <ellipse
+                  cx="101"
+                  cy="67"
+                  rx="6.2"
+                  ry="7.8"
+                  fill={`url(#${uid}_front_arm)`}
+                  stroke={`url(#${uid}_front_trim)`}
+                  strokeWidth="1.4"
+                />
+                {/* Specular Front Piped Edge */}
+                <path
+                  d="M 27 74.5 Q 60 79.5 93 74.5"
+                  fill="none"
+                  stroke={palette.trimStart}
+                  strokeWidth="1.2"
+                  strokeLinecap="round"
+                  strokeOpacity="0.85"
+                />
+              </svg>
+            )}
 
-            {/* Speaking Micro-Equalizer Bars Along Sofa Front Trim */}
-            <AnimatePresence>
-              {isSpeaking && occupied && (
-                <motion.div
-                  initial={{ opacity: 0, scaleY: 0.4 }}
-                  animate={{ opacity: 1, scaleY: 1 }}
-                  exit={{ opacity: 0, scaleY: 0.4 }}
-                  transition={{ duration: 0.18 }}
-                  className="absolute bottom-[13px] left-1/2 -translate-x-1/2 z-30 flex items-end gap-[2px] pointer-events-none"
-                  aria-hidden="true"
-                >
-                  <span
-                    className="w-[2.5px] h-2 rounded-full bg-emerald-300 shadow-[0_0_6px_#34D399] animate-sofa-wave"
-                    style={{ animationDelay: '0s' }}
-                  />
-                  <span
-                    className="w-[2.5px] h-3 rounded-full bg-emerald-200 shadow-[0_0_6px_#6EE7B7] animate-sofa-wave"
-                    style={{ animationDelay: '0.15s' }}
-                  />
-                  <span
-                    className="w-[2.5px] h-2 rounded-full bg-emerald-300 shadow-[0_0_6px_#34D399] animate-sofa-wave"
-                    style={{ animationDelay: '0.3s' }}
-                  />
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Mic Status Indicator Anchored Cleanly on Right Armrest (Plump Spring Pop) */}
+            {/* Mic Status Indicator Anchored Cleanly on Right Armrest */}
             <AnimatePresence>
               {occupied && (
                 <motion.div
                   key="mic_indicator"
-                  initial={{ scale: 0, opacity: 0, rotate: -25 }}
-                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                  exit={{ scale: 0, opacity: 0, rotate: 20, transition: { duration: 0.16 } }}
-                  transition={{ type: 'spring', stiffness: 480, damping: 16, delay: 0.08 }}
+                  initial={{ scale: 0, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0, opacity: 0, transition: { duration: 0.14 } }}
+                  transition={{ duration: 0.16 }}
                   className={`absolute z-30 ${
                     isHero
                       ? 'bottom-[14px] right-[9px] w-5 h-5'
@@ -787,8 +1074,8 @@ export const PartySofaSeat: React.FC<PartySofaSeatProps> = ({
                   } rounded-full border border-white/80 flex items-center justify-center shadow-md ${
                     isMuted
                       ? 'bg-rose-600'
-                      : isSpeaking
-                      ? 'bg-emerald-500'
+                      : activeSpeaking
+                      ? 'bg-emerald-500 shadow-[0_0_10px_rgba(52,211,153,0.85)]'
                       : 'bg-[#120724]'
                   }`}
                 >
@@ -797,14 +1084,14 @@ export const PartySofaSeat: React.FC<PartySofaSeatProps> = ({
                   ) : (
                     <Mic
                       className={`${isHero ? 'w-3 h-3' : 'w-2.5 h-2.5'} ${
-                        isSpeaking ? 'text-white' : 'text-emerald-300'
+                        activeSpeaking ? 'text-white' : 'text-emerald-300'
                       }`}
                     />
                   )}
                 </motion.div>
               )}
             </AnimatePresence>
-          </motion.div>
+          </div>
         </div>
       </div>
 
@@ -887,6 +1174,6 @@ export const PartySofaSeat: React.FC<PartySofaSeatProps> = ({
           </span>
         </motion.button>
       )}
-    </motion.div>
+    </div>
   );
 };

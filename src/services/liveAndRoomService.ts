@@ -862,10 +862,36 @@ class LiveAndRoomService {
     }
   }
 
-  public async sendRoomHeartbeat(roomId: string, userId: string): Promise<void> {
+  public async sendRoomHeartbeat(
+    roomId: string,
+    userId: string,
+    options?: { user?: UserProfile; seatIndex?: number }
+  ): Promise<void> {
+    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
+      try {
+        this.socket.send(
+          JSON.stringify({
+            type: 'room:heartbeat',
+            roomId,
+            userId,
+            ...(typeof options?.seatIndex === 'number' && options.seatIndex >= 0
+              ? { seatIndex: options.seatIndex }
+              : {}),
+          })
+        );
+      } catch {
+        // ignore transient WS send error
+      }
+    }
     await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/heartbeat`, {
       method: 'POST',
-      body: JSON.stringify({ userId }),
+      body: JSON.stringify({
+        userId,
+        ...(options?.user ? { user: options.user } : {}),
+        ...(typeof options?.seatIndex === 'number' && options.seatIndex >= 0
+          ? { seatIndex: options.seatIndex }
+          : {}),
+      }),
     }).catch(() => {});
   }
 
@@ -1134,6 +1160,8 @@ class LiveAndRoomService {
       backgroundType?: 'preset' | 'host_dp' | 'custom';
       backgroundId?: string;
       backgroundImage?: string;
+      seatTheme?: 'default' | 'gold' | 'green';
+      seatDesign?: 'sofa' | 'moon' | 'sun';
     }
   ): Promise<PartyRoom | null> {
     const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/settings`, {

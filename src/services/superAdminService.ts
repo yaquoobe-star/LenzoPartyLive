@@ -11,13 +11,17 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { getFirebaseUserEmail, isAuthorizedAdminEmail, isVerifiedAdminSession } from '../utils/adminAuth';
-import { apiFetch, apiUrl } from '../utils/apiConfig';
+import { apiFetch, apiUrl, resolveMediaUrl } from '../utils/apiConfig';
 import {
   ALL_500_GIFTS,
   detectGiftAnimationFormat,
   isSvgaAssetUrl,
   syncDynamicGiftCatalog,
 } from '../data/giftCatalog';
+import {
+  FIRESTORE_GIFT_MEDIA_PREFIX,
+  preloadAllGiftAssets,
+} from '../utils/giftMediaCache';
 import { GiftAnimationFormat, GiftItem } from '../types';
 
 export interface AdminActivePartyRoom {
@@ -743,10 +747,78 @@ function optimizeGiftThumbnailToDataUrl(file: File, maxDataUrlChars = 145_000): 
   });
 }
 
+const FIRESTORE_GIFT_ANIM_MAX_BYTES = 20 * 1024 * 1024; // 20 MB permanent Firestore chunk storage
+const FIRESTORE_GIFT_CHUNK_RAW_BYTES = 480 * 1024; // 480 KB raw -> ~640 KB base64 (< 750 KB rule & 1 MB doc limit)
+
+function uint8ArrayToBase64(bytes: Uint8Array): string {
+  const blockSize = 0x8000;
+  const parts: string[] = [];
+  for (let i = 0; i < bytes.length; i += blockSize) {
+    const slice = bytes.subarray(i, Math.min(bytes.length, i + blockSize));
+    parts.push(String.fromCharCode(...slice));
+  }
+  return btoa(parts.join(''));
+}
+
+async function uploadGiftAnimationToFirestoreChunks(
+  file: File,
+  ext: 'webm' | 'mp4' | 'svga',
+  onProgress?: (percent: number) => void
+): Promise<string> {
+  const admin = assertVerifiedSuperAdmin();
+  const arrayBuffer = await file.arrayBuffer();
+  const totalBytes = arrayBuffer.byteLength;
+  if (totalBytes === 0) {
+    throw new Error('Animation file is empty.');
+  }
+  const chunkCount = Math.ceil(totalBytes / FIRESTORE_GIFT_CHUNK_RAW_BYTES);
+  if (chunkCount > 60) {
+    throw new Error('Animation file exceeds maximum Firestore chunk count.');
+  }
+
+  const assetId = `gmedia_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  const mimeType =
+    ext === 'svga' ? 'application/octet-stream' : ext === 'mp4' ? 'video/mp4' : 'video/webm';
+
+  onProgress?.(6);
+  await setDoc(doc(db, 'gift_media_assets', assetId), {
+    id: assetId,
+    format: ext,
+    mimeType,
+    fileName: file.name.slice(0, 140),
+    sizeBytes: totalBytes,
+    chunkCount,
+    createdAt: new Date().toISOString(),
+    uploadedBy: admin.email,
+  });
+
+  const fullBytes = new Uint8Array(arrayBuffer);
+  for (let i = 0; i < chunkCount; i++) {
+    const start = i * FIRESTORE_GIFT_CHUNK_RAW_BYTES;
+    const end = Math.min(totalBytes, start + FIRESTORE_GIFT_CHUNK_RAW_BYTES);
+    const slice = fullBytes.subarray(start, end);
+    const encoded = uint8ArrayToBase64(slice);
+    const chunkDocId = `chunk_${String(i).padStart(4, '0')}`;
+    await setDoc(doc(db, 'gift_media_assets', assetId, 'chunks', chunkDocId), {
+      assetId,
+      chunkIndex: i,
+      mimeType,
+      data: encoded,
+    });
+    const pct = Math.min(98, Math.round(10 + ((i + 1) / chunkCount) * 88));
+    onProgress?.(pct);
+  }
+
+  onProgress?.(100);
+  return `${FIRESTORE_GIFT_MEDIA_PREFIX}${assetId}.${ext}`;
+}
+
 /**
  * Uploads a Gift Thumbnail (WebP/PNG/JPG) or Animation (WebM/SVGA/MP4) with progress feedback.
  * - Thumbnails are optimized into transparent WebP/PNG data URLs stored permanently inside Firestore.
- * - Animations (.webm / .svga / .mp4) are uploaded via authenticated binary PUT to persistent server storage.
+ * - Animations (.webm / .svga / .mp4 <= 20MB) are stored permanently inside Cloud Firestore chunks
+ *   so they never vanish on server redeploys and play cleanly across Web, Cloudflare, and Android APK
+ *   (falling back to authenticated server binary PUT for larger 20–35MB files).
  */
 export async function adminUploadGiftAsset(
   file: File,
@@ -773,8 +845,10 @@ export async function adminUploadGiftAsset(
     }
 
     // Animation upload (.webm, .svga, .mp4)
-    const allowedAnimExts = ['webm', 'svga', 'mp4'];
-    let resolvedExt = allowedAnimExts.includes(ext) ? ext : '';
+    const allowedAnimExts = ['webm', 'svga', 'mp4'] as const;
+    let resolvedExt: 'webm' | 'svga' | 'mp4' | '' = (allowedAnimExts as readonly string[]).includes(ext)
+      ? (ext as 'webm' | 'svga' | 'mp4')
+      : '';
     if (!resolvedExt) {
       if (file.type.includes('webm')) resolvedExt = 'webm';
       else if (file.type.includes('mp4')) resolvedExt = 'mp4';
@@ -789,6 +863,24 @@ export async function adminUploadGiftAsset(
       return { success: false, error: 'Animation file must be 35MB or smaller.' };
     }
 
+    // Tier 1: Permanent Cloud Firestore chunked storage (<= 20MB — works across all servers & Android APK)
+    if (file.size <= FIRESTORE_GIFT_ANIM_MAX_BYTES) {
+      try {
+        const cloudUrl = await uploadGiftAnimationToFirestoreChunks(file, resolvedExt, onProgress);
+        return {
+          success: true,
+          url: cloudUrl,
+          format: resolvedExt,
+        };
+      } catch (cloudErr: any) {
+        console.warn(
+          '[Admin Gift Upload] Firestore chunk upload unavailable, falling back to server storage:',
+          cloudErr?.message || cloudErr
+        );
+      }
+    }
+
+    // Tier 2: Authenticated server binary upload fallback
     const token = await auth.currentUser?.getIdToken();
     if (!token) {
       return { success: false, error: 'Please sign in as Super Admin to upload gift animations.' };
@@ -893,8 +985,10 @@ export function subscribeGiftCatalogOverrides(
         })
         .sort((a, b) => a.sortOrder - b.sortOrder || a.coins - b.coins);
 
-      // Immediately sync the runtime gift lookup registry so WS/Firestore playback uses saved data
-      syncDynamicGiftCatalog(mergeEffectiveGiftCatalog(list));
+      // Immediately sync the runtime gift lookup registry & warm custom animations in RAM
+      const effective = mergeEffectiveGiftCatalog(list);
+      syncDynamicGiftCatalog(effective);
+      preloadAllGiftAssets(effective, { delayMs: 250 });
       onUpdate(list);
     },
     (err) => {
@@ -920,9 +1014,13 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
   overrides
     .filter((item) => !baseIds.has(item.id) && item.enabled)
     .forEach((item) => {
-      const rawSvga = item.svgaUrl || (isSvgaAssetUrl(item.videoUrl || item.animationUrl) ? (item.videoUrl || item.animationUrl) : undefined);
-      const rawVideo = isSvgaAssetUrl(item.videoUrl || item.animationUrl) ? undefined : (item.videoUrl || item.animationUrl || undefined);
-      const thumbnailUrl = item.thumbnailUrl || item.iconUrl || undefined;
+      const rawSvga = normalizeEffectiveGiftAssetUrl(
+        item.svgaUrl || (isSvgaAssetUrl(item.videoUrl || item.animationUrl) ? (item.videoUrl || item.animationUrl) : undefined)
+      );
+      const rawVideo = isSvgaAssetUrl(item.videoUrl || item.animationUrl)
+        ? undefined
+        : normalizeEffectiveGiftAssetUrl(item.videoUrl || item.animationUrl || undefined);
+      const thumbnailUrl = normalizeEffectiveGiftAssetUrl(item.thumbnailUrl || item.iconUrl || undefined);
       const animationFormat = detectGiftAnimationFormat(rawVideo, rawSvga, item.animationFormat);
       merged.push({
         id: item.id,
@@ -956,11 +1054,13 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
       return;
     }
     if (!ov.enabled) return;
-    const rawSvga = ov.svgaUrl || (isSvgaAssetUrl(ov.videoUrl || ov.animationUrl) ? (ov.videoUrl || ov.animationUrl) : undefined);
+    const rawSvga = normalizeEffectiveGiftAssetUrl(
+      ov.svgaUrl || (isSvgaAssetUrl(ov.videoUrl || ov.animationUrl) ? (ov.videoUrl || ov.animationUrl) : undefined)
+    );
     const rawVideo = rawSvga
       ? undefined
-      : ov.videoUrl || ov.animationUrl || base.videoUrl;
-    const thumbnailUrl = ov.thumbnailUrl || ov.iconUrl || base.thumbnailUrl;
+      : normalizeEffectiveGiftAssetUrl(ov.videoUrl || ov.animationUrl || base.videoUrl);
+    const thumbnailUrl = normalizeEffectiveGiftAssetUrl(ov.thumbnailUrl || ov.iconUrl || base.thumbnailUrl);
     const animationFormat = detectGiftAnimationFormat(rawVideo, rawSvga, ov.animationFormat || base.animationFormat);
     merged.push({
       ...base,
@@ -989,9 +1089,17 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
   return merged;
 }
 
+function normalizeEffectiveGiftAssetUrl(url?: string): string | undefined {
+  const trimmed = (url || '').trim();
+  if (!trimmed) return undefined;
+  if (trimmed.startsWith(FIRESTORE_GIFT_MEDIA_PREFIX)) return trimmed;
+  return resolveMediaUrl(trimmed) || trimmed;
+}
+
 function isSafeGiftMediaUrl(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return true;
+  if (trimmed.startsWith(FIRESTORE_GIFT_MEDIA_PREFIX)) return true;
   if (trimmed.startsWith('/')) return true;
   if (/^https?:\/\//i.test(trimmed)) return true;
   if (/^data:image\/(webp|png|jpeg|jpg|gif);base64,/i.test(trimmed)) return true;

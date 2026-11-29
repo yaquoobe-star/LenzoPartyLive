@@ -1,9 +1,9 @@
 import { a as __toESM } from "./rolldown-runtime-DQp2zzRu.js";
-import { B as ShieldCheck, Ct as Lock, Et as Link2, Fn as BellRing, Pn as Bell, R as Shield, S as Trash2, Sn as ChevronRight, St as LogOut, Tn as Check, Un as ArrowRightLeft, Vt as Globe, W as Send, Wn as ArrowLeft, b as TriangleAlert, d as Vibrate, dn as Copy, gt as MessageCircle, i as X, l as Volume2, m as UserX, qn as require_react, s as Wallet, tn as ExternalLink, ut as Moon, vt as Megaphone, xt as Mail } from "./vendor-icons-DJnwk2Pg.js";
+import { Ct as Mail, Dn as Check, G as Send, Gn as ArrowRightLeft, In as Bell, Kn as ArrowLeft, Ln as BellRing, Ot as Link2, S as Trash2, Tt as Lock, Ut as Globe, V as ShieldCheck, Yn as require_react, b as TriangleAlert, bt as Megaphone, d as Vibrate, ft as Moon, i as X, l as Volume2, m as UserX, pn as Copy, rn as ExternalLink, s as Wallet, vt as MessageCircle, wn as ChevronRight, wt as LogOut, z as Shield } from "./vendor-icons-DE59U-bV.js";
 import { a as getPushPermissionState, b as DEFAULT_NOTIFICATION_PREFERENCES, f as registerDeviceForPushNotifications, h as sendSelfTestPushNotification, v as unregisterDevicePushNotifications } from "./pushNotificationService-DPPQ6TBI.js";
-import { an as loadUserSettingsFromFirestore, cn as subscribeUserSettings, in as getSavedDeviceAccounts, n as BlockedUsersModal, nn as getLinkedAuthProviders, on as saveUserSettingsToFirestore, rn as linkGoogleAccount, sn as submitAccountDeletionRequest, t as SecureAccountPasswordCard } from "./index-1lQmyOwk.js";
+import { an as loadUserSettingsFromFirestore, cn as subscribeUserSettings, in as getSavedDeviceAccounts, n as BlockedUsersModal, nn as getLinkedAuthProviders, on as saveUserSettingsToFirestore, rn as linkGoogleAccount, sn as submitAccountDeletionRequest, t as SecureAccountPasswordCard } from "./index-BOkQRfly.js";
 import { r as auth, t as FIREBASE_RUNTIME_INFO } from "./firebase-DU4Q1OWm.js";
-import { i as require_jsx_runtime } from "./vendor-motion-Brq7fz0s.js";
+import { r as require_jsx_runtime } from "./vendor-motion-BSpwi-Of.js";
 // src/components/screens/SettingsScreen.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_jsx_runtime = require_jsx_runtime();

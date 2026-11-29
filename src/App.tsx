@@ -67,6 +67,7 @@ import {
   createFirestorePartyRoom,
   endFirestoreLiveStream,
   deleteFirestorePartyRoom,
+  cleanupStaleOwnFirestoreSessions,
   syncFirestoreFollow
 } from './services/firestoreService';
 import {
@@ -74,6 +75,7 @@ import {
   sendFirestoreRoomGiftEvent,
 } from './services/firestoreRealtimeService';
 import { liveAndRoomService } from './services/liveAndRoomService';
+import { EMPTY_ROOM_CLEANUP_MS, PARTY_EMPTY_ROOM_CLEANUP_MS } from './shared/roomLifecycleConfig';
 import {
   processGiftTransaction,
   subscribeUserWallet,
@@ -195,6 +197,170 @@ import { NotificationsModal } from './components/screens/NotificationsModal';
 import { AccountSwitcherModal } from './components/profile/AccountSwitcherModal';
 import { SecureAccountPasswordCard } from './components/auth/SecureAccountPasswordCard';
 
+/**
+ * Monitors `partyRooms` and `liveStreams` and automatically removes any record
+ * that has remained in `'empty'` status for more than 5 seconds (`PARTY_EMPTY_ROOM_CLEANUP_MS`).
+ */
+function useAutoRemoveEmptySessions({
+  partyRooms,
+  liveStreams,
+  setPartyRooms,
+  setLiveStreams,
+  onRoomPruned,
+  onLivePruned,
+  emptyTimeoutMs = PARTY_EMPTY_ROOM_CLEANUP_MS,
+}: {
+  partyRooms: PartyRoom[];
+  liveStreams: LiveStream[];
+  setPartyRooms: React.Dispatch<React.SetStateAction<PartyRoom[]>>;
+  setLiveStreams: React.Dispatch<React.SetStateAction<LiveStream[]>>;
+  onRoomPruned?: (roomId: string) => void;
+  onLivePruned?: (streamId: string) => void;
+  emptyTimeoutMs?: number;
+}) {
+  const emptyRoomSinceRef = useRef<Map<string, number>>(new Map());
+  const emptyLiveSinceRef = useRef<Map<string, number>>(new Map());
+  const onRoomPrunedRef = useRef(onRoomPruned);
+  const onLivePrunedRef = useRef(onLivePruned);
+  onRoomPrunedRef.current = onRoomPruned;
+  onLivePrunedRef.current = onLivePruned;
+
+  useEffect(() => {
+    const now = Date.now();
+    const roomTracker = emptyRoomSinceRef.current;
+    const liveTracker = emptyLiveSinceRef.current;
+
+    const getExpiryAt = (
+      item: { id: string; status?: string; emptySince?: number | null; closesAt?: number | null },
+      tracker: Map<string, number>
+    ): number | null => {
+      if (item.status !== 'empty') {
+        tracker.delete(item.id);
+        return null;
+      }
+      const recordedStart =
+        typeof item.emptySince === 'number' && item.emptySince > 0
+          ? item.emptySince
+          : tracker.get(item.id) ?? now;
+      tracker.set(item.id, recordedStart);
+      const emptyDeadline = recordedStart + emptyTimeoutMs;
+      if (typeof item.closesAt === 'number' && item.closesAt > 0) {
+        return Math.min(emptyDeadline, item.closesAt);
+      }
+      return emptyDeadline;
+    };
+
+    const currentRoomIds = new Set(partyRooms.map((r) => r.id));
+    for (const id of roomTracker.keys()) {
+      if (!currentRoomIds.has(id)) roomTracker.delete(id);
+    }
+
+    const currentLiveIds = new Set(liveStreams.map((s) => s.id));
+    for (const id of liveTracker.keys()) {
+      if (!currentLiveIds.has(id)) liveTracker.delete(id);
+    }
+
+    let earliestExpiryAt = Infinity;
+    let hasImmediateExpiry = false;
+
+    for (const room of partyRooms) {
+      const expiryAt = getExpiryAt(room, roomTracker);
+      if (expiryAt !== null) {
+        if (expiryAt <= now) {
+          hasImmediateExpiry = true;
+        } else if (expiryAt < earliestExpiryAt) {
+          earliestExpiryAt = expiryAt;
+        }
+      }
+    }
+
+    for (const stream of liveStreams) {
+      const expiryAt = getExpiryAt(stream, liveTracker);
+      if (expiryAt !== null) {
+        if (expiryAt <= now) {
+          hasImmediateExpiry = true;
+        } else if (expiryAt < earliestExpiryAt) {
+          earliestExpiryAt = expiryAt;
+        }
+      }
+    }
+
+    const pruneExpired = (checkNow: number) => {
+      const expiredRoomIds = new Set<string>();
+      for (const r of partyRooms) {
+        if (r.status !== 'empty') continue;
+        const startedAt =
+          typeof r.emptySince === 'number' && r.emptySince > 0
+            ? r.emptySince
+            : roomTracker.get(r.id) ?? checkNow;
+        const deadline =
+          typeof r.closesAt === 'number' && r.closesAt > 0
+            ? Math.min(startedAt + emptyTimeoutMs, r.closesAt)
+            : startedAt + emptyTimeoutMs;
+        if (deadline <= checkNow) {
+          expiredRoomIds.add(r.id);
+        }
+      }
+
+      if (expiredRoomIds.size > 0) {
+        expiredRoomIds.forEach((id) => {
+          roomTracker.delete(id);
+          onRoomPrunedRef.current?.(id);
+        });
+        setPartyRooms((prev) => {
+          const next = prev.filter((r) => !(expiredRoomIds.has(r.id) && r.status === 'empty'));
+          return next.length === prev.length ? prev : next;
+        });
+      }
+
+      const expiredLiveIds = new Set<string>();
+      for (const s of liveStreams) {
+        if (s.status !== 'empty') continue;
+        const startedAt =
+          typeof s.emptySince === 'number' && s.emptySince > 0
+            ? s.emptySince
+            : liveTracker.get(s.id) ?? checkNow;
+        const deadline =
+          typeof s.closesAt === 'number' && s.closesAt > 0
+            ? Math.min(startedAt + emptyTimeoutMs, s.closesAt)
+            : startedAt + emptyTimeoutMs;
+        if (deadline <= checkNow) {
+          expiredLiveIds.add(s.id);
+        }
+      }
+
+      if (expiredLiveIds.size > 0) {
+        expiredLiveIds.forEach((id) => {
+          liveTracker.delete(id);
+          onLivePrunedRef.current?.(id);
+        });
+        setLiveStreams((prev) => {
+          const next = prev.filter((s) => !(expiredLiveIds.has(s.id) && s.status === 'empty'));
+          return next.length === prev.length ? prev : next;
+        });
+      }
+    };
+
+    if (hasImmediateExpiry) {
+      pruneExpired(now);
+      return;
+    }
+
+    if (!Number.isFinite(earliestExpiryAt)) {
+      return;
+    }
+
+    const delayMs = Math.max(50, earliestExpiryAt - now);
+    const timer = setTimeout(() => {
+      pruneExpired(Date.now());
+    }, delayMs);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [partyRooms, liveStreams, setPartyRooms, setLiveStreams, emptyTimeoutMs]);
+}
+
 export default function App() {
   // Navigation & Screen State
   const [currentScreen, setCurrentScreen] = useState<ScreenType>('splash');
@@ -219,6 +385,25 @@ export default function App() {
   const endedRoomIdsRef = useRef<Set<string>>(new Set());
   const backendLiveIdsRef = useRef<Set<string>>(new Set());
   const backendRoomIdsRef = useRef<Set<string>>(new Set());
+  const hostLeftRoomCleanupTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  const hostLeftLiveCleanupTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+
+  // Automatically remove any partyRoom or liveStream that stays in 'empty' status for > 5 seconds
+  useAutoRemoveEmptySessions({
+    partyRooms,
+    liveStreams,
+    setPartyRooms,
+    setLiveStreams,
+    emptyTimeoutMs: PARTY_EMPTY_ROOM_CLEANUP_MS,
+    onRoomPruned: (roomId) => {
+      endedRoomIdsRef.current.add(roomId);
+      backendRoomIdsRef.current.delete(roomId);
+    },
+    onLivePruned: (streamId) => {
+      endedLiveIdsRef.current.add(streamId);
+      backendLiveIdsRef.current.delete(streamId);
+    },
+  });
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [gifts, setGifts] = useState<GiftItem[]>(ALL_500_GIFTS);
@@ -1145,16 +1330,47 @@ export default function App() {
       setActiveLiveStream((prev) => (prev && prev.id === incoming.id ? { ...prev, ...incoming } : prev));
     };
 
+    const dedupePartyRoomsByHost = (items: PartyRoom[]): PartyRoom[] => {
+      const now = Date.now();
+      const sorted = [...items]
+        .filter((r) => {
+          if (!r?.id || endedRoomIdsRef.current.has(r.id) || r.status === 'closed') return false;
+          if (r.status === 'empty' && typeof r.closesAt === 'number' && r.closesAt <= now) return false;
+          const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
+          if (lastBeat > 0 && now - lastBeat >= EMPTY_ROOM_CLEANUP_MS) return false;
+          return true;
+        })
+        .sort(
+          (a, b) =>
+            (b.hostLastSeen || b.updatedAt || b.startTime || 0) -
+              (a.hostLastSeen || a.updatedAt || a.startTime || 0) ||
+            (b.startTime || 0) - (a.startTime || 0)
+        );
+      const byHost = new Map<string, PartyRoom>();
+      for (const r of sorted) {
+        const hostKey = r.host?.id || r.id;
+        if (!byHost.has(hostKey)) {
+          byHost.set(hostKey, enforcePartyRoomSeatPolicy(r));
+        }
+      }
+      return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+    };
+
     const upsertRoom = (rawIncoming: PartyRoom) => {
       if (!rawIncoming?.id || endedRoomIdsRef.current.has(rawIncoming.id)) return;
       const incoming = enforcePartyRoomSeatPolicy(rawIncoming);
+      if (incoming.status === 'closed') {
+        backendRoomIdsRef.current.delete(incoming.id);
+        setPartyRooms((prev) => prev.filter((r) => r.id !== incoming.id));
+        return;
+      }
       backendRoomIdsRef.current.add(incoming.id);
       setPartyRooms((prev) => {
         const exists = prev.some((r) => r.id === incoming.id);
-        if (exists) {
-          return prev.map((r) => (r.id === incoming.id ? enforcePartyRoomSeatPolicy({ ...r, ...incoming }) : r));
-        }
-        return [incoming, ...prev];
+        const updated = exists
+          ? prev.map((r) => (r.id === incoming.id ? enforcePartyRoomSeatPolicy({ ...r, ...incoming }) : r))
+          : [incoming, ...prev];
+        return dedupePartyRoomsByHost(updated);
       });
       setActiveAudioRoom((prev) =>
         prev && prev.id === incoming.id ? enforcePartyRoomSeatPolicy({ ...prev, ...incoming }) : prev
@@ -1191,7 +1407,7 @@ export default function App() {
         rooms.forEach((r) => {
           if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
         });
-        return Array.from(mergedMap.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+        return dedupePartyRoomsByHost(Array.from(mergedMap.values()));
       });
 
       setTopBroadcasters(rankings.broadcasters);
@@ -1339,13 +1555,15 @@ export default function App() {
       }
     });
 
-    // Lightweight client safety sweep: immediately hide expired party rooms & any inactive/ended live cards
+    // Lightweight client safety sweep: hide closed or 5m stale-heartbeat party rooms & live cards
+    // (5-second 'empty' pruning is handled precisely by useAutoRemoveEmptySessions)
     const expirySweep = setInterval(() => {
       const now = Date.now();
       setPartyRooms((prev) => {
         const filtered = prev.filter((r) => {
           if (r.status === 'closed') return false;
-          if (r.status === 'empty' && typeof r.closesAt === 'number' && r.closesAt <= now) {
+          const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
+          if (lastBeat > 0 && now - lastBeat >= EMPTY_ROOM_CLEANUP_MS) {
             endedRoomIdsRef.current.add(r.id);
             backendRoomIdsRef.current.delete(r.id);
             return false;
@@ -1356,7 +1574,16 @@ export default function App() {
       });
       setLiveStreams((prev) => {
         const filtered = prev.filter((s) => {
-          if (s.status === 'closed' || s.status === 'empty' || s.isLive !== true || s.hostPresent === false) {
+          if (s.status === 'empty') {
+            return true;
+          }
+          if (s.status === 'closed' || s.isLive !== true || s.hostPresent === false) {
+            endedLiveIdsRef.current.add(s.id);
+            backendLiveIdsRef.current.delete(s.id);
+            return false;
+          }
+          const lastBeat = s.hostLastSeen || s.updatedAt || s.startTime || 0;
+          if (lastBeat > 0 && now - lastBeat >= EMPTY_ROOM_CLEANUP_MS) {
             endedLiveIdsRef.current.add(s.id);
             backendLiveIdsRef.current.delete(s.id);
             return false;
@@ -1365,7 +1592,7 @@ export default function App() {
         });
         return filtered.length === prev.length ? prev : filtered;
       });
-    }, 3000);
+    }, 1000);
 
     return () => {
       active = false;
@@ -1528,16 +1755,21 @@ export default function App() {
       });
     });
 
+    // Clean up any stale/abandoned room or live cards left behind by this user from a previously closed app session
+    void cleanupStaleOwnFirestoreSessions(activeAudioRoom?.id || null, activeLiveStream?.id || null);
+
     const unsubRooms = subscribeFirestorePartyRooms((remoteRooms) => {
-      // Merge Firestore party rooms with authoritative backend lifecycle state (never resurrect closed/expired rooms)
+      // Merge Firestore party rooms with authoritative backend lifecycle state & enforce strictly 1 card per host.id
       const now = Date.now();
       setPartyRooms((prev) => {
         const merged = new Map<string, PartyRoom>();
         remoteRooms.forEach((r) => {
+          const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
           if (
             !endedRoomIdsRef.current.has(r.id) &&
             r.status !== 'closed' &&
-            !(r.status === 'empty' && typeof r.closesAt === 'number' && r.closesAt <= now)
+            !(r.status === 'empty' && typeof r.closesAt === 'number' && r.closesAt <= now) &&
+            !(lastBeat > 0 && now - lastBeat >= EMPTY_ROOM_CLEANUP_MS)
           ) {
             merged.set(r.id, enforcePartyRoomSeatPolicy(r));
           }
@@ -1545,6 +1777,8 @@ export default function App() {
         prev.forEach((existing) => {
           if (endedRoomIdsRef.current.has(existing.id) || existing.status === 'closed') return;
           if (existing.status === 'empty' && typeof existing.closesAt === 'number' && existing.closesAt <= now) return;
+          const lastBeat = existing.hostLastSeen || existing.updatedAt || existing.startTime || 0;
+          if (lastBeat > 0 && now - lastBeat >= EMPTY_ROOM_CLEANUP_MS) return;
           if (backendRoomIdsRef.current.has(existing.id)) {
             const fsItem = merged.get(existing.id);
             if (fsItem) {
@@ -1569,7 +1803,22 @@ export default function App() {
             }
           }
         });
-        return Array.from(merged.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+        // Strictly collapse to ONE newest card per host.id
+        const byHost = new Map<string, PartyRoom>();
+        Array.from(merged.values())
+          .sort(
+            (a, b) =>
+              (b.hostLastSeen || b.updatedAt || b.startTime || 0) -
+                (a.hostLastSeen || a.updatedAt || a.startTime || 0) ||
+              (b.startTime || 0) - (a.startTime || 0)
+          )
+          .forEach((r) => {
+            const hostKey = r.host?.id || r.id;
+            if (!byHost.has(hostKey)) {
+              byHost.set(hostKey, r);
+            }
+          });
+        return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
       });
     });
 
@@ -1647,12 +1896,19 @@ export default function App() {
         setPartyRooms((prev) => {
           const mergedMap = new Map<string, PartyRoom>();
           prev.forEach((r) => {
-            if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, r);
+            if (!endedRoomIdsRef.current.has(r.id) && r.status !== 'closed') mergedMap.set(r.id, r);
           });
           rooms.forEach((r) => {
-            if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, r);
+            if (!endedRoomIdsRef.current.has(r.id) && r.status !== 'closed') mergedMap.set(r.id, r);
           });
-          return Array.from(mergedMap.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+          const byHost = new Map<string, PartyRoom>();
+          Array.from(mergedMap.values())
+            .sort((a, b) => (b.startTime || 0) - (a.startTime || 0))
+            .forEach((r) => {
+              const hostKey = r.host?.id || r.id;
+              if (!byHost.has(hostKey)) byHost.set(hostKey, r);
+            });
+          return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
         });
       }
 
@@ -1911,18 +2167,38 @@ export default function App() {
       setActiveLiveStream(null);
       setIsLiveStreamMinimized(false);
     }
+    // Cancel any pending 5-second host-left cleanup timer if Host re-enters their room in time
+    const pendingHostCleanup = hostLeftRoomCleanupTimersRef.current.get(room.id);
+    if (pendingHostCleanup) {
+      clearTimeout(pendingHostCleanup);
+      hostLeftRoomCleanupTimersRef.current.delete(room.id);
+    }
     setActiveAudioRoom(room);
     setIsAudioRoomMinimized(false);
     setCurrentScreen('audio_room');
   };
 
-  // Handler: Start Newly Created Live (Sync to Cloud Firestore & Backend in parallel for instant Web + Android cards)
+  // Handler: Start Newly Created Live (Canonical single ID per host — refreshes same card, zero duplicates!)
   const handleStartLive = async (newStream: LiveStream) => {
     const activeUid = auth.currentUser?.uid || newStream.host.id;
+    const canonicalStreamId = `live_${activeUid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 96) || Date.now()}`;
+    const pendingLiveCleanup = hostLeftLiveCleanupTimersRef.current.get(canonicalStreamId);
+    if (pendingLiveCleanup) {
+      clearTimeout(pendingLiveCleanup);
+      hostLeftLiveCleanupTimersRef.current.delete(canonicalStreamId);
+    }
+    const now = Date.now();
     const normalizedStream: LiveStream = {
       ...newStream,
+      id: canonicalStreamId,
       isLive: true,
-      startTime: newStream.startTime || Date.now(),
+      status: 'active',
+      hostPresent: true,
+      emptySince: null,
+      closesAt: null,
+      startTime: now,
+      updatedAt: now,
+      hostLastSeen: now,
       host: {
         ...newStream.host,
         id: activeUid,
@@ -2032,9 +2308,15 @@ export default function App() {
       .catch(() => {});
   };
 
-  // Handler: Create Newly Created Audio Room (Sync to Cloud Firestore & Backend in parallel for instant Web + Android cards)
+  // Handler: Create / Refresh Party Room (Canonical single ID per host — refreshes same card, zero duplicates!)
   const handleCreateRoom = async (newRoom: PartyRoom) => {
     const activeUid = auth.currentUser?.uid || newRoom.host.id;
+    const canonicalRoomId = `party_${activeUid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 96) || Date.now()}`;
+    const pendingRoomCleanup = hostLeftRoomCleanupTimersRef.current.get(canonicalRoomId);
+    if (pendingRoomCleanup) {
+      clearTimeout(pendingRoomCleanup);
+      hostLeftRoomCleanupTimersRef.current.delete(canonicalRoomId);
+    }
     const normalizedHost: UserProfile = {
       ...newRoom.host,
       id: activeUid,
@@ -2053,12 +2335,21 @@ export default function App() {
       normalizedSeats[0] = normalizedHost;
     }
 
+    const now = Date.now();
     const normalizedRoom: PartyRoom = {
       ...newRoom,
+      id: canonicalRoomId,
       maxSeats: safeMaxSeats,
       host: normalizedHost,
       seats: normalizedSeats,
-      startTime: newRoom.startTime || Date.now(),
+      status: 'active',
+      hostPresent: true,
+      isOwnerPresent: true,
+      emptySince: null,
+      closesAt: null,
+      startTime: now,
+      updatedAt: now,
+      hostLastSeen: now,
     };
 
     endedRoomIdsRef.current.delete(normalizedRoom.id);
@@ -2105,6 +2396,13 @@ export default function App() {
       ...confirmedRoom,
       id: normalizedRoom.id,
       maxSeats: safeMaxSeats,
+      status: 'active',
+      hostPresent: true,
+      isOwnerPresent: true,
+      emptySince: null,
+      closesAt: null,
+      hostLastSeen: now,
+      updatedAt: now,
       host: {
         ...(confirmedRoom.host || normalizedHost),
         id: activeUid,
@@ -2113,7 +2411,20 @@ export default function App() {
       seats: normalizedRoom.seats,
     });
 
-    setPartyRooms((prev) => [finalRoom, ...prev.filter((r) => r.id !== finalRoom.id)]);
+    // Replace any older card for the same host.id so strictly 1 Party Room card exists per host
+    setPartyRooms((prev) => {
+      prev.forEach((old) => {
+        if (old.id !== finalRoom.id && old.host?.id === activeUid) {
+          endedRoomIdsRef.current.add(old.id);
+          backendRoomIdsRef.current.delete(old.id);
+          void deleteFirestorePartyRoom(old.id).catch(() => {});
+        }
+      });
+      return [
+        finalRoom,
+        ...prev.filter((r) => r.id !== finalRoom.id && r.host?.id !== activeUid),
+      ];
+    });
     setActiveLiveStream(null);
     setIsLiveStreamMinimized(false);
     setActivePKSession(null);
@@ -2680,10 +2991,43 @@ export default function App() {
             onUpdateStream={(updatedStream) => {
               setActiveLiveStream(updatedStream);
               setLiveStreams((prev) =>
-                prev.map((s) => (s.id === updatedStream.id ? updatedStream : s))
+                updatedStream.status === 'closed' || updatedStream.hostPresent === false
+                  ? prev.filter((s) => s.id !== updatedStream.id)
+                  : prev.map((s) => (s.id === updatedStream.id ? updatedStream : s))
               );
+              // When the Host leaves their own Live Stream, guarantee 5-second automatic Firestore closure
+              if (updatedStream.host?.id === currentUser.id) {
+                const existingTimer = hostLeftLiveCleanupTimersRef.current.get(updatedStream.id);
+                if (updatedStream.status === 'empty' && updatedStream.hostPresent === false) {
+                  if (!existingTimer) {
+                    const delayMs =
+                      typeof updatedStream.closesAt === 'number' && updatedStream.closesAt > 0
+                        ? Math.max(0, Math.min(updatedStream.closesAt - Date.now(), PARTY_EMPTY_ROOM_CLEANUP_MS))
+                        : PARTY_EMPTY_ROOM_CLEANUP_MS;
+                    const timer = setTimeout(() => {
+                      hostLeftLiveCleanupTimersRef.current.delete(updatedStream.id);
+                      endedLiveIdsRef.current.add(updatedStream.id);
+                      backendLiveIdsRef.current.delete(updatedStream.id);
+                      setLiveStreams((prev) => prev.filter((s) => s.id !== updatedStream.id));
+                      endFirestoreLiveStream(updatedStream.id).catch((err) => {
+                        console.warn('[Firestore] Auto-close empty live stream notice:', err);
+                      });
+                      liveAndRoomService.endLiveStream(updatedStream.id, currentUser.id).catch(() => {});
+                    }, delayMs);
+                    hostLeftLiveCleanupTimersRef.current.set(updatedStream.id, timer);
+                  }
+                } else if (updatedStream.status === 'active' && updatedStream.hostPresent === true && existingTimer) {
+                  clearTimeout(existingTimer);
+                  hostLeftLiveCleanupTimersRef.current.delete(updatedStream.id);
+                }
+              }
             }}
             onEndLive={(streamId) => {
+              const pendingTimer = hostLeftLiveCleanupTimersRef.current.get(streamId);
+              if (pendingTimer) {
+                clearTimeout(pendingTimer);
+                hostLeftLiveCleanupTimersRef.current.delete(streamId);
+              }
               setActiveGiftCelebration(null);
               setIsLiveStreamMinimized(false);
               handleEndLive(streamId);
@@ -2733,9 +3077,44 @@ export default function App() {
             onUpdateRoom={(updatedRoom) => {
               const enforced = enforcePartyRoomSeatPolicy(updatedRoom);
               setActiveAudioRoom(enforced);
-              setPartyRooms((prev) => prev.map((r) => (r.id === enforced.id ? enforced : r)));
+              setPartyRooms((prev) =>
+                enforced.status === 'closed'
+                  ? prev.filter((r) => r.id !== enforced.id)
+                  : prev.map((r) => (r.id === enforced.id ? enforced : r))
+              );
+              // When the Host leaves their own Party Room, guarantee 5-second automatic Firestore room closure
+              if (enforced.host?.id === currentUser.id) {
+                const existingTimer = hostLeftRoomCleanupTimersRef.current.get(enforced.id);
+                if (enforced.status === 'empty' && enforced.hostPresent === false) {
+                  if (!existingTimer) {
+                    const delayMs =
+                      typeof enforced.closesAt === 'number' && enforced.closesAt > 0
+                        ? Math.max(0, Math.min(enforced.closesAt - Date.now(), PARTY_EMPTY_ROOM_CLEANUP_MS))
+                        : PARTY_EMPTY_ROOM_CLEANUP_MS;
+                    const timer = setTimeout(() => {
+                      hostLeftRoomCleanupTimersRef.current.delete(enforced.id);
+                      endedRoomIdsRef.current.add(enforced.id);
+                      backendRoomIdsRef.current.delete(enforced.id);
+                      setPartyRooms((prev) => prev.filter((r) => r.id !== enforced.id));
+                      deleteFirestorePartyRoom(enforced.id).catch((err) => {
+                        console.warn('[Firestore] Auto-close empty party room notice:', err);
+                      });
+                      liveAndRoomService.endPartyRoom(enforced.id, currentUser.id).catch(() => {});
+                    }, delayMs);
+                    hostLeftRoomCleanupTimersRef.current.set(enforced.id, timer);
+                  }
+                } else if (enforced.status === 'active' && enforced.hostPresent === true && existingTimer) {
+                  clearTimeout(existingTimer);
+                  hostLeftRoomCleanupTimersRef.current.delete(enforced.id);
+                }
+              }
             }}
             onCloseRoom={(roomId) => {
+              const pendingTimer = hostLeftRoomCleanupTimersRef.current.get(roomId);
+              if (pendingTimer) {
+                clearTimeout(pendingTimer);
+                hostLeftRoomCleanupTimersRef.current.delete(roomId);
+              }
               setActiveGiftCelebration(null);
               endedRoomIdsRef.current.add(roomId);
               backendRoomIdsRef.current.delete(roomId);

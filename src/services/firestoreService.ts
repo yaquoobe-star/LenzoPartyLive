@@ -274,10 +274,24 @@ function toMillis(val: any, fallback = Date.now()): number {
   return fallback;
 }
 
+const FIRESTORE_STALE_SESSION_TTL_MS = 5 * 60 * 1000;
+const FIRESTORE_EMPTY_ROOM_GRACE_MS = 5 * 1000;
+
 function isFirestoreRoomStillVisible(data: any, now = Date.now()): boolean {
   if (!data) return false;
   if (data.status === 'closed' || data.status === 'ended') return false;
-  if (data.status === 'empty' && typeof data.closesAt === 'number' && data.closesAt <= now) {
+  if (data.status === 'empty') {
+    if (typeof data.closesAt === 'number' && data.closesAt <= now) {
+      return false;
+    }
+    const emptyBase = toMillis(data.emptySince ?? data.updatedAt ?? data.startTime, 0);
+    if (emptyBase > 0 && now - emptyBase >= FIRESTORE_EMPTY_ROOM_GRACE_MS) {
+      return false;
+    }
+  }
+  // Auto-hide abandoned/app-closed rooms whose host heartbeat stopped for >= 5 minutes
+  const lastActivity = toMillis(data.hostLastSeen ?? data.updatedAt ?? data.startTime ?? data.createdAt, 0);
+  if (lastActivity > 0 && now - lastActivity >= FIRESTORE_STALE_SESSION_TTL_MS) {
     return false;
   }
   return true;
@@ -285,11 +299,16 @@ function isFirestoreRoomStillVisible(data: any, now = Date.now()): boolean {
 
 function isFirestoreStreamStillVisible(data: any, now = Date.now()): boolean {
   if (!data) return false;
-  // Bug 9: Only show live cards for genuinely active live broadcasts where the host is actively live
+  // Only show live cards for genuinely active live broadcasts where the host is actively live
   if (data.isLive !== true) return false;
   if (data.status === 'closed' || data.status === 'ended' || data.status === 'empty') return false;
   if (data.hostPresent === false) return false;
   if (typeof data.closesAt === 'number' && data.closesAt <= now) return false;
+  // Auto-hide abandoned/app-closed live streams whose host heartbeat stopped for >= 5 minutes
+  const lastActivity = toMillis(data.hostLastSeen ?? data.updatedAt ?? data.startTime ?? data.createdAt, 0);
+  if (lastActivity > 0 && now - lastActivity >= FIRESTORE_STALE_SESSION_TTL_MS) {
+    return false;
+  }
   return true;
 }
 
@@ -353,6 +372,8 @@ function normalizeFirestorePartyRoom(id: string, data: any): PartyRoom {
     allowJoin: data?.allowJoin !== false,
     isOwnerPresent: hostPresent,
     hostPresent,
+    hostLastSeen: toMillis(data?.hostLastSeen ?? data?.updatedAt ?? data?.startTime ?? data?.createdAt),
+    updatedAt: toMillis(data?.updatedAt ?? data?.hostLastSeen ?? data?.startTime ?? data?.createdAt),
     status: normalizedStatus,
     emptySince: typeof data?.emptySince === 'number' ? data.emptySince : null,
     closesAt: typeof data?.closesAt === 'number' ? data.closesAt : null,
@@ -364,6 +385,8 @@ function normalizeFirestorePartyRoom(id: string, data: any): PartyRoom {
         : 'preset',
     backgroundId: typeof data?.backgroundId === 'string' && data.backgroundId.trim() ? data.backgroundId : 'royal_neon',
     backgroundImage: typeof data?.backgroundImage === 'string' ? data.backgroundImage : '',
+    seatTheme: data?.seatTheme === 'gold' || data?.seatTheme === 'green' ? data.seatTheme : 'default',
+    seatDesign: data?.seatDesign === 'moon' || data?.seatDesign === 'sun' ? data.seatDesign : 'sofa',
   };
 }
 
@@ -395,6 +418,8 @@ function normalizeFirestoreLiveStream(id: string, data: any): LiveStream {
     isLive: data?.isLive !== false && normalizedStatus !== 'closed',
     status: normalizedStatus,
     hostPresent,
+    hostLastSeen: toMillis(data?.hostLastSeen ?? data?.updatedAt ?? data?.startTime ?? data?.createdAt),
+    updatedAt: toMillis(data?.updatedAt ?? data?.hostLastSeen ?? data?.startTime ?? data?.createdAt),
     emptySince: typeof data?.emptySince === 'number' ? data.emptySince : null,
     closesAt: typeof data?.closesAt === 'number' ? data.closesAt : null,
     streamType: data?.streamType === 'pk' ? 'pk' : data?.streamType === 'live' ? 'live' : 'solo',
@@ -411,16 +436,33 @@ function normalizeFirestoreLiveStream(id: string, data: any): LiveStream {
 /**
  * 2. REAL PARTY ROOMS FIRESTORE SERVICE
  */
+function dedupePartyRoomsByHost(rooms: PartyRoom[]): PartyRoom[] {
+  const sorted = [...rooms].sort(
+    (a, b) =>
+      (b.hostLastSeen || b.updatedAt || b.startTime || 0) -
+        (a.hostLastSeen || a.updatedAt || a.startTime || 0) ||
+      (b.startTime || 0) - (a.startTime || 0)
+  );
+  const byHost = new Map<string, PartyRoom>();
+  for (const room of sorted) {
+    const hostKey = room.host?.id || room.id;
+    if (!byHost.has(hostKey)) {
+      byHost.set(hostKey, room);
+    }
+  }
+  return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+}
+
 export async function fetchFirestorePartyRooms(): Promise<PartyRoom[]> {
   const collPath = 'party_rooms';
   try {
     const q = query(collection(db, collPath), limit(100));
     const snap = await getDocs(q);
     const now = Date.now();
-    return snap.docs
+    const visible = snap.docs
       .filter((d) => isFirestoreRoomStillVisible(d.data(), now))
-      .map((d) => normalizeFirestorePartyRoom(d.id, d.data()))
-      .sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
+      .map((d) => normalizeFirestorePartyRoom(d.id, d.data()));
+    return dedupePartyRoomsByHost(visible);
   } catch (err) {
     console.warn('[Firestore] fetchFirestorePartyRooms notice:', err);
     return [];
@@ -434,11 +476,10 @@ export function subscribeFirestorePartyRooms(onUpdate: (rooms: PartyRoom[]) => v
     q,
     (snap) => {
       const now = Date.now();
-      const rooms = snap.docs
+      const visible = snap.docs
         .filter((d) => isFirestoreRoomStillVisible(d.data(), now))
-        .map((d) => normalizeFirestorePartyRoom(d.id, d.data()))
-        .sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
-      onUpdate(rooms);
+        .map((d) => normalizeFirestorePartyRoom(d.id, d.data()));
+      onUpdate(dedupePartyRoomsByHost(visible));
     },
     (err) => {
       console.warn('[Firestore] subscribeFirestorePartyRooms notice:', err);
@@ -454,8 +495,8 @@ export async function createFirestorePartyRoom(room: PartyRoom | Omit<PartyRoom,
   }
 
   try {
-    const rawId = 'id' in room && room.id ? String(room.id) : `room_${Date.now()}`;
-    const safeId = VALID_DOC_ID_REGEX.test(rawId) ? rawId : `room_${Date.now()}`;
+    const rawId = 'id' in room && room.id ? String(room.id) : `party_${uid}`;
+    const safeId = VALID_DOC_ID_REGEX.test(rawId) ? rawId : `party_${uid}`;
     const safeHost = sanitizeFirestoreUserCard(room.host, uid);
     const maxSeats = clampPartyMaxSeatsForHostLevel(room.maxSeats, safeHost.level);
     const rawSeats = Array.isArray(room.seats) ? room.seats : Array(maxSeats).fill(null);
@@ -468,6 +509,24 @@ export async function createFirestorePartyRoom(room: PartyRoom | Omit<PartyRoom,
       }
     }
 
+    // Delete any older/duplicate party_rooms docs owned by this host so strictly ONE Party Room card exists per host
+    try {
+      const existingSnap = await getDocs(query(collection(db, collPath), limit(100)));
+      const staleDeletes: Promise<void>[] = [];
+      existingSnap.docs.forEach((docSnap) => {
+        const data = docSnap.data();
+        if (docSnap.id !== safeId && data?.host?.id === uid) {
+          staleDeletes.push(deleteDoc(doc(db, collPath, docSnap.id)).catch(() => {}));
+        }
+      });
+      if (staleDeletes.length > 0) {
+        await Promise.all(staleDeletes);
+      }
+    } catch {
+      // Non-fatal cleanup
+    }
+
+    const now = Date.now();
     const payload: Record<string, any> = stripUndefinedDeep({
       id: safeId,
       displayId: room.displayId || String(Math.floor(10000 + Math.random() * 90000)),
@@ -490,8 +549,9 @@ export async function createFirestorePartyRoom(room: PartyRoom | Omit<PartyRoom,
       seatRequests: [],
       isLocked: Boolean(room.isLocked),
       allowJoin: room.allowJoin !== false,
-      startTime: typeof room.startTime === 'number' ? room.startTime : Date.now(),
-      updatedAt: Date.now(),
+      startTime: typeof room.startTime === 'number' ? room.startTime : now,
+      updatedAt: now,
+      hostLastSeen: now,
       likesCount: typeof room.likesCount === 'number' ? room.likesCount : 0,
       backgroundType:
         room.backgroundType === 'host_dp' || room.backgroundType === 'custom'
@@ -507,6 +567,8 @@ export async function createFirestorePartyRoom(room: PartyRoom | Omit<PartyRoom,
           : room.backgroundType === 'custom'
           ? safeImageUrlForCard(room.backgroundImage, 160000) || ''
           : '',
+      seatTheme: room.seatTheme === 'gold' || room.seatTheme === 'green' ? room.seatTheme : 'default',
+      seatDesign: room.seatDesign === 'moon' || room.seatDesign === 'sun' ? room.seatDesign : 'sofa',
       status: 'active',
       hostPresent: true,
       isOwnerPresent: true,
@@ -655,6 +717,7 @@ export async function createFirestoreLiveStream(stream: LiveStream | Omit<LiveSt
       // Non-fatal cleanup
     }
 
+    const now = Date.now();
     const payload: Record<string, any> = stripUndefinedDeep({
       id: safeId,
       title: String(stream.title || 'Live Broadcast').trim().slice(0, 120),
@@ -674,8 +737,9 @@ export async function createFirestoreLiveStream(stream: LiveStream | Omit<LiveSt
       guests: [],
       likesCount: typeof stream.likesCount === 'number' ? stream.likesCount : 0,
       commentsCount: typeof stream.commentsCount === 'number' ? stream.commentsCount : 0,
-      startTime: typeof stream.startTime === 'number' ? stream.startTime : Date.now(),
-      updatedAt: Date.now(),
+      startTime: typeof stream.startTime === 'number' ? stream.startTime : now,
+      updatedAt: now,
+      hostLastSeen: now,
       allowGuests: stream.allowGuests !== false,
       isPrivate: Boolean(stream.isPrivate),
     });
@@ -714,6 +778,52 @@ export async function endFirestoreLiveStream(streamId: string): Promise<void> {
     await deleteDoc(docRef);
   } catch (err) {
     console.warn(`[Firestore] endFirestoreLiveStream (${streamId}) notice:`, err);
+  }
+}
+
+/**
+ * Clean up any abandoned, expired, or duplicate Party Rooms / Solo Live docs belonging to this user
+ * (e.g., if they force-closed the app or stayed away >5 minutes in an earlier session).
+ */
+export async function cleanupStaleOwnFirestoreSessions(
+  activeRoomId?: string | null,
+  activeStreamId?: string | null
+): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
+  const now = Date.now();
+  try {
+    const [roomsSnap, streamsSnap] = await Promise.all([
+      getDocs(query(collection(db, 'party_rooms'), limit(100))),
+      getDocs(query(collection(db, 'live_streams'), limit(100))),
+    ]);
+
+    const deletes: Promise<void>[] = [];
+
+    const ownRooms = roomsSnap.docs.filter((d) => d.data()?.host?.id === uid);
+    ownRooms.forEach((docSnap) => {
+      if (activeRoomId && docSnap.id === activeRoomId) return;
+      const data = docSnap.data();
+      // If user is NOT currently hosting this room (on fresh app launch), delete any stale/empty/abandoned room card
+      if (!isFirestoreRoomStillVisible(data, now) || !activeRoomId) {
+        deletes.push(deleteDoc(doc(db, 'party_rooms', docSnap.id)).catch(() => {}));
+      }
+    });
+
+    const ownStreams = streamsSnap.docs.filter((d) => d.data()?.host?.id === uid);
+    ownStreams.forEach((docSnap) => {
+      if (activeStreamId && docSnap.id === activeStreamId) return;
+      const data = docSnap.data();
+      if (!isFirestoreStreamStillVisible(data, now) || !activeStreamId) {
+        deletes.push(deleteDoc(doc(db, 'live_streams', docSnap.id)).catch(() => {}));
+      }
+    });
+
+    if (deletes.length > 0) {
+      await Promise.all(deletes);
+    }
+  } catch {
+    // Non-fatal startup cleanup
   }
 }
 

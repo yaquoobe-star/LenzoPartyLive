@@ -4,7 +4,12 @@ import SVGA from 'svgaplayerweb';
 import { GiftCelebrationEvent } from '../../types';
 import { hydrateGiftMetadata, isSvgaAssetUrl } from '../../data/giftCatalog';
 import { GiftSoundHandle, playGiftSound } from '../../utils/giftSoundEngine';
-import { getInstantGiftVideoSrc } from '../../utils/giftMediaCache';
+import {
+  getInstantGiftVideoSrc,
+  isFirestoreGiftMediaUrl,
+  resolveGiftMediaToBlobUrl,
+  resolveGiftMediaUrl,
+} from '../../utils/giftMediaCache';
 
 interface FullScreenGiftOverlayProps {
   /** Single incoming event (e.g. from local optimistic send or WS) — deduplicated automatically by event.id */
@@ -76,6 +81,8 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
   const [queue, setQueue] = useState<GiftCelebrationEvent[]>([]);
   const [activeEvent, setActiveEvent] = useState<GiftCelebrationEvent | null>(null);
   const [videoReady, setVideoReady] = useState(false);
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const [asyncResolvedVideoSrc, setAsyncResolvedVideoSrc] = useState<string | undefined>(undefined);
   const [isFadingOut, setIsFadingOut] = useState(false);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
     width: typeof window !== 'undefined' ? window.innerWidth : 390,
@@ -302,14 +309,21 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
   const svgaSrc = useMemo(() => {
     const g = currentEvent?.gift;
     if (!g) return undefined;
-    if (g.svgaUrl?.trim()) return g.svgaUrl.trim();
-    if (g.animationFormat === 'svga' && g.videoUrl?.trim()) return g.videoUrl.trim();
-    if (isSvgaAssetUrl(g.videoUrl)) return g.videoUrl?.trim();
+    if (g.svgaUrl?.trim()) return resolveGiftMediaUrl(g.svgaUrl);
+    if (g.animationFormat === 'svga' && g.videoUrl?.trim()) return resolveGiftMediaUrl(g.videoUrl);
+    if (isSvgaAssetUrl(g.videoUrl)) return resolveGiftMediaUrl(g.videoUrl);
     return undefined;
   }, [currentEvent?.gift]);
 
-  const hasSvga = Boolean(svgaSrc);
-  const hasVideo = Boolean(!hasSvga && currentEvent?.gift?.videoUrl);
+  const rawVideoSrc = useMemo(() => {
+    if (svgaSrc) return undefined;
+    const g = currentEvent?.gift;
+    if (!g?.videoUrl?.trim()) return undefined;
+    return resolveGiftMediaUrl(g.videoUrl);
+  }, [currentEvent?.gift, svgaSrc]);
+
+  const hasSvga = Boolean(svgaSrc && !mediaFailed);
+  const hasVideo = Boolean(!svgaSrc && rawVideoSrc && !mediaFailed);
   const hasFullScreenMedia = hasVideo || hasSvga;
 
   const completeCurrentEvent = useCallback(
@@ -333,6 +347,44 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     [previewEvent, clearTimers, stopGiftSound, releaseVideoResources]
   );
 
+  // Reset per-event media state cleanly whenever active event changes
+  useEffect(() => {
+    setMediaFailed(false);
+    setVideoReady(false);
+    setAsyncResolvedVideoSrc(undefined);
+  }, [currentEvent?.id, rawVideoSrc, svgaSrc]);
+
+  // Resolve Firestore-chunked or remote WebM/MP4 video URLs cleanly before <video> mounts
+  useEffect(() => {
+    if (!currentEvent || !rawVideoSrc || svgaSrc) {
+      setAsyncResolvedVideoSrc(undefined);
+      return;
+    }
+    const instant = getInstantGiftVideoSrc(rawVideoSrc);
+    if (instant) {
+      setAsyncResolvedVideoSrc(instant);
+      return;
+    }
+    // Custom protocol (firestore_gift_media://) not yet cached in RAM -> decode chunks to blob URL
+    let cancelled = false;
+    setAsyncResolvedVideoSrc(undefined);
+    resolveGiftMediaToBlobUrl(rawVideoSrc, 'high')
+      .then((blobUrl) => {
+        if (!cancelled) {
+          setAsyncResolvedVideoSrc(blobUrl);
+        }
+      })
+      .catch((err) => {
+        console.warn('[Gift Overlay] Failed to resolve cloud gift video:', err);
+        if (!cancelled) {
+          setMediaFailed(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentEvent?.id, rawVideoSrc, svgaSrc]);
+
   // Lifecycle & playback watchdog for active event (stable dependencies — never reset by parent re-renders)
   useEffect(() => {
     clearTimers();
@@ -343,8 +395,8 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
 
     const eventId = currentEvent.id;
 
-    // Non-video / non-SVGA gift celebration timer
-    if (!currentEvent.gift.videoUrl && !svgaSrc) {
+    // Non-video / non-SVGA (or graceful fallback after media load failure) gift celebration timer
+    if ((!rawVideoSrc && !svgaSrc) || mediaFailed) {
       if (!previewEvent) {
         finishTimerRef.current = setTimeout(() => {
           completeCurrentEvent(eventId);
@@ -367,7 +419,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       clearTimers();
       releaseVideoResources();
     };
-  }, [currentEvent?.id, currentEvent?.gift.videoUrl, svgaSrc, Boolean(previewEvent), clearTimers, releaseVideoResources, stopGiftSound, completeCurrentEvent]);
+  }, [currentEvent?.id, rawVideoSrc, svgaSrc, mediaFailed, Boolean(previewEvent), clearTimers, releaseVideoResources, stopGiftSound, completeCurrentEvent]);
 
   // Synchronized Gift Sound Playback (native audio when present, Web Audio soundscape when VP9 is video-only)
   useEffect(() => {
@@ -445,33 +497,39 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentEvent?.id]);
 
-  // Trigger hardware-accelerated playback once video mounts or URL changes
+  // Trigger hardware-accelerated playback once resolved video URL mounts
   useEffect(() => {
     const vid = videoRef.current;
-    if (!vid || !currentEvent?.gift.videoUrl) return;
+    if (!vid || !hasVideo || !asyncResolvedVideoSrc || mediaFailed) return;
 
     let cancelled = false;
-    const soundEnabled = currentEvent.gift.soundEnabled !== false;
-    const rawVol = typeof currentEvent.gift.volume === 'number' ? currentEvent.gift.volume : 0.85;
+    const soundEnabled = currentEvent?.gift.soundEnabled !== false;
+    const rawVol = typeof currentEvent?.gift.volume === 'number' ? currentEvent.gift.volume : 0.85;
     const clampedVol = Math.max(0, Math.min(1, rawVol));
     const shouldMute = Boolean(isAppMuted || !soundEnabled || clampedVol <= 0);
 
     vid.volume = clampedVol;
-    vid.muted = currentEvent.gift.hasNativeAudio ? shouldMute : true;
-    vid.currentTime = 0;
+    vid.muted = currentEvent?.gift.hasNativeAudio ? shouldMute : true;
+    try {
+      vid.currentTime = 0;
+    } catch {
+      // ignore if metadata not loaded yet
+    }
 
     const startPlayback = async () => {
       try {
         await vid.play();
-      } catch {
-        // Fallback to muted playback if browser autoplay policy blocks unmuted media
+      } catch (err: any) {
         if (cancelled) return;
+        // AbortError occurs harmlessly while remote video is still buffering; onCanPlay will start it
+        if (err?.name === 'AbortError') return;
+        // Fallback to muted playback if browser autoplay policy blocks unmuted media
         try {
           vid.muted = true;
           await vid.play();
-        } catch {
-          if (!cancelled && !previewEvent) {
-            completeCurrentEvent(currentEvent.id);
+        } catch (err2: any) {
+          if (!cancelled && err2?.name !== 'AbortError') {
+            setMediaFailed(true);
           }
         }
       }
@@ -482,11 +540,11 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentEvent?.id, currentEvent?.gift.videoUrl, hasSvga]);
+  }, [currentEvent?.id, asyncResolvedVideoSrc, hasVideo, mediaFailed]);
 
   // Trigger SVGA Canvas playback when active gift uses .svga animation
   useEffect(() => {
-    if (!currentEvent || !hasSvga || !svgaSrc) return;
+    if (!currentEvent || !hasSvga || !svgaSrc || mediaFailed) return;
     const hostEl = svgaContainerRef.current;
     if (!hostEl) return;
 
@@ -494,8 +552,15 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     const eventId = currentEvent.id;
     hostEl.innerHTML = '';
 
-    const player = new SVGA.Player(hostEl);
-    const parser = new SVGA.Parser(hostEl);
+    const SVGAMod = (SVGA as any)?.Player ? SVGA : (SVGA as any)?.default || SVGA;
+    if (!SVGAMod?.Player || !SVGAMod?.Parser) {
+      console.warn('[SVGA Gift Player] SVGA library unavailable.');
+      setMediaFailed(true);
+      return;
+    }
+
+    const player = new SVGAMod.Player(hostEl);
+    const parser = new SVGAMod.Parser();
     svgaPlayerRef.current = player;
 
     player.loops = previewEvent && loopPreview ? 0 : 1;
@@ -512,44 +577,53 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       }
     });
 
-    parser.load(
-      svgaSrc,
-      (videoItem) => {
+    // Resolve SVGA to a validated local blob: URL first (supports Firestore chunks, /api/gift-media/*, and Android WebView)
+    resolveGiftMediaToBlobUrl(svgaSrc, 'high')
+      .then((blobUrl) => {
         if (cancelled) return;
-        try {
-          if (videoItem?.videoSize?.width && videoItem?.videoSize?.height) {
-            setVideoDimensions({
-              width: videoItem.videoSize.width,
-              height: videoItem.videoSize.height,
-            });
+        parser.load(
+          blobUrl,
+          (videoItem: any) => {
+            if (cancelled) return;
+            try {
+              if (videoItem?.videoSize?.width && videoItem?.videoSize?.height) {
+                setVideoDimensions({
+                  width: videoItem.videoSize.width,
+                  height: videoItem.videoSize.height,
+                });
+              }
+              const fps = typeof videoItem?.FPS === 'number' && videoItem.FPS > 0 ? videoItem.FPS : 20;
+              const frames = typeof videoItem?.frames === 'number' && videoItem.frames > 0 ? videoItem.frames : 0;
+              const durationSec = frames > 0 ? frames / fps : 0;
+              if (!previewEvent && durationSec > 0.5) {
+                if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
+                finishTimerRef.current = setTimeout(() => {
+                  completeCurrentEvent(eventId);
+                }, Math.min(VIDEO_SAFETY_TIMEOUT_MS, Math.ceil(durationSec * 1000) + 1500));
+              }
+              player.setVideoItem(videoItem);
+              player.startAnimation();
+              setVideoReady(true);
+              onPlaybackStateChangeRef.current?.(true);
+            } catch (err) {
+              console.warn('[SVGA Gift Player] Failed to start SVGA playback:', err);
+              setMediaFailed(true);
+            }
+          },
+          (err: any) => {
+            console.warn('[SVGA Gift Player] Failed to parse SVGA file:', err);
+            if (!cancelled) {
+              setMediaFailed(true);
+            }
           }
-          const fps = typeof videoItem?.FPS === 'number' && videoItem.FPS > 0 ? videoItem.FPS : 20;
-          const frames = typeof videoItem?.frames === 'number' && videoItem.frames > 0 ? videoItem.frames : 0;
-          const durationSec = frames > 0 ? frames / fps : 0;
-          if (!previewEvent && durationSec > 0.5) {
-            if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
-            finishTimerRef.current = setTimeout(() => {
-              completeCurrentEvent(eventId);
-            }, Math.min(VIDEO_SAFETY_TIMEOUT_MS, Math.ceil(durationSec * 1000) + 1500));
-          }
-          player.setVideoItem(videoItem);
-          player.startAnimation();
-          setVideoReady(true);
-          onPlaybackStateChangeRef.current?.(true);
-        } catch (err) {
-          console.warn('[SVGA Gift Player] Failed to start SVGA playback:', err);
-          if (!previewEvent) {
-            completeCurrentEvent(eventId);
-          }
+        );
+      })
+      .catch((err) => {
+        console.warn('[SVGA Gift Player] Failed to fetch SVGA asset:', err);
+        if (!cancelled) {
+          setMediaFailed(true);
         }
-      },
-      (err) => {
-        console.warn('[SVGA Gift Player] Failed to load SVGA file:', err);
-        if (!cancelled && !previewEvent) {
-          completeCurrentEvent(eventId);
-        }
-      }
-    );
+      });
 
     return () => {
       cancelled = true;
@@ -564,7 +638,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       }
       hostEl.innerHTML = '';
     };
-  }, [currentEvent?.id, hasSvga, svgaSrc, Boolean(previewEvent), loopPreview, completeCurrentEvent]);
+  }, [currentEvent?.id, hasSvga, svgaSrc, mediaFailed, Boolean(previewEvent), loopPreview, completeCurrentEvent]);
 
   // Clean up everything on unmount
   useEffect(() => {
@@ -583,10 +657,13 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
   const isWideViewport = containerAspect > videoAspect * 1.42;
 
   const gift = currentEvent?.gift;
-  const resolvedVideoSrc = useMemo(
-    () => (gift?.videoUrl ? getInstantGiftVideoSrc(gift.videoUrl) : undefined),
-    [gift?.videoUrl]
+  const resolvedThumbUrl = useMemo(
+    () => (gift?.thumbnailUrl ? resolveGiftMediaUrl(gift.thumbnailUrl) : undefined),
+    [gift?.thumbnailUrl]
   );
+  const effectiveVideoSrc =
+    asyncResolvedVideoSrc ||
+    (rawVideoSrc && !isFirestoreGiftMediaUrl(rawVideoSrc) ? rawVideoSrc : undefined);
   const opacity = Math.max(0.35, Math.min(1, typeof gift?.opacity === 'number' ? gift.opacity : 0.84));
   const blendMode = gift?.blendMode || 'normal';
   const featherEdges = gift?.featherEdges !== false;
@@ -628,7 +705,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
           {/* LAYER 4: FULL-SCREEN SEMI-TRANSPARENT BLENDED VIDEO OR SVGA ANIMATION */}
           {hasSvga && svgaSrc ? (
             <div
-              className="absolute inset-0 flex items-center justify-center transition-opacity duration-300 ease-out"
+              className="absolute inset-0 transition-opacity duration-300 ease-out"
               style={{
                 opacity: !videoReady || isFadingOut ? 0 : opacity,
                 mixBlendMode: blendMode,
@@ -639,13 +716,14 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                   className={`absolute inset-0 bg-gradient-to-b ${gift.imageColor} opacity-15 blur-3xl scale-110`}
                 />
               )}
+              {/* IMPORTANT: SVGA.Player._resize() applies a matrix() CSS transform assuming block top-left (0,0) flow */}
               <div
                 ref={svgaContainerRef}
-                className="relative w-full h-full flex items-center justify-center overflow-hidden"
+                className="relative w-full h-full block overflow-hidden"
                 style={featherEdges ? featheredMaskStyle : undefined}
               />
             </div>
-          ) : hasVideo && gift.videoUrl ? (
+          ) : hasVideo && rawVideoSrc ? (
             <div
               className="absolute inset-0 flex items-center justify-center transition-opacity duration-300 ease-out"
               style={{
@@ -679,68 +757,77 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                   ...featheredMaskStyle,
                 }}
               >
-                <video
-                  key={`${currentEvent.id}:${gift.videoUrl}`}
-                  ref={videoRef}
-                  src={resolvedVideoSrc || gift.videoUrl}
-                  muted={!gift.hasNativeAudio || isAppMuted || gift.soundEnabled === false}
-                  playsInline
-                  autoPlay
-                  loop={Boolean(previewEvent && loopPreview)}
-                  preload="auto"
-                  disablePictureInPicture
-                  disableRemotePlayback
-                  controlsList="nodownload nofullscreen noremoteplayback"
-                  onLoadedMetadata={(e) => {
-                    const v = e.currentTarget;
-                    if (v.videoWidth > 0 && v.videoHeight > 0) {
-                      setVideoDimensions({ width: v.videoWidth, height: v.videoHeight });
-                    }
-                    // Tighten safety watchdog to actual video duration + 1.5s so overlay & top banner can never hang
-                    if (!previewEvent && Number.isFinite(v.duration) && v.duration > 0.5) {
-                      if (finishTimerRef.current) {
-                        clearTimeout(finishTimerRef.current);
+                {effectiveVideoSrc && (
+                  <video
+                    key={`${currentEvent.id}:${effectiveVideoSrc}`}
+                    ref={videoRef}
+                    src={effectiveVideoSrc}
+                    muted={!gift.hasNativeAudio || isAppMuted || gift.soundEnabled === false}
+                    playsInline
+                    autoPlay
+                    loop={Boolean(previewEvent && loopPreview)}
+                    preload="auto"
+                    disablePictureInPicture
+                    disableRemotePlayback
+                    controlsList="nodownload nofullscreen noremoteplayback"
+                    onLoadedMetadata={(e) => {
+                      const v = e.currentTarget;
+                      if (v.videoWidth > 0 && v.videoHeight > 0) {
+                        setVideoDimensions({ width: v.videoWidth, height: v.videoHeight });
                       }
-                      const eventId = currentEvent.id;
-                      finishTimerRef.current = setTimeout(() => {
-                        completeCurrentEvent(eventId);
-                      }, Math.min(VIDEO_SAFETY_TIMEOUT_MS, Math.ceil(v.duration * 1000) + 1500));
+                      // Tighten safety watchdog to actual video duration + 1.5s so overlay & top banner can never hang
+                      if (!previewEvent && Number.isFinite(v.duration) && v.duration > 0.5) {
+                        if (finishTimerRef.current) {
+                          clearTimeout(finishTimerRef.current);
+                        }
+                        const eventId = currentEvent.id;
+                        finishTimerRef.current = setTimeout(() => {
+                          completeCurrentEvent(eventId);
+                        }, Math.min(VIDEO_SAFETY_TIMEOUT_MS, Math.ceil(v.duration * 1000) + 1500));
+                      }
+                    }}
+                    onLoadedData={() => setVideoReady(true)}
+                    onCanPlay={(e) => {
+                      setVideoReady(true);
+                      const v = e.currentTarget;
+                      if (v.paused && !isFadingOut) {
+                        void v.play().catch(() => {
+                          v.muted = true;
+                          void v.play().catch(() => {});
+                        });
+                      }
+                    }}
+                    onPlaying={() => {
+                      setVideoReady(true);
+                      onPlaybackStateChangeRef.current?.(true);
+                    }}
+                    onTimeUpdate={(e) => {
+                      if (previewEvent) return;
+                      const v = e.currentTarget;
+                      if (
+                        Number.isFinite(v.duration) &&
+                        v.duration > 1 &&
+                        v.duration - v.currentTime <= 0.35 &&
+                        !isFadingOut
+                      ) {
+                        setIsFadingOut(true);
+                      }
+                    }}
+                    onEnded={() => {
+                      if (!previewEvent) {
+                        completeCurrentEvent(currentEvent.id);
+                      }
+                    }}
+                    onError={() => {
+                      setMediaFailed(true);
+                    }}
+                    className={
+                      isWideViewport
+                        ? 'h-full w-full object-cover will-change-transform'
+                        : 'w-full h-full object-cover will-change-transform'
                     }
-                  }}
-                  onLoadedData={() => setVideoReady(true)}
-                  onCanPlay={() => setVideoReady(true)}
-                  onPlaying={() => {
-                    setVideoReady(true);
-                    onPlaybackStateChangeRef.current?.(true);
-                  }}
-                  onTimeUpdate={(e) => {
-                    if (previewEvent) return;
-                    const v = e.currentTarget;
-                    if (
-                      Number.isFinite(v.duration) &&
-                      v.duration > 1 &&
-                      v.duration - v.currentTime <= 0.35 &&
-                      !isFadingOut
-                    ) {
-                      setIsFadingOut(true);
-                    }
-                  }}
-                  onEnded={() => {
-                    if (!previewEvent) {
-                      completeCurrentEvent(currentEvent.id);
-                    }
-                  }}
-                  onError={() => {
-                    if (!previewEvent) {
-                      completeCurrentEvent(currentEvent.id);
-                    }
-                  }}
-                  className={
-                    isWideViewport
-                      ? 'h-full w-full object-cover will-change-transform'
-                      : 'w-full h-full object-cover will-change-transform'
-                  }
-                />
+                  />
+                )}
               </div>
             </div>
           ) : (
@@ -751,9 +838,9 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
               }`}
             >
               <div className="flex flex-col items-center animate-bounce">
-                {gift.thumbnailUrl ? (
+                {resolvedThumbUrl ? (
                   <img
-                    src={gift.thumbnailUrl}
+                    src={resolvedThumbUrl}
                     alt={gift.name}
                     className="w-28 h-28 rounded-2xl object-cover shadow-2xl border border-white/25 mb-3"
                   />
@@ -777,9 +864,9 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
               <div
                 className={`w-12 h-12 rounded-xl overflow-hidden shrink-0 border border-white/25 bg-gradient-to-br ${gift.imageColor} flex items-center justify-center shadow-lg`}
               >
-                {gift.thumbnailUrl ? (
+                {resolvedThumbUrl ? (
                   <img
-                    src={gift.thumbnailUrl}
+                    src={resolvedThumbUrl}
                     alt={gift.name}
                     className="w-full h-full object-cover object-top"
                   />

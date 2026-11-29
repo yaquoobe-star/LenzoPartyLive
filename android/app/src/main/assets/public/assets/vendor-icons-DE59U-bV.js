@@ -2250,6 +2250,46 @@ var Music = createLucideIcon("music", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Palette = createLucideIcon("palette", [
+	["path", {
+		d: "M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z",
+		key: "e79jfc"
+	}],
+	["circle", {
+		cx: "13.5",
+		cy: "6.5",
+		r: ".5",
+		fill: "currentColor",
+		key: "1okk4w"
+	}],
+	["circle", {
+		cx: "17.5",
+		cy: "10.5",
+		r: ".5",
+		fill: "currentColor",
+		key: "f64h9f"
+	}],
+	["circle", {
+		cx: "6.5",
+		cy: "12.5",
+		r: ".5",
+		fill: "currentColor",
+		key: "qy21gx"
+	}],
+	["circle", {
+		cx: "8.5",
+		cy: "7.5",
+		r: ".5",
+		fill: "currentColor",
+		key: "fotxhn"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Paperclip = createLucideIcon("paperclip", [["path", {
 	d: "m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551",
 	key: "1miecu"
@@ -2945,6 +2985,52 @@ var Store = createLucideIcon("store", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Sun = createLucideIcon("sun", [
+	["circle", {
+		cx: "12",
+		cy: "12",
+		r: "4",
+		key: "4exip2"
+	}],
+	["path", {
+		d: "M12 2v2",
+		key: "tus03m"
+	}],
+	["path", {
+		d: "M12 20v2",
+		key: "1lh1kg"
+	}],
+	["path", {
+		d: "m4.93 4.93 1.41 1.41",
+		key: "149t6j"
+	}],
+	["path", {
+		d: "m17.66 17.66 1.41 1.41",
+		key: "ptbguv"
+	}],
+	["path", {
+		d: "M2 12h2",
+		key: "1t8f8n"
+	}],
+	["path", {
+		d: "M20 12h2",
+		key: "1q8mjw"
+	}],
+	["path", {
+		d: "m6.34 17.66-1.41 1.41",
+		key: "1m8zz5"
+	}],
+	["path", {
+		d: "m19.07 4.93-1.41 1.41",
+		key: "1shlcs"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Swords = createLucideIcon("swords", [
 	["polyline", {
 		points: "14.5 17.5 3 6 3 3 6 3 17.5 14.5",
@@ -3555,4 +3641,4 @@ var ZoomIn = createLucideIcon("zoom-in", [
 		key: "durymu"
 	}]
 ]);
-export { PowerOff as $, Eye as $t, Sparkles as A, Calendar as An, Landmark as At, ShieldCheck as B, AtSign as Bn, Hash as Bt, Timer as C, ChevronLeft as Cn, Lock as Ct, Store as D, ChartColumn as Dn, LayoutGrid as Dt, Swords as E, CheckCheck as En, Link2 as Et, SkipForward as F, BellRing as Fn, House as Ft, Search as G, ArrowDownLeft as Gn, FolderPlus as Gt, Share2 as H, ArrowRight as Hn, Gift as Ht, SkipBack as I, BellOff as In, History as It, Reply as J, Film as Jt, Save as K, Activity as Kn, Flame as Kt, ShoppingBag as L, Ban as Ln, Hexagon as Lt, Smartphone as M, Bookmark as Mn, Info as Mt, SlidersHorizontal as N, BookmarkCheck as Nn, Image as Nt, Star as O, Camera as On, LayoutDashboard as Ot, SlidersVertical as P, Bell as Pn, IdCard as Pt, Radio as Q, FileAudio as Qt, Shield as R, BadgeCheck as Rn, Heart as Rt, Trash2 as S, ChevronRight as Sn, LogOut as St, Tag as T, Check as Tn, LoaderCircle as Tt, Settings as U, ArrowRightLeft as Un, Gem as Ut, ShieldAlert as V, ArrowUpRight as Vn, Globe as Vt, Send as W, ArrowLeft as Wn, Funnel as Wt, RefreshCw as X, FileSpreadsheet as Xt, Repeat2 as Y, FileText as Yt, Receipt as Z, FileClock as Zt, Upload as _, CirclePause as _n, Menu as _t, Wifi as a, Download as an, Pen as at, TriangleAlert as b, CircleAlert as bn, MapPin as bt, VolumeX as c, Crown as cn, Paperclip as ct, Vibrate as d, Copy as dn, Minus as dt, EyeOff as en, Plus as et, Users as f, Compass as fn, Minimize2 as ft, UserCheck as g, CircleX as gn, MessageCircle as gt, UserPlus as h, ClipboardPaste as hn, MessageSquare as ht, X as i, Earth as in, Percent as it, Smile as j, Building2 as jn, KeyRound as jt, Square as k, CameraOff as kn, Layers as kt, Volume2 as l, Crop as ln, Music as lt, UserX as m, Clock as mn, MicOff as mt, Zap as n, Eraser as nn, Pin as nt, WifiOff as o, DollarSign as on, PenLine as ot, User as p, Coins as pn, Mic as pt, RotateCcw as q, require_react as qn, Flag as qt, Youtube as r, Ellipsis as rn, Phone as rt, Wallet as s, Database as sn, Pause as st, ZoomIn as t, ExternalLink as tn, Play as tt, Video as u, CornerUpLeft as un, Moon as ut, Tv as v, CircleCheck as vn, Megaphone as vt, Target as w, ChevronDown as wn, LockOpen as wt, TrendingUp as x, ChevronUp as xn, Mail as xt, Trophy as y, CircleArrowDown as yn, Maximize2 as yt, ShieldOff as z, Award as zn, Headphones as zt };
+export { Radio as $, FileClock as $t, Square as A, Camera as An, LayoutDashboard as At, ShieldOff as B, BadgeCheck as Bn, Heart as Bt, Timer as C, ChevronUp as Cn, Mail as Ct, Sun as D, Check as Dn, LoaderCircle as Dt, Swords as E, ChevronDown as En, LockOpen as Et, SlidersVertical as F, BookmarkCheck as Fn, Image as Ft, Send as G, ArrowRightLeft as Gn, Gem as Gt, ShieldAlert as H, AtSign as Hn, Hash as Ht, SkipForward as I, Bell as In, IdCard as It, RotateCcw as J, Activity as Jn, Flame as Jt, Search as K, ArrowLeft as Kn, Funnel as Kt, SkipBack as L, BellRing as Ln, House as Lt, Smile as M, Calendar as Mn, Landmark as Mt, Smartphone as N, Building2 as Nn, KeyRound as Nt, Store as O, CheckCheck as On, Link2 as Ot, SlidersHorizontal as P, Bookmark as Pn, Info as Pt, Receipt as Q, FileSpreadsheet as Qt, ShoppingBag as R, BellOff as Rn, History as Rt, Trash2 as S, CircleAlert as Sn, MapPin as St, Tag as T, ChevronLeft as Tn, Lock as Tt, Share2 as U, ArrowUpRight as Un, Globe as Ut, ShieldCheck as V, Award as Vn, Headphones as Vt, Settings as W, ArrowRight as Wn, Gift as Wt, Repeat2 as X, Film as Xt, Reply as Y, require_react as Yn, Flag as Yt, RefreshCw as Z, FileText as Zt, Upload as _, ClipboardPaste as _n, MessageSquare as _t, Wifi as a, Ellipsis as an, Percent as at, TriangleAlert as b, CircleCheck as bn, Megaphone as bt, VolumeX as c, DollarSign as cn, Pause as ct, Vibrate as d, Crop as dn, Music as dt, FileAudio as en, PowerOff as et, Users as f, CornerUpLeft as fn, Moon as ft, UserCheck as g, Clock as gn, MicOff as gt, UserPlus as h, Coins as hn, Mic as ht, X as i, Eraser as in, Phone as it, Sparkles as j, CameraOff as jn, Layers as jt, Star as k, ChartColumn as kn, LayoutGrid as kt, Volume2 as l, Database as ln, Paperclip as lt, UserX as m, Compass as mn, Minimize2 as mt, Zap as n, EyeOff as nn, Play as nt, WifiOff as o, Earth as on, Pen as ot, User as p, Copy as pn, Minus as pt, Save as q, ArrowDownLeft as qn, FolderPlus as qt, Youtube as r, ExternalLink as rn, Pin as rt, Wallet as s, Download as sn, PenLine as st, ZoomIn as t, Eye as tn, Plus as tt, Video as u, Crown as un, Palette as ut, Tv as v, CircleX as vn, MessageCircle as vt, Target as w, ChevronRight as wn, LogOut as wt, TrendingUp as x, CircleArrowDown as xn, Maximize2 as xt, Trophy as y, CirclePause as yn, Menu as yt, Shield as z, Ban as zn, Hexagon as zt };

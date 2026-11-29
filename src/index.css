@@ -382,62 +382,27 @@
 }
 
 /* ========================================================
-   PARTY ROOM ANIMATED SOFA SEATS (ORGANIC UI MERGE)
+   PARTY ROOM STATIONARY SOFA SEATS & ACTIVE SPEAKER WAVES
    ======================================================== */
-@keyframes sofaIdleBreathe {
-  0%, 100% {
-    transform: translateY(0px) scaleY(1);
-  }
-  50% {
-    transform: translateY(-2px) scaleY(1.018);
-  }
-}
-
-@keyframes sofaSpeakPulse {
-  0%, 100% {
-    transform: translateY(0px) scale(1);
-  }
-  30% {
-    transform: translateY(-2.5px) scale(1.045, 0.975);
-  }
-  65% {
-    transform: translateY(-1px) scale(0.99, 1.025);
-  }
-}
-
-@keyframes sofaSitBounce {
+@keyframes speakerWaveRipple {
   0% {
-    transform: translateY(-10px) scale(0.86);
-    opacity: 0.55;
+    transform: scale(0.96);
+    opacity: 0.9;
   }
-  55% {
-    transform: translateY(2px) scale(1.04, 0.95);
-    opacity: 1;
-  }
-  80% {
-    transform: translateY(-1px) scale(0.99, 1.02);
+  70% {
+    transform: scale(1.38);
+    opacity: 0.35;
   }
   100% {
-    transform: translateY(0px) scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes sofaFloorGlow {
-  0%, 100% {
-    opacity: 0.48;
-    transform: scaleX(0.95);
-  }
-  50% {
-    opacity: 0.88;
-    transform: scaleX(1.06);
+    transform: scale(1.52);
+    opacity: 0;
   }
 }
 
 @keyframes sofaWaveBar {
   0%, 100% {
-    transform: scaleY(0.35);
-    opacity: 0.65;
+    transform: scaleY(0.32);
+    opacity: 0.72;
   }
   50% {
     transform: scaleY(1);
@@ -445,39 +410,129 @@
   }
 }
 
-@keyframes sofaCrownFloat {
-  0%, 100% {
-    transform: translateX(-50%) translateY(0px) rotate(-2deg);
-  }
-  50% {
-    transform: translateX(-50%) translateY(-3px) rotate(2deg);
-  }
+.animate-sofa-breathe,
+.animate-sofa-speak,
+.animate-sofa-floor,
+.animate-sofa-crown {
+  animation: none !important;
 }
 
-.animate-sofa-breathe {
-  animation: sofaIdleBreathe 3.8s ease-in-out infinite;
-}
-
-.animate-sofa-speak {
-  animation: sofaSpeakPulse 0.95s ease-in-out infinite;
-}
-
-.animate-sofa-sit {
-  animation: sofaSitBounce 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.animate-sofa-floor {
-  animation: sofaFloorGlow 3.2s ease-in-out infinite;
+.animate-speaker-wave-ring {
+  animation: speakerWaveRipple 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, opacity;
 }
 
 .animate-sofa-wave {
-  animation: sofaWaveBar 0.65s ease-in-out infinite;
+  animation: sofaWaveBar 0.52s ease-in-out infinite;
   transform-origin: bottom center;
 }
 
-.animate-sofa-crown {
-  animation: sofaCrownFloat 2.8s ease-in-out infinite;
+/* ========================================================
+   ANIMATED CELESTIAL PARTY SEATS: MOON & SUN
+   (Strictly stationary seat geometry — only celestial rays,
+    orbiting rings & stars animate via transform/opacity)
+   ======================================================== */
+@keyframes moonStarTwinkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.78);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
 }
 
+@keyframes moonOrbitSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
 
+@keyframes sunRaysSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
 
+@keyframes sunRaysReverse {
+  0% {
+    transform: rotate(360deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes sunCoronaGlow {
+  0%, 100% {
+    opacity: 0.58;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+@keyframes celestialShimmer {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-moon-star-twinkle {
+  animation: moonStarTwinkle 2.2s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.animate-moon-orbit-spin {
+  animation: moonOrbitSpin 18s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.animate-sun-rays-spin {
+  animation: sunRaysSpin 16s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.animate-sun-rays-reverse {
+  animation: sunRaysReverse 24s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.animate-sun-corona-glow {
+  animation: sunCoronaGlow 2.4s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.animate-celestial-shimmer {
+  animation: celestialShimmer 2.6s ease-in-out infinite;
+  will-change: opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-moon-star-twinkle,
+  .animate-moon-orbit-spin,
+  .animate-sun-rays-spin,
+  .animate-sun-rays-reverse,
+  .animate-sun-corona-glow,
+  .animate-celestial-shimmer {
+    animation: none !important;
+  }
+}

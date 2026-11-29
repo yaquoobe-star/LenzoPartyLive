@@ -47,6 +47,7 @@ import {
   DISCONNECT_GRACE_MS,
   EMPTY_ROOM_CLEANUP_MS,
   HEARTBEAT_STALE_MS,
+  PARTY_EMPTY_ROOM_CLEANUP_MS,
   RECENTLY_CLOSED_TTL_MS,
   RoomLifecycleStatus,
 } from './src/shared/roomLifecycleConfig';
@@ -499,6 +500,8 @@ interface ServerPartyRoom {
   backgroundType: 'preset' | 'host_dp' | 'custom';
   backgroundId: string;
   backgroundImage: string;
+  seatTheme?: 'default' | 'gold' | 'green';
+  seatDesign?: 'sofa' | 'moon' | 'sun';
   musicState?: ServerPartyMusicState;
 }
 
@@ -534,12 +537,16 @@ const SERVER_EMPTY_ROOM_CLEANUP_MS = Math.max(
   1000,
   Number(process.env.LENZO_EMPTY_ROOM_CLEANUP_MS) || EMPTY_ROOM_CLEANUP_MS
 );
+const SERVER_PARTY_EMPTY_ROOM_CLEANUP_MS = Math.max(
+  1000,
+  Number(process.env.LENZO_PARTY_EMPTY_ROOM_CLEANUP_MS) || PARTY_EMPTY_ROOM_CLEANUP_MS
+);
 const SERVER_DISCONNECT_GRACE_MS = Math.max(
-  45_000,
+  10_000,
   Number(process.env.LENZO_DISCONNECT_GRACE_MS) || DISCONNECT_GRACE_MS
 );
 const SERVER_HEARTBEAT_STALE_MS = Math.max(
-  60_000,
+  15_000,
   Number(process.env.LENZO_HEARTBEAT_STALE_MS) || HEARTBEAT_STALE_MS
 );
 
@@ -946,6 +953,8 @@ function serializePartyRoom(room: ServerPartyRoom) {
     backgroundType: room.backgroundType || 'preset',
     backgroundId: room.backgroundId || 'royal_neon',
     backgroundImage: room.backgroundImage || '',
+    seatTheme: room.seatTheme || 'default',
+    seatDesign: room.seatDesign || 'sofa',
     musicState: serializePartyMusicState(room),
   };
 }
@@ -1022,10 +1031,16 @@ function closePartyRoomAuthoritatively(room: ServerPartyRoom, reason = 'auto_clo
   partyRoomsMap.delete(room.id);
   recentlyClosedRoomIds.set(room.id, Date.now());
 
-  const autoClosed = reason === 'auto_closed_empty';
+  const autoClosed = reason === 'auto_closed_empty' || reason === 'auto_closed_host_left';
+  const closeMessage =
+    reason === 'auto_closed_host_left'
+      ? 'Host left the room. Party room closed automatically after 5 seconds.'
+      : reason === 'auto_closed_empty'
+        ? 'Empty party room closed automatically after 5 seconds.'
+        : reason;
   broadcastToRoom(room.id, 'room:closed', {
     roomId: room.id,
-    reason: autoClosed ? 'Party room closed automatically after 5 minutes of inactivity.' : reason,
+    reason: closeMessage,
     autoClosed,
   });
   broadcastAll('room:directory_updated', {
@@ -1077,7 +1092,8 @@ function reconcilePartyRoomLifecycle(room: ServerPartyRoom, broadcastDirectory =
   room.hostPresent = room.participants.has(room.host?.id);
   const activeCount = room.participants.size;
 
-  if (activeCount > 0) {
+  // Party Room stays active only while the Host is present and at least 1 participant is inside
+  if (room.hostPresent && activeCount > 0) {
     const wasEmpty = room.status === 'empty';
     clearRoomCleanupTimer(room);
     room.status = 'active';
@@ -1093,28 +1109,31 @@ function reconcilePartyRoomLifecycle(room: ServerPartyRoom, broadcastDirectory =
     return;
   }
 
-  // Zero active participants: mark EMPTY and start single authoritative 5-minute countdown
+  // Host left OR room is empty: mark EMPTY and auto-close after 5 seconds (SERVER_PARTY_EMPTY_ROOM_CLEANUP_MS)
   if (room.status !== 'empty' || !room.cleanupTimer) {
     clearRoomCleanupTimer(room);
     const now = Date.now();
     room.status = 'empty';
     room.emptySince = room.emptySince ?? now;
-    room.closesAt = room.closesAt ?? now + SERVER_EMPTY_ROOM_CLEANUP_MS;
+    const maxClosesAt = now + SERVER_PARTY_EMPTY_ROOM_CLEANUP_MS;
+    room.closesAt = room.closesAt ? Math.min(room.closesAt, maxClosesAt) : maxClosesAt;
     const delayMs = Math.max(0, room.closesAt - now);
 
     room.cleanupTimer = setTimeout(() => {
       room.cleanupTimer = null;
       if (partyRoomsMap.get(room.id) !== room || room.status !== 'empty') return;
-      if (room.participants.size > 0) {
+      room.hostPresent = room.participants.has(room.host?.id);
+      if (room.hostPresent && room.participants.size > 0) {
         reconcilePartyRoomLifecycle(room, true);
         return;
       }
-      closePartyRoomAuthoritatively(room, 'auto_closed_empty');
+      closePartyRoomAuthoritatively(room, !room.hostPresent ? 'auto_closed_host_left' : 'auto_closed_empty');
     }, delayMs);
 
     const serialized = serializePartyRoom(room);
     broadcastToRoom(room.id, 'room:empty_countdown_started', {
       roomId: room.id,
+      reason: !room.hostPresent ? 'host_left' : 'room_empty',
       emptySince: room.emptySince,
       closesAt: room.closesAt,
       room: serialized,
@@ -1151,13 +1170,14 @@ function reconcileLiveStreamLifecycle(stream: ServerLiveStream, broadcastDirecto
     return;
   }
 
-  // Zero active participants (host left AND 0 viewers remain): mark EMPTY and start 5-minute countdown
+  // Zero active participants (host left AND 0 viewers remain): mark EMPTY and auto-close after 5 seconds
   if (stream.status !== 'empty' || !stream.cleanupTimer) {
     clearStreamCleanupTimer(stream);
     const now = Date.now();
     stream.status = 'empty';
     stream.emptySince = stream.emptySince ?? now;
-    stream.closesAt = stream.closesAt ?? now + SERVER_EMPTY_ROOM_CLEANUP_MS;
+    const maxClosesAt = now + SERVER_PARTY_EMPTY_ROOM_CLEANUP_MS;
+    stream.closesAt = stream.closesAt ? Math.min(stream.closesAt, maxClosesAt) : maxClosesAt;
     const delayMs = Math.max(0, stream.closesAt - now);
 
     stream.cleanupTimer = setTimeout(() => {
@@ -1704,6 +1724,14 @@ pkWss.on('connection', (ws: ExtendedWebSocket) => {
         // Zero-hop instant WebSocket gift relay strictly scoped to the sender's subscribed Party Room
         const cleanRoomId = String(msg.roomId);
         if (ws.subscribedRoomId && ws.subscribedRoomId !== cleanRoomId) return;
+        // Keep sender's presence fresh so sending gifts never races with disconnect/heartbeat timeouts
+        const giftRoom = partyRoomsMap.get(cleanRoomId);
+        const giftSenderId = String(msg.sender?.id || ws.userId || '');
+        if (giftRoom && giftSenderId) {
+          clearRoomUserDisconnectTimer(giftRoom, giftSenderId);
+          const giftParticipant = giftRoom.participants.get(giftSenderId);
+          if (giftParticipant) giftParticipant.lastSeen = Date.now();
+        }
         const eventId =
           typeof msg.eventId === 'string' && msg.eventId.trim()
             ? msg.eventId.trim().slice(0, 128)
@@ -1721,6 +1749,22 @@ pkWss.on('connection', (ws: ExtendedWebSocket) => {
           totalCoins: unitCoins * qty,
           timestamp: Date.now(),
         });
+      } else if (msg.type === 'room:heartbeat' && msg.roomId) {
+        const cleanRoomId = String(msg.roomId);
+        const uid = String(msg.userId || ws.userId || '');
+        ws.isAlive = true;
+        if (uid) {
+          ws.userId = uid;
+          ws.subscribedRoomId = cleanRoomId;
+          const room = partyRoomsMap.get(cleanRoomId);
+          if (room && room.status !== 'closed') {
+            clearRoomUserDisconnectTimer(room, uid);
+            const participant = room.participants.get(uid);
+            if (participant) {
+              participant.lastSeen = Date.now();
+            }
+          }
+        }
       } else if (msg.type === 'live:gift_emit' && msg.streamId && msg.gift) {
         // Zero-hop instant WebSocket gift relay strictly scoped to the sender's subscribed Live Stream
         const cleanStreamId = String(msg.streamId);
@@ -1860,15 +1904,15 @@ setInterval(() => {
       }
     }
 
-    // Belt-and-suspenders expiry verification for empty Party Rooms
+    // Belt-and-suspenders expiry verification for empty / host-left Party Rooms
     if (
       partyRoomsMap.get(room.id) === room &&
       room.status === 'empty' &&
       room.closesAt !== null &&
       now >= room.closesAt &&
-      room.participants.size === 0
+      (!room.hostPresent || room.participants.size === 0)
     ) {
-      closePartyRoomAuthoritatively(room, 'auto_closed_empty');
+      closePartyRoomAuthoritatively(room, !room.hostPresent ? 'auto_closed_host_left' : 'auto_closed_empty');
     }
   }
 
@@ -1884,6 +1928,28 @@ setInterval(() => {
 // Authoritative Timer & Match Management Tick (every 1 second)
 setInterval(() => {
   const now = Date.now();
+
+  // Punctual 1-second check for 5-second Party Room & Solo Live empty/host-left auto-close
+  for (const room of Array.from(partyRoomsMap.values())) {
+    if (
+      room.status === 'empty' &&
+      room.closesAt !== null &&
+      now >= room.closesAt &&
+      (!room.hostPresent || room.participants.size === 0)
+    ) {
+      closePartyRoomAuthoritatively(room, !room.hostPresent ? 'auto_closed_host_left' : 'auto_closed_empty');
+    }
+  }
+  for (const stream of Array.from(liveStreamsMap.values())) {
+    if (
+      stream.status === 'empty' &&
+      stream.closesAt !== null &&
+      now >= stream.closesAt &&
+      (stream.hostPresent ? 1 : 0) + stream.viewers.size === 0
+    ) {
+      closeLiveStreamAuthoritatively(stream, 'auto_closed_empty');
+    }
+  }
 
   for (const [id, invite] of pendingInvitations.entries()) {
     if (invite.status === 'pending' && now >= invite.expiresAt) {
@@ -3493,10 +3559,22 @@ app.post('/api/pk/history', (req: Request, res: Response) => {
 // --- REAL-TIME PARTY ROOM ENGINE (Dynamic 8 or 16 Seats, Zero Fake Seeds) ---
 
 app.get('/api/rooms', (_req: Request, res: Response) => {
-  const rooms = Array.from(partyRoomsMap.values())
-    .filter((r) => r.status !== 'closed')
-    .sort((a, b) => b.startTime - a.startTime)
-    .map(serializePartyRoom);
+  const now = Date.now();
+  const activeSorted = Array.from(partyRoomsMap.values())
+    .filter((r) => {
+      if (r.status === 'closed') return false;
+      if (r.status === 'empty' && r.closesAt !== null && now >= r.closesAt) return false;
+      return true;
+    })
+    .sort((a, b) => b.startTime - a.startTime);
+  const byHost = new Map<string, ServerPartyRoom>();
+  for (const r of activeSorted) {
+    const hostKey = r.host?.id || r.id;
+    if (!byHost.has(hostKey)) {
+      byHost.set(hostKey, r);
+    }
+  }
+  const rooms = Array.from(byHost.values()).map(serializePartyRoom);
   res.json({ rooms });
 });
 
@@ -3574,9 +3652,7 @@ app.post('/api/rooms/create', (req: AuthenticatedRequest, res: Response) => {
   }
 
   const normalizedMaxSeats: 5 | 8 | 16 = clampServerMaxSeatsForHostLevel(maxSeats, host);
-  const roomId = sanitizeText(id, 128) || `room_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-  const seats = Array(normalizedMaxSeats).fill(null);
-  seats[0] = host;
+  const roomId = sanitizeText(id, 128) || `party_${sanitizeText(host.id, 96)}`;
   const safeBgType = sanitizeRoomBackgroundType(backgroundType);
   const safeBgId = sanitizeText(backgroundId, 48) || 'royal_neon';
   const safeBgImage =
@@ -3585,6 +3661,72 @@ app.post('/api/rooms/create', (req: AuthenticatedRequest, res: Response) => {
       : safeBgType === 'custom'
       ? sanitizeRoomBackgroundImage(backgroundImage)
       : '';
+
+  // Enforce strictly ONE active Party Room per host: close any older duplicate room with a different ID
+  for (const [oldId, oldRoom] of Array.from(partyRoomsMap.entries())) {
+    if (oldId !== roomId && oldRoom.host?.id === host.id) {
+      closePartyRoomAuthoritatively(oldRoom, 'Host refreshed their party room.');
+    }
+  }
+
+  const now = Date.now();
+  const existingSameRoom = partyRoomsMap.get(roomId);
+  if (existingSameRoom && existingSameRoom.host?.id === host.id && existingSameRoom.status !== 'closed') {
+    // Refresh the exact same card in-place when Host returns / restarts — zero duplicate card!
+    clearRoomCleanupTimer(existingSameRoom);
+    clearRoomUserDisconnectTimer(existingSameRoom, host.id);
+    existingSameRoom.title = sanitizeText(title, 100);
+    existingSameRoom.category = sanitizeText(category, 40) || existingSameRoom.category || 'Party';
+    existingSameRoom.host = host;
+    if (typeof coverImage === 'string' && coverImage) {
+      existingSameRoom.coverImage = coverImage.slice(0, 2000);
+    }
+    existingSameRoom.iconType = sanitizeText(iconType, 20) || existingSameRoom.iconType || 'mic';
+    existingSameRoom.maxSeats = normalizedMaxSeats;
+    if (existingSameRoom.seats.length !== normalizedMaxSeats) {
+      const resized = Array(normalizedMaxSeats).fill(null);
+      for (let i = 0; i < Math.min(normalizedMaxSeats, existingSameRoom.seats.length); i++) {
+        resized[i] = existingSameRoom.seats[i];
+      }
+      existingSameRoom.seats = resized;
+    }
+    existingSameRoom.seats[0] = host;
+    existingSameRoom.roomType = roomType === 'private' ? 'private' : roomType === 'secret' ? 'secret' : 'public';
+    existingSameRoom.password =
+      roomType === 'private' && password ? sanitizeText(password, 64) : undefined;
+    existingSameRoom.announcement =
+      sanitizeText(announcement, 250) || existingSameRoom.announcement || 'Welcome to our party voice room!';
+    existingSameRoom.status = 'active';
+    existingSameRoom.hostPresent = true;
+    existingSameRoom.emptySince = null;
+    existingSameRoom.closesAt = null;
+    existingSameRoom.startTime = now;
+    existingSameRoom.backgroundType = safeBgType;
+    existingSameRoom.backgroundId = safeBgId;
+    existingSameRoom.backgroundImage = safeBgImage;
+    existingSameRoom.participants.set(host.id, {
+      userId: host.id,
+      name: host.name || 'Host',
+      username: host.username,
+      avatar: host.avatar || '',
+      level: host.level || 1,
+      vipLevel: host.vipLevel || 0,
+      isVIP: Boolean(host.isVIP),
+      joinedAt: now,
+      lastSeen: now,
+      isHost: true,
+    });
+    recentlyClosedRoomIds.delete(roomId);
+    serverUsers.set(host.id, host);
+
+    const serialized = serializePartyRoom(existingSameRoom);
+    broadcastToRoom(roomId, 'room:reactivated', { roomId, room: serialized });
+    broadcastAll('room:directory_updated', { roomId, action: 'updated', room: serialized });
+    return res.json({ success: true, room: serialized });
+  }
+
+  const seats = Array(normalizedMaxSeats).fill(null);
+  seats[0] = host;
 
   const newRoom: ServerPartyRoom = {
     id: roomId,
@@ -3614,7 +3756,7 @@ app.post('/api/rooms/create', (req: AuthenticatedRequest, res: Response) => {
     messages: [],
     likesCount: 0,
     giftsCoinValue: 0,
-    startTime: Date.now(),
+    startTime: now,
     backgroundType: safeBgType,
     backgroundId: safeBgId,
     backgroundImage: safeBgImage,
@@ -3628,8 +3770,8 @@ app.post('/api/rooms/create', (req: AuthenticatedRequest, res: Response) => {
     level: host.level || 1,
     vipLevel: host.vipLevel || 0,
     isVIP: Boolean(host.isVIP),
-    joinedAt: Date.now(),
-    lastSeen: Date.now(),
+    joinedAt: now,
+    lastSeen: now,
     isHost: true,
   });
 
@@ -3751,16 +3893,53 @@ app.post('/api/rooms/:roomId/join', (req: Request, res: Response) => {
 
 app.post('/api/rooms/:roomId/heartbeat', (req: Request, res: Response) => {
   const room = partyRoomsMap.get(req.params.roomId);
-  const { userId } = parseJsonOrBeaconBody(req.body);
+  const { userId, user, seatIndex } = parseJsonOrBeaconBody(req.body);
   if (!room || room.status === 'closed') {
     return res.status(404).json({ error: 'Party room closed or not found.' });
   }
-  if (userId && room.participants.has(userId)) {
+  if (userId) {
+    const cleanUid = String(userId);
     const now = Date.now();
-    clearRoomUserDisconnectTimer(room, userId);
-    room.participants.get(userId)!.lastSeen = now;
-    if (userId !== room.host.id) {
-      const creditKey = `party:${room.id}:${userId}`;
+    clearRoomUserDisconnectTimer(room, cleanUid);
+    if (room.participants.has(cleanUid)) {
+      room.participants.get(cleanUid)!.lastSeen = now;
+    } else if (user && typeof user === 'object') {
+      // Gracefully rehydrate a participant whose transient WS timed out while still live inside the room
+      const isHost = cleanUid === room.host?.id;
+      room.participants.set(cleanUid, {
+        userId: cleanUid,
+        name: user.name || (isHost ? room.host?.name : 'Guest'),
+        username: user.username || (isHost ? room.host?.username : ''),
+        avatar: user.avatar || (isHost ? room.host?.avatar : ''),
+        level: Number(user.level || 1),
+        vipLevel: Number(user.vipLevel || 0),
+        isVIP: Boolean(user.isVIP || Number(user.vipLevel || 0) > 0),
+        isHost,
+        joinedAt: now,
+        lastSeen: now,
+      });
+      if (
+        typeof seatIndex === 'number' &&
+        Number.isInteger(seatIndex) &&
+        seatIndex >= 0 &&
+        seatIndex < room.seats.length &&
+        room.seats[seatIndex] === null &&
+        !room.seats.some((s) => s && s.id === cleanUid)
+      ) {
+        room.seats[seatIndex] = {
+          id: cleanUid,
+          name: user.name || 'Guest',
+          avatar: user.avatar || '',
+          level: Number(user.level || 1),
+          vipLevel: user.vipLevel,
+          frameId: user.frameId,
+          activeFrame: user.activeFrame,
+        };
+      }
+      reconcilePartyRoomLifecycle(room, true);
+    }
+    if (cleanUid !== room.host.id) {
+      const creditKey = `party:${room.id}:${cleanUid}`;
       const lastCredit = lastWatchCreditMap.get(creditKey) || 0;
       if (now - lastCredit >= 30000) {
         lastWatchCreditMap.set(creditKey, now);
@@ -3768,7 +3947,7 @@ app.post('/api/rooms/:roomId/heartbeat', (req: Request, res: Response) => {
           scope: 'party',
           contextId: room.id,
           type: 'viewer_watch',
-          actorId: userId,
+          actorId: cleanUid,
           target: room.host,
           quantity: 1,
         });
@@ -4729,6 +4908,8 @@ app.post('/api/rooms/:roomId/settings', (req: AuthenticatedRequest, res: Respons
     backgroundType,
     backgroundId,
     backgroundImage,
+    seatTheme,
+    seatDesign,
   } = req.body;
   const room = partyRoomsMap.get(roomId);
   if (!room) {
@@ -4740,6 +4921,12 @@ app.post('/api/rooms/:roomId/settings', (req: AuthenticatedRequest, res: Respons
   if (typeof isLocked === 'boolean') room.isLocked = isLocked;
   if (typeof allowJoin === 'boolean') room.allowJoin = allowJoin;
   if (typeof announcement === 'string') room.announcement = sanitizeText(announcement, 250);
+  if (seatTheme === 'default' || seatTheme === 'gold' || seatTheme === 'green') {
+    room.seatTheme = seatTheme;
+  }
+  if (seatDesign === 'sofa' || seatDesign === 'moon' || seatDesign === 'sun') {
+    room.seatDesign = seatDesign;
+  }
   if (backgroundType !== undefined) {
     room.backgroundType = sanitizeRoomBackgroundType(backgroundType);
   }
@@ -4964,6 +5151,12 @@ app.post('/api/rooms/:roomId/gift', (req: Request, res: Response) => {
 
   if (room) {
     room.giftsCoinValue += totalCoins;
+    if (sender?.id) {
+      const senderUid = String(sender.id);
+      clearRoomUserDisconnectTimer(room, senderUid);
+      const senderParticipant = room.participants.get(senderUid);
+      if (senderParticipant) senderParticipant.lastSeen = Date.now();
+    }
   }
 
   if (targetHost?.id) {
@@ -6270,7 +6463,7 @@ app.post('/api/live/start', (req: AuthenticatedRequest, res: Response) => {
     return res.status(403).json({ error: 'Host ID mismatch.' });
   }
 
-  const streamId = sanitizeText(id, 128) || `live_${Date.now()}`;
+  const streamId = sanitizeText(id, 128) || `live_${sanitizeText(host.id, 96)}`;
   const cleanTitle = sanitizeText(title, 100);
   const cleanCategory = sanitizeText(category, 40) || 'Music';
 
@@ -6279,6 +6472,10 @@ app.post('/api/live/start', (req: AuthenticatedRequest, res: Response) => {
     if (oldId !== streamId && oldStream.host?.id === host.id) {
       closeLiveStreamAuthoritatively(oldStream, 'Host started a new live broadcast.');
     }
+  }
+  const existingSameStream = liveStreamsMap.get(streamId);
+  if (existingSameStream) {
+    clearStreamCleanupTimer(existingSameStream);
   }
 
   const now = Date.now();
@@ -8951,6 +9148,8 @@ app.get('/api/gift-media/:filename', (req: Request, res: Response) => {
   const contentType = GIFT_MEDIA_MIME_BY_EXT[ext] || 'application/octet-stream';
   res.setHeader('Content-Type', contentType);
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
   res.setHeader('Accept-Ranges', 'bytes');
 

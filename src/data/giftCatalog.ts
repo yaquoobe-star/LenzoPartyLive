@@ -1,4 +1,5 @@
 import { GiftAnimationFormat, GiftItem } from '../types';
+import { resolveMediaUrl } from '../utils/apiConfig';
 
 export const GIFT_CATEGORIES = ['All'] as const;
 
@@ -11,8 +12,10 @@ export function isSvgaAssetUrl(url?: string | null): boolean {
   return (
     clean.endsWith('.svga') ||
     clean.includes('.svga?') ||
+    clean.includes('.svga#') ||
     clean.includes('ext=svga') ||
-    clean.startsWith('data:application/octet-stream;base64,')
+    clean.startsWith('data:application/octet-stream;base64,') ||
+    clean.startsWith('data:svga/')
   );
 }
 
@@ -21,13 +24,21 @@ export function detectGiftAnimationFormat(
   svgaUrl?: string | null,
   explicitFormat?: GiftAnimationFormat
 ): GiftAnimationFormat {
-  if (explicitFormat && ['webm', 'mp4', 'svga', 'emoji'].includes(explicitFormat)) {
-    return explicitFormat;
+  const cleanSvga = (svgaUrl || '').trim();
+  const cleanVideo = (videoUrl || '').trim();
+
+  // Always let concrete URLs win over potentially stale explicitFormat values
+  if (cleanSvga || isSvgaAssetUrl(cleanVideo)) return 'svga';
+  if (cleanVideo) {
+    const lower = cleanVideo.toLowerCase();
+    if (lower.endsWith('.mp4') || lower.includes('.mp4?') || lower.includes('ext=mp4')) {
+      return 'mp4';
+    }
+    if (explicitFormat === 'mp4' || explicitFormat === 'webm') {
+      return explicitFormat;
+    }
+    return 'webm';
   }
-  if (svgaUrl?.trim() || isSvgaAssetUrl(videoUrl)) return 'svga';
-  const cleanVideo = (videoUrl || '').trim().toLowerCase();
-  if (cleanVideo.endsWith('.mp4') || cleanVideo.includes('.mp4?')) return 'mp4';
-  if (cleanVideo) return 'webm';
   return 'emoji';
 }
 
@@ -228,16 +239,24 @@ export function hydrateGiftMetadata(partial: Partial<GiftItem> | null | undefine
   const byName = !byId && partial?.name ? GIFT_LOOKUP_BY_NAME.get(partial.name.toLowerCase()) : undefined;
   const base = byId || byName;
 
+  const normalizeGiftUrl = (u?: string | null): string | undefined => {
+    const trimmed = typeof u === 'string' ? u.trim() : '';
+    if (!trimmed) return undefined;
+    if (trimmed.startsWith('firestore_gift_media://')) return trimmed;
+    const resolved = resolveMediaUrl(trimmed);
+    return resolved || trimmed;
+  };
+
   const rawSvga = partial?.svgaUrl || base?.svgaUrl || (isSvgaAssetUrl(partial?.videoUrl) ? partial?.videoUrl : undefined);
   const rawVideo = partial?.videoUrl || base?.videoUrl;
-  const videoUrl = isSvgaAssetUrl(rawVideo) ? undefined : rawVideo;
-  const svgaUrl = rawSvga || (isSvgaAssetUrl(base?.videoUrl) ? base?.videoUrl : undefined);
+  const videoUrl = isSvgaAssetUrl(rawVideo) ? undefined : normalizeGiftUrl(rawVideo);
+  const svgaUrl = normalizeGiftUrl(rawSvga || (isSvgaAssetUrl(base?.videoUrl) ? base?.videoUrl : undefined));
   const animationFormat = detectGiftAnimationFormat(
     videoUrl,
     svgaUrl,
     partial?.animationFormat || base?.animationFormat
   );
-  const thumbnailUrl = partial?.thumbnailUrl || base?.thumbnailUrl;
+  const thumbnailUrl = normalizeGiftUrl(partial?.thumbnailUrl || base?.thumbnailUrl);
   const coins = typeof partial?.coins === 'number' && partial.coins > 0 ? partial.coins : base?.coins || 1;
   const levelValue =
     typeof partial?.levelValue === 'number' && partial.levelValue >= 0

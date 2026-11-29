@@ -1,5 +1,5 @@
 import { a as __toESM, i as __toCommonJS, n as __esmMin, r as __exportAll, t as __commonJSMin } from "./rolldown-runtime-DQp2zzRu.js";
-import { qn as require_react } from "./vendor-icons-DJnwk2Pg.js";
+import { Yn as require_react } from "./vendor-icons-DE59U-bV.js";
 // node_modules/react/cjs/react-jsx-runtime.production.js
 /**
 * @license React
@@ -9445,104 +9445,11 @@ var layout = { layout: {
 	ProjectionNode: HTMLProjectionNode,
 	MeasureLayout
 } };
-// node_modules/framer-motion/dist/es/render/components/motion/proxy.mjs
-var motion$1 = /*@__PURE__*/ createMotionProxy({
+// node_modules/motion/dist/es/react.mjs
+var motion = /* @__PURE__ */ createMotionProxy({
 	...animations,
 	...gestureAnimations,
 	...drag,
 	...layout
 }, createDomVisualElement);
-// node_modules/framer-motion/dist/es/animation/hooks/animation-controls.mjs
-function stopAnimation(visualElement) {
-	visualElement.values.forEach((value) => value.stop());
-}
-function setVariants(visualElement, variantLabels) {
-	[...variantLabels].reverse().forEach((key) => {
-		const variant = visualElement.getVariant(key);
-		variant && setTarget(visualElement, variant);
-		if (visualElement.variantChildren) visualElement.variantChildren.forEach((child) => {
-			setVariants(child, variantLabels);
-		});
-	});
-}
-function setValues(visualElement, definition) {
-	if (Array.isArray(definition)) return setVariants(visualElement, definition);
-	else if (typeof definition === "string") return setVariants(visualElement, [definition]);
-	else setTarget(visualElement, definition);
-}
-/**
-* @public
-*/
-function animationControls() {
-	/**
-	* A collection of linked component animation controls.
-	*/
-	const subscribers = /* @__PURE__ */ new Set();
-	const controls = {
-		subscribe(visualElement) {
-			subscribers.add(visualElement);
-			return () => void subscribers.delete(visualElement);
-		},
-		start(definition, transitionOverride) {
-			const animations = [];
-			subscribers.forEach((visualElement) => {
-				animations.push(animateVisualElement(visualElement, definition, { transitionOverride }));
-			});
-			return Promise.all(animations);
-		},
-		set(definition) {
-			return subscribers.forEach((visualElement) => {
-				setValues(visualElement, definition);
-			});
-		},
-		stop() {
-			subscribers.forEach((visualElement) => {
-				stopAnimation(visualElement);
-			});
-		},
-		mount() {
-			return () => {
-				controls.stop();
-			};
-		}
-	};
-	return controls;
-}
-// node_modules/framer-motion/dist/es/animation/hooks/use-animation.mjs
-/**
-* Creates `LegacyAnimationControls`, which can be used to manually start, stop
-* and sequence animations on one or more components.
-*
-* The returned `LegacyAnimationControls` should be passed to the `animate` property
-* of the components you want to animate.
-*
-* These components can then be animated with the `start` method.
-*
-* ```jsx
-* import * as React from 'react'
-* import { motion, useAnimation } from 'framer-motion'
-*
-* export function MyComponent(props) {
-*    const controls = useAnimation()
-*
-*    controls.start({
-*        x: 100,
-*        transition: { duration: 0.5 },
-*    })
-*
-*    return <motion.div animate={controls} />
-* }
-* ```
-*
-* @returns Animation controller with `start` and `stop` methods
-*
-* @public
-*/
-function useAnimationControls() {
-	const controls = useConstant(animationControls);
-	useIsomorphicLayoutEffect(controls.mount, []);
-	return controls;
-}
-// node_modules/motion/dist/es/react.mjs
-var motion = motion$1;
-export { require_jsx_runtime as i, useAnimationControls as n, AnimatePresence as r, motion as t };
+export { AnimatePresence as n, require_jsx_runtime as r, motion as t };

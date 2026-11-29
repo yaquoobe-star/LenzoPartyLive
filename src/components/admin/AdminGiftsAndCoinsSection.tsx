@@ -1220,7 +1220,12 @@ export const AdminGiftsAndCoinsSection: React.FC<AdminGiftsAndCoinsSectionProps>
                       </span>
                       <input
                         type="text"
-                        value={activeAnimUrl}
+                        value={
+                          activeAnimUrl.startsWith('firestore_gift_media://')
+                            ? `[Uploaded ${activeAnimFormat.toUpperCase()} saved permanently in Cloud]`
+                            : activeAnimUrl
+                        }
+                        readOnly={activeAnimUrl.startsWith('firestore_gift_media://')}
                         onChange={(e) => {
                           const val = e.target.value;
                           const isSvga = isSvgaAssetUrl(val);
