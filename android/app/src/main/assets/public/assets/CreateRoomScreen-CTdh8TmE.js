@@ -1,24 +1,20 @@
 import { a as __toESM } from "./rolldown-runtime-DQp2zzRu.js";
 import { A as Sparkles, An as Camera, Dn as Check, Et as LoaderCircle, Kn as ArrowLeft, Pt as Image, Yn as require_react, _ as Upload, en as Eye, f as Users, tn as EyeOff, un as Crown, wt as Lock } from "./vendor-icons-BXssHoVP.js";
-import { r as auth } from "./firebase-BV68CmUS.js";
-import { n as clampPartyMaxSeatsForHostLevel, o as getActiveSeatCapacity, s as getAllowedSeatTierForLevel, t as PARTY_SEAT_TIERS, u as isSeatModeUnlockedForLevel } from "./partySeatRules-Dp183NTR.js";
-import { Qt as uploadPartyBackgroundImage, c as DEFAULT_PARTY_BACKGROUND_ID, d as resolvePartyRoomBackground, en as uploadUserImage, l as PARTY_BACKGROUND_PRESETS, u as resolvePartyBackgroundImageUrl } from "./index-BF0tOd_R.js";
+import { r as auth } from "./firebase-BQ3ES5hd.js";
+import { a as clampPartyMaxSeatsForHostLevel, l as getActiveSeatCapacity, t as PARTY_SEAT_TIERS, u as getAllowedSeatTierForLevel } from "./partySeatRules-pLykI6Zh.js";
+import { Qt as uploadPartyBackgroundImage, c as DEFAULT_PARTY_BACKGROUND_ID, d as resolvePartyRoomBackground, en as uploadUserImage, l as PARTY_BACKGROUND_PRESETS, u as resolvePartyBackgroundImageUrl } from "./index-B0GAiDcf.js";
 import { r as require_jsx_runtime } from "./vendor-motion-CEJgnENi.js";
 // src/components/screens/CreateRoomScreen.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 var import_jsx_runtime = require_jsx_runtime();
 var CreateRoomScreen = ({ currentUser, onClose, onCreateRoom }) => {
-	const seatTierState = getAllowedSeatTierForLevel(currentUser.level);
-	const hostLevel = seatTierState.hostLevel;
+	const hostLevel = getAllowedSeatTierForLevel(currentUser.level).hostLevel;
 	const [roomName, setRoomName] = (0, import_react.useState)("");
-	const [maxSeats, setMaxSeats] = (0, import_react.useState)(() => seatTierState.maxUnlockedSeats);
+	const [maxSeats, setMaxSeats] = (0, import_react.useState)(8);
 	const hasManuallyPickedSeatsRef = (0, import_react.useRef)(false);
 	(0, import_react.useEffect)(() => {
-		setMaxSeats((prev) => {
-			if (!hasManuallyPickedSeatsRef.current) return seatTierState.maxUnlockedSeats;
-			return clampPartyMaxSeatsForHostLevel(prev, hostLevel);
-		});
-	}, [hostLevel, seatTierState.maxUnlockedSeats]);
+		setMaxSeats((prev) => clampPartyMaxSeatsForHostLevel(prev, hostLevel));
+	}, [hostLevel]);
 	const [isPrivate, setIsPrivate] = (0, import_react.useState)(false);
 	const [password, setPassword] = (0, import_react.useState)("");
 	const [showPassword, setShowPassword] = (0, import_react.useState)(false);
@@ -377,99 +373,41 @@ var CreateRoomScreen = ({ currentUser, onClose, onCreateRoom }) => {
 							},
 							className: "w-full bg-[#140D20] border border-white/10 focus:border-[#FA26A0] rounded-xl px-4 py-3 text-xs text-white placeholder-[#9E97AA] outline-none transition-colors"
 						})] }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center justify-between mb-2",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-									className: "block text-xs font-bold text-white",
-									children: "Room Seat Mode"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "px-2 py-0.5 rounded-full bg-[#24113D] border border-[#A855F7]/40 text-[10px] font-black text-[#E9D5FF]",
-									children: ["Your Level: Lv.", hostLevel]
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "grid grid-cols-3 gap-2",
-								children: PARTY_SEAT_TIERS.map((tier) => {
-									const unlocked = isSeatModeUnlockedForLevel(tier.maxSeats, hostLevel);
-									const selected = maxSeats === tier.maxSeats;
-									const tierLabelText = `${tier.maxSeats} Seats`;
-									const subText = tier.maxSeats === 5 || tier.maxSeats === 8 ? "Free Tier" : unlocked ? "Unlocked" : `Lv.${tier.minLevel} Lock`;
-									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										onClick: () => {
-											if (!unlocked) {
-												setError(`Reach Level ${tier.minLevel} to unlock ${tier.maxSeats}-seat Party Rooms (You are Lv.${hostLevel}).`);
-												return;
-											}
-											setError(null);
-											hasManuallyPickedSeatsRef.current = true;
-											setMaxSeats(tier.maxSeats);
-										},
-										className: `relative py-3 px-2 rounded-2xl text-center flex flex-col items-center justify-center gap-1 transition-all border ${selected ? "bg-gradient-to-b from-[#FA26A0] to-[#B5179E] text-white border-[#FF85C8] shadow-lg shadow-[#FA26A0]/35" : unlocked ? "bg-[#140D20] text-white/90 hover:border-[#FA26A0]/60 border-white/10" : "bg-[#10091A] text-white/45 border-white/5 opacity-80"}`,
-										children: [
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: `text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md ${selected ? "bg-black/25 text-white" : unlocked ? "bg-[#8B20FF]/25 text-[#D8B4FE]" : "bg-white/5 text-white/45"}`,
-												children: tier.tierLabel
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-												className: "flex items-center gap-1 text-xs font-black",
-												children: [unlocked ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-3.5 h-3.5 shrink-0" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-3.5 h-3.5 text-amber-300/80 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: tierLabelText })]
-											}),
-											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-												className: `text-[9px] font-bold leading-tight ${selected ? "text-white/90" : unlocked ? "text-emerald-300/90" : "text-amber-300/80"}`,
-												children: subText
-											})
-										]
-									}, tier.maxSeats);
-								})
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "mt-2.5 grid grid-cols-2 gap-1.5 text-[10px]",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "px-2.5 py-1.5 rounded-xl border bg-emerald-500/15 border-emerald-400/40 text-emerald-200",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-black block",
-											children: "✓ Default • 5 Seats"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[9px] text-white/70",
-											children: "All 5 Seats Open by Default"
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "px-2.5 py-1.5 rounded-xl border bg-emerald-500/15 border-emerald-400/40 text-emerald-200",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-black block",
-											children: "✓ Side Seat #2 Open"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[9px] text-white/70",
-											children: "Unlocked for All Hosts"
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "px-2.5 py-1.5 rounded-xl border bg-emerald-500/15 border-emerald-400/40 text-emerald-200",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "font-black block",
-											children: "✓ Default • 8 Seats"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[9px] text-white/70",
-											children: "All 8 Seats Open at Lv.0"
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: `px-2.5 py-1.5 rounded-xl border ${hostLevel >= 20 ? "bg-emerald-500/15 border-emerald-400/40 text-emerald-200" : "bg-[#10091A] border-white/10 text-white/55"}`,
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "font-black block",
-											children: [hostLevel >= 20 ? "✓ " : "🔒 ", "Lv.20 • 16 Seats"]
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-[9px] text-white/70",
-											children: "Select 5, 8, or 16 Anytime"
-										})]
-									})
-								]
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between mb-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "block text-xs font-bold text-white",
+								children: "Room Seat Mode"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "px-2 py-0.5 rounded-full bg-[#24113D] border border-[#A855F7]/40 text-[10px] font-black text-[#E9D5FF]",
+								children: "4 · 6 · 8 · 16 Seats"
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "grid grid-cols-4 gap-2",
+							children: PARTY_SEAT_TIERS.map((tier) => {
+								const selected = maxSeats === tier.maxSeats;
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => {
+										setError(null);
+										hasManuallyPickedSeatsRef.current = true;
+										setMaxSeats(tier.maxSeats);
+									},
+									className: `relative py-2.5 px-1.5 rounded-2xl text-center flex flex-col items-center justify-center gap-1 transition-all border ${selected ? "bg-gradient-to-b from-[#FA26A0] to-[#B5179E] text-white border-[#FF85C8] shadow-lg shadow-[#FA26A0]/35" : "bg-[#140D20] text-white/90 hover:border-[#FA26A0]/60 border-white/10"}`,
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-3.5 h-3.5 shrink-0 opacity-90" }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-xs font-black leading-none",
+											children: [tier.maxSeats, " Seats"]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: `text-[8.5px] font-bold leading-tight ${selected ? "text-white/90" : "text-emerald-300/90"}`,
+											children: "Open"
+										})
+									]
+								}, tier.maxSeats);
 							})
-						] }),
+						})] }),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
 							className: "block text-xs font-bold text-white mb-2",
 							children: "Room Privacy"

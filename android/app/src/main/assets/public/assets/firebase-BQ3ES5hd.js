@@ -1,4 +1,4 @@
-import { F as initializeFirestore, H as getAuth, M as doc, N as getFirestore, _ as memoryLocalCache, a as initializeAppCheck, at as getApps, c as getStorage, i as ReCaptchaV3Provider, it as getApp, m as getDocFromServer, n as isSupported, ot as initializeApp, r as ReCaptchaEnterpriseProvider, t as getAnalytics } from "./vendor-firebase-_tDaDBCl.js";
+import { I as initializeFirestore, M as doc, N as enableNetwork, P as getFirestore, U as getAuth, _ as memoryLocalCache, a as initializeAppCheck, at as getApp, c as getStorage, i as ReCaptchaV3Provider, m as getDocFromServer, n as isSupported, ot as getApps, r as ReCaptchaEnterpriseProvider, st as initializeApp, t as getAnalytics } from "./vendor-firebase-NxrWGyf7.js";
 var firebase_applet_config_default = {
 	projectId: "confident-drake-3bcxw",
 	appId: "1:238539539886:web:0832836cf24ff0781df43f",
@@ -18,6 +18,7 @@ function createFirestoreInstance() {
 	try {
 		return initializeFirestore(app, {
 			experimentalAutoDetectLongPolling: true,
+			experimentalLongPollingOptions: { timeoutSeconds: 15 },
 			localCache: memoryLocalCache(),
 			ignoreUndefinedProperties: true
 		}, databaseId);
@@ -26,6 +27,9 @@ function createFirestoreInstance() {
 	}
 }
 var db = createFirestoreInstance();
+if (typeof window !== "undefined") window.addEventListener("online", () => {
+	enableNetwork(db).catch(() => {});
+});
 var auth = getAuth(app);
 var storage = getStorage(app);
 var appCheckInstance = null;

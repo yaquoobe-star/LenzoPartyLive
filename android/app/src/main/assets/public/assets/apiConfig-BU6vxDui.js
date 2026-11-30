@@ -1,5 +1,5 @@
 import { t as Capacitor } from "./dist-ChHZ0Ezz.js";
-import { r as auth } from "./firebase-BV68CmUS.js";
+import { r as auth } from "./firebase-BQ3ES5hd.js";
 // src/utils/apiConfig.ts
 var DEFAULT_BACKEND_API_ORIGIN = "https://api.lenzoparty.com";
 var FRONTEND_PRODUCTION_HOSTS = /* @__PURE__ */ new Set(["lenzoparty.com", "www.lenzoparty.com"]);

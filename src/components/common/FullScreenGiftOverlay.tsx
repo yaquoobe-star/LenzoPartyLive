@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Sparkles, Volume2, VolumeX } from 'lucide-react';
 import SVGA from 'svgaplayerweb';
 import { GiftCelebrationEvent } from '../../types';
-import { hydrateGiftMetadata, isSvgaAssetUrl } from '../../data/giftCatalog';
+import { hydrateGiftMetadata, isBuiltinSilentGiftVideoUrl, isSvgaAssetUrl } from '../../data/giftCatalog';
 import { GiftSoundHandle, playGiftSound } from '../../utils/giftSoundEngine';
 import {
   getCachedGiftBlobUrl,
@@ -108,6 +108,9 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
   const finishedEventIdRef = useRef<string | null>(null);
   const fallbackTriedRef = useRef<Set<string>>(new Set());
   const notifiedPlayingIdRef = useRef<string | null>(null);
+  const audioProbeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const unmuteGestureCleanupRef = useRef<(() => void) | null>(null);
+  const [detectedSilentVideoId, setDetectedSilentVideoId] = useState<string | null>(null);
   const previewEventRef = useRef<GiftCelebrationEvent | null>(previewEvent);
   previewEventRef.current = previewEvent;
   const onEventFinishedRef = useRef(onEventFinished);
@@ -183,6 +186,14 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       clearTimeout(fadeTimerRef.current);
       fadeTimerRef.current = null;
     }
+    if (audioProbeTimerRef.current) {
+      clearTimeout(audioProbeTimerRef.current);
+      audioProbeTimerRef.current = null;
+    }
+    if (unmuteGestureCleanupRef.current) {
+      unmuteGestureCleanupRef.current();
+      unmuteGestureCleanupRef.current = null;
+    }
   }, []);
 
   // Immediately clear any in-flight animation, sound & queue if the room/stream scope changes or visibility drops
@@ -256,9 +267,53 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
 
       if (!fresh.length) return;
 
+      // Live Combo Merging: if incoming event belongs to the currently playing comboGroupId,
+      // bump comboCount & quantity in-place without restarting/stuttering the active video or SVGA!
+      const remainingFresh: GiftCelebrationEvent[] = [];
+      for (const item of fresh) {
+        const curr = activeEventRef.current;
+        if (
+          curr &&
+          item.comboGroupId &&
+          curr.comboGroupId &&
+          item.comboGroupId === curr.comboGroupId &&
+          item.gift.id === curr.gift.id
+        ) {
+          const merged: GiftCelebrationEvent = {
+            ...curr,
+            quantity: (curr.quantity || 1) + (item.quantity || 1),
+            comboCount: Math.max((curr.comboCount || 1) + 1, item.comboCount || 1),
+            timestamp: item.timestamp || Date.now(),
+          };
+          activeEventRef.current = merged;
+          setIsFadingOut(false);
+          setActiveEvent(merged);
+          // Extend emoji/non-video timer cleanly if active
+          if (finishTimerRef.current && !curr.gift.videoUrl && !curr.gift.svgaUrl) {
+            clearTimeout(finishTimerRef.current);
+            const activeId = curr.id;
+            finishTimerRef.current = setTimeout(() => {
+              if (finishedEventIdRef.current === activeId) return;
+              finishedEventIdRef.current = activeId;
+              setIsFadingOut(true);
+              fadeTimerRef.current = setTimeout(() => {
+                activeEventRef.current = null;
+                setActiveEvent(null);
+                setIsFadingOut(false);
+                onEventFinishedRef.current?.(activeId);
+              }, 260);
+            }, EMOJI_GIFT_DURATION_MS);
+          }
+          continue;
+        }
+        remainingFresh.push(item);
+      }
+
+      if (!remainingFresh.length) return;
+
       // Instant zero-tick promotion when overlay is idle (avoids extra queue -> effect render lag)
       if (!activeEventRef.current) {
-        const [first, ...rest] = fresh;
+        const [first, ...rest] = remainingFresh;
         activeEventRef.current = first;
         finishedEventIdRef.current = null;
         setVideoReady(false);
@@ -270,7 +325,27 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
         return;
       }
 
-      setQueue((prev) => [...prev, ...fresh].slice(-MAX_QUEUE_SIZE));
+      setQueue((prev) => {
+        const next = [...prev];
+        for (const item of remainingFresh) {
+          if (item.comboGroupId) {
+            const matchIdx = next.findIndex(
+              (q) => q.comboGroupId === item.comboGroupId && q.gift.id === item.gift.id
+            );
+            if (matchIdx >= 0) {
+              next[matchIdx] = {
+                ...next[matchIdx],
+                quantity: (next[matchIdx].quantity || 1) + (item.quantity || 1),
+                comboCount: Math.max((next[matchIdx].comboCount || 1) + 1, item.comboCount || 1),
+                timestamp: item.timestamp || Date.now(),
+              };
+              continue;
+            }
+          }
+          next.push(item);
+        }
+        return next.slice(-MAX_QUEUE_SIZE);
+      });
     },
     [previewEvent]
   );
@@ -332,6 +407,19 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
   const hasSvga = Boolean(svgaSrc && !mediaFailed);
   const hasVideo = Boolean(!svgaSrc && rawVideoSrc && !mediaFailed);
   const hasFullScreenMedia = hasVideo || hasSvga;
+
+  const isAnimatedImageEarly = Boolean(
+    hasVideo && (isAnimatedImageMediaUrl(rawVideoSrc) || isAnimatedImageMediaUrl(lockedVideoSrc))
+  );
+  // Play the video's REAL embedded audio track for every custom / admin-uploaded WebM or MP4 gift,
+  // unless it's one of the 7 bundled silent VP9 WebMs or runtime-verified as having zero audio tracks.
+  const shouldUseNativeVideoAudio = Boolean(
+    hasVideo &&
+      !isAnimatedImageEarly &&
+      currentEvent &&
+      detectedSilentVideoId !== currentEvent.id &&
+      (currentEvent.gift.hasNativeAudio === true || !isBuiltinSilentGiftVideoUrl(rawVideoSrc))
+  );
 
   const isPreviewMode = Boolean(previewEvent);
 
@@ -443,7 +531,9 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     };
   }, [currentEvent?.id, rawVideoSrc, svgaSrc, mediaFailed, isPreviewMode, clearTimers, releaseVideoResources, stopGiftSound, completeCurrentEvent]);
 
-  // Synchronized Gift Sound Playback (native audio when present, Web Audio soundscape when VP9 is video-only)
+  // Synchronized Gift Sound Playback:
+  // - Custom/uploaded WebM & MP4 gifts play their REAL embedded video audio unmuted at voice-safe headroom.
+  // - Bundled video-only WebMs, SVGA, or verified-silent files use the synchronized Web Audio soundscape.
   useEffect(() => {
     if (!currentEvent) {
       stopGiftSound();
@@ -455,18 +545,20 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     const rawVol = typeof gift.volume === 'number' ? gift.volume : 0.85;
     const clampedVol = Math.max(0, Math.min(1, rawVol));
     const shouldMute = Boolean(isAppMuted || !soundEnabled || clampedVol <= 0);
+    // In live Party Rooms / Live Streams, cap native gift video audio at 0.72 headroom so host & seated
+    // guest voices stay loud, clear, and never get suppressed by mobile OS AEC/AGC.
+    const effectiveVideoVol = voiceSafeAudio ? Math.min(clampedVol, 0.72) : clampedVol;
 
-    // 1. Update native <video> audio volume/mute ONLY if the video truly has a native audio track.
-    //    CRITICAL: Video-only WebM files MUST stay permanently muted (`vid.muted = true`) so mobile
-    //    browsers / Android WebView NEVER request exclusive OS Media Audio Focus and silence Party Room voices!
     const vid = videoRef.current;
     if (vid && gift.videoUrl) {
-      vid.volume = clampedVol;
-      vid.muted = gift.hasNativeAudio ? shouldMute : true;
+      vid.volume = effectiveVideoVol;
+      vid.muted = shouldUseNativeVideoAudio ? shouldMute : true;
     }
 
-    // 2. For video-only WebM animations (hasNativeAudio !== true) or non-video gifts, drive our synchronized Web Audio engine
-    if (!gift.hasNativeAudio) {
+    if (shouldUseNativeVideoAudio) {
+      // Stop any synthetic chime when real native video audio is active
+      stopGiftSound();
+    } else {
       if (shouldMute) {
         stopGiftSound();
       } else if (!soundHandleRef.current) {
@@ -489,17 +581,19 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     currentEvent?.gift.soundEnabled,
     currentEvent?.gift.volume,
     currentEvent?.gift.videoUrl,
+    shouldUseNativeVideoAudio,
     isAppMuted,
     voiceSafeAudio,
     stopGiftSound,
   ]);
 
-  // Restart synthesized sound cleanly when a new event starts
+  // Restart synthesized sound cleanly when a new non-native-audio event starts
   useEffect(() => {
     stopGiftSound();
+    setDetectedSilentVideoId(null);
     if (!currentEvent) return;
+    if (shouldUseNativeVideoAudio) return;
     const gift = currentEvent.gift;
-    if (gift.hasNativeAudio) return;
 
     const soundEnabled = gift.soundEnabled !== false;
     const rawVol = typeof gift.volume === 'number' ? gift.volume : 0.85;
@@ -529,21 +623,57 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     const rawVol = typeof currentEvent?.gift.volume === 'number' ? currentEvent.gift.volume : 0.85;
     const clampedVol = Math.max(0, Math.min(1, rawVol));
     const shouldMute = Boolean(isAppMuted || !soundEnabled || clampedVol <= 0);
+    const effectiveVideoVol = voiceSafeAudio ? Math.min(clampedVol, 0.72) : clampedVol;
 
-    vid.volume = clampedVol;
-    vid.muted = currentEvent?.gift.hasNativeAudio ? shouldMute : true;
+    vid.volume = effectiveVideoVol;
+    vid.muted = shouldUseNativeVideoAudio ? shouldMute : true;
+
+    const armOneTapUnmute = () => {
+      if (unmuteGestureCleanupRef.current) {
+        unmuteGestureCleanupRef.current();
+        unmuteGestureCleanupRef.current = null;
+      }
+      if (!shouldUseNativeVideoAudio || shouldMute || typeof window === 'undefined') return;
+      const unlockNow = () => {
+        if (!cancelled && videoRef.current && shouldUseNativeVideoAudio && !shouldMute) {
+          try {
+            videoRef.current.muted = false;
+            videoRef.current.volume = effectiveVideoVol;
+            onPlaybackStateChangeRef.current?.(true);
+          } catch {
+            // ignore
+          }
+        }
+        cleanup();
+      };
+      const cleanup = () => {
+        window.removeEventListener('pointerdown', unlockNow, true);
+        window.removeEventListener('touchstart', unlockNow, true);
+        window.removeEventListener('click', unlockNow, true);
+      };
+      window.addEventListener('pointerdown', unlockNow, { passive: true, capture: true });
+      window.addEventListener('touchstart', unlockNow, { passive: true, capture: true });
+      window.addEventListener('click', unlockNow, { passive: true, capture: true });
+      unmuteGestureCleanupRef.current = cleanup;
+    };
 
     const startPlayback = async () => {
       try {
         await vid.play();
+        if (!cancelled && shouldUseNativeVideoAudio && !shouldMute) {
+          vid.muted = false;
+          vid.volume = effectiveVideoVol;
+        }
       } catch (err: any) {
         if (cancelled) return;
         // AbortError occurs harmlessly while media is still loading; onCanPlay will start it
         if (err?.name === 'AbortError') return;
-        // Fallback to muted playback if browser autoplay policy blocks unmuted media
+        // Fallback to muted playback ONLY if browser autoplay policy strictly blocks unmuted media,
+        // and immediately arm one-tap unmute so the real video sound activates on first touch.
         try {
           vid.muted = true;
           await vid.play();
+          armOneTapUnmute();
         } catch {
           // Do not prematurely set mediaFailed here — onCanPlay will start when buffered,
           // and onError will handle genuine 404 / decode failures with fallback recovery.
@@ -554,6 +684,10 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     void startPlayback();
     return () => {
       cancelled = true;
+      if (unmuteGestureCleanupRef.current) {
+        unmuteGestureCleanupRef.current();
+        unmuteGestureCleanupRef.current = null;
+      }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentEvent?.id, lockedVideoSrc, retryCount, hasVideo, mediaFailed]);
@@ -804,7 +938,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                     key={`${currentEvent.id}:${retryCount}`}
                     ref={videoRef}
                     src={effectiveVideoSrc}
-                    muted={!gift.hasNativeAudio || isAppMuted || gift.soundEnabled === false}
+                    muted={!shouldUseNativeVideoAudio || isAppMuted || gift.soundEnabled === false}
                     playsInline
                     autoPlay
                     loop={Boolean(previewEvent && loopPreview)}
@@ -833,6 +967,13 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                     onCanPlay={(e) => {
                       setVideoReady(true);
                       const v = e.currentTarget;
+                      const shouldMuteNow = Boolean(
+                        !shouldUseNativeVideoAudio || isAppMuted || gift.soundEnabled === false
+                      );
+                      const rawVol = typeof gift.volume === 'number' ? gift.volume : 0.85;
+                      const clampedVol = Math.max(0, Math.min(1, rawVol));
+                      v.volume = voiceSafeAudio ? Math.min(clampedVol, 0.72) : clampedVol;
+                      v.muted = shouldMuteNow;
                       if (v.paused && !isFadingOut) {
                         void v.play().catch(() => {
                           v.muted = true;
@@ -840,11 +981,43 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                         });
                       }
                     }}
-                    onPlaying={() => {
+                    onPlaying={(e) => {
                       setVideoReady(true);
-                      if (notifiedPlayingIdRef.current !== currentEvent.id) {
-                        notifiedPlayingIdRef.current = currentEvent.id;
+                      const v = e.currentTarget as HTMLVideoElement & {
+                        mozHasAudio?: boolean;
+                        webkitAudioDecodedByteCount?: number;
+                        audioTracks?: { length: number };
+                      };
+                      const eventId = currentEvent.id;
+                      if (notifiedPlayingIdRef.current !== eventId) {
+                        notifiedPlayingIdRef.current = eventId;
                         onPlaybackStateChangeRef.current?.(true);
+                      }
+                      // If this custom video file genuinely contains 0 embedded audio tracks,
+                      // detect it cleanly after 450ms and fall back to synthesized soundscape + muted video.
+                      if (shouldUseNativeVideoAudio && !isAppMuted && gift.soundEnabled !== false) {
+                        if (audioProbeTimerRef.current) clearTimeout(audioProbeTimerRef.current);
+                        audioProbeTimerRef.current = setTimeout(() => {
+                          const liveEl = videoRef.current as (HTMLVideoElement & {
+                            mozHasAudio?: boolean;
+                            webkitAudioDecodedByteCount?: number;
+                            audioTracks?: { length: number };
+                          }) | null;
+                          if (!liveEl || liveEl.paused || liveEl.ended) return;
+                          if (activeEventRef.current?.id !== eventId && previewEventRef.current?.id !== eventId) {
+                            return;
+                          }
+                          const hasTrackList = Boolean(liveEl.audioTracks && liveEl.audioTracks.length > 0);
+                          const mozNoAudio = liveEl.mozHasAudio === false;
+                          const webkitNoAudio =
+                            typeof liveEl.webkitAudioDecodedByteCount === 'number' &&
+                            liveEl.webkitAudioDecodedByteCount === 0 &&
+                            liveEl.currentTime > 0.35;
+                          if (!hasTrackList && (mozNoAudio || webkitNoAudio)) {
+                            liveEl.muted = true;
+                            setDetectedSilentVideoId(eventId);
+                          }
+                        }, 450);
                       }
                     }}
                     onTimeUpdate={(e) => {
@@ -995,14 +1168,22 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1.5 mt-0.5">
+                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
                   <Sparkles className="w-3 h-3 text-[#F328D5] shrink-0" />
                   <span className="text-xs font-extrabold text-white truncate">
                     {gift.name}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-md bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-[10px] font-black text-white font-mono">
+                  <span className="px-1.5 py-0.5 rounded-md bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-[10px] font-black text-white font-mono tabular-nums">
                     x{currentEvent.quantity}
                   </span>
+                  {typeof currentEvent.comboCount === 'number' && currentEvent.comboCount > 1 && (
+                    <span
+                      key={`combo-${currentEvent.comboCount}`}
+                      className="px-2 py-0.5 rounded-md bg-gradient-to-r from-[#FFC84A] via-[#FF7A00] to-[#FA26A0] text-[#090611] text-[10px] font-black font-mono tabular-nums shadow-[0_0_14px_rgba(255,200,74,0.85)] animate-bounce"
+                    >
+                      COMBO ×{currentEvent.comboCount}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center justify-between gap-2 mt-0.5">

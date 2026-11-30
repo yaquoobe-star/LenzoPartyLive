@@ -417,30 +417,31 @@ service cloud.firestore {
     }
 
     function isValidPartyRoomSeatConfig(data, hostUid) {
-      let hostLvl = getAuthoritativeHostLevel(hostUid);
       let validMaxSeats =
         data.maxSeats is number
-        && (
-          data.maxSeats == 5
-          || data.maxSeats == 8
-          || (data.maxSeats == 16 && hostLvl >= 20)
-        );
+        && data.maxSeats in [4, 5, 6, 8, 10, 12, 16];
       let validSeatsList =
         !('seats' in data)
         || (
           data.seats is list
           && data.seats.size() <= data.maxSeats
         );
-      return validMaxSeats && validSeatsList;
+      let validSeatMeta =
+        !('seatMeta' in data)
+        || (data.seatMeta is map && data.seatMeta.size() <= 16);
+      return validMaxSeats && validSeatsList && validSeatMeta;
     }
 
     function isValidGuestPartySeatUpdate(data, oldData) {
       let maxCap = oldData.maxSeats is number ? oldData.maxSeats : 8;
-      return !('seats' in data)
+      let validSeats = !('seats' in data)
         || (
           data.seats is list
           && data.seats.size() <= maxCap
         );
+      let validMeta = !('seatMeta' in data)
+        || (data.seatMeta is map && data.seatMeta.size() <= 16);
+      return validSeats && validMeta;
     }
 
     match /party_rooms/{roomId} {
@@ -458,6 +459,7 @@ service cloud.firestore {
                     && (!('seatDesign' in incoming()) || incoming().seatDesign in ['throne', 'crystal', 'cyber'])
                     && (!('seatInvites' in incoming()) || (incoming().seatInvites is list && incoming().seatInvites.size() <= 20))
                     && (!('seatCoinsReceived' in incoming()) || (incoming().seatCoinsReceived is map && incoming().seatCoinsReceived.size() <= 100))
+                    && (!('seatMeta' in incoming()) || (incoming().seatMeta is map && incoming().seatMeta.size() <= 16))
                     && (
                       isAdmin()
                       || (
@@ -474,6 +476,7 @@ service cloud.firestore {
                         && incoming().host.id == existing().host.id
                         && incoming().diff(existing()).affectedKeys().hasOnly([
                           'seats',
+                          'seatMeta',
                           'seatRequests',
                           'seatInvites',
                           'seatCoinsReceived',
@@ -494,7 +497,7 @@ service cloud.firestore {
                           'closesAt'
                         ])
                         && (
-                          !incoming().diff(existing()).affectedKeys().hasAny(['seats'])
+                          !incoming().diff(existing()).affectedKeys().hasAny(['seats', 'seatMeta'])
                           || isValidGuestPartySeatUpdate(incoming(), existing())
                         )
                         && (!('chatClearedAt' in incoming()) || incoming().chatClearedAt is number)
@@ -511,6 +514,7 @@ service cloud.firestore {
                         && !isKickedFromRoom(roomId, request.auth.uid)
                         && incoming().diff(existing()).affectedKeys().hasOnly([
                           'seats',
+                          'seatMeta',
                           'seatRequests',
                           'seatInvites',
                           'seatCoinsReceived',
@@ -526,7 +530,7 @@ service cloud.firestore {
                           'closesAt'
                         ])
                         && (
-                          !incoming().diff(existing()).affectedKeys().hasAny(['seats'])
+                          !incoming().diff(existing()).affectedKeys().hasAny(['seats', 'seatMeta'])
                           || isValidGuestPartySeatUpdate(incoming(), existing())
                         )
                         && (!('status' in incoming()) || incoming().status in ['active', 'empty', 'closed'])

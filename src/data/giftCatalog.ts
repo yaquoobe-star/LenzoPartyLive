@@ -230,6 +230,27 @@ export function syncDynamicGiftCatalog(effectiveGifts: GiftItem[]): void {
   rebuildLookupMaps(effectiveGifts);
 }
 
+const BUILTIN_SILENT_GIFT_VIDEO_FILENAMES = new Set([
+  'gift_butterfly.webm',
+  'gift_dancer.webm',
+  'gift_heart.webm',
+  'gift_supercar.webm',
+  'gift_proposal.webm',
+  'gift_lion.webm',
+  'gift_cobra.webm',
+]);
+
+/**
+ * Returns true ONLY for the 7 bundled VP9 video-only catalog WebMs (verified 0 audio tracks).
+ * All admin-uploaded / custom WebM & MP4 gift videos return false so their real embedded audio plays unmuted.
+ */
+export function isBuiltinSilentGiftVideoUrl(url?: string | null): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const clean = url.split('?')[0].split('#')[0].trim().toLowerCase();
+  const filename = clean.split('/').pop() || '';
+  return BUILTIN_SILENT_GIFT_VIDEO_FILENAMES.has(filename);
+}
+
 /**
  * Hydrates a partial gift payload (e.g. from a WebSocket broadcast) with full catalog metadata
  * such as local/uploaded WebM or SVGA animation URL, PNG/WebP thumbnailUrl, opacity, blendMode, levelValue, and audio defaults.
@@ -265,6 +286,11 @@ export function hydrateGiftMetadata(partial: Partial<GiftItem> | null | undefine
         ? base.levelValue
         : coins;
 
+  const isCustomVideoAsset = Boolean(videoUrl && !svgaUrl && !isBuiltinSilentGiftVideoUrl(videoUrl));
+  const resolvedHasNativeAudio = isCustomVideoAsset
+    ? true
+    : partial?.hasNativeAudio ?? base?.hasNativeAudio ?? false;
+
   return {
     id: partial?.id || base?.id || `gift_${Date.now()}`,
     name: partial?.name || base?.name || 'Gift',
@@ -285,6 +311,6 @@ export function hydrateGiftMetadata(partial: Partial<GiftItem> | null | undefine
     soundEnabled: partial?.soundEnabled ?? base?.soundEnabled ?? true,
     volume: typeof partial?.volume === 'number' ? partial.volume : base?.volume ?? 0.85,
     hasNativeAlpha: partial?.hasNativeAlpha ?? base?.hasNativeAlpha ?? false,
-    hasNativeAudio: partial?.hasNativeAudio ?? base?.hasNativeAudio ?? false,
+    hasNativeAudio: resolvedHasNativeAudio,
   };
 }

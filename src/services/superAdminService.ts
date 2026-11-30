@@ -1086,7 +1086,7 @@ export function mergeEffectiveGiftCatalog(overrides: AdminGiftCatalogRecord[]): 
         soundEnabled: item.soundEnabled ?? true,
         volume: item.volume ?? 0.85,
         hasNativeAlpha: item.hasNativeAlpha ?? false,
-        hasNativeAudio: item.hasNativeAudio ?? false,
+        hasNativeAudio: item.hasNativeAudio ?? Boolean(rawVideo && !rawSvga),
       });
     });
 

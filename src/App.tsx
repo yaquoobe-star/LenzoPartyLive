@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
 import { Mic, MicOff, Maximize2, X, Radio } from 'lucide-react';
 import { 
   ScreenType, 
@@ -7,6 +7,7 @@ import {
   PartyRoom, 
   GiftItem,
   GiftCelebrationEvent,
+  SeatedGiftRecipient,
   Conversation,
   PlatformViewMode,
   PKMatchSession,
@@ -143,32 +144,53 @@ import { ProfileScreen } from './components/screens/ProfileScreen';
 import { PullToRefresh, PullToRefreshResult } from './components/common/PullToRefresh';
 import { VideoFeedScreen } from './components/screens/VideoFeedScreen';
 
+// Resilient lazy loader with automatic retry backoff to survive transient network drops or dev reloads
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  factory: () => Promise<{ default: T }>,
+  retries = 3
+): React.LazyExoticComponent<T> {
+  return lazy(async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        return await factory();
+      } catch (err) {
+        lastError = err;
+        if (attempt < retries) {
+          await new Promise((resolve) => setTimeout(resolve, 450 * (attempt + 1)));
+        }
+      }
+    }
+    throw lastError;
+  });
+}
+
 // Lazy-loaded secondary screens & heavy modals to reduce initial Web/Android WebView parse time
-const CreateLiveScreen = lazy(() =>
+const CreateLiveScreen = lazyWithRetry(() =>
   import('./components/screens/CreateLiveScreen').then((m) => ({ default: m.CreateLiveScreen }))
 );
-const CreateRoomScreen = lazy(() =>
+const CreateRoomScreen = lazyWithRetry(() =>
   import('./components/screens/CreateRoomScreen').then((m) => ({ default: m.CreateRoomScreen }))
 );
-const RankingsScreen = lazy(() =>
+const RankingsScreen = lazyWithRetry(() =>
   import('./components/screens/RankingsScreen').then((m) => ({ default: m.RankingsScreen }))
 );
-const StoreScreen = lazy(() =>
+const StoreScreen = lazyWithRetry(() =>
   import('./components/screens/StoreScreen').then((m) => ({ default: m.StoreScreen }))
 );
-const SettingsScreen = lazy(() =>
+const SettingsScreen = lazyWithRetry(() =>
   import('./components/screens/SettingsScreen').then((m) => ({ default: m.SettingsScreen }))
 );
-const UploadVideoScreen = lazy(() =>
+const UploadVideoScreen = lazyWithRetry(() =>
   import('./components/screens/UploadVideoScreen').then((m) => ({ default: m.UploadVideoScreen }))
 );
-const WalletModal = lazy(() =>
+const WalletModal = lazyWithRetry(() =>
   import('./components/screens/WalletModal').then((m) => ({ default: m.WalletModal }))
 );
-const LevelAndVIPModal = lazy(() =>
+const LevelAndVIPModal = lazyWithRetry(() =>
   import('./components/screens/LevelAndVIPModal').then((m) => ({ default: m.LevelAndVIPModal }))
 );
-const AdminProgressionModal = lazy(() =>
+const AdminProgressionModal = lazyWithRetry(() =>
   import('./components/screens/AdminProgressionModal').then((m) => ({ default: m.AdminProgressionModal }))
 );
 
@@ -411,6 +433,12 @@ export default function App() {
   // Active Broadcast State
   const [activeLiveStream, setActiveLiveStream] = useState<LiveStream | null>(null);
   const [activeAudioRoom, setActiveAudioRoom] = useState<PartyRoom | null>(null);
+  const activeLiveStreamRef = useRef<LiveStream | null>(null);
+  const activeAudioRoomRef = useRef<PartyRoom | null>(null);
+  const currentScreenRef = useRef<ScreenType>(currentScreen);
+  activeLiveStreamRef.current = activeLiveStream;
+  activeAudioRoomRef.current = activeAudioRoom;
+  currentScreenRef.current = currentScreen;
 
   // Modals & Sheets Visibility
   const [isMicSelectionOpen, setIsMicSelectionOpen] = useState(false);
@@ -1038,11 +1066,28 @@ export default function App() {
       if (event === 'pk:invite_received' && payload) {
         setIncomingPKInvite(payload);
       } else if (event === 'pk:match_started' && payload?.session) {
-        setActivePKSession(payload.session);
-        setIsPKInviteModalOpen(false);
-        setIsPKModalOpen(false);
-        setIncomingPKInvite(null);
-        setCurrentScreen('live_active');
+        const sess = payload.session as PKMatchSession;
+        const h1Id = sess.host1?.user?.id;
+        const h2Id = sess.host2?.user?.id;
+        const isParticipatingHost = Boolean(
+          currentUser.id && (currentUser.id === h1Id || currentUser.id === h2Id)
+        );
+        const curLive = activeLiveStreamRef.current;
+        const isWatchingPKHostLive = Boolean(
+          curLive &&
+            currentScreenRef.current === 'live_active' &&
+            (curLive.host?.id === h1Id || curLive.host?.id === h2Id)
+        );
+        // CRITICAL: NEVER hijack users seated inside a Party Room or browsing other screens into a Live Broadcast!
+        if (isParticipatingHost || isWatchingPKHostLive) {
+          setActivePKSession(sess);
+          setIsPKInviteModalOpen(false);
+          setIsPKModalOpen(false);
+          setIncomingPKInvite(null);
+          if (isParticipatingHost && !activeAudioRoomRef.current) {
+            setCurrentScreen('live_active');
+          }
+        }
       } else if (event === 'pk:match_ended' && payload?.session) {
         setPkWinnerSession(payload.session);
         setActivePKSession(null);
@@ -1372,9 +1417,21 @@ export default function App() {
           : [incoming, ...prev];
         return dedupePartyRoomsByHost(updated);
       });
-      setActiveAudioRoom((prev) =>
-        prev && prev.id === incoming.id ? enforcePartyRoomSeatPolicy({ ...prev, ...incoming }) : prev
-      );
+      setActiveAudioRoom((prev) => {
+        if (!prev || prev.id !== incoming.id) return prev;
+        // CRITICAL: Never let a stale/empty Express directory snapshot overwrite seated occupants in activeAudioRoom!
+        const prevSeats = Array.isArray(prev.seats) ? prev.seats : [];
+        const incSeats = Array.isArray(incoming.seats) ? incoming.seats : [];
+        const prevOccupied = prevSeats.filter(Boolean).length;
+        const incOccupied = incSeats.filter(Boolean).length;
+        const preservedSeats =
+          prevOccupied > incOccupied && prevOccupied > 0 ? prevSeats : incoming.seats;
+        return enforcePartyRoomSeatPolicy({
+          ...prev,
+          ...incoming,
+          seats: preservedSeats,
+        });
+      });
     };
 
     const loadRealtimeBackendState = async () => {
@@ -1421,14 +1478,13 @@ export default function App() {
           endedLiveIdsRef.current.add(payload.streamId);
           backendLiveIdsRef.current.delete(payload.streamId);
           setLiveStreams((prev) => prev.filter((s) => s.id !== payload.streamId));
-          setActiveLiveStream((prev) => {
-            if (prev && prev.id === payload.streamId) {
-              setActivePKSession(null);
+          if (activeLiveStreamRef.current?.id === payload.streamId) {
+            setActiveLiveStream(null);
+            setActivePKSession(null);
+            if (currentScreenRef.current === 'live_active') {
               setCurrentScreen('home');
-              return null;
             }
-            return prev;
-          });
+          }
           liveAndRoomService.fetchTopBroadcasters().then((res) => {
             if (active) setTopBroadcasters(res.broadcasters);
           });
@@ -1445,14 +1501,13 @@ export default function App() {
         endedLiveIdsRef.current.add(payload.streamId);
         backendLiveIdsRef.current.delete(payload.streamId);
         setLiveStreams((prev) => prev.filter((s) => s.id !== payload.streamId));
-        setActiveLiveStream((prev) => {
-          if (prev && prev.id === payload.streamId) {
-            setActivePKSession(null);
+        if (activeLiveStreamRef.current?.id === payload.streamId) {
+          setActiveLiveStream(null);
+          setActivePKSession(null);
+          if (currentScreenRef.current === 'live_active') {
             setCurrentScreen('home');
-            return null;
           }
-          return prev;
-        });
+        }
         liveAndRoomService.fetchTopBroadcasters().then((res) => {
           if (active) setTopBroadcasters(res.broadcasters);
         });
@@ -1493,13 +1548,12 @@ export default function App() {
           endedRoomIdsRef.current.add(payload.roomId);
           backendRoomIdsRef.current.delete(payload.roomId);
           setPartyRooms((prev) => prev.filter((r) => r.id !== payload.roomId));
-          setActiveAudioRoom((prev) => {
-            if (prev && prev.id === payload.roomId) {
+          if (activeAudioRoomRef.current?.id === payload.roomId) {
+            setActiveAudioRoom(null);
+            if (currentScreenRef.current === 'audio_room') {
               setCurrentScreen('rooms');
-              return null;
             }
-            return prev;
-          });
+          }
         } else if (payload.room) {
           endedRoomIdsRef.current.delete(payload.room.id);
           upsertRoom(payload.room as PartyRoom);
@@ -1508,13 +1562,12 @@ export default function App() {
         endedRoomIdsRef.current.add(payload.roomId);
         backendRoomIdsRef.current.delete(payload.roomId);
         setPartyRooms((prev) => prev.filter((r) => r.id !== payload.roomId));
-        setActiveAudioRoom((prev) => {
-          if (prev && prev.id === payload.roomId) {
+        if (activeAudioRoomRef.current?.id === payload.roomId) {
+          setActiveAudioRoom(null);
+          if (currentScreenRef.current === 'audio_room') {
             setCurrentScreen('rooms');
-            return null;
           }
-          return prev;
-        });
+        }
       } else if (
         (event === 'room:updated' ||
           event === 'room:state_updated' ||
@@ -2507,22 +2560,92 @@ export default function App() {
     }
   };
 
-  // Handler: Send Gift (True Real-Time: 0ms local playback + 0ms WS/Firestore broadcast, parallel atomic settlement)
-  const handleSendGift = async (gift: GiftItem, quantity: number, recipient: UserProfile) => {
-    if (recipient.id !== currentUser.id && isBlockedRelationship(recipient.id)) {
+  // Synchronous balance ref so rapid continuous combo taps never read a stale closure balance
+  const liveCoinsGuardRef = useRef<number>(currentUser.coins);
+  liveCoinsGuardRef.current = currentUser.coins;
+
+  // Live seated participants in the active Party Room for the Gift Drawer DP selector (Send to All / 1-by-1)
+  const partySeatedRecipients: SeatedGiftRecipient[] = useMemo(() => {
+    const inParty = Boolean(activeAudioRoom && !isAudioRoomMinimized && currentScreen === 'audio_room');
+    if (!inParty || !activeAudioRoom) return [];
+    const seen = new Set<string>();
+    const list: SeatedGiftRecipient[] = [];
+    const rawSeats = Array.isArray(activeAudioRoom.seats) ? activeAudioRoom.seats : [];
+    rawSeats.forEach((occupant, idx) => {
+      if (!occupant || !occupant.id || seen.has(occupant.id)) return;
+      seen.add(occupant.id);
+      list.push({
+        user: occupant,
+        seatIndex: idx,
+        isHost: idx === 0 || occupant.id === activeAudioRoom.host?.id,
+      });
+    });
+    if (list.length === 0 && activeAudioRoom.host?.id) {
+      list.push({
+        user: activeAudioRoom.host,
+        seatIndex: 0,
+        isHost: true,
+      });
+    }
+    return list;
+  }, [activeAudioRoom, isAudioRoomMinimized, currentScreen]);
+
+  // Handler: Send Gift (Supports single, 1-by-1 multi-select, Send-to-All seated, and rapid-tap Combo mode)
+  const handleSendGift = async (
+    gift: GiftItem,
+    quantity: number,
+    recipientOrList: UserProfile | UserProfile[],
+    options?: {
+      isSendToAll?: boolean;
+      comboCount?: number;
+      comboGroupId?: string;
+    }
+  ) => {
+    const rawRecipients = Array.isArray(recipientOrList) ? recipientOrList : [recipientOrList];
+    const dedupedRecipients: UserProfile[] = [];
+    const seenIds = new Set<string>();
+    for (const r of rawRecipients) {
+      if (!r?.id || seenIds.has(r.id)) continue;
+      seenIds.add(r.id);
+      dedupedRecipients.push(r);
+    }
+    if (dedupedRecipients.length === 0) return;
+
+    const allowedRecipients = dedupedRecipients.filter(
+      (r) => r.id === currentUser.id || !isBlockedRelationship(r.id)
+    );
+    if (allowedRecipients.length === 0) {
+      const firstBlocked = dedupedRecipients[0];
       setIsGiftShopOpen(false);
       showAppToast(
-        isBlockedByMe(recipient.id)
-          ? `Unblock ${recipient.name} to send gifts.`
+        isBlockedByMe(firstBlocked.id)
+          ? `Unblock ${firstBlocked.name} to send gifts.`
           : 'You cannot send gifts to this user.'
       );
       return;
     }
-    const cost = gift.coins * quantity;
-    if (currentUser.coins < cost) {
-      showAppToast(`Insufficient Coins (${currentUser.coins.toLocaleString()}). Buy coins from an Active Agency.`);
+
+    const recipientCount = allowedRecipients.length;
+    const perRecipientCost = gift.coins * quantity;
+    const totalCost = perRecipientCost * recipientCount;
+    const availableBalance = Math.min(currentUser.coins, liveCoinsGuardRef.current);
+    if (availableBalance < totalCost) {
+      showAppToast(`Insufficient Coins (${availableBalance.toLocaleString()}). Buy coins from an Active Agency.`);
       return;
     }
+    liveCoinsGuardRef.current = Math.max(0, availableBalance - totalCost);
+
+    const primaryRecipient = allowedRecipients[0];
+    const isSendToAll = Boolean(options?.isSendToAll && recipientCount > 1);
+    const recipientDisplayLabel =
+      isSendToAll
+        ? `All (${recipientCount} Seated)`
+        : recipientCount > 1
+          ? `${primaryRecipient.name} +${recipientCount - 1} more`
+          : primaryRecipient.name;
+    const combinedQuantity = quantity * recipientCount;
+    const comboCount = typeof options?.comboCount === 'number' && options.comboCount > 0 ? options.comboCount : undefined;
+    const comboGroupId = options?.comboGroupId || undefined;
 
     // Shared idempotency eventId so sender's local animation, direct WS relay, HTTP record & Firestore never double-play
     const giftEventId = `gift_${currentUser.id.slice(0, 8)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -2535,26 +2658,31 @@ export default function App() {
     const targetRoomHostId = inActivePartyRoom && activeAudioRoom ? activeAudioRoom.host.id : undefined;
     const targetStreamHostId = inActiveLive && activeLiveStream ? activeLiveStream.host.id : undefined;
 
-    // 1. 0ms Optimistic Coin Deduction for Sender (rolled back automatically if Firestore transaction fails)
+    // 1. 0ms Optimistic Coin Deduction for Sender (rolled back cleanly for any failed settlement)
     setCurrentUser((prev) => {
       const next = {
         ...prev,
-        coins: Math.max(0, prev.coins - cost),
+        coins: Math.max(0, prev.coins - totalCost),
       };
+      liveCoinsGuardRef.current = next.coins;
       saveStoredUserProfile(next);
       return next;
     });
 
-    // 2. 0ms INSTANT Full-Screen Gift Animation for Sender (strictly scoped to THIS room/stream/screen)
+    // 2. 0ms INSTANT Full-Screen Gift Animation for Sender (merges live if comboGroupId matches!)
     setActiveGiftCelebration({
       id: giftEventId,
       gift,
       sender: senderSnapshot.name,
       senderId: senderSnapshot.id,
       senderAvatar: senderSnapshot.avatar,
-      recipient: recipient.name,
-      recipientId: recipient.id,
-      quantity,
+      recipient: recipientDisplayLabel,
+      recipientId: primaryRecipient.id,
+      ...(recipientCount > 1 ? { recipientCount } : {}),
+      ...(isSendToAll ? { isSendToAll: true } : {}),
+      ...(comboCount ? { comboCount } : {}),
+      ...(comboGroupId ? { comboGroupId } : {}),
+      quantity: combinedQuantity,
       timestamp: Date.now(),
       ...(targetRoomId
         ? { roomId: targetRoomId, screenScope: 'party_room' as const }
@@ -2566,27 +2694,31 @@ export default function App() {
     });
 
     // 3. 0ms INSTANT Real-Time Broadcast to Host, Seated Guests, and Audience Viewers in THIS room/stream
-    //    Fires zero-hop direct WebSocket push + Firestore subcollection + server ranking record simultaneously!
+    const displayRecipientProfile: UserProfile =
+      recipientCount > 1
+        ? { ...primaryRecipient, name: recipientDisplayLabel }
+        : primaryRecipient;
+
     if (targetStreamId) {
       liveAndRoomService.emitLiveGiftRealtime(
         targetStreamId,
         senderSnapshot,
-        recipient,
+        displayRecipientProfile,
         gift,
-        quantity,
+        combinedQuantity,
         giftEventId
       );
       void sendFirestoreLiveGiftEvent(
         targetStreamId,
         senderSnapshot,
-        recipient,
+        displayRecipientProfile,
         gift,
-        quantity,
+        combinedQuantity,
         giftEventId,
         senderSnapshot.id === targetStreamHostId
       );
       liveAndRoomService
-        .recordLiveGift(targetStreamId, senderSnapshot, recipient, gift, quantity, giftEventId)
+        .recordLiveGift(targetStreamId, senderSnapshot, displayRecipientProfile, gift, combinedQuantity, giftEventId)
         .then(() => liveAndRoomService.fetchTopBroadcasters())
         .then(({ broadcasters }) => setTopBroadcasters(broadcasters))
         .catch(() => {});
@@ -2594,29 +2726,38 @@ export default function App() {
       liveAndRoomService.emitRoomGiftRealtime(
         targetRoomId,
         senderSnapshot,
-        recipient,
+        displayRecipientProfile,
         gift,
-        quantity,
+        combinedQuantity,
         giftEventId
       );
       void sendFirestoreRoomGiftEvent(
         targetRoomId,
         senderSnapshot,
-        recipient,
+        primaryRecipient,
         gift,
-        quantity,
+        combinedQuantity,
         giftEventId,
-        senderSnapshot.id === targetRoomHostId
+        senderSnapshot.id === targetRoomHostId,
+        {
+          allRecipientIds: allowedRecipients.map((r) => r.id),
+          recipientDisplayLabel,
+          recipientCount,
+          isSendToAll,
+          comboCount,
+          comboGroupId,
+          perRecipientQuantity: quantity,
+        }
       );
       liveAndRoomService
-        .recordRoomGift(targetRoomId, senderSnapshot, recipient, gift, quantity, giftEventId)
+        .recordRoomGift(targetRoomId, senderSnapshot, displayRecipientProfile, gift, combinedQuantity, giftEventId)
         .catch(() => {});
     }
 
     // 4. Instant PK Battle Score Update (if active)
     if (activePKSession) {
       pkService
-        .sendPKGift(activePKSession.id, senderSnapshot, recipient.id, gift, quantity)
+        .sendPKGift(activePKSession.id, senderSnapshot, primaryRecipient.id, gift, combinedQuantity)
         .then((res) => {
           if (res?.host1Score !== undefined && res?.host2Score !== undefined) {
             setActivePKSession((prev) => {
@@ -2634,63 +2775,80 @@ export default function App() {
         });
     }
 
-    // 5. Parallel Atomic Financial Settlement (Deducts 100% Coins, credits 60% Diamonds to Host, 40% App share)
-    //    Runs without blocking the animation or room broadcast; rolls back cleanly on any rejection.
-    let giftSucceeded = false;
-    try {
-      const result = await processGiftTransaction(
-        senderSnapshot,
-        recipient,
-        gift,
-        quantity,
-        walletSettingsRef.current,
-        {
-          context: targetRoomId ? 'party_room' : targetStreamId ? 'live_stream' : 'direct',
-          roomId: targetRoomId || targetStreamId || '',
-          idempotencyKey: giftEventId,
+    // 5. Parallel Atomic Financial Settlement for EVERY selected recipient
+    //    (Deducts 100% Coins per recipient, credits 60% Diamonds to each recipient, 40% App share)
+    let successfulCount = 0;
+    let refundCoins = 0;
+    let selfNetDiamonds = 0;
+    let firstErrorMsg = '';
+
+    await Promise.all(
+      allowedRecipients.map(async (recipient, idx) => {
+        try {
+          const result = await processGiftTransaction(
+            senderSnapshot,
+            recipient,
+            gift,
+            quantity,
+            walletSettingsRef.current,
+            {
+              context: targetRoomId ? 'party_room' : targetStreamId ? 'live_stream' : 'direct',
+              roomId: targetRoomId || targetStreamId || '',
+              idempotencyKey: recipientCount === 1 ? giftEventId : `${giftEventId}_r${idx}`,
+            }
+          );
+          if (!result.success) {
+            refundCoins += perRecipientCost;
+            if (!firstErrorMsg) firstErrorMsg = result.error || 'Gift failed. Please check your Coin balance.';
+            return;
+          }
+          successfulCount++;
+          if (recipient.id === senderSnapshot.id) {
+            selfNetDiamonds += result.netEarnings;
+          }
+        } catch (e: any) {
+          refundCoins += perRecipientCost;
+          if (!firstErrorMsg) firstErrorMsg = e?.message || 'Gift failed. Please try again.';
         }
-      );
-      if (!result.success) {
-        // Rollback optimistic deduction
-        setCurrentUser((prev) => {
-          const restored = { ...prev, coins: prev.coins + cost };
-          saveStoredUserProfile(restored);
-          return restored;
-        });
-        showAppToast(result.error || 'Gift failed. Please check your Coin balance.');
-        return;
-      }
-      giftSucceeded = true;
-      if (recipient.id === senderSnapshot.id) {
-        setCurrentUser((prev) => {
-          const next = {
-            ...prev,
-            diamonds: (prev.diamonds || 0) + result.netEarnings,
-          };
-          saveStoredUserProfile(next);
-          return next;
-        });
-      }
-    } catch (e: any) {
+      })
+    );
+
+    if (refundCoins > 0) {
       setCurrentUser((prev) => {
-        const restored = { ...prev, coins: prev.coins + cost };
+        const restored = { ...prev, coins: prev.coins + refundCoins };
+        liveCoinsGuardRef.current = restored.coins;
         saveStoredUserProfile(restored);
         return restored;
       });
-      showAppToast(e?.message || 'Gift failed. Please try again.');
-      return;
+      if (successfulCount === 0 && firstErrorMsg) {
+        showAppToast(firstErrorMsg);
+        return;
+      }
+    }
+
+    if (selfNetDiamonds > 0) {
+      setCurrentUser((prev) => {
+        const next = {
+          ...prev,
+          diamonds: (prev.diamonds || 0) + selfNetDiamonds,
+        };
+        saveStoredUserProfile(next);
+        return next;
+      });
     }
 
     // 6. Non-blocking Authoritative 100-Level, 12-VIP, 6-Super-VIP & Achievement Progression Update
     const levelProgressionValue =
       (typeof gift.levelValue === 'number' && Number.isFinite(gift.levelValue) && gift.levelValue >= 0
         ? Math.floor(gift.levelValue)
-        : gift.coins) * quantity;
-    if (giftSucceeded && levelProgressionValue > 0) {
+        : gift.coins) *
+      quantity *
+      successfulCount;
+    if (successfulCount > 0 && levelProgressionValue > 0) {
       const txId = `gift_prog_${senderSnapshot.id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       void addQualifyingGiftingCoins(senderSnapshot.id, levelProgressionValue, {
         transactionId: txId,
-        reason: `gift:${gift.name}x${quantity}`,
+        reason: `gift:${gift.name}x${quantity * successfulCount}`,
         userSnapshot: {
           name: senderSnapshot.name,
           avatar: senderSnapshot.avatar,
@@ -2723,7 +2881,7 @@ export default function App() {
               unlockedVipTiers: prog.unlockedVipTiers,
               unlockedSuperVipTiers: prog.unlockedSuperVipTiers,
               earnedAchievements: prog.earnedAchievements,
-              giftsSentCount: (prev.giftsSentCount || 0) + 1,
+              giftsSentCount: (prev.giftsSentCount || 0) + successfulCount,
             };
             saveStoredUserProfile(next);
             return next;
@@ -2734,7 +2892,7 @@ export default function App() {
             setLevelUpData({
               oldLevel: event.oldLevel,
               newLevel: event.newLevel,
-              coinsSpent: cost,
+              coinsSpent: perRecipientCost * successfulCount,
               unlockedVipFrames: event.unlockedVipFrames,
               unlockedSuperVipFrames: event.unlockedSuperVipFrames,
               newlyEarnedAchievements: event.newlyEarnedAchievements,
@@ -3684,6 +3842,7 @@ export default function App() {
         onClose={() => setIsGiftShopOpen(false)}
         currentUser={currentUser}
         recipientUser={giftRecipient}
+        seatedRecipients={partySeatedRecipients}
         gifts={gifts}
         onSendGift={handleSendGift}
         onOpenWallet={() => setIsWalletOpen(true)}
@@ -3710,34 +3869,38 @@ export default function App() {
         }}
       />
 
-      {/* 4. Wallet & Coins Recharge Modal */}
-      <Suspense fallback={null}>
-        <WalletModal
-          isOpen={isWalletOpen}
-          onClose={() => setIsWalletOpen(false)}
-          currentUser={currentUser}
-          onRechargeSuccess={handleRechargeSuccess}
-          onSendMessage={handleSendMessageToUser}
-        />
-      </Suspense>
+      {/* 4. Wallet & Coins Recharge Modal (only fetch & mount when opened) */}
+      {isWalletOpen && (
+        <Suspense fallback={null}>
+          <WalletModal
+            isOpen={isWalletOpen}
+            onClose={() => setIsWalletOpen(false)}
+            currentUser={currentUser}
+            onRechargeSuccess={handleRechargeSuccess}
+            onSendMessage={handleSendMessageToUser}
+          />
+        </Suspense>
+      )}
 
-      {/* 5. 100-LEVEL, 12-VIP, 6-SUPER-VIP & ACHIEVEMENT VAULT MODAL */}
-      <Suspense fallback={null}>
-        <LevelAndVIPModal
-          isOpen={isLevelVIPOpen}
-          onClose={() => setIsLevelVIPOpen(false)}
-          currentUser={currentUser}
-          initialTab={levelVIPInitialTab}
-          onOpenAdminPanel={() => setIsAdminProgressionOpen(true)}
-          onUpdateUser={(updated) => {
-            setCurrentUser((prev) => {
-              const next = { ...prev, ...updated };
-              saveStoredUserProfile(next);
-              return next;
-            });
-          }}
-        />
-      </Suspense>
+      {/* 5. 100-LEVEL, 12-VIP, 6-SUPER-VIP & ACHIEVEMENT VAULT MODAL (only fetch & mount when opened) */}
+      {isLevelVIPOpen && (
+        <Suspense fallback={null}>
+          <LevelAndVIPModal
+            isOpen={isLevelVIPOpen}
+            onClose={() => setIsLevelVIPOpen(false)}
+            currentUser={currentUser}
+            initialTab={levelVIPInitialTab}
+            onOpenAdminPanel={() => setIsAdminProgressionOpen(true)}
+            onUpdateUser={(updated) => {
+              setCurrentUser((prev) => {
+                const next = { ...prev, ...updated };
+                saveStoredUserProfile(next);
+                return next;
+              });
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* 5b. Multi-Milestone Level Up Celebration Modal */}
       <LevelUpCelebrationModal
@@ -3791,8 +3954,8 @@ export default function App() {
         }}
       />
 
-      {/* 5c. Super Admin Panel (Strictly locked to verified malikyaqobniazgudara@gmail.com) */}
-      {isAuthorizedAdmin && (
+      {/* 5c. Super Admin Panel (Strictly locked to verified malikyaqobniazgudara@gmail.com; only fetch when opened) */}
+      {isAuthorizedAdmin && isAdminProgressionOpen && (
         <Suspense fallback={null}>
           <AdminProgressionModal
             isOpen={isAdminProgressionOpen}

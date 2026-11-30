@@ -211,7 +211,7 @@ export const AdminGiftsAndCoinsSection: React.FC<AdminGiftsAndCoinsSectionProps>
           soundEnabled: ov.soundEnabled ?? true,
           volume: ov.volume ?? 0.85,
           hasNativeAlpha: ov.hasNativeAlpha ?? false,
-          hasNativeAudio: ov.hasNativeAudio ?? false,
+          hasNativeAudio: ov.hasNativeAudio ?? Boolean(rawVideo && !rawSvga),
           enabled: ov.enabled,
           sortOrder: ov.sortOrder,
           isCustom: true,
@@ -344,7 +344,7 @@ export const AdminGiftsAndCoinsSection: React.FC<AdminGiftsAndCoinsSectionProps>
       soundEnabled: true,
       volume: 0.85,
       hasNativeAlpha: false,
-      hasNativeAudio: false,
+      hasNativeAudio: true,
       enabled: true,
       sortOrder: '1',
       isCustom: true,
@@ -394,6 +394,7 @@ export const AdminGiftsAndCoinsSection: React.FC<AdminGiftsAndCoinsSectionProps>
               svgaUrl: fmt === 'svga' ? res.url! : '',
               videoUrl: fmt === 'svga' ? '' : res.url!,
               isFullScreenVideo: true,
+              hasNativeAudio: fmt === 'webm' || fmt === 'mp4',
             }
           : prev
       );
@@ -878,6 +879,17 @@ export const AdminGiftsAndCoinsSection: React.FC<AdminGiftsAndCoinsSectionProps>
                     />
                     <span>Audio Enabled</span>
                   </label>
+                  {previewGift.videoUrl && !previewGift.svgaUrl && (
+                    <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-white">
+                      <input
+                        type="checkbox"
+                        checked={previewGift.hasNativeAudio}
+                        onChange={(e) => setPreviewGift({ ...previewGift, hasNativeAudio: e.target.checked })}
+                        className="rounded border-white/20 bg-[#0B0716]"
+                      />
+                      <span>Video Native Sound</span>
+                    </label>
+                  )}
                   <label className="inline-flex items-center gap-2 cursor-pointer text-xs text-white">
                     <input
                       type="checkbox"

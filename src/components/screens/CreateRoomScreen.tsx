@@ -46,18 +46,13 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
   const seatTierState = getAllowedSeatTierForLevel(currentUser.level);
   const hostLevel = seatTierState.hostLevel;
   const [roomName, setRoomName] = useState('');
-  const [maxSeats, setMaxSeats] = useState<PartySeatCount>(() => seatTierState.maxUnlockedSeats);
+  const [maxSeats, setMaxSeats] = useState<PartySeatCount>(8);
   const hasManuallyPickedSeatsRef = useRef(false);
 
-  // Keep selected seat tier strictly synced if currentUser.level hydrates asynchronously
+  // Preserve valid selected seat tier if host level hydrates asynchronously
   useEffect(() => {
-    setMaxSeats((prev) => {
-      if (!hasManuallyPickedSeatsRef.current) {
-        return seatTierState.maxUnlockedSeats;
-      }
-      return clampPartyMaxSeatsForHostLevel(prev, hostLevel);
-    });
-  }, [hostLevel, seatTierState.maxUnlockedSeats]);
+    setMaxSeats((prev) => clampPartyMaxSeatsForHostLevel(prev, hostLevel));
+  }, [hostLevel]);
   const [isPrivate, setIsPrivate] = useState<boolean>(false);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -494,112 +489,45 @@ export const CreateRoomScreen: React.FC<CreateRoomScreenProps> = ({
             />
           </div>
 
-          {/* Room Type: Level 1 (5 Seats), Level 2 (8 Seats @ Lv.0), Level 3 (16 Seats @ Lv.20) */}
+          {/* Room Seat Capacity: 4, 6, 8, or 16 Seats */}
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="block text-xs font-bold text-white">Room Seat Mode</label>
               <span className="px-2 py-0.5 rounded-full bg-[#24113D] border border-[#A855F7]/40 text-[10px] font-black text-[#E9D5FF]">
-                Your Level: Lv.{hostLevel}
+                4 · 6 · 8 · 16 Seats
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               {PARTY_SEAT_TIERS.map((tier) => {
-                const unlocked = isSeatModeUnlockedForLevel(tier.maxSeats, hostLevel);
                 const selected = maxSeats === tier.maxSeats;
-                const tierLabelText = `${tier.maxSeats} Seats`;
-                const subText =
-                  tier.maxSeats === 5 || tier.maxSeats === 8
-                    ? 'Free Tier'
-                    : unlocked
-                    ? 'Unlocked'
-                    : `Lv.${tier.minLevel} Lock`;
-
                 return (
                   <button
                     key={tier.maxSeats}
                     type="button"
                     onClick={() => {
-                      if (!unlocked) {
-                        setError(
-                          `Reach Level ${tier.minLevel} to unlock ${tier.maxSeats}-seat Party Rooms (You are Lv.${hostLevel}).`
-                        );
-                        return;
-                      }
                       setError(null);
                       hasManuallyPickedSeatsRef.current = true;
                       setMaxSeats(tier.maxSeats);
                     }}
-                    className={`relative py-3 px-2 rounded-2xl text-center flex flex-col items-center justify-center gap-1 transition-all border ${
+                    className={`relative py-2.5 px-1.5 rounded-2xl text-center flex flex-col items-center justify-center gap-1 transition-all border ${
                       selected
                         ? 'bg-gradient-to-b from-[#FA26A0] to-[#B5179E] text-white border-[#FF85C8] shadow-lg shadow-[#FA26A0]/35'
-                        : unlocked
-                        ? 'bg-[#140D20] text-white/90 hover:border-[#FA26A0]/60 border-white/10'
-                        : 'bg-[#10091A] text-white/45 border-white/5 opacity-80'
+                        : 'bg-[#140D20] text-white/90 hover:border-[#FA26A0]/60 border-white/10'
                     }`}
                   >
+                    <Users className="w-3.5 h-3.5 shrink-0 opacity-90" />
+                    <span className="text-xs font-black leading-none">{tier.maxSeats} Seats</span>
                     <span
-                      className={`text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md ${
-                        selected
-                          ? 'bg-black/25 text-white'
-                          : unlocked
-                          ? 'bg-[#8B20FF]/25 text-[#D8B4FE]'
-                          : 'bg-white/5 text-white/45'
+                      className={`text-[8.5px] font-bold leading-tight ${
+                        selected ? 'text-white/90' : 'text-emerald-300/90'
                       }`}
                     >
-                      {tier.tierLabel}
-                    </span>
-
-                    <div className="flex items-center gap-1 text-xs font-black">
-                      {unlocked ? (
-                        <Users className="w-3.5 h-3.5 shrink-0" />
-                      ) : (
-                        <Lock className="w-3.5 h-3.5 text-amber-300/80 shrink-0" />
-                      )}
-                      <span>{tierLabelText}</span>
-                    </div>
-
-                    <span
-                      className={`text-[9px] font-bold leading-tight ${
-                        selected
-                          ? 'text-white/90'
-                          : unlocked
-                          ? 'text-emerald-300/90'
-                          : 'text-amber-300/80'
-                      }`}
-                    >
-                      {subText}
+                      Open
                     </span>
                   </button>
                 );
               })}
-            </div>
-
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-[10px]">
-              <div className="px-2.5 py-1.5 rounded-xl border bg-emerald-500/15 border-emerald-400/40 text-emerald-200">
-                <span className="font-black block">✓ Default • 5 Seats</span>
-                <span className="text-[9px] text-white/70">All 5 Seats Open by Default</span>
-              </div>
-              <div className="px-2.5 py-1.5 rounded-xl border bg-emerald-500/15 border-emerald-400/40 text-emerald-200">
-                <span className="font-black block">✓ Side Seat #2 Open</span>
-                <span className="text-[9px] text-white/70">Unlocked for All Hosts</span>
-              </div>
-              <div className="px-2.5 py-1.5 rounded-xl border bg-emerald-500/15 border-emerald-400/40 text-emerald-200">
-                <span className="font-black block">✓ Default • 8 Seats</span>
-                <span className="text-[9px] text-white/70">All 8 Seats Open at Lv.0</span>
-              </div>
-              <div
-                className={`px-2.5 py-1.5 rounded-xl border ${
-                  hostLevel >= 20
-                    ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-                    : 'bg-[#10091A] border-white/10 text-white/55'
-                }`}
-              >
-                <span className="font-black block">
-                  {hostLevel >= 20 ? '✓ ' : '🔒 '}Lv.20 • 16 Seats
-                </span>
-                <span className="text-[9px] text-white/70">Select 5, 8, or 16 Anytime</span>
-              </div>
             </div>
           </div>
 

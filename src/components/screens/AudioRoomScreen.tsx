@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   ArrowLeft,
   MoreHorizontal,
@@ -159,9 +159,13 @@ import {
   PartySeatCount,
   clampPartyMaxSeatsForHostLevel,
   deduplicatePartySeats,
+  getSeatLayoutConfig,
   isSeatIndexAllowedForRoom,
   isSeatLockedByHostLevel,
   isSeatModeUnlockedForLevel,
+  mergeAuthoritativeSeats,
+  resizePartySeatsSafely,
+  resolveSafeMaxSeats,
   sanitizePartySeatsForHostLevel,
   sanitizeUserLevel,
 } from '../../utils/partySeatRules';
@@ -247,6 +251,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   toggleMicSignal = 0,
 }) => {
   const isRoomHost = currentUser.id === room.host.id;
+  const roomRef = useRef(room);
+  roomRef.current = room;
+  const lastSelfSeatedAtRef = useRef<number>(0);
   const [hostModerators, setHostModerators] = useState<HostModeratorRecord[]>([]);
   const moderatorIdsSet = new Set(hostModerators.map((m) => m.moderatorUserId));
   const isCurrentUserModerator = !isRoomHost && moderatorIdsSet.has(currentUser.id);
@@ -275,18 +282,20 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       });
       setSeatRequests((prev) => prev.filter((r) => !blockedSet.has(r.user.id)));
       setSeats((prev) => {
-        let changed = false;
-        const next = prev.map((s) => {
+        const removedBlocked: Array<{ id: string; idx: number }> = [];
+        const next = prev.map((s, idx) => {
           if (s && blockedSet.has(s.id)) {
-            changed = true;
+            removedBlocked.push({ id: s.id, idx });
             return null;
           }
           return s;
         });
-        if (changed) {
-          void syncFirestorePartyRoomState(room.id, true, { seats: next });
+        if (removedBlocked.length > 0) {
+          removedBlocked.forEach(({ id, idx }) => {
+            void vacateFirestoreSeat(room.id, id, idx, maxSeatsRef.current).catch(() => {});
+          });
         }
-        return changed ? next : prev;
+        return removedBlocked.length > 0 ? next : prev;
       });
     }
   }, [blockedUserIds, isRoomHost, room.id]);
@@ -455,6 +464,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   const [hostAwayClosesAt, setHostAwayClosesAt] = useState<number | null>(null);
   const [hostAwayReason, setHostAwayReason] = useState<'host_left' | 'room_empty'>('host_left');
   const [hostAwayRemainingSec, setHostAwayRemainingSec] = useState<number>(5);
+  const [hostReconnecting, setHostReconnecting] = useState<boolean>(false);
   const [realMicVolume, setRealMicVolume] = useState(0);
   const [agoraVoiceState, setAgoraVoiceState] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
   const [voiceTransport, setVoiceTransport] = useState<'agora' | 'webrtc' | 'connecting'>('connecting');
@@ -466,12 +476,14 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   const voiceJoinedRef = useRef<boolean>(false);
   const activePublishedRoleRef = useRef<'host' | 'audience' | null>(null);
   const isRoleSyncInFlightRef = useRef<boolean>(false);
+  const roleDowngradeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingPromotedAgoraTokenRef = useRef<string | null>(null);
   const hadPendingSeatReqRef = useRef<boolean>(false);
   const cancelledOwnReqRef = useRef<boolean>(false);
   const selfLeftSeatRef = useRef<boolean>(false);
   const kickedByHostRef = useRef<boolean>(false);
   const hostAwayAutoClosedRef = useRef<boolean>(false);
+  const hasFsRoomDocRef = useRef<boolean>(false);
   const lastFsSeatsSignatureRef = useRef<string | null>(null);
   const allFsParticipantDocsRef = useRef<Map<string, FirestoreRoomParticipantDoc>>(new Map());
   const participantLastSeenValRef = useRef<Map<string, number>>(new Map());
@@ -762,9 +774,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   useEffect(() => {
     const initialLvl = sanitizeUserLevel(isRoomHost ? currentUser.level : room.host.level);
     setLiveHostLevel(initialLvl);
-    const nextMax = clampPartyMaxSeatsForHostLevel(room.maxSeats, initialLvl);
+    const nextMax = resolveSafeMaxSeats(room.maxSeats, room.seats, 8);
     setMaxSeats(nextMax);
-    setSeats(normalizeSeats(room.seats, nextMax, initialLvl));
+    setSeats(deduplicatePartySeats(room.seats || [], nextMax, false, room.host.id));
     if (room.mutedSeatIndices) setMutedSeatIndices(room.mutedSeatIndices.filter((i) => i < nextMax));
     if (room.seatRequests) {
       setSeatRequests(
@@ -807,13 +819,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     });
   }, [canModerate, room.id, room.host.id]);
 
-  // Keep maxSeats and host.level synchronized WITHOUT ever wiping already-occupied seats
+  // Keep maxSeats and host.level synchronized WITHOUT ever truncating 4/6/8/16 seats or occupied seats
   useEffect(() => {
-    const occupiedCount = seatsRef.current.length;
-    const desiredMax = clampPartyMaxSeatsForHostLevel(maxSeatsRef.current, hostLevel);
-    const safeMax: PartySeatCount =
-      occupiedCount >= 16 ? 16 : occupiedCount >= 8 ? Math.max(8, desiredMax) as PartySeatCount : desiredMax;
-
+    const safeMax = resolveSafeMaxSeats(maxSeatsRef.current, seatsRef.current, maxSeatsRef.current);
     if (safeMax !== maxSeatsRef.current) {
       setMaxSeats(safeMax);
       maxSeatsRef.current = safeMax;
@@ -990,20 +998,22 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         webrtcMediaService.stopPartyVoice(room.id);
         agoraRtcService.leaveChannel(buildPartyAgoraChannelName(room.id)).catch(() => {});
         void leaveFirestoreRoomParticipant(room.id).catch(() => {});
-        void syncFirestorePartyRoomLifecycle(room.id, {
-          status: 'closed',
-          hostPresent: false,
-          numericParticipants: 0,
-          closesAt: Date.now(),
-        }).catch(() => {});
-        onUpdateRoom?.({
-          ...room,
-          status: 'closed',
-          hostPresent: false,
-          isOwnerPresent: false,
-          numericParticipants: 0,
-          participantCount: '0',
-        });
+        if (isRoomHost) {
+          void syncFirestorePartyRoomLifecycle(room.id, {
+            status: 'closed',
+            hostPresent: false,
+            numericParticipants: 0,
+            closesAt: Date.now(),
+          }).catch(() => {});
+          onUpdateRoom?.({
+            ...roomRef.current,
+            status: 'closed',
+            hostPresent: false,
+            isOwnerPresent: false,
+            numericParticipants: 0,
+            participantCount: '0',
+          });
+        }
         showToast(
           hostAwayReason === 'host_left'
             ? 'Host left the room — closed automatically'
@@ -1024,6 +1034,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     selfLeftSeatRef.current = false;
     kickedByHostRef.current = false;
     hostAwayAutoClosedRef.current = false;
+    hasFsRoomDocRef.current = false;
     lastFsSeatsSignatureRef.current = null;
     allFsParticipantDocsRef.current = new Map();
     participantLastSeenValRef.current = new Map();
@@ -1031,6 +1042,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     seatOccupiedSinceRef.current = new Map();
     lastRemoteAudioActiveRef.current = new Map();
     setHostAwayClosesAt(null);
+    setHostReconnecting(false);
     // Reset comments & establish fresh entry baseline so users never see historical messages from before entry
     roomEnteredAtRef.current = Date.now();
     preEntryMsgIdsRef.current = new Set();
@@ -1064,45 +1076,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       if (!isRoomHost && typeof nextRoom.host?.level === 'number') {
         setLiveHostLevel(effectiveLevel);
       }
-      const incomingMax = [5, 8, 16].includes(Number(nextRoom.maxSeats))
-        ? Number(nextRoom.maxSeats)
-        : clampPartyMaxSeatsForHostLevel(nextRoom.maxSeats ?? maxSeatsRef.current, effectiveLevel);
-      const nextMax = Math.max(incomingMax, maxSeatsRef.current, Array.isArray(nextRoom.seats) ? nextRoom.seats.length : 0);
-      const incomingSeatsRaw: (UserProfile | null)[] = Array.isArray(nextRoom.seats) ? nextRoom.seats : [];
-      const currentSeats = seatsRef.current;
-      const incomingUserIds = new Set<string>();
-      incomingSeatsRaw.forEach((s) => {
-        if (s?.id && (!excludeUserId || s.id !== excludeUserId) && !isUserRecentlyLeft(s.id)) {
-          incomingUserIds.add(s.id);
-        }
-      });
-      // Prevent stale/freshly-hydrated server memory (which may have all-null seats after restart)
-      // from knocking the Host or seated speakers off their active seats, while NEVER duplicating a user
-      // who moved to a different seat and always allowing explicit departures/vacates to clear immediately.
-      const rawMergedSeats: (UserProfile | null)[] = Array.from({ length: nextMax }, (_, idx) => {
-        const inc = incomingSeatsRaw[idx] || null;
-        if (inc) {
-          if (excludeUserId && inc.id === excludeUserId) return null;
-          if (isUserRecentlyLeft(inc.id)) return null;
-          return inc;
-        }
-        if (!allowSeatClear && currentSeats[idx]) {
-          const curId = currentSeats[idx]?.id;
-          if (excludeUserId && curId === excludeUserId) return null;
-          if (curId && isUserRecentlyLeft(curId)) return null;
-          // If this user is already placed in a new seat in `incomingSeatsRaw`, do NOT keep them on their old seat!
-          if (curId && incomingUserIds.has(curId)) return null;
-          return currentSeats[idx];
-        }
-        return null;
-      });
-      const mergedSeats = deduplicatePartySeats(rawMergedSeats, nextMax);
-      setMaxSeats(nextMax as PartySeatCount);
-      setSeats(mergedSeats);
-      seatsRef.current = mergedSeats;
-      if (Array.isArray(nextRoom.mutedSeatIndices)) {
-        setMutedSeatIndices(nextRoom.mutedSeatIndices.filter((i) => i < nextMax));
-      }
+
+      // Non-seat room metadata always stays fresh
       setIsSeatLocked(Boolean(nextRoom.isLocked));
       setIsAllowJoin(nextRoom.allowJoin !== false);
       if (nextRoom.announcement !== undefined) setRoomAnnouncement(nextRoom.announcement);
@@ -1125,6 +1100,63 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       ) {
         setSeatDesign(nextRoom.seatDesign);
       }
+
+      // CRITICAL STABILITY GUARD:
+      // Once the authoritative Firestore party room document is active, passive Express WS snapshots
+      // (participant_joined, state_updated, joinPartyRoom) MUST NEVER overwrite or reshuffle seats!
+      // Only explicit single-user vacate events (`excludeUserId`) or pre-Firestore hydration may update seats.
+      const currentSeats = seatsRef.current;
+      let mergedSeats = currentSeats;
+      let nextMax: PartySeatCount = maxSeatsRef.current;
+
+      if (hasFsRoomDocRef.current && !excludeUserId) {
+        // Keep authoritative Firestore seats 100% untouched — zero seat displacement!
+        mergedSeats = currentSeats;
+        nextMax = resolveSafeMaxSeats(maxSeatsRef.current, currentSeats, maxSeatsRef.current);
+      } else {
+        const incomingSeatsRaw: (UserProfile | null)[] = Array.isArray(nextRoom.seats) ? nextRoom.seats : [];
+        nextMax = resolveSafeMaxSeats(
+          nextRoom.maxSeats ?? maxSeatsRef.current,
+          [...currentSeats, ...incomingSeatsRaw],
+          maxSeatsRef.current
+        );
+        const cleanedCurrent = currentSeats.map((s) => {
+          if (!s?.id) return null;
+          if (excludeUserId && s.id === excludeUserId) return null;
+          if (isUserRecentlyLeft(s.id)) return null;
+          return s;
+        });
+        const cleanedIncoming = incomingSeatsRaw.map((s) => {
+          if (!s?.id) return null;
+          if (excludeUserId && s.id === excludeUserId) return null;
+          if (isUserRecentlyLeft(s.id)) return null;
+          return s;
+        });
+        mergedSeats = mergeAuthoritativeSeats({
+          currentSeats: cleanedCurrent,
+          incomingSeats: cleanedIncoming,
+          maxSeats: nextMax,
+          hostId: room.host.id,
+          hostProfile: room.host,
+          incomingIsAuthoritative: Boolean(allowSeatClear && !hasFsRoomDocRef.current),
+          hostExplicitlyLeft: Boolean(excludeUserId === room.host.id),
+        });
+        const prevSig = currentSeats.map((s, idx) => `${idx}:${s?.id || ''}`).join('|');
+        const nextSig = mergedSeats.map((s, idx) => `${idx}:${s?.id || ''}`).join('|');
+        if (nextMax !== maxSeatsRef.current) {
+          setMaxSeats(nextMax);
+          maxSeatsRef.current = nextMax;
+        }
+        if (prevSig !== nextSig) {
+          setSeats(mergedSeats);
+          seatsRef.current = mergedSeats;
+        }
+      }
+
+      if (Array.isArray(nextRoom.mutedSeatIndices) && !hasFsRoomDocRef.current) {
+        setMutedSeatIndices(nextRoom.mutedSeatIndices.filter((i) => i < nextMax));
+      }
+
       const excludeSet = excludeUserId ? new Set([excludeUserId]) : undefined;
       const nextParticipants = reconcileParticipantsWithSeats(
         participantsListRef.current,
@@ -1138,7 +1170,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       participantTotalRef.current = nextCount;
       onUpdateRoom?.({
         ...nextRoom,
-        maxSeats: nextMax as PartySeatCount,
+        maxSeats: nextMax,
         seats: mergedSeats,
         numericParticipants: nextCount,
         participantCount: String(nextCount),
@@ -1441,12 +1473,19 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       // Only auto-vacate seats for users who EXPLICITLY left the room (doc deleted), NOT transient heartbeat hiccups!
       let activeSeats = seatsRef.current;
       if (explicitlyRemovedIds.size > 0) {
+        const nowRm = Date.now();
         let seatsChanged = false;
+        const pendingVacates: Array<{ userId: string; idx: number }> = [];
         const cleanedSeats = activeSeats.map((seatUser, idx) => {
           if (seatUser?.id && explicitlyRemovedIds.has(seatUser.id)) {
+            // Protect Host or actively speaking remote users from transient participant-doc races
+            const lastAudioAt = lastRemoteAudioActiveRef.current.get(seatUser.id) || 0;
+            if (seatUser.id === room.host.id || nowRm - lastAudioAt < 15000) {
+              return seatUser;
+            }
             seatsChanged = true;
             if (isRoomHost || isCurrentUserModerator) {
-              void vacateFirestoreSeat(room.id, seatUser.id, idx, maxSeatsRef.current).catch(() => {});
+              pendingVacates.push({ userId: seatUser.id, idx });
             }
             return null;
           }
@@ -1456,6 +1495,16 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           activeSeats = deduplicatePartySeats(cleanedSeats, maxSeatsRef.current);
           setSeats(activeSeats);
           seatsRef.current = activeSeats;
+          // Confirm the user is still absent after 1500ms before mutating shared Firestore seats
+          pendingVacates.forEach(({ userId, idx }) => {
+            setTimeout(() => {
+              if (!active) return;
+              if (allFsParticipantDocsRef.current.has(userId)) return;
+              const lastAudio = lastRemoteAudioActiveRef.current.get(userId) || 0;
+              if (Date.now() - lastAudio < 15000) return;
+              void vacateFirestoreSeat(room.id, userId, idx, maxSeatsRef.current).catch(() => {});
+            }, 1500);
+          });
         }
       }
 
@@ -1474,7 +1523,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         setHostAwayClosesAt(null);
       }
       onUpdateRoom?.({
-        ...room,
+        ...roomRef.current,
         maxSeats: maxSeatsRef.current,
         seats: activeSeats,
         numericParticipants: reconciledParticipants.length,
@@ -1545,6 +1594,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           senderAvatar: m.senderAvatar,
           recipient: m.gift.recipientName || room.host.name,
           recipientId: m.gift.recipientId,
+          ...(typeof m.gift.recipientCount === 'number' ? { recipientCount: m.gift.recipientCount } : {}),
+          ...(m.gift.isSendToAll ? { isSendToAll: true } : {}),
+          ...(typeof m.gift.comboCount === 'number' ? { comboCount: m.gift.comboCount } : {}),
+          ...(m.gift.comboGroupId ? { comboGroupId: m.gift.comboGroupId } : {}),
           quantity: Math.max(1, Number(m.gift.quantity || 1)),
           timestamp: m.createdAtMillis || Date.now(),
         });
@@ -1559,13 +1612,28 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         });
         // Fallback seat coin counter update if WS room:gift event was not received yet
         const pendingSeatIncrements: Record<string, number> = {};
-        newFsGiftEvents.forEach((evt) => {
-          if (!evt.id || countedSeatGiftIdsRef.current.has(evt.id)) return;
-          const targetId = evt.recipientId || room.host.id;
-          const totalCoins = Math.max(0, Math.floor(Number(evt.gift?.coins || 0)) * Math.max(1, evt.quantity || 1));
-          if (targetId && totalCoins > 0) {
-            countedSeatGiftIdsRef.current.add(evt.id);
-            pendingSeatIncrements[targetId] = (pendingSeatIncrements[targetId] || 0) + totalCoins;
+        fsMessages.forEach((m) => {
+          if (!m.gift) return;
+          const giftEvtId = m.gift.eventId || m.id;
+          if (!giftEvtId || countedSeatGiftIdsRef.current.has(giftEvtId)) return;
+          if (!newFsGiftEvents.some((e) => e.id === giftEvtId)) return;
+          const targetIds =
+            Array.isArray(m.gift.recipientIds) && m.gift.recipientIds.length > 0
+              ? m.gift.recipientIds
+              : [m.gift.recipientId || room.host.id];
+          const recipientDivisor = Math.max(1, targetIds.length);
+          const totalCoins = Math.max(
+            0,
+            Math.floor(Number(m.gift.coins || 0)) * Math.max(1, Number(m.gift.quantity || 1))
+          );
+          const perRecipientCoins = Math.max(1, Math.floor(totalCoins / recipientDivisor));
+          if (totalCoins > 0) {
+            countedSeatGiftIdsRef.current.add(giftEvtId);
+            targetIds.forEach((uid) => {
+              if (uid) {
+                pendingSeatIncrements[uid] = (pendingSeatIncrements[uid] || 0) + perRecipientCoins;
+              }
+            });
           }
         });
         if (Object.keys(pendingSeatIncrements).length > 0) {
@@ -1662,6 +1730,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           }, 600);
           return;
         }
+        hasFsRoomDocRef.current = true;
         if (!isRoomHost && (data.hostPresent === false || data.status === 'empty')) {
           const nowTs = Date.now();
           const targetClose =
@@ -1672,6 +1741,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           setHostAwayClosesAt((prev) => (prev ? Math.min(prev, targetClose) : targetClose));
         } else if (data.hostPresent === true && data.status === 'active') {
           setHostAwayClosesAt(null);
+          setHostReconnecting(false);
         }
 
         const effectiveLevel = isRoomHost
@@ -1683,11 +1753,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           setLiveHostLevel(effectiveLevel);
         }
         const rawFsSeats: (UserProfile | null)[] = Array.isArray(data.seats) ? data.seats : [];
-        const storedFsMax = [5, 8, 16].includes(Number(data.maxSeats))
-          ? Number(data.maxSeats)
-          : clampPartyMaxSeatsForHostLevel(data.maxSeats ?? maxSeatsRef.current, effectiveLevel);
-        const nextMax = Math.max(storedFsMax, rawFsSeats.length);
-        setMaxSeats(nextMax as PartySeatCount);
+        const nextMax = resolveSafeMaxSeats(data.maxSeats ?? maxSeatsRef.current, rawFsSeats, maxSeatsRef.current);
+        if (nextMax !== maxSeatsRef.current) {
+          setMaxSeats(nextMax);
+          maxSeatsRef.current = nextMax;
+        }
         if (Array.isArray(data.seats)) {
           // Only overwrite local seats when Firestore's actual seat occupancy changed!
           // This guarantees gift coin updates (seatCoinsReceived), hearts, music & chat clears NEVER drop a seated user.
@@ -1698,15 +1768,30 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           if (incomingSeatSig !== lastFsSeatsSignatureRef.current) {
             lastFsSeatsSignatureRef.current = incomingSeatSig;
             const prevSeats = seatsRef.current;
-            const preservedSeats: (UserProfile | null)[] = deduplicatePartySeats(
-              Array.from({ length: nextMax }, (_, idx) => {
-                const occupant = rawFsSeats[idx] || null;
-                if (occupant?.id && isUserRecentlyLeft(occupant.id)) return null;
-                return occupant;
-              }),
-              nextMax
-            );
             const nowSeatTs = Date.now();
+            const rawPreserved = Array.from({ length: nextMax }, (_, idx) => {
+              const occupant = rawFsSeats[idx] || null;
+              if (occupant?.id && isUserRecentlyLeft(occupant.id)) return null;
+              return occupant;
+            });
+            // Guard against stale pre-transaction Firestore snapshots briefly wiping currentUser right after self-seating
+            if (
+              nowSeatTs - lastSelfSeatedAtRef.current < 5000 &&
+              !selfLeftSeatRef.current &&
+              !kickedByHostRef.current &&
+              !rawPreserved.some((s) => s?.id === currentUser.id)
+            ) {
+              const localSelfIdx = prevSeats.findIndex((s) => s?.id === currentUser.id);
+              if (localSelfIdx >= 0 && localSelfIdx < nextMax && !rawPreserved[localSelfIdx]) {
+                rawPreserved[localSelfIdx] = prevSeats[localSelfIdx];
+              }
+            }
+            const preservedSeats: (UserProfile | null)[] = deduplicatePartySeats(
+              rawPreserved,
+              nextMax,
+              false,
+              room.host.id
+            );
             const currentSeatedIds = new Set<string>();
             preservedSeats.forEach((s) => {
               if (s?.id) {
@@ -1745,7 +1830,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             setParticipantTotal(nextParticipants.length);
             participantTotalRef.current = nextParticipants.length;
             onUpdateRoom?.({
-              ...room,
+              ...roomRef.current,
               maxSeats: nextMax as PartySeatCount,
               seats: preservedSeats,
               numericParticipants: nextParticipants.length,
@@ -1927,16 +2012,16 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       currentSeats.forEach((seatUser, idx) => {
         if (!seatUser?.id || seatUser.id === currentUser.id || seatUser.id === room.host.id) return;
         const seatedSince = seatOccupiedSinceRef.current.get(seatUser.id) || roomEnteredAtRef.current;
-        if (now - seatedSince < 30000) return; // Initial 30s grace period after taking seat / entering room
+        if (now - seatedSince < 60000) return; // Initial 60s grace period after taking seat / entering room
         const lastAudioAt = lastRemoteAudioActiveRef.current.get(seatUser.id) || 0;
-        if (now - lastAudioAt < 60000) return; // Actively streaming audio within 60s — never evict!
+        if (now - lastAudioAt < 75000) return; // Actively streaming audio within 75s — never evict!
 
         const participantDoc = allFsParticipantDocsRef.current.get(seatUser.id);
         const lastObservedLocalAt =
           participantLastChangedLocalAtRef.current.get(seatUser.id) || seatedSince;
         const isGenuinelyOffline = !participantDoc
-          ? now - seatedSince > 45000
-          : now - lastObservedLocalAt > 90000;
+          ? now - seatedSince > 75000
+          : now - lastObservedLocalAt > 120000;
         if (isGenuinelyOffline) {
           staleRemovals.push({ idx, user: seatUser });
         }
@@ -2060,9 +2145,16 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         return;
       }
 
-      if (payload.roomId && payload.roomId !== room.id) return;
+      const eventRoomId = payload.roomId || payload.room?.id;
+      if (eventRoomId && eventRoomId !== room.id) return;
+      if (event.startsWith('room:') && eventRoomId !== room.id) return;
 
-      if (event === 'room:empty_countdown_started') {
+      if (event === 'room:host_reconnecting') {
+        if (!isRoomHost) {
+          setHostReconnecting(true);
+        }
+        return;
+      } else if (event === 'room:empty_countdown_started') {
         if (!isRoomHost) {
           const nowTs = Date.now();
           const targetClose =
@@ -2074,6 +2166,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         }
       } else if (event === 'room:reactivated') {
         setHostAwayClosesAt(null);
+        setHostReconnecting(false);
       }
 
       if (
@@ -2102,10 +2195,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             return;
           }
         }
-        applyServerRoomState(
-          payload.room as PartyRoom,
-          event === 'room:seat_vacated'
-        );
+        const vacatedUserId =
+          event === 'room:seat_vacated' ? String(payload.removedUser?.id || '') || undefined : undefined;
+        // NEVER pass allowSeatClear=true from Express WS snapshots (RAM may be sparser than Firestore);
+        // only clear the specific vacated user while preserving all other seated occupants!
+        applyServerRoomState(payload.room as PartyRoom, false, vacatedUserId);
         if (Array.isArray(payload.participants)) {
           const reconciled = reconcileParticipantsWithSeats(
             payload.participants as LiveViewerInfo[],
@@ -2242,8 +2336,15 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           return;
         }
         if (!isRoomHost && departedUserId === room.host.id) {
-          setHostAwayReason('host_left');
-          setHostAwayClosesAt((prev) => prev ?? Date.now() + PARTY_EMPTY_ROOM_CLEANUP_MS);
+          if (payload.reason === 'explicit_leave') {
+            setHostReconnecting(false);
+            setHostAwayReason('host_left');
+            setHostAwayClosesAt((prev) => prev ?? Date.now() + PARTY_EMPTY_ROOM_CLEANUP_MS);
+          } else {
+            // Transient Host network drop NEVER closes the room or displaces Host Seat #0
+            setHostReconnecting(true);
+            return;
+          }
         }
         // Capture departing user metadata BEFORE removing them so leave notification has the exact username
         const cachedParticipantBeforeLeave = departedUserId
@@ -2293,7 +2394,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           knownParticipantIds.delete(departedUserId);
         }
         if (payload.room) {
-          applyServerRoomState(payload.room as PartyRoom, true, departedUserId || undefined);
+          // NEVER wipe other seated occupants with allowSeatClear=true when 1 participant leaves!
+          applyServerRoomState(payload.room as PartyRoom, false, departedUserId || undefined);
         } else if (departedUserId) {
           const clearedSeats = seatsRef.current.map((s) => (s?.id === departedUserId ? null : s));
           setSeats(clearedSeats);
@@ -2317,7 +2419,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         participantTotalRef.current = nextParticipants.length;
         const hostStillPresent = nextParticipants.some((p) => p.userId === room.host.id);
         onUpdateRoom?.({
-          ...room,
+          ...roomRef.current,
           ...(payload.room ? (payload.room as PartyRoom) : {}),
           maxSeats: maxSeatsRef.current,
           seats: seatsRef.current,
@@ -2541,33 +2643,39 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       );
       const nextCount = Math.max(0, participantTotalRef.current - 1);
       const now = Date.now();
-      const shouldStartAutoClose = isRoomHost || nextCount === 0;
-      const nextStatus: 'active' | 'empty' = shouldStartAutoClose ? 'empty' : 'active';
-      const nextEmptySince = shouldStartAutoClose ? now : null;
-      const nextClosesAt = shouldStartAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
-      const nextHostPresent = isRoomHost ? false : room.hostPresent;
-
-      onUpdateRoom?.({
-        ...room,
-        seats: nextSeats,
-        numericParticipants: nextCount,
-        participantCount: String(nextCount),
-        hostPresent: nextHostPresent,
-        isOwnerPresent: nextHostPresent,
-        status: nextStatus,
-        emptySince: nextEmptySince,
-        closesAt: nextClosesAt,
-      });
+      // ONLY the Host may transition the shared Firestore room into 'empty' / auto-close countdown.
+      // A non-host guest leaving must NEVER close the room for other seated users!
+      if (isRoomHost) {
+        const nextClosesAt = now + PARTY_EMPTY_ROOM_CLEANUP_MS;
+        onUpdateRoom?.({
+          ...roomRef.current,
+          seats: nextSeats,
+          numericParticipants: nextCount,
+          participantCount: String(nextCount),
+          hostPresent: false,
+          isOwnerPresent: false,
+          status: 'empty',
+          emptySince: now,
+          closesAt: nextClosesAt,
+        });
+        void syncFirestorePartyRoomLifecycle(room.id, {
+          numericParticipants: nextCount,
+          hostPresent: false,
+          status: 'empty',
+          emptySince: now,
+          closesAt: nextClosesAt,
+        }).catch(() => {});
+      } else {
+        onUpdateRoom?.({
+          ...roomRef.current,
+          seats: nextSeats,
+          numericParticipants: nextCount,
+          participantCount: String(nextCount),
+        });
+      }
       if (targetSeatIdx !== undefined) {
         void vacateFirestoreSeat(room.id, currentUser.id, targetSeatIdx, maxSeatsRef.current).catch(() => {});
       }
-      void syncFirestorePartyRoomLifecycle(room.id, {
-        numericParticipants: nextCount,
-        ...(isRoomHost ? { hostPresent: false } : {}),
-        status: nextStatus,
-        emptySince: nextEmptySince,
-        closesAt: nextClosesAt,
-      }).catch(() => {});
       if (isRoomHost) {
         void partyMusicEngine.stop();
         if (partyMusicStateRef.current.status === 'playing' || partyMusicStateRef.current.status === 'paused') {
@@ -2932,6 +3040,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   // Synchronize seat join / seat leave role changes cleanly without competing with mute toggles
   useEffect(() => {
     let active = true;
+    if (roleDowngradeTimerRef.current) {
+      clearTimeout(roleDowngradeTimerRef.current);
+      roleDowngradeTimerRef.current = null;
+    }
+
     const syncSeatRole = async () => {
       if (!voiceJoinedRef.current || voiceTransport === 'connecting') return;
       const targetRole: 'host' | 'audience' = isCurrentlySeated ? 'host' : 'audience';
@@ -2949,7 +3062,6 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         if (isCurrentlySeated) {
           const effectiveMuted = isMicMutedRef.current || isHostMutedOnMySeat;
           if (voiceTransport === 'agora') {
-            // Release any leftover raw WebRTC mic stream before Agora opens the single hardware mic
             if (realMicStreamRef.current) {
               stopMediaStream(realMicStreamRef.current);
               realMicStreamRef.current = null;
@@ -3006,7 +3118,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             activePublishedRoleRef.current = 'host';
           }
         } else {
-          // Stepped down from seat -> switch cleanly to listener and release mic
+          // Verify user is genuinely unseated (not a 1-frame state flicker) before releasing mic
+          if (seatsRef.current.some((s) => s?.id === currentUser.id)) {
+            return;
+          }
           setMicPermissionDenied(false);
           if (voiceTransport === 'agora') {
             await agoraRtcService.switchRole('audience', { enableVideo: false, enableAudio: false });
@@ -3030,9 +3145,30 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       }
     };
 
-    void syncSeatRole();
+    if (
+      !isCurrentlySeated &&
+      activePublishedRoleRef.current === 'host' &&
+      !selfLeftSeatRef.current &&
+      !kickedByHostRef.current &&
+      !hasExplicitlyLeftRef.current
+    ) {
+      // Debounce unexpected host->audience transitions by 450ms so brief snapshot flickers never cut voice!
+      roleDowngradeTimerRef.current = setTimeout(() => {
+        roleDowngradeTimerRef.current = null;
+        if (active) {
+          void syncSeatRole();
+        }
+      }, 450);
+    } else {
+      void syncSeatRole();
+    }
+
     return () => {
       active = false;
+      if (roleDowngradeTimerRef.current) {
+        clearTimeout(roleDowngradeTimerRef.current);
+        roleDowngradeTimerRef.current = null;
+      }
     };
   }, [isCurrentlySeated, voiceTransport, agoraVoiceState]);
 
@@ -3354,25 +3490,27 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
 
   const handleChangeSeatMode = (targetSeats: PartySeatCount) => {
     if (!isRoomHost) return;
-    if (!isSeatModeUnlockedForLevel(targetSeats, hostLevel)) {
-      const reqLv = targetSeats === 16 ? 20 : 0;
-      showToast(`Reach Level ${reqLv} to unlock ${targetSeats}-seat Party Rooms (Current: Lv.${hostLevel})`);
+    const { maxSeats: safeMax, seats: resizedSeats } = resizePartySeatsSafely(
+      seatsRef.current,
+      targetSeats,
+      room.host.id
+    );
+    if (safeMax !== targetSeats) {
+      showToast(`Vacate seats above #${targetSeats} first to shrink to ${targetSeats} seats`);
       return;
     }
-    const clamped = clampPartyMaxSeatsForHostLevel(targetSeats, hostLevel);
-    if (clamped === maxSeats) return;
-    const resizedSeats = normalizeSeats(seats, clamped, hostLevel);
-    const nextMuted = mutedSeatIndices.filter((idx) => idx < clamped);
-    const nextRequests = seatRequests.filter(
-      (r) => r.seatIndex >= 0 && r.seatIndex < clamped && !isSeatLockedByHostLevel(r.seatIndex, hostLevel)
-    );
-    setMaxSeats(clamped);
+    if (safeMax === maxSeats) return;
+    const nextMuted = mutedSeatIndices.filter((idx) => idx < safeMax);
+    const nextRequests = seatRequests.filter((r) => r.seatIndex >= 0 && r.seatIndex < safeMax);
+    setMaxSeats(safeMax);
+    maxSeatsRef.current = safeMax;
     setSeats(resizedSeats);
+    seatsRef.current = resizedSeats;
     setMutedSeatIndices(nextMuted);
     setSeatRequests(nextRequests);
-    void liveAndRoomService.updateRoomSettings(room.id, currentUser.id, { maxSeats: clamped });
-    syncRoom(resizedSeats, nextRequests, isSeatLocked, isAllowJoin, roomAnnouncement, false, clamped);
-    showToast(`Room updated to ${clamped}-seat layout`);
+    void liveAndRoomService.updateRoomSettings(room.id, currentUser.id, { maxSeats: safeMax });
+    syncRoom(resizedSeats, nextRequests, isSeatLocked, isAllowJoin, roomAnnouncement, false, safeMax);
+    showToast(`Room updated to ${safeMax}-seat layout`);
   };
 
   // Cleanly exit party room (vacates seat — including Host Seat #1 — updates count & lifecycle, disconnects voice & leaves room)
@@ -3389,30 +3527,35 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     const remainingParticipants = participantsListRef.current.filter((p) => p.userId !== currentUser.id);
     const remainingCount = remainingParticipants.length;
     const now = Date.now();
-    const shouldStartAutoClose = isRoomHost || remainingCount === 0;
-    const nextStatus: 'active' | 'empty' = shouldStartAutoClose ? 'empty' : 'active';
-    const nextEmptySince = shouldStartAutoClose ? now : null;
-    const nextClosesAt = shouldStartAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
-    const nextHostPresent = isRoomHost ? false : room.hostPresent;
 
-    // Immediately reflect empty host seat, cleared avatar, updated participants & count in UI + parent room directory
+    // Immediately reflect vacated seat & updated count in local UI + parent room directory
     setSeats(nextSeats);
     seatsRef.current = nextSeats;
     setParticipantsList(remainingParticipants);
     participantsListRef.current = remainingParticipants;
     setParticipantTotal(remainingCount);
     participantTotalRef.current = remainingCount;
-    onUpdateRoom?.({
-      ...room,
-      seats: nextSeats,
-      numericParticipants: remainingCount,
-      participantCount: String(remainingCount),
-      hostPresent: nextHostPresent,
-      isOwnerPresent: nextHostPresent,
-      status: nextStatus,
-      emptySince: nextEmptySince,
-      closesAt: nextClosesAt,
-    });
+    if (isRoomHost) {
+      const nextClosesAt = now + PARTY_EMPTY_ROOM_CLEANUP_MS;
+      onUpdateRoom?.({
+        ...roomRef.current,
+        seats: nextSeats,
+        numericParticipants: remainingCount,
+        participantCount: String(remainingCount),
+        hostPresent: false,
+        isOwnerPresent: false,
+        status: 'empty',
+        emptySince: now,
+        closesAt: nextClosesAt,
+      });
+    } else {
+      onUpdateRoom?.({
+        ...roomRef.current,
+        seats: nextSeats,
+        numericParticipants: remainingCount,
+        participantCount: String(remainingCount),
+      });
+    }
 
     if (isRoomHost) {
       await partyMusicEngine.stop().catch(() => {});
@@ -3457,13 +3600,16 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         ? vacateFirestoreSeat(room.id, currentUser.id, targetSeatIdx, maxSeatsRef.current).catch(() => {})
         : Promise.resolve(),
       leaveFirestoreRoomParticipant(room.id).catch(() => {}),
-      syncFirestorePartyRoomLifecycle(room.id, {
-        numericParticipants: remainingCount,
-        ...(isRoomHost ? { hostPresent: false } : {}),
-        status: nextStatus,
-        emptySince: nextEmptySince,
-        closesAt: nextClosesAt,
-      }).catch(() => {}),
+      // ONLY the Host writes room-level empty/auto-close lifecycle to Firestore!
+      isRoomHost
+        ? syncFirestorePartyRoomLifecycle(room.id, {
+            numericParticipants: remainingCount,
+            hostPresent: false,
+            status: 'empty',
+            emptySince: now,
+            closesAt: now + PARTY_EMPTY_ROOM_CLEANUP_MS,
+          }).catch(() => {})
+        : Promise.resolve(),
     ]);
     if (serverUpdatedRoom) {
       onUpdateRoom?.(serverUpdatedRoom);
@@ -3471,18 +3617,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     onClose();
   };
 
-  // Seat Click Handler
+  // Seat Click Handler (with strict Host Seat #0 reservation)
   const handleSeatClick = (index: number) => {
-    if (isSeatLockedByHostLevel(index, hostLevel)) {
-      showToast(`Seat #2 unlocks when Host reaches Level 5 (Current: Lv.${hostLevel})`);
-      return;
-    }
     if (!isSeatIndexAllowedForRoom(index, maxSeats, hostLevel)) {
-      showToast(
-        index >= 8
-          ? '16-seat stage unlocks when Host reaches Level 20'
-          : 'This seat is not active in the current room layout'
-      );
+      showToast('This seat is not active in the current room layout');
       return;
     }
     const occupant = seats[index];
@@ -3501,6 +3639,12 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       } else {
         onSelectUser(occupant);
       }
+      return;
+    }
+
+    // Strict Host Protection: Seat #0 is permanently reserved for the Room Host!
+    if (index === 0 && !isRoomHost) {
+      showToast('Seat #1 is permanently reserved for the Room Host');
       return;
     }
 
@@ -4827,6 +4971,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       ),
       maxSeats
     );
+    if (invitedUser.id === currentUser.id) {
+      lastSelfSeatedAtRef.current = Date.now();
+    }
     setSeats(optimisticSeats);
     seatsRef.current = optimisticSeats;
     const optParticipants = reconcileParticipantsWithSeats(participantsListRef.current, optimisticSeats);
@@ -4916,6 +5063,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       ),
       maxSeats
     );
+    lastSelfSeatedAtRef.current = Date.now();
     setSeats(optimisticSeats);
     seatsRef.current = optimisticSeats;
     const optParticipants = reconcileParticipantsWithSeats(participantsListRef.current, optimisticSeats);
@@ -5226,16 +5374,47 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
 
   const handleOpenGiftModal = () => {
     if (onOpenGiftShop) {
-      onOpenGiftShop(seats[0] || room.host);
+      onUpdateRoom?.({
+        ...roomRef.current,
+        maxSeats: maxSeatsRef.current,
+        seats: seatsRef.current,
+      });
+      onOpenGiftShop(seatsRef.current[0] || room.host);
     } else {
       showToast('Gift shop unavailable');
     }
   };
 
+  // Stable memoized seat callbacks so untouched PartySofaSeat items never rebuild on unrelated room events
+  const handleSeatClickRef = useRef<(index: number) => void>(handleSeatClick);
+  handleSeatClickRef.current = handleSeatClick;
+  const handleSeatClickStable = useCallback((idx: number) => {
+    handleSeatClickRef.current(idx);
+  }, []);
+  const handleSeatGiftStable = useCallback(
+    (occupant: UserProfile) => {
+      onUpdateRoom?.({
+        ...roomRef.current,
+        maxSeats: maxSeatsRef.current,
+        seats: seatsRef.current,
+      });
+      onOpenGiftShop?.(occupant);
+    },
+    [onOpenGiftShop, onUpdateRoom]
+  );
+
   const seatZero = seats[0] || null;
   const seatOne = seats[1] || null;
-  const remainingSeatIndices = Array.from({ length: maxSeats - 2 }, (_, i) => i + 2);
-  const gridColsClass = maxSeats === 16 ? 'grid-cols-4 sm:grid-cols-5' : 'grid-cols-3';
+  const seatLayout = getSeatLayoutConfig(maxSeats);
+  const remainingSeatIndices = Array.from({ length: Math.max(0, maxSeats - 2) }, (_, i) => i + 2);
+  const gridColsClass =
+    seatLayout.gridCols === 2
+      ? 'grid-cols-2 max-w-[270px]'
+      : seatLayout.gridCols === 3
+      ? 'grid-cols-3 max-w-sm'
+      : seatLayout.gridCols === 4
+      ? 'grid-cols-4 max-w-md'
+      : 'grid-cols-5 max-w-lg';
   const activeStageBackground = resolvePartyRoomBackground({
     backgroundType,
     backgroundId,
@@ -5244,7 +5423,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   });
 
   return (
-    <div className="fixed inset-0 z-50 w-full h-dvh-screen bg-[#060212] flex flex-col justify-between overflow-hidden select-none text-white font-sans">
+    <div className="fixed inset-0 z-50 w-full h-dvh-screen bg-[#060212] flex flex-col overflow-hidden select-none text-white font-sans">
       {/* Synced Live Party Stage Background (Visible to Host, Guests & all Viewers) */}
       <div className="absolute inset-0 pointer-events-none overflow-hidden transition-all duration-500">
         {/* Base Theme Gradient */}
@@ -5336,18 +5515,30 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         isVisible={!isMinimized}
         voiceSafeAudio={true}
         onPlaybackStateChange={() => {
-          // Only wake the currently active voice engine — never double-trigger both Agora & WebRTC
-          if (voiceTransportRef.current === 'agora') {
-            agoraRtcService.keepVoiceAlive();
-          } else if (voiceTransportRef.current === 'webrtc') {
-            webrtcMediaService.resumePartyRemoteAudio();
-          }
+          // Keep live Host & Seated Guest voices smoothly co-existing alongside real gift video sound
+          const wakeActiveVoice = () => {
+            if (voiceTransportRef.current === 'agora') {
+              agoraRtcService.keepVoiceAlive();
+            } else if (voiceTransportRef.current === 'webrtc') {
+              webrtcMediaService.resumePartyRemoteAudio();
+            }
+          };
+          wakeActiveVoice();
+          setTimeout(wakeActiveVoice, 250);
         }}
         onEventFinished={onGiftCelebrationFinished}
       />
 
+      {/* ========================================================================
+          UPPER PARTY STAGE AREA — STRICTLY MAX 70% OF SCREEN HEIGHT
+          Contains Header, Status/Music Strip, Host Throne, and ALL 4/6/8/16 Seats
+         ======================================================================== */}
+      <section
+        data-party-zone="upper-70"
+        className="relative z-20 h-[70%] max-h-[70%] shrink-0 w-full flex flex-col overflow-hidden"
+      >
       {/* HEADER BAR */}
-      <header className="relative z-30 flex items-center justify-between gap-2 px-3 safe-pt-2.5 pb-2">
+      <header className="relative z-30 shrink-0 flex items-center justify-between gap-2 px-3 safe-pt-2.5 pb-1.5">
         <div className="flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0">
           <button
             onClick={() => setShowExitRoomModal(true)}
@@ -5563,10 +5754,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       {/* STAGE AREA (Double-tap anywhere on open stage to burst synced hearts!) */}
       <main
         onPointerDown={handleStagePointerDown}
-        className="flex-1 relative z-10 flex flex-col justify-start px-3 sm:px-5 overflow-y-auto no-scrollbar space-y-3 touch-manipulation"
+        className="flex-1 min-h-0 relative z-10 flex flex-col justify-start px-2.5 sm:px-5 overflow-hidden gap-1.5 touch-manipulation"
       >
         {/* Announcement Strip + Live Likes & Voice Status + Join Notice */}
-        <div className="max-w-md mx-auto w-full flex items-center justify-between gap-2">
+        <div className="max-w-md mx-auto w-full shrink-0 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#17092E]/85 border border-white/10 text-[10px] font-bold">
             <span
               className={`w-1.5 h-1.5 rounded-full ${
@@ -6016,10 +6207,20 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           </div>
         )}
 
-        {/* 5-Second Automatic Close Banner when Host Leaves or Room Becomes Empty */}
+        {/* Gentle Host Reconnecting Banner (Temporary Network Drop — Room Stays Alive!) */}
+        {hostReconnecting && hostAwayClosesAt === null && (
+          <div className="max-w-md mx-auto w-full shrink-0 flex justify-center">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950/85 border border-amber-400/50 text-[10px] font-bold text-amber-200 backdrop-blur-md">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+              <span>Host reconnecting · Seat #1 reserved</span>
+            </div>
+          </div>
+        )}
+
+        {/* 5-Second Automatic Close Banner when Host Explicitly Leaves or Room Becomes Empty */}
         {hostAwayClosesAt !== null && (
-          <div className="max-w-md mx-auto w-full flex justify-center pt-1">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-950/85 border border-rose-400/60 text-[11px] font-extrabold text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.35)] backdrop-blur-md">
+          <div className="max-w-md mx-auto w-full shrink-0 flex justify-center">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-950/85 border border-rose-400/60 text-[10.5px] font-extrabold text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.35)] backdrop-blur-md">
               <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
               <span>
                 {hostAwayReason === 'host_left'
@@ -6031,9 +6232,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         )}
 
         {/* Empty Room Notice when all seats (including Host Seat #1) are vacant */}
-        {hostAwayClosesAt === null && seats.every((s) => !s) && (
-          <div className="flex items-center justify-center pt-1.5">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-black/45 border border-white/15 text-[11px] font-semibold text-white/80 backdrop-blur-md">
+        {hostAwayClosesAt === null && !hostReconnecting && seats.every((s) => !s) && (
+          <div className="shrink-0 flex items-center justify-center">
+            <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-black/45 border border-white/15 text-[10px] font-semibold text-white/80 backdrop-blur-md">
               <span className="w-1.5 h-1.5 rounded-full bg-white/40" />
               <span>
                 {isRoomHost
@@ -6044,97 +6245,126 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           </div>
         )}
 
-        {/* HERO THRONES (Seat 0: Host Velvet Throne Sofa, Seat 1: Co-Host VIP Sofa) */}
-        <div className="flex items-center justify-center gap-5 sm:gap-11 pt-2.5 pb-1">
-          <PartySofaSeat
-            seatIndex={0}
-            variant="host"
-            occupant={seatZero}
-            isMuted={Boolean(
-              seatZero &&
-                (mutedSeatIndices.includes(0) || (seatZero.id === currentUser.id && isMicMuted))
-            )}
-            isSpeaking={Boolean(
-              speakingSeats[0] &&
+        {/* DYNAMIC SEAT STAGE (Strictly contained inside upper 70% area for 4, 6, 8, and 16 seats) */}
+        <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-center overflow-hidden py-0.5">
+          {/* HERO THRONES (Seat 0: Host Velvet Throne Sofa, Seat 1: Co-Host VIP Sofa) */}
+          <div
+            className={`flex items-center justify-center shrink-0 ${
+              maxSeats >= 12 ? 'gap-5 sm:gap-9 pb-0.5' : 'gap-6 sm:gap-11 pb-1'
+            }`}
+          >
+            <PartySofaSeat
+              key="seat_0"
+              seatId="seat_0"
+              seatIndex={0}
+              variant="host"
+              sizeTier={seatLayout.sizeTier}
+              occupant={seatZero}
+              isMuted={Boolean(
                 seatZero &&
-                !mutedSeatIndices.includes(0) &&
-                !(seatZero.id === currentUser.id && isMicMuted)
-            )}
-            isLocked={false}
-            badgeText="Host"
-            label={seatZero ? seatZero.name : isRoomHost ? 'Take Seat' : 'Empty'}
-            seatTheme={seatTheme}
-            seatDesign={seatDesign}
-            receivedCoins={seatZero ? seatCoinsReceived[seatZero.id] || 0 : 0}
-            onGiftClick={seatZero && onOpenGiftShop ? () => onOpenGiftShop(seatZero) : undefined}
-            onClick={() => handleSeatClick(0)}
-          />
+                  (mutedSeatIndices.includes(0) || (seatZero.id === currentUser.id && isMicMuted))
+              )}
+              isSpeaking={Boolean(
+                speakingSeats[0] &&
+                  seatZero &&
+                  !mutedSeatIndices.includes(0) &&
+                  !(seatZero.id === currentUser.id && isMicMuted)
+              )}
+              isLocked={false}
+              badgeText="Host"
+              label={seatZero ? seatZero.name : isRoomHost ? 'Take Seat' : 'Host Seat'}
+              seatTheme={seatTheme}
+              seatDesign={seatDesign}
+              receivedCoins={seatZero ? seatCoinsReceived[seatZero.id] || 0 : 0}
+              onSeatGiftClick={onOpenGiftShop ? handleSeatGiftStable : undefined}
+              onSeatClick={handleSeatClickStable}
+            />
 
-          <PartySofaSeat
-            seatIndex={1}
-            variant="cohost"
-            occupant={seatOne}
-            isMuted={Boolean(
-              seatOne &&
-                (mutedSeatIndices.includes(1) || (seatOne.id === currentUser.id && isMicMuted))
-            )}
-            isSpeaking={Boolean(
-              speakingSeats[1] &&
+            <PartySofaSeat
+              key="seat_1"
+              seatId="seat_1"
+              seatIndex={1}
+              variant="cohost"
+              sizeTier={seatLayout.sizeTier}
+              occupant={seatOne}
+              isMuted={Boolean(
                 seatOne &&
-                !mutedSeatIndices.includes(1) &&
-                !(seatOne.id === currentUser.id && isMicMuted)
-            )}
-            isLocked={isSeatLocked}
-            isLevelLocked={false}
-            badgeText="Seat 2"
-            isModerator={Boolean(seatOne && moderatorIdsSet.has(seatOne.id))}
-            label={seatOne ? seatOne.name : 'Join'}
-            seatTheme={seatTheme}
-            seatDesign={seatDesign}
-            receivedCoins={seatOne ? seatCoinsReceived[seatOne.id] || 0 : 0}
-            onGiftClick={seatOne && onOpenGiftShop ? () => onOpenGiftShop(seatOne) : undefined}
-            onClick={() => handleSeatClick(1)}
-          />
+                  (mutedSeatIndices.includes(1) || (seatOne.id === currentUser.id && isMicMuted))
+              )}
+              isSpeaking={Boolean(
+                speakingSeats[1] &&
+                  seatOne &&
+                  !mutedSeatIndices.includes(1) &&
+                  !(seatOne.id === currentUser.id && isMicMuted)
+              )}
+              isLocked={isSeatLocked}
+              isLevelLocked={false}
+              badgeText="Seat 2"
+              isModerator={Boolean(seatOne && moderatorIdsSet.has(seatOne.id))}
+              label={seatOne ? seatOne.name : 'Join'}
+              seatTheme={seatTheme}
+              seatDesign={seatDesign}
+              receivedCoins={seatOne ? seatCoinsReceived[seatOne.id] || 0 : 0}
+              onSeatGiftClick={onOpenGiftShop ? handleSeatGiftStable : undefined}
+              onSeatClick={handleSeatClickStable}
+            />
+          </div>
+
+          {/* DYNAMIC PARTICIPANT SOFA SEATS GRID (4, 6, 8, or 16 seat responsive scaling) */}
+          <div
+            className={`grid ${gridColsClass} ${
+              maxSeats >= 16
+                ? 'gap-x-1 gap-y-1'
+                : maxSeats >= 10
+                ? 'gap-x-1.5 gap-y-1.5'
+                : 'gap-x-2.5 gap-y-2'
+            } mx-auto w-full pt-0.5`}
+          >
+            {remainingSeatIndices.map((idx) => {
+              const member = seats[idx];
+              const isSeatMuted =
+                mutedSeatIndices.includes(idx) || (member?.id === currentUser.id && isMicMuted);
+              const isSpeaking = Boolean(speakingSeats[idx]) && Boolean(member) && !isSeatMuted;
+
+              return (
+                <PartySofaSeat
+                  key={`seat_${idx}`}
+                  seatId={`seat_${idx}`}
+                  seatIndex={idx}
+                  variant="guest"
+                  sizeTier={seatLayout.sizeTier}
+                  occupant={member}
+                  isMuted={isSeatMuted}
+                  isSpeaking={isSpeaking}
+                  isLocked={isSeatLocked}
+                  compact={maxSeats >= 12}
+                  isModerator={Boolean(member && moderatorIdsSet.has(member.id))}
+                  label={member ? member.name.split(' ')[0] : `No.${idx + 1}`}
+                  seatTheme={seatTheme}
+                  seatDesign={seatDesign}
+                  receivedCoins={member ? seatCoinsReceived[member.id] || 0 : 0}
+                  onSeatGiftClick={onOpenGiftShop ? handleSeatGiftStable : undefined}
+                  onSeatClick={handleSeatClickStable}
+                />
+              );
+            })}
+          </div>
         </div>
+      </main>
+      </section>
 
-        {/* DYNAMIC PARTICIPANT SOFA SEATS GRID (3 for 5-seat, 6 for 8-seat, 14 for 16-seat) */}
-        <div
-          className={`grid ${gridColsClass} ${
-            maxSeats === 16 ? 'gap-x-1.5 gap-y-2' : 'gap-x-2.5 gap-y-2.5'
-          } max-w-lg mx-auto w-full pt-0.5`}
-        >
-          {remainingSeatIndices.map((idx) => {
-            const member = seats[idx];
-            const isSeatMuted =
-              mutedSeatIndices.includes(idx) || (member?.id === currentUser.id && isMicMuted);
-            const isSpeaking = Boolean(speakingSeats[idx]) && Boolean(member) && !isSeatMuted;
-
-            return (
-              <PartySofaSeat
-                key={idx}
-                seatIndex={idx}
-                variant="guest"
-                occupant={member}
-                isMuted={isSeatMuted}
-                isSpeaking={isSpeaking}
-                isLocked={isSeatLocked}
-                compact={maxSeats === 16}
-                isModerator={Boolean(member && moderatorIdsSet.has(member.id))}
-                label={member ? member.name.split(' ')[0] : `No.${idx + 1}`}
-                seatTheme={seatTheme}
-                seatDesign={seatDesign}
-                receivedCoins={member ? seatCoinsReceived[member.id] || 0 : 0}
-                onGiftClick={member && onOpenGiftShop ? () => onOpenGiftShop(member) : undefined}
-                onClick={() => handleSeatClick(idx)}
-              />
-            );
-          })}
-        </div>
-
-        {/* LIVE ROOM CHAT / ACTIVITY FEED (With Level, VIP, MOD Badges, Swipe-to-Reply @Mention & Comment Delete) */}
-        <div className="flex flex-col justify-end gap-1.5 pt-2 pb-1 max-w-lg mx-auto w-full flex-1 min-h-[125px]">
+      {/* ========================================================================
+          LOWER INTERACTION & CHAT AREA — STRICTLY 30% OF SCREEN HEIGHT
+          Reserved for Scrollable Comments, Input Box, Gifts, Mic & Bottom Controls
+         ======================================================================== */}
+      <section
+        data-party-zone="lower-30"
+        className="relative z-30 h-[30%] min-h-[30%] max-h-[30%] shrink-0 w-full flex flex-col justify-end overflow-hidden bg-gradient-to-t from-[#060212] via-[#0D041B]/82 to-transparent"
+      >
+        {/* LIVE ROOM CHAT / ACTIVITY FEED (Scrollable inside lower 30% viewport) */}
+        <div className="flex flex-col justify-end gap-1 pt-1 pb-1 px-3 sm:px-5 max-w-lg mx-auto w-full flex-1 min-h-0 overflow-hidden">
           {canModerate && activities.length > 0 && (
-            <div className="flex items-center justify-between px-1" data-no-doubletap="true">
+            <div className="flex items-center justify-between px-1 shrink-0" data-no-doubletap="true">
               <span className="text-[9.5px] font-bold text-white/45">
                 Swipe any comment right to reply
               </span>
@@ -6149,7 +6379,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             </div>
           )}
 
-          <div className="flex-1 space-y-1.5 max-h-44 overflow-y-auto no-scrollbar pr-1">
+          <div className="flex-1 min-h-0 space-y-1.5 overflow-y-auto no-scrollbar pr-1">
             {activities.length === 0 ? (
               <div className="px-3 py-1.5 rounded-full bg-[#17092E]/70 border border-white/10 text-[11px] text-[#B9AECF] w-fit">
                 Say hi to start the conversation in {room.title}.
@@ -6395,10 +6625,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             <div ref={activityBottomRef} />
           </div>
         </div>
-      </main>
 
-      {/* BOTTOM BAR (Reply/Edit Preview + Single Gift Box + Seated Guest/Host Mic Toggle + Chat Input + Heart) */}
-      <footer className="relative z-30 px-3 safe-pb-3 pt-2 bg-gradient-to-t from-[#060212] via-[#0D041B]/95 to-transparent">
+        {/* BOTTOM BAR (Reply/Edit Preview + Single Gift Box + Seated Guest/Host Mic Toggle + Chat Input + Heart) */}
+        <footer className="relative z-30 shrink-0 px-3 safe-pb-3 pt-1.5">
         {editingComment && (
           <div className="max-w-md mx-auto mb-1.5 px-3 py-1.5 rounded-2xl bg-[#1C0D38]/95 border border-amber-400/45 flex items-center justify-between gap-2 shadow-lg animate-fade-in">
             <div className="flex items-center gap-2 min-w-0">
@@ -6570,6 +6799,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           </div>
         )}
       </footer>
+      </section>
 
       {/* PARTICIPANTS LIST MODAL */}
       {showParticipantsModal && (
@@ -6802,46 +7032,35 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                   <ChevronRight className="w-4 h-4 text-rose-300/60" />
                 </button>
 
-                {/* Host Level-Gated Seat Layout Switcher (Host Only) */}
+                {/* Host Seat Layout Switcher — Supports 4, 6, 8, and 16 Seats */}
                 {isRoomHost && (
                   <div className="p-3 rounded-2xl bg-white/5 space-y-2">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-white">Room Seat Mode</span>
-                      <span className="text-[10px] font-bold text-[#D8B4FE]">Host Lv.{hostLevel}</span>
+                      <span className="text-[10px] font-bold text-[#D8B4FE]">Active: {maxSeats} Seats</span>
                     </div>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-4 gap-1.5">
                       {PARTY_SEAT_TIERS.map((tier) => {
-                        const unlocked = isSeatModeUnlockedForLevel(tier.maxSeats, hostLevel);
                         const active = maxSeats === tier.maxSeats;
                         return (
                           <button
                             key={tier.maxSeats}
                             type="button"
                             onClick={() => handleChangeSeatMode(tier.maxSeats)}
-                            className={`py-2 px-1.5 rounded-xl text-center flex flex-col items-center gap-0.5 border transition-all ${
+                            className={`py-2 px-1 rounded-xl text-center flex flex-col items-center gap-0.5 border transition-all ${
                               active
                                 ? 'bg-[#FA26A0] border-[#FF85C8] text-white shadow'
-                                : unlocked
-                                ? 'bg-[#200E38] border-white/10 text-white/90 hover:border-[#FA26A0]/60'
-                                : 'bg-[#120822] border-white/5 text-white/40'
+                                : 'bg-[#200E38] border-white/10 text-white/90 hover:border-[#FA26A0]/60'
                             }`}
                           >
-                            <span className="text-[9px] font-black uppercase opacity-80">{tier.tierLabel}</span>
-                            <span className="text-[11px] font-black flex items-center gap-1">
-                              {!unlocked && <Lock className="w-3 h-3 text-amber-300" />}
-                              {tier.maxSeats} Seats
-                            </span>
-                            {!unlocked && (
-                              <span className="text-[8px] font-bold text-amber-300">Lv.{tier.minLevel}</span>
-                            )}
+                            <span className="text-[11px] font-black">{tier.maxSeats}</span>
+                            <span className="text-[8.5px] font-bold uppercase opacity-80">Seats</span>
                           </button>
                         );
                       })}
                     </div>
                     <p className="text-[10px] text-[#B9AECF] leading-snug pt-0.5">
-                      {hostLevel < 20
-                        ? 'All 8 seats unlocked by default! Switch between 5 or 8 seats anytime. Reach Lv.20 to unlock 16 seats.'
-                        : 'Lv.20+: Full access to switch between 5, 8, or 16 seats anytime.'}
+                      Switch smoothly between 4, 6, 8, or 16 seats without disturbing existing seated participants.
                     </p>
                   </div>
                 )}

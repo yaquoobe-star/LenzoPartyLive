@@ -276,6 +276,16 @@ export interface SeatInviteEntry {
   expiresAt: number;
 }
 
+export interface PartySeatMeta {
+  seatId: string;
+  seatPosition: number;
+  occupiedByUserId: string | null;
+  joinedAt: number | null;
+  audioStatus: 'idle' | 'connecting' | 'connected' | 'reconnecting';
+  isMicMuted: boolean;
+  isHostSeat: boolean;
+}
+
 export interface PartyRoom {
   id: string;
   title: string;
@@ -290,6 +300,7 @@ export interface PartyRoom {
   roomType: 'public' | 'private' | 'secret';
   announcement?: string;
   seats: (UserProfile | null)[];
+  seatMeta?: Record<string, PartySeatMeta>;
   mutedSeatIndices?: number[];
   displayId?: string;
   password?: string;
@@ -397,6 +408,12 @@ export interface GiftItem {
   hasNativeAudio?: boolean;
 }
 
+export interface SeatedGiftRecipient {
+  user: UserProfile;
+  seatIndex: number;
+  isHost: boolean;
+}
+
 export interface GiftCelebrationEvent {
   id: string;
   gift: GiftItem;
@@ -405,6 +422,10 @@ export interface GiftCelebrationEvent {
   senderAvatar?: string;
   recipient: string;
   recipientId?: string;
+  recipientCount?: number;
+  isSendToAll?: boolean;
+  comboCount?: number;
+  comboGroupId?: string;
   quantity: number;
   timestamp?: number;
   roomId?: string;
@@ -481,7 +502,12 @@ export interface ChatMessage {
     levelValue?: number;
     quantity: number;
     recipientId?: string;
+    recipientIds?: string[];
     recipientName?: string;
+    recipientCount?: number;
+    isSendToAll?: boolean;
+    comboCount?: number;
+    comboGroupId?: string;
     thumbnailUrl?: string;
     videoUrl?: string;
     svgaUrl?: string;

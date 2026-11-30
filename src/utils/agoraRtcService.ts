@@ -84,6 +84,18 @@ class AgoraRtcService {
   private isRenewingToken: boolean = false;
   private backendUnavailableUntil: number = 0;
   private sessionGeneration: number = 0;
+  private lastJoinParams: {
+    appId?: string;
+    channelName: string;
+    userAccount: string;
+    role: 'host' | 'audience';
+    enableVideo?: boolean;
+    enableAudio?: boolean;
+    isFront?: boolean;
+  } | null = null;
+  private reconnectAttempts: number = 0;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private isAutoReconnecting: boolean = false;
 
   // Remote streams keyed by normalized string UID
   private remoteHosts: Map<string, AgoraRemoteHost> = new Map();
@@ -94,6 +106,7 @@ class AgoraRtcService {
   private onStatusCallbacks: Set<(status: AgoraConnectionStatus) => void> = new Set();
   private onVolumeCallbacks: Set<(volumes: AgoraVolumeInfo[]) => void> = new Set();
   private onAutoplayBlockedCallbacks: Set<() => void> = new Set();
+  private onNetworkQualityCallbacks: Set<(q: { uplink: number; downlink: number }) => void> = new Set();
 
   constructor() {
     // Configure AgoraRTC client defaults - level 2 = WARNING
@@ -106,8 +119,13 @@ class AgoraRtcService {
       // Resume remote audio cleanly when returning to foreground on Android/Web
       if (typeof document !== 'undefined') {
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible' && this.client?.connectionState === 'CONNECTED') {
-            this.resumeRemoteAudio();
+          if (document.visibilityState === 'visible') {
+            if (this.client?.connectionState === 'CONNECTED') {
+              this.resumeRemoteAudio();
+              void this.syncAllRemoteSubscriptions();
+            } else if (this.lastJoinParams && !this.isLeaving && !this.activeJoinPromise) {
+              this.scheduleAutoReconnect('visibility_resume');
+            }
           }
         });
       }
@@ -115,8 +133,32 @@ class AgoraRtcService {
       window.addEventListener('online', () => {
         if (this.client?.connectionState === 'CONNECTED') {
           this.resumeRemoteAudio();
+          void this.syncAllRemoteSubscriptions();
+        } else if (this.lastJoinParams && !this.isLeaving && !this.activeJoinPromise) {
+          this.reconnectAttempts = 0;
+          this.scheduleAutoReconnect('network_online');
         }
       });
+
+      // Handle Wi-Fi <-> 4G / cellular handovers gracefully without tearing down healthy sessions
+      const navConn = (navigator as any)?.connection;
+      if (navConn && typeof navConn.addEventListener === 'function') {
+        navConn.addEventListener('change', () => {
+          if (this.isLeaving || !this.lastJoinParams) return;
+          if (this.client?.connectionState === 'CONNECTED') {
+            void this.syncAllRemoteSubscriptions();
+            if (this.currentRole === 'host' && (!this.isPublishingAudioFlag || !this.localAudioTrack)) {
+              void this.ensureLocalAudioPublished(this.isMicMuted);
+            }
+          } else if (
+            this.client?.connectionState === 'DISCONNECTED' &&
+            !this.activeJoinPromise &&
+            !this.isAutoReconnecting
+          ) {
+            this.scheduleAutoReconnect('network_switch');
+          }
+        });
+      }
 
       // Safeguard against Agora internal WS_ABORT and device permission rejections
       window.addEventListener('unhandledrejection', (event) => {
@@ -525,7 +567,7 @@ class AgoraRtcService {
       this.onUserLeftCallbacks.forEach((cb) => cb(user.uid));
     });
 
-    // 4. Connection state change (ONLY recover tracks after RECONNECTING, never during initial join!)
+    // 4. Connection state change (self-healing recovery after transient drops / Wi-Fi <-> 4G switch)
     client.on('connection-state-change', (curState, prevState, reason) => {
       if (this.client !== client) return;
       console.log(`[Agora RTC] Connection state ${prevState} -> ${curState} (reason: ${reason || 'normal'})`);
@@ -536,6 +578,10 @@ class AgoraRtcService {
         channelName: this.currentChannel || '',
         uid: this.currentUid || this.currentUserAccount || '',
       });
+      if (curState === 'CONNECTED') {
+        this.reconnectAttempts = 0;
+        this.clearReconnectTimer();
+      }
       if (curState === 'CONNECTED' && prevState === 'RECONNECTING' && !this.activeJoinPromise) {
         void this.syncAllRemoteSubscriptions();
         if (this.currentRole === 'host' && (!this.isPublishingAudioFlag || !this.localAudioTrack)) {
@@ -549,6 +595,15 @@ class AgoraRtcService {
           }).catch(() => {});
         }
       }
+      if (
+        curState === 'DISCONNECTED' &&
+        !this.isLeaving &&
+        reason !== 'LEAVE' &&
+        this.lastJoinParams &&
+        !this.activeJoinPromise
+      ) {
+        this.scheduleAutoReconnect(reason || 'unexpected_disconnect');
+      }
     });
 
     // 5. Automatic token renewal before and on expiry (prevents 1-hour disconnects)
@@ -561,6 +616,91 @@ class AgoraRtcService {
       if (this.client !== client) return;
       void this.renewCurrentToken(client);
     });
+
+    // 6. Network quality telemetry for weak-4G resilience monitoring
+    client.on('network-quality', (stats) => {
+      if (this.client !== client) return;
+      const uplink = Number(stats?.uplinkNetworkQuality ?? 0);
+      const downlink = Number(stats?.downlinkNetworkQuality ?? 0);
+      this.onNetworkQualityCallbacks.forEach((cb) => {
+        try {
+          cb({ uplink, downlink });
+        } catch {
+          // ignore
+        }
+      });
+    });
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+  }
+
+  /**
+   * Bounded exponential-backoff auto-reconnect after unexpected network drop or Wi-Fi <-> 4G switch.
+   * Restores the exact channel, seat role, mute state, and remote audio subscriptions independently
+   * without disturbing any other participant in the party room.
+   */
+  private scheduleAutoReconnect(triggerReason: string): void {
+    if (this.isLeaving || !this.lastJoinParams || this.isAutoReconnecting) return;
+    if (this.reconnectAttempts >= 5) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    this.clearReconnectTimer();
+    const attempt = this.reconnectAttempts + 1;
+    const delayMs = Math.min(8000, 1000 * Math.pow(2, attempt - 1));
+    this.reconnectAttempts = attempt;
+
+    this.reconnectTimer = setTimeout(async () => {
+      this.reconnectTimer = null;
+      if (this.isLeaving || !this.lastJoinParams || this.activeJoinPromise) return;
+      if (this.client?.connectionState === 'CONNECTED' || this.client?.connectionState === 'CONNECTING') {
+        this.reconnectAttempts = 0;
+        return;
+      }
+
+      const snap = {
+        ...this.lastJoinParams,
+        role: this.currentRole,
+        enableAudio: !this.isMicMuted,
+      };
+      this.isAutoReconnecting = true;
+      try {
+        console.log(`[Agora RTC] Auto-reconnecting (${triggerReason}) attempt ${attempt}/5 to ${snap.channelName}`);
+        const tokenRes = await this.requestRtcToken(
+          snap.channelName,
+          snap.userAccount,
+          snap.role === 'host' ? 'broadcaster' : 'audience',
+          true
+        );
+        if (this.isLeaving || !this.lastJoinParams || this.lastJoinParams.channelName !== snap.channelName) {
+          return;
+        }
+        await this.joinChannel({
+          appId: tokenRes.appId || snap.appId,
+          channelName: snap.channelName,
+          userAccount: tokenRes.uid || snap.userAccount,
+          role: snap.role,
+          token: tokenRes.token,
+          enableVideo: snap.enableVideo,
+          enableAudio: snap.enableAudio,
+          isFront: snap.isFront,
+        });
+        this.reconnectAttempts = 0;
+      } catch (err) {
+        console.warn(`[Agora RTC] Auto-reconnect attempt ${attempt} failed:`, err);
+        this.isAutoReconnecting = false;
+        if (!this.isLeaving && this.lastJoinParams && this.reconnectAttempts < 5) {
+          this.scheduleAutoReconnect('retry_after_failure');
+        }
+        return;
+      } finally {
+        this.isAutoReconnecting = false;
+      }
+    }, delayMs);
   }
 
   /**
@@ -812,12 +952,23 @@ class AgoraRtcService {
     }
 
     const myGeneration = ++this.sessionGeneration;
+    this.clearReconnectTimer();
+    this.reconnectAttempts = 0;
     const client = this.getOrCreateClient();
     this.currentChannel = params.channelName;
     this.currentUserAccount = params.userAccount;
     this.currentRole = params.role;
     this.isCameraOn = params.enableVideo !== false;
     this.isMicMuted = params.enableAudio === false;
+    this.lastJoinParams = {
+      appId: params.appId,
+      channelName: params.channelName,
+      userAccount: params.userAccount,
+      role: params.role,
+      enableVideo: params.enableVideo,
+      enableAudio: params.enableAudio,
+      isFront: params.isFront,
+    };
 
     const abortIfStale = async () => {
       if (this.sessionGeneration !== myGeneration || this.client !== client) {
@@ -1002,10 +1153,17 @@ class AgoraRtcService {
         return false;
       }
 
+      if (this.lastJoinParams) {
+        this.lastJoinParams.role = newRole;
+      }
+
       if (newRole === 'host') {
         const wantAudio = options?.enableAudio !== false;
         // CRITICAL: Reset isMicMuted when promoting from audience -> host so seated speakers are never stuck muted!
         this.isMicMuted = !wantAudio;
+        if (this.lastJoinParams) {
+          this.lastJoinParams.enableAudio = wantAudio;
+        }
 
         // Avoid destructive teardown if already publishing in the exact same role
         if (
@@ -1623,6 +1781,10 @@ class AgoraRtcService {
       return this.activeLeavePromise;
     }
     this.isLeaving = true;
+    this.clearReconnectTimer();
+    this.reconnectAttempts = 0;
+    this.lastJoinParams = null;
+    this.isAutoReconnecting = false;
     // Invalidate any in-flight join so it aborts immediately instead of re-entering a left channel
     this.sessionGeneration += 1;
 
@@ -1810,6 +1972,11 @@ class AgoraRtcService {
   onVolumeIndicator(cb: (volumes: AgoraVolumeInfo[]) => void): () => void {
     this.onVolumeCallbacks.add(cb);
     return () => this.onVolumeCallbacks.delete(cb);
+  }
+
+  onNetworkQuality(cb: (quality: { uplink: number; downlink: number }) => void): () => void {
+    this.onNetworkQualityCallbacks.add(cb);
+    return () => this.onNetworkQualityCallbacks.delete(cb);
   }
 
   private notifyRemoteTrackListeners(host: AgoraRemoteHost) {

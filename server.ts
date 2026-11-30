@@ -466,7 +466,7 @@ interface ServerPartyRoom {
   host: any;
   coverImage: string;
   iconType: string;
-  maxSeats: 5 | 8 | 16;
+  maxSeats: 4 | 5 | 6 | 8 | 10 | 12 | 16;
   roomType: 'public' | 'private' | 'secret';
   password?: string;
   announcement: string;
@@ -474,11 +474,13 @@ interface ServerPartyRoom {
   allowJoin: boolean;
   status: RoomLifecycleStatus;
   hostPresent: boolean;
+  hostExplicitlyLeft?: boolean;
   emptySince: number | null;
   closesAt: number | null;
   cleanupTimer: ReturnType<typeof setTimeout> | null;
   disconnectedUsers: Map<string, { timer: ReturnType<typeof setTimeout>; disconnectedAt: number }>;
   seats: (any | null)[];
+  seatJoinedAt?: Map<string, number>;
   mutedSeatIndices: Set<number>;
   pendingRequests: Map<string, any>;
   pendingSeatInvites?: Map<
@@ -897,13 +899,53 @@ function buildServerPartyAgoraChannel(roomId: string): string {
   return `party_${(clean || 'room').slice(0, Math.max(1, maxCoreLen))}${suffix}`;
 }
 
-function deduplicateServerSeats(seats: (any | null)[], targetLen: number): (any | null)[] {
+const VALID_SERVER_SEAT_COUNTS = [4, 5, 6, 8, 10, 12, 16] as const;
+type ServerSeatCount = (typeof VALID_SERVER_SEAT_COUNTS)[number];
+
+function resolveSafeServerMaxSeats(requested: any, seats: (any | null)[], fallback: ServerSeatCount = 8): ServerSeatCount {
+  const num = Number(requested);
+  let target: ServerSeatCount = fallback;
+  if (Number.isFinite(num) && (VALID_SERVER_SEAT_COUNTS as readonly number[]).includes(num)) {
+    target = num as ServerSeatCount;
+  } else if (Number.isFinite(num) && num > 0) {
+    target = clampServerMaxSeatsForHostLevel(num, null);
+  }
+  let highestOccupied = -1;
+  if (Array.isArray(seats)) {
+    for (let i = seats.length - 1; i >= 0; i--) {
+      if (seats[i]) {
+        highestOccupied = i;
+        break;
+      }
+    }
+  }
+  const minNeeded = highestOccupied + 1;
+  if (target >= minNeeded) return target;
+  for (const tier of VALID_SERVER_SEAT_COUNTS) {
+    if (tier >= minNeeded) return tier;
+  }
+  return 16;
+}
+
+function deduplicateServerSeats(seats: (any | null)[], targetLen: number, hostId?: string): (any | null)[] {
   const next: (any | null)[] = Array(targetLen).fill(null);
   const seen = new Set<string>();
+  const cleanHostId = typeof hostId === 'string' ? hostId.trim() : '';
+
+  if (targetLen > 0 && seats[0] && seats[0].id) {
+    const uid0 = String(seats[0].id);
+    if (!cleanHostId || uid0 === cleanHostId) {
+      seen.add(uid0);
+      next[0] = seats[0];
+    }
+  }
+
   for (let i = 0; i < Math.min(targetLen, seats.length); i++) {
+    if (i === 0 && next[0]) continue;
     const occupant = seats[i];
     if (occupant && occupant.id) {
       const uid = String(occupant.id);
+      if (i === 0 && cleanHostId && uid !== cleanHostId) continue;
       if (seen.has(uid)) continue;
       seen.add(uid);
       next[i] = occupant;
@@ -912,14 +954,39 @@ function deduplicateServerSeats(seats: (any | null)[], targetLen: number): (any 
   return next;
 }
 
+function buildServerSeatMeta(room: ServerPartyRoom, safeSeats: (any | null)[]) {
+  if (!room.seatJoinedAt) room.seatJoinedAt = new Map<string, number>();
+  const now = Date.now();
+  const hostId = room.host?.id || '';
+  const seatMeta: Record<string, any> = {};
+  for (let idx = 0; idx < safeSeats.length; idx++) {
+    const seatId = `seat_${idx}`;
+    const occupant = safeSeats[idx];
+    const uid = occupant?.id ? String(occupant.id) : null;
+    if (uid) {
+      if (!room.seatJoinedAt.has(uid)) {
+        room.seatJoinedAt.set(uid, now);
+      }
+    }
+    seatMeta[seatId] = {
+      seatId,
+      seatPosition: idx,
+      occupiedByUserId: uid,
+      joinedAt: uid ? room.seatJoinedAt.get(uid) || now : null,
+      audioStatus: uid ? 'connected' : 'idle',
+      isMicMuted: uid ? room.mutedSeatIndices.has(idx) : false,
+      isHostSeat: idx === 0 || Boolean(hostId && uid && uid === hostId),
+    };
+  }
+  return seatMeta;
+}
+
 function serializePartyRoom(room: ServerPartyRoom) {
-  const safeMaxSeats = Math.max(
-    clampServerMaxSeatsForHostLevel(room.maxSeats, room.host),
-    [5, 8, 16].includes(room.maxSeats) ? room.maxSeats : 8,
-    room.seats.length
-  );
-  const safeSeats = deduplicateServerSeats(room.seats, safeMaxSeats);
+  const safeMaxSeats = resolveSafeServerMaxSeats(room.maxSeats, room.seats, 8);
+  room.maxSeats = safeMaxSeats;
+  const safeSeats = deduplicateServerSeats(room.seats, safeMaxSeats, room.host?.id);
   room.seats = safeSeats;
+  const seatMeta = buildServerSeatMeta(room, safeSeats);
   const occupiedSeats = safeSeats.filter(Boolean).length;
   const numericParticipants = room.participants.size;
   const hostPresent = room.participants.has(room.host?.id);
@@ -940,6 +1007,7 @@ function serializePartyRoom(room: ServerPartyRoom) {
     hasPassword: Boolean(room.roomType === 'private' && room.password),
     announcement: room.announcement,
     seats: safeSeats,
+    seatMeta,
     mutedSeatIndices: Array.from(room.mutedSeatIndices).filter((idx) => idx < safeMaxSeats),
     isLocked: room.isLocked,
     allowJoin: room.allowJoin,
@@ -1092,11 +1160,18 @@ function closeLiveStreamAuthoritatively(stream: ServerLiveStream, reason = 'auto
 
 function reconcilePartyRoomLifecycle(room: ServerPartyRoom, broadcastDirectory = true) {
   if (room.status === 'closed' || partyRoomsMap.get(room.id) !== room) return;
-  room.hostPresent = room.participants.has(room.host?.id);
+  const hostInParticipants = room.participants.has(room.host?.id);
+  if (hostInParticipants) {
+    room.hostPresent = true;
+    room.hostExplicitlyLeft = false;
+  } else if (room.hostExplicitlyLeft) {
+    room.hostPresent = false;
+  }
   const activeCount = room.participants.size;
 
-  // Party Room stays active only while the Host is present and at least 1 participant is inside
-  if (room.hostPresent && activeCount > 0) {
+  // Party Room stays active whenever participants are inside AND the Host has NOT explicitly left!
+  // (Never falsely close a room just because a 3rd user joined after a server restart while Host is synced via Firestore.)
+  if (!room.hostExplicitlyLeft && activeCount > 0) {
     const wasEmpty = room.status === 'empty';
     clearRoomCleanupTimer(room);
     room.status = 'active';
@@ -1112,7 +1187,7 @@ function reconcilePartyRoomLifecycle(room: ServerPartyRoom, broadcastDirectory =
     return;
   }
 
-  // Host left OR room is empty: mark EMPTY and auto-close after 5 seconds (SERVER_PARTY_EMPTY_ROOM_CLEANUP_MS)
+  // Host explicitly left OR room has 0 participants: mark EMPTY and auto-close after 5 seconds
   if (room.status !== 'empty' || !room.cleanupTimer) {
     clearRoomCleanupTimer(room);
     const now = Date.now();
@@ -1125,18 +1200,21 @@ function reconcilePartyRoomLifecycle(room: ServerPartyRoom, broadcastDirectory =
     room.cleanupTimer = setTimeout(() => {
       room.cleanupTimer = null;
       if (partyRoomsMap.get(room.id) !== room || room.status !== 'empty') return;
-      room.hostPresent = room.participants.has(room.host?.id);
-      if (room.hostPresent && room.participants.size > 0) {
+      if (room.participants.has(room.host?.id)) {
+        room.hostPresent = true;
+        room.hostExplicitlyLeft = false;
+      }
+      if (!room.hostExplicitlyLeft && room.participants.size > 0) {
         reconcilePartyRoomLifecycle(room, true);
         return;
       }
-      closePartyRoomAuthoritatively(room, !room.hostPresent ? 'auto_closed_host_left' : 'auto_closed_empty');
+      closePartyRoomAuthoritatively(room, room.hostExplicitlyLeft ? 'auto_closed_host_left' : 'auto_closed_empty');
     }, delayMs);
 
     const serialized = serializePartyRoom(room);
     broadcastToRoom(room.id, 'room:empty_countdown_started', {
       roomId: room.id,
-      reason: !room.hostPresent ? 'host_left' : 'room_empty',
+      reason: room.hostExplicitlyLeft ? 'host_left' : 'room_empty',
       emptySince: room.emptySince,
       closesAt: room.closesAt,
       room: serialized,
@@ -1245,23 +1323,39 @@ function markPartyParticipantLeft(room: ServerPartyRoom, userId: string, reason 
         isHost: true,
       }
     : null;
+  const isTransientDisconnect = reason === 'disconnect_timeout' || reason === 'heartbeat_timeout';
   const wasParticipant = room.participants.delete(userId);
   if (isHost) {
     room.hostPresent = false;
-    if (room.musicState && (room.musicState.status === 'playing' || room.musicState.status === 'paused')) {
-      room.musicState = {
-        ...room.musicState,
-        status: 'stopped',
-        activeTrack: null,
-        positionSec: 0,
-        updatedAt: Date.now(),
-        updatedBy: userId,
-        audioTransport: 'none',
-      };
-      broadcastToRoom(room.id, 'room:music_updated', {
+    if (reason === 'explicit_leave') {
+      room.hostExplicitlyLeft = true;
+      if (room.musicState && (room.musicState.status === 'playing' || room.musicState.status === 'paused')) {
+        room.musicState = {
+          ...room.musicState,
+          status: 'stopped',
+          activeTrack: null,
+          positionSec: 0,
+          updatedAt: Date.now(),
+          updatedBy: userId,
+          audioTransport: 'none',
+        };
+        broadcastToRoom(room.id, 'room:music_updated', {
+          roomId: room.id,
+          musicState: serializePartyMusicState(room),
+          reason: 'host_left',
+        });
+      }
+    } else if (isTransientDisconnect) {
+      // STRICT HOST PROTECTION: Temporary Host network drop NEVER removes Host from Seat #0
+      // and NEVER closes the party room while participants remain active!
+      if (!room.seats[0] && room.host) {
+        room.seats[0] = room.host;
+      }
+      broadcastToRoom(room.id, 'room:host_reconnecting', {
         roomId: room.id,
-        musicState: serializePartyMusicState(room),
-        reason: 'host_left',
+        hostId: userId,
+        reason,
+        timestamp: Date.now(),
       });
     }
   }
@@ -1271,14 +1365,17 @@ function markPartyParticipantLeft(room: ServerPartyRoom, userId: string, reason 
     broadcastToRoom(room.id, 'room:seat_request_cancelled', { roomId: room.id, userId });
   }
 
-  // Clear ALL seats occupied by this user (including Host Seat 0)
+  // Clear ONLY this user's own seat — and NEVER vacate Host Seat #0 on transient network disconnects!
   const vacatedSeats: Array<{ index: number; removedUser: any }> = [];
-  for (let idx = 0; idx < room.seats.length; idx++) {
-    const occupant = room.seats[idx];
-    if (occupant && (occupant.id === userId || (isHost && idx === 0 && occupant.id === room.host?.id))) {
-      vacatedSeats.push({ index: idx, removedUser: occupant });
-      room.seats[idx] = null;
-      room.mutedSeatIndices.delete(idx);
+  if (!(isHost && isTransientDisconnect)) {
+    for (let idx = 0; idx < room.seats.length; idx++) {
+      const occupant = room.seats[idx];
+      if (occupant && (occupant.id === userId || (isHost && idx === 0 && occupant.id === room.host?.id))) {
+        vacatedSeats.push({ index: idx, removedUser: occupant });
+        room.seats[idx] = null;
+        room.mutedSeatIndices.delete(idx);
+        room.seatJoinedAt?.delete(userId);
+      }
     }
   }
 
@@ -1913,9 +2010,9 @@ setInterval(() => {
       room.status === 'empty' &&
       room.closesAt !== null &&
       now >= room.closesAt &&
-      (!room.hostPresent || room.participants.size === 0)
+      (room.hostExplicitlyLeft || room.participants.size === 0)
     ) {
-      closePartyRoomAuthoritatively(room, !room.hostPresent ? 'auto_closed_host_left' : 'auto_closed_empty');
+      closePartyRoomAuthoritatively(room, room.hostExplicitlyLeft ? 'auto_closed_host_left' : 'auto_closed_empty');
     }
   }
 
@@ -1938,9 +2035,9 @@ setInterval(() => {
       room.status === 'empty' &&
       room.closesAt !== null &&
       now >= room.closesAt &&
-      (!room.hostPresent || room.participants.size === 0)
+      (room.hostExplicitlyLeft || room.participants.size === 0)
     ) {
-      closePartyRoomAuthoritatively(room, !room.hostPresent ? 'auto_closed_host_left' : 'auto_closed_empty');
+      closePartyRoomAuthoritatively(room, room.hostExplicitlyLeft ? 'auto_closed_host_left' : 'auto_closed_empty');
     }
   }
   for (const stream of Array.from(liveStreamsMap.values())) {
@@ -3227,10 +3324,15 @@ app.post('/api/pk/invite', (req: Request, res: Response) => {
 
     activeSessions.set(matchId, newSession);
 
-    // Broadcast instant match start
+    // Broadcast instant match start ONLY to the two PK hosts and viewers subscribed to their live streams
+    // (NEVER broadcastAll — otherwise users seated in Party Rooms get hijacked into Live Broadcast!)
     broadcastToUser(fromHost.id, 'pk:match_started', { session: newSession, matchId });
     broadcastToUser(toHost.id, 'pk:match_started', { session: newSession, matchId });
-    broadcastAll('pk:match_started', { session: newSession, matchId });
+    for (const liveStream of liveStreamsMap.values()) {
+      if (liveStream.host?.id === fromHost.id || liveStream.host?.id === toHost.id) {
+        broadcastToLive(liveStream.id, 'pk:match_started', { session: newSession, matchId });
+      }
+    }
 
     return res.json({ success: true, invitation, session: newSession });
   }
@@ -3328,10 +3430,14 @@ app.post('/api/pk/respond', (req: Request, res: Response) => {
 
   activeSessions.set(matchId, newSession);
 
-  // Broadcast Match Started
+  // Broadcast Match Started ONLY to the two PK hosts and viewers currently inside their live streams
   broadcastToUser(invitation.fromHost.id, 'pk:match_started', { session: newSession, matchId });
   broadcastToUser(invitation.toHost.id, 'pk:match_started', { session: newSession, matchId });
-  broadcastAll('pk:match_started', { session: newSession, matchId });
+  for (const liveStream of liveStreamsMap.values()) {
+    if (liveStream.host?.id === invitation.fromHost.id || liveStream.host?.id === invitation.toHost.id) {
+      broadcastToLive(liveStream.id, 'pk:match_started', { session: newSession, matchId });
+    }
+  }
   void dispatchServerPushToUsers([invitation.fromHost.id], {
     id: `pk_start_${matchId}`,
     type: 'pk',
@@ -3598,13 +3704,20 @@ function getServerHostLevel(host: any): number {
   return Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
 }
 
-function clampServerMaxSeatsForHostLevel(requested: any, host: any): 5 | 8 | 16 {
-  const hostLevel = getServerHostLevel(host);
+function clampServerMaxSeatsForHostLevel(requested: any, _host: any): ServerSeatCount {
   const num = Number(requested);
-  if (num === 16 && hostLevel >= 20) return 16;
-  if (num === 8) return 8;
-  if (num === 5 || num === 4) return 5;
-  if (hostLevel >= 20) return 16;
+  if (Number.isFinite(num)) {
+    if ((VALID_SERVER_SEAT_COUNTS as readonly number[]).includes(num)) {
+      return num as ServerSeatCount;
+    }
+    if (num > 12) return 16;
+    if (num > 10) return 12;
+    if (num > 8) return 10;
+    if (num > 6) return 8;
+    if (num > 5) return 6;
+    if (num === 5) return 5;
+    if (num > 0 && num <= 4) return 4;
+  }
   return 8;
 }
 
@@ -3654,7 +3767,7 @@ app.post('/api/rooms/create', (req: AuthenticatedRequest, res: Response) => {
     return res.status(403).json({ error: 'Host ID does not match authenticated user.' });
   }
 
-  const normalizedMaxSeats: 5 | 8 | 16 = clampServerMaxSeatsForHostLevel(maxSeats, host);
+  const normalizedMaxSeats: ServerSeatCount = clampServerMaxSeatsForHostLevel(maxSeats, host);
   const roomId = sanitizeText(id, 128) || `party_${sanitizeText(host.id, 96)}`;
   const safeBgType = sanitizeRoomBackgroundType(backgroundType);
   const safeBgId = sanitizeText(backgroundId, 48) || 'royal_castle';
@@ -3834,6 +3947,7 @@ app.post('/api/rooms/:roomId/join', (req: Request, res: Response) => {
   room.participants.set(user.id, viewerRecord);
   if (user.id === room.host.id) {
     room.hostPresent = true;
+    room.hostExplicitlyLeft = false;
   }
   serverUsers.set(user.id, user);
   cacheRankingUser(user);
@@ -3909,6 +4023,10 @@ app.post('/api/rooms/:roomId/heartbeat', (req: Request, res: Response) => {
     } else if (user && typeof user === 'object') {
       // Gracefully rehydrate a participant whose transient WS timed out while still live inside the room
       const isHost = cleanUid === room.host?.id;
+      if (isHost) {
+        room.hostPresent = true;
+        room.hostExplicitlyLeft = false;
+      }
       room.participants.set(cleanUid, {
         userId: cleanUid,
         name: user.name || (isHost ? room.host?.name : 'Guest'),
@@ -3924,7 +4042,7 @@ app.post('/api/rooms/:roomId/heartbeat', (req: Request, res: Response) => {
       if (
         typeof seatIndex === 'number' &&
         Number.isInteger(seatIndex) &&
-        seatIndex >= 0 &&
+        seatIndex >= (isHost ? 0 : 1) &&
         seatIndex < room.seats.length &&
         room.seats[seatIndex] === null &&
         !room.seats.some((s) => s && s.id === cleanUid)
@@ -4059,7 +4177,8 @@ function ensurePartyRoomHydrated(
     roomType: 'public',
     announcement: 'Welcome! Hop on a seat, respect everyone & enjoy the party.',
     status: 'active',
-    hostPresent: false,
+    hostPresent: true,
+    hostExplicitlyLeft: false,
     emptySince: null,
     closesAt: null,
     cleanupTimer: null,
@@ -4108,17 +4227,18 @@ app.post('/api/rooms/:roomId/request_seat', (req: Request, res: Response) => {
   }
 
   const rawIdx = typeof requestedSeatIndex === 'number' ? requestedSeatIndex : seatIndex;
-  const safeMaxSeats = clampServerMaxSeatsForHostLevel(room.maxSeats, room.host);
+  const safeMaxSeats = resolveSafeServerMaxSeats(room.maxSeats, room.seats, 8);
   if (typeof rawIdx === 'number' && rawIdx >= safeMaxSeats) {
     return res.status(403).json({
-      error: rawIdx >= 8 ? '16-seat stage unlocks at Host Level 20.' : 'Selected seat exceeds this room\'s current seat limit.',
+      error: 'Selected seat exceeds this room\'s current seat limit.',
     });
   }
-  const defaultIdx = isServerSeatLockedByHostLevel(1, room.host) ? 2 : 1;
-  const idx = typeof rawIdx === 'number' && rawIdx >= 0 && rawIdx < safeMaxSeats ? rawIdx : defaultIdx;
-  if (isServerSeatLockedByHostLevel(idx, room.host)) {
-    return res.status(403).json({ error: 'Seat #2 is locked until the host reaches Level 5.' });
+  if (rawIdx === 0 && user.id !== room.host?.id) {
+    return res.status(403).json({ error: 'Seat #1 is permanently reserved for the Room Host.' });
   }
+  const firstOpenNonHost = room.seats.findIndex((s, i) => i > 0 && !s);
+  const defaultIdx = firstOpenNonHost > 0 ? firstOpenNonHost : 1;
+  const idx = typeof rawIdx === 'number' && rawIdx >= 1 && rawIdx < safeMaxSeats ? rawIdx : defaultIdx;
   const existingReq = room.pendingRequests.get(user.id);
   const requestId = existingReq?.id || `seat_req_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
   const requestObj = {
@@ -4188,30 +4308,41 @@ app.post('/api/rooms/:roomId/respond_seat_request', (req: AuthenticatedRequest, 
     return res.json({ success: true, status: 'rejected' });
   }
 
-  room.seats = deduplicateServerSeats(room.seats, room.maxSeats);
-  // Clear applicant from any previous seat BEFORE checking target seat occupancy
+  const safeMax = resolveSafeServerMaxSeats(room.maxSeats, room.seats, 8);
+  room.maxSeats = safeMax;
+  room.seats = deduplicateServerSeats(room.seats, safeMax, room.host?.id);
+  const minSeatIdx = applicantId === room.host?.id ? 0 : 1;
+
+  // Check for an available seat BEFORE modifying any existing occupant (including applicant's current seat)
+  let seatIdx = typeof targetSeatIndex === 'number' ? targetSeatIndex : requestObj.requestedSeatIndex;
+  if (
+    seatIdx < minSeatIdx ||
+    seatIdx >= safeMax ||
+    (room.seats[seatIdx] !== null && room.seats[seatIdx]?.id !== applicantId)
+  ) {
+    seatIdx = room.seats.findIndex((s, idx) => idx >= minSeatIdx && s === null);
+  }
+  if (seatIdx === -1) {
+    return res.status(409).json({
+      error: 'All seats are currently full.',
+      full: true,
+      seats: room.seats,
+      room: serializePartyRoom(room),
+    });
+  }
+
+  // Clear applicant from any previous seat ONLY after securing a valid vacant target seat
   for (let i = 0; i < room.seats.length; i++) {
-    if (room.seats[i]?.id === applicantId) {
+    if (room.seats[i]?.id === applicantId && i !== seatIdx) {
       room.seats[i] = null;
       room.mutedSeatIndices.delete(i);
     }
   }
 
-  let seatIdx = typeof targetSeatIndex === 'number' ? targetSeatIndex : requestObj.requestedSeatIndex;
-  if (
-    seatIdx < 0 ||
-    seatIdx >= room.maxSeats ||
-    (room.seats[seatIdx] !== null && room.seats[seatIdx]?.id !== applicantId) ||
-    isServerSeatLockedByHostLevel(seatIdx, room.host)
-  ) {
-    seatIdx = room.seats.findIndex((s, idx) => s === null && !isServerSeatLockedByHostLevel(idx, room.host));
-  }
-  if (seatIdx === -1) {
-    return res.status(409).json({ error: 'All unlocked stage seats are currently occupied.', seats: room.seats });
-  }
-
   room.seats[seatIdx] = requestObj.user;
-  room.seats = deduplicateServerSeats(room.seats, room.maxSeats);
+  room.seats = deduplicateServerSeats(room.seats, safeMax, room.host?.id);
+  if (!room.seatJoinedAt) room.seatJoinedAt = new Map<string, number>();
+  room.seatJoinedAt.set(applicantId, Date.now());
   requestObj.status = 'accepted';
 
   // Ensure the newly seated user is immediately present in real-time room participants
@@ -4387,11 +4518,17 @@ app.post('/api/rooms/:roomId/take_seat', (req: AuthenticatedRequest, res: Respon
   if (room.host.id !== hostId) {
     return res.status(403).json({ error: 'Only host can assign seats directly.' });
   }
-  const safeMaxSeats = clampServerMaxSeatsForHostLevel(room.maxSeats, room.host);
-  room.seats = deduplicateServerSeats(room.seats, Math.max(room.maxSeats, safeMaxSeats));
+  const safeMaxSeats = resolveSafeServerMaxSeats(room.maxSeats, room.seats, 8);
+  room.maxSeats = safeMaxSeats;
+  room.seats = deduplicateServerSeats(room.seats, safeMaxSeats, room.host?.id);
   if (typeof seatIndex === 'number' && seatIndex >= 0 && seatIndex < safeMaxSeats && user?.id) {
-    if (isServerSeatLockedByHostLevel(seatIndex, room.host)) {
-      return res.status(403).json({ error: 'Selected seat is locked.' });
+    // STRICT HOST PROTECTION: Seat #0 is permanently reserved exclusively for the Room Host!
+    if (seatIndex === 0 && user.id !== room.host?.id) {
+      return res.status(403).json({
+        error: 'Seat #1 is permanently reserved for the Room Host.',
+        seats: room.seats,
+        room: serializePartyRoom(room),
+      });
     }
     // CRITICAL: Reject seat collision — NEVER overwrite a seat occupied by a different user!
     const currentOccupant = room.seats[seatIndex];
@@ -4410,7 +4547,9 @@ app.post('/api/rooms/:roomId/take_seat', (req: AuthenticatedRequest, res: Respon
       }
     }
     room.seats[seatIndex] = user;
-    room.seats = deduplicateServerSeats(room.seats, Math.max(room.maxSeats, safeMaxSeats));
+    room.seats = deduplicateServerSeats(room.seats, safeMaxSeats, room.host?.id);
+    if (!room.seatJoinedAt) room.seatJoinedAt = new Map<string, number>();
+    room.seatJoinedAt.set(user.id, Date.now());
     room.pendingRequests.delete(user.id);
     const nowTs = Date.now();
     const existingParticipant = room.participants.get(user.id);
@@ -4438,7 +4577,7 @@ app.post('/api/rooms/:roomId/take_seat', (req: AuthenticatedRequest, res: Respon
     broadcastAll('room:directory_updated', { roomId, action: 'updated', room: serialized });
   } else if (typeof seatIndex === 'number' && seatIndex >= safeMaxSeats) {
     return res.status(403).json({
-      error: seatIndex >= 8 ? '16-seat stage unlocks at Host Level 20.' : 'Selected seat exceeds this room\'s current seat limit.',
+      error: 'Selected seat exceeds this room\'s current seat limit.',
     });
   }
   res.json({ success: true, seats: room.seats, room: serializePartyRoom(room) });
@@ -4459,8 +4598,9 @@ app.post('/api/rooms/:roomId/accept_invite', (req: AuthenticatedRequest, res: Re
   if (cleanUserId !== room.host.id && isUserBlockedBy(room.host.id, cleanUserId)) {
     return res.status(403).json({ error: 'You cannot take a seat in this room.' });
   }
-  const safeMaxSeats = clampServerMaxSeatsForHostLevel(room.maxSeats, room.host);
-  room.seats = deduplicateServerSeats(room.seats, Math.max(room.maxSeats, safeMaxSeats));
+  const safeMaxSeats = resolveSafeServerMaxSeats(room.maxSeats, room.seats, 8);
+  room.maxSeats = safeMaxSeats;
+  room.seats = deduplicateServerSeats(room.seats, safeMaxSeats, room.host?.id);
 
   const pendingInvite = room.pendingSeatInvites?.get(cleanUserId);
   const resolvedSeatIndex =
@@ -4473,8 +4613,8 @@ app.post('/api/rooms/:roomId/accept_invite', (req: AuthenticatedRequest, res: Re
   if (resolvedSeatIndex < 0 || resolvedSeatIndex >= safeMaxSeats) {
     return res.status(400).json({ error: 'Invalid seat index.' });
   }
-  if (isServerSeatLockedByHostLevel(resolvedSeatIndex, room.host)) {
-    return res.status(403).json({ error: 'Selected seat is locked.' });
+  if (resolvedSeatIndex === 0 && cleanUserId !== room.host?.id) {
+    return res.status(403).json({ error: 'Seat #1 is permanently reserved for the Room Host.' });
   }
 
   // Strictly prevent seat collision / overwriting occupied seat
@@ -4501,7 +4641,9 @@ app.post('/api/rooms/:roomId/accept_invite', (req: AuthenticatedRequest, res: Re
     name: user?.name || room.participants.get(cleanUserId)?.name || 'Guest',
   };
   room.seats[resolvedSeatIndex] = seatedProfile;
-  room.seats = deduplicateServerSeats(room.seats, Math.max(room.maxSeats, safeMaxSeats));
+  room.seats = deduplicateServerSeats(room.seats, safeMaxSeats, room.host?.id);
+  if (!room.seatJoinedAt) room.seatJoinedAt = new Map<string, number>();
+  room.seatJoinedAt.set(cleanUserId, Date.now());
   room.pendingSeatInvites?.delete(cleanUserId);
   room.pendingRequests.delete(cleanUserId);
 
@@ -4564,14 +4706,19 @@ app.post('/api/rooms/:roomId/invite', (req: AuthenticatedRequest, res: Response)
   }
 
   const mode: 'seat' | 'room' = inviteType === 'room' ? 'room' : 'seat';
+  const minInviteIdx = cleanTargetId !== room.host.id ? 1 : 0;
+  const openInviteIdx = room.seats.findIndex((s, i) => i >= minInviteIdx && !s);
   const safeSeatIndex =
-    typeof seatIndex === 'number' && seatIndex >= 0 && seatIndex < room.maxSeats
+    typeof seatIndex === 'number' && seatIndex >= minInviteIdx && seatIndex < room.maxSeats
       ? seatIndex
-      : Math.max(1, room.seats.findIndex((s, i) => i > 0 && !s));
+      : openInviteIdx;
 
   const inviteId = `inv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const nowTs = Date.now();
   if (mode === 'seat') {
+    if (safeSeatIndex < minInviteIdx || safeSeatIndex >= room.maxSeats) {
+      return res.status(409).json({ error: 'All guest seats are currently full.' });
+    }
     const existingOccupant = room.seats[safeSeatIndex];
     if (existingOccupant && existingOccupant.id !== cleanTargetId) {
       return res.status(409).json({ error: `Seat #${safeSeatIndex + 1} is already occupied.` });
@@ -4949,14 +5096,9 @@ app.post('/api/rooms/:roomId/settings', (req: AuthenticatedRequest, res: Respons
         : '';
   }
   if (typeof maxSeats === 'number') {
-    const allowedMax = clampServerMaxSeatsForHostLevel(maxSeats, room.host);
+    const allowedMax = resolveSafeServerMaxSeats(maxSeats, room.seats, 8);
     if (allowedMax !== room.maxSeats) {
-      const nextSeats = Array(allowedMax).fill(null);
-      for (let i = 0; i < Math.min(allowedMax, room.seats.length); i++) {
-        if (room.seats[i] && !isServerSeatLockedByHostLevel(i, room.host)) {
-          nextSeats[i] = room.seats[i];
-        }
-      }
+      const nextSeats = deduplicateServerSeats(room.seats, allowedMax, room.host?.id);
       room.maxSeats = allowedMax;
       room.seats = nextSeats;
       room.mutedSeatIndices = new Set(Array.from(room.mutedSeatIndices).filter((idx) => idx < allowedMax));

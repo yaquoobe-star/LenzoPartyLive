@@ -6,6 +6,7 @@ import {
   memoryLocalCache,
   doc,
   getDocFromServer,
+  enableNetwork,
   type Firestore,
 } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
@@ -22,9 +23,9 @@ import firebaseConfig from '../firebase-applet-config.json';
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 // CRITICAL: Initialize Firestore using the specific provisioned database ID from config.
-// Use auto-detect long polling + clean memory cache so WebChannel stays fast where supported,
-// falls back cleanly behind proxies/WebViews, and avoids forced-long-polling watch stream races
-// (e.g. Firestore internal assertion ID: ca9 / b815).
+// Use auto-detect long polling + tuned timeout + clean memory cache so Firestore connects reliably
+// behind Cloud Run / reverse proxies / mobile NATs without hanging streams or forced-long-polling
+// watch stream assertion races (ca9 / b815).
 function createFirestoreInstance(): Firestore {
   const databaseId = firebaseConfig.firestoreDatabaseId;
   try {
@@ -32,6 +33,7 @@ function createFirestoreInstance(): Firestore {
       app,
       {
         experimentalAutoDetectLongPolling: true,
+        experimentalLongPollingOptions: { timeoutSeconds: 15 },
         localCache: memoryLocalCache(),
         ignoreUndefinedProperties: true,
       },
@@ -43,6 +45,12 @@ function createFirestoreInstance(): Firestore {
 }
 
 export const db = createFirestoreInstance();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    void enableNetwork(db).catch(() => {});
+  });
+}
 
 // Firebase Authentication instance
 export const auth = getAuth(app);

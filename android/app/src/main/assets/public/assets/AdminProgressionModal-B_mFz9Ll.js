@@ -1,13 +1,13 @@
 import { a as __toESM } from "./rolldown-runtime-DQp2zzRu.js";
 import { $ as PowerOff, A as Sparkles, At as Layers, B as ShieldCheck, Bt as Headphones, Dn as Check, Et as LoaderCircle, Ft as IdCard, G as Search, Jn as Activity, Jt as Flag, K as Save, Kn as ArrowLeft, Kt as FolderPlus, L as ShoppingBag, Lt as History, M as Smartphone, Nn as Building2, O as Star, P as SlidersVertical, Pt as Image, Q as Radio, Qt as FileClock, R as Shield, S as Trash2, Sn as CircleAlert, T as Tag, Tt as LockOpen, U as Settings, Un as ArrowUpRight, Ut as Gift, V as ShieldAlert, Vn as Award, W as Send, Wt as Gem, X as RefreshCw, Yn as require_react, Yt as Film, Zt as FileSpreadsheet, _ as Upload, _t as MessageCircle, a as Wifi, b as TriangleAlert, bn as CircleCheck, c as VolumeX, en as Eye, et as Plus, f as Users, ft as Minus, g as UserCheck, gn as Clock, h as UserPlus, hn as Coins, i as X, jt as Landmark, kn as ChartColumn, kt as LayoutDashboard, l as Volume2, ln as Database, m as UserX, mt as Mic, ot as PenLine, q as RotateCcw, rt as Phone, s as Wallet, sn as Download, st as Pause, tn as EyeOff, tt as Play, un as Crown, v as Tv, vn as CircleX, vt as Menu, wt as Lock, x as TrendingUp, yn as CirclePause, yt as Megaphone, zn as Ban } from "./vendor-icons-BXssHoVP.js";
-import { A as collection, I as serverTimestamp, K as onAuthStateChanged, M as doc, P as increment, S as setDoc, b as query, f as deleteDoc, g as limit, h as getDocs, p as getDoc, v as onSnapshot, x as runTransaction, y as orderBy } from "./vendor-firebase-_tDaDBCl.js";
-import { i as db, r as auth } from "./firebase-BV68CmUS.js";
-import { a as isAuthorizedAdminEmail, r as getFirebaseUserEmail, s as isVerifiedAdminSession } from "./adminAuth-GqPSeXqN.js";
-import { $ as adminBanDevice, $t as uploadReelVideoAndThumbnail, A as adminEndLiveStream, At as OFFICIAL_DEFAULT_COIN_PACKAGES, B as fetchBackendLiveOverview, Bt as validateEconomySettings, C as SuperVipTierBadge, D as adminDeleteAppBanner, E as adminDeleteAppAnnouncement, F as adminSaveGiftCategory, Ft as getDayKey, G as subscribeAllAnnouncementsForAdmin, H as subscribeActiveLiveStreamsForAdmin, I as adminToggleAppAnnouncement, It as getMonthKey, J as subscribeGiftCatalogOverrides, K as subscribeAllAppBannersForAdmin, L as adminUpdateAgencyHostMembership, Lt as normalizeEconomyConfig, M as adminSaveAppBanner, Mt as calculateCoinPurchasePricePkr, N as adminSaveAppSettings, Nt as calculateGiftSplit, O as adminDeleteGiftCatalogItem, P as adminSaveGiftCatalogItem, Pt as calculateWithdrawalWaterfall, Q as adminAdjustUserCoins, R as adminUpdateReportStatus, Rt as roundPkr, Sn as isSvgaAssetUrl, T as DEFAULT_APP_SETTINGS, U as subscribeActivePartyRoomsForAdmin, V as fetchUserTransactionHistory, Vt as liveAndRoomService, W as subscribeAllAgencyHostRequestsForAdmin, X as subscribeReportsForAdmin, Y as subscribeGiftCategories, Z as verifySuperAdminBackendAccess, Zt as uploadMediaDataUrlWithProgress, at as subscribeAdminAuditLogs, b as LevelBadge, bn as ALL_500_GIFTS, bt as subscribeAllWithdrawalRequests, et as adminEditUserProfileAndProgression, f as VerifiedTick, g as buildWhatsAppUrl, h as adminSetAgencyStatus, it as adminUnbanDevice, j as adminEndPartyRoom, jt as OFFICIAL_ECONOMY_DEFAULTS, k as adminDeleteGiftCategory, m as adminReviewAgencyApplication, mt as adminUpdateWithdrawalStatus, nt as adminSetUserBlockStatus, ot as subscribeAllUsersForAdmin, q as subscribeAppSettings, rt as adminSetUserSuspension, st as subscribeBannedDevicesForAdmin, tt as adminSendSystemCoinsToAgency, un as ALL_100_LEVELS, v as subscribeAllAgenciesForAdmin, w as VipTierBadge, x as LevelEmblemBadge, xn as detectGiftAnimationFormat, xt as subscribeCoinPackages, y as subscribeAllAgencyApplications, yn as FullScreenGiftOverlay, z as adminUploadGiftAsset, zt as runFinancialQaAssertions } from "./index-BF0tOd_R.js";
-import { r as apiUrl } from "./apiConfig-BWu2Bdxu.js";
-import { m as sendPushNotification, p as sendAdminGlobalPushBroadcast } from "./pushNotificationService-CWBIdoGu.js";
+import { A as collection, F as increment, L as serverTimestamp, M as doc, S as setDoc, b as query, f as deleteDoc, g as limit, h as getDocs, p as getDoc, q as onAuthStateChanged, v as onSnapshot, x as runTransaction, y as orderBy } from "./vendor-firebase-NxrWGyf7.js";
+import { i as db, r as auth } from "./firebase-BQ3ES5hd.js";
+import { a as isAuthorizedAdminEmail, r as getFirebaseUserEmail, s as isVerifiedAdminSession } from "./adminAuth--yisCyj_.js";
+import { $ as adminBanDevice, $t as uploadReelVideoAndThumbnail, A as adminEndLiveStream, At as OFFICIAL_DEFAULT_COIN_PACKAGES, B as fetchBackendLiveOverview, Bt as validateEconomySettings, C as SuperVipTierBadge, D as adminDeleteAppBanner, E as adminDeleteAppAnnouncement, F as adminSaveGiftCategory, Ft as getDayKey, G as subscribeAllAnnouncementsForAdmin, H as subscribeActiveLiveStreamsForAdmin, I as adminToggleAppAnnouncement, It as getMonthKey, J as subscribeGiftCatalogOverrides, K as subscribeAllAppBannersForAdmin, L as adminUpdateAgencyHostMembership, Lt as normalizeEconomyConfig, M as adminSaveAppBanner, Mt as calculateCoinPurchasePricePkr, N as adminSaveAppSettings, Nt as calculateGiftSplit, O as adminDeleteGiftCatalogItem, P as adminSaveGiftCatalogItem, Pt as calculateWithdrawalWaterfall, Q as adminAdjustUserCoins, R as adminUpdateReportStatus, Rt as roundPkr, Sn as isSvgaAssetUrl, T as DEFAULT_APP_SETTINGS, U as subscribeActivePartyRoomsForAdmin, V as fetchUserTransactionHistory, Vt as liveAndRoomService, W as subscribeAllAgencyHostRequestsForAdmin, X as subscribeReportsForAdmin, Y as subscribeGiftCategories, Z as verifySuperAdminBackendAccess, Zt as uploadMediaDataUrlWithProgress, at as subscribeAdminAuditLogs, b as LevelBadge, bn as ALL_500_GIFTS, bt as subscribeAllWithdrawalRequests, et as adminEditUserProfileAndProgression, f as VerifiedTick, g as buildWhatsAppUrl, h as adminSetAgencyStatus, it as adminUnbanDevice, j as adminEndPartyRoom, jt as OFFICIAL_ECONOMY_DEFAULTS, k as adminDeleteGiftCategory, m as adminReviewAgencyApplication, mt as adminUpdateWithdrawalStatus, nt as adminSetUserBlockStatus, ot as subscribeAllUsersForAdmin, q as subscribeAppSettings, rt as adminSetUserSuspension, st as subscribeBannedDevicesForAdmin, tt as adminSendSystemCoinsToAgency, un as ALL_100_LEVELS, v as subscribeAllAgenciesForAdmin, w as VipTierBadge, x as LevelEmblemBadge, xn as detectGiftAnimationFormat, xt as subscribeCoinPackages, y as subscribeAllAgencyApplications, yn as FullScreenGiftOverlay, z as adminUploadGiftAsset, zt as runFinancialQaAssertions } from "./index-B0GAiDcf.js";
+import { r as apiUrl } from "./apiConfig-BU6vxDui.js";
+import { m as sendPushNotification, p as sendAdminGlobalPushBroadcast } from "./pushNotificationService-Z7T_M7qf.js";
 import { r as require_jsx_runtime } from "./vendor-motion-CEJgnENi.js";
-import { f as STORE_ANIMATION_PRESET_OPTIONS, i as adminSeedDefaultStoreCatalog, n as adminDeleteStoreProduct, r as adminSaveStoreProduct, s as subscribeStoreProducts, t as StoreAssetPreview, u as DEFAULT_STORE_CATEGORIES } from "./StoreAssetPreview-oYEtRK6J.js";
+import { f as STORE_ANIMATION_PRESET_OPTIONS, i as adminSeedDefaultStoreCatalog, n as adminDeleteStoreProduct, r as adminSaveStoreProduct, s as subscribeStoreProducts, t as StoreAssetPreview, u as DEFAULT_STORE_CATEGORIES } from "./StoreAssetPreview-ChsHKAzm.js";
 // src/services/financialService.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 function makeId(prefix) {
@@ -4837,7 +4837,7 @@ var AdminGiftsAndCoinsSection = ({ giftOverrides, giftCategories, giftTxs, onNot
 				soundEnabled: ov.soundEnabled ?? true,
 				volume: ov.volume ?? .85,
 				hasNativeAlpha: ov.hasNativeAlpha ?? false,
-				hasNativeAudio: ov.hasNativeAudio ?? false,
+				hasNativeAudio: ov.hasNativeAudio ?? Boolean(rawVideo && !rawSvga),
 				enabled: ov.enabled,
 				sortOrder: ov.sortOrder,
 				isCustom: true,
@@ -4952,7 +4952,7 @@ var AdminGiftsAndCoinsSection = ({ giftOverrides, giftCategories, giftTxs, onNot
 			soundEnabled: true,
 			volume: .85,
 			hasNativeAlpha: false,
-			hasNativeAudio: false,
+			hasNativeAudio: true,
 			enabled: true,
 			sortOrder: "1",
 			isCustom: true
@@ -4997,7 +4997,8 @@ var AdminGiftsAndCoinsSection = ({ giftOverrides, giftCategories, giftTxs, onNot
 				animationFormat: fmt,
 				svgaUrl: fmt === "svga" ? res.url : "",
 				videoUrl: fmt === "svga" ? "" : res.url,
-				isFullScreenVideo: true
+				isFullScreenVideo: true,
+				hasNativeAudio: fmt === "webm" || fmt === "mp4"
 			} : prev);
 			onNotify(`Animation "${file.name}" (${fmt.toUpperCase()}) uploaded permanently. Click Save Gift to publish.`);
 		} else onError(res.error || "Failed to upload animation file.");
@@ -5427,6 +5428,18 @@ var AdminGiftsAndCoinsSection = ({ giftOverrides, giftCategories, giftTxs, onNot
 												}),
 												className: "rounded border-white/20 bg-[#0B0716]"
 											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Audio Enabled" })]
+										}),
+										previewGift.videoUrl && !previewGift.svgaUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+											className: "inline-flex items-center gap-2 cursor-pointer text-xs text-white",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "checkbox",
+												checked: previewGift.hasNativeAudio,
+												onChange: (e) => setPreviewGift({
+													...previewGift,
+													hasNativeAudio: e.target.checked
+												}),
+												className: "rounded border-white/20 bg-[#0B0716]"
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Video Native Sound" })]
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
 											className: "inline-flex items-center gap-2 cursor-pointer text-xs text-white",

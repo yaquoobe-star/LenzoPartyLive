@@ -36271,6 +36271,12 @@ async function __PRIVATE_setOnlineComponentProvider(e, t) {
 async function __PRIVATE_ensureOnlineComponents(e) {
 	return e._onlineComponents || (e._uninitializedComponentsProvider ? (__PRIVATE_logDebug(Jr, "Using user provided OnlineComponentProvider"), await __PRIVATE_setOnlineComponentProvider(e, e._uninitializedComponentsProvider._online)) : (__PRIVATE_logDebug(Jr, "Using default OnlineComponentProvider"), await __PRIVATE_setOnlineComponentProvider(e, new OnlineComponentProvider()))), e._onlineComponents;
 }
+function __PRIVATE_getPersistence(e) {
+	return __PRIVATE_ensureOfflineComponents(e).then(((e) => e.persistence));
+}
+function __PRIVATE_getRemoteStore(e) {
+	return __PRIVATE_ensureOnlineComponents(e).then(((e) => e.remoteStore));
+}
 function __PRIVATE_getSyncEngine(e) {
 	return __PRIVATE_ensureOnlineComponents(e).then(((e) => e.syncEngine));
 }
@@ -36280,6 +36286,15 @@ function __PRIVATE_getDatastore(e) {
 async function __PRIVATE_getEventManager(e) {
 	const t = await __PRIVATE_ensureOnlineComponents(e), n = t.eventManager;
 	return n.onListen = __PRIVATE_syncEngineListen.bind(null, t.syncEngine), n.onUnlisten = __PRIVATE_syncEngineUnlisten.bind(null, t.syncEngine), n.onFirstRemoteStoreListen = __PRIVATE_triggerRemoteStoreListen.bind(null, t.syncEngine), n.onLastRemoteStoreUnlisten = __PRIVATE_triggerRemoteStoreUnlisten.bind(null, t.syncEngine), n;
+}
+/** Enables the network connection and re-enqueues all pending operations. */ function __PRIVATE_firestoreClientEnableNetwork(e) {
+	return e.asyncQueue.enqueue((async () => {
+		const t = await __PRIVATE_getPersistence(e), n = await __PRIVATE_getRemoteStore(e);
+		return t.setNetworkEnabled(true), function __PRIVATE_remoteStoreEnableNetwork(e) {
+			const t = __PRIVATE_debugCast(e);
+			return t.xu.delete(0), __PRIVATE_enableNetworkInternal(t);
+		}(n);
+	}));
 }
 /**
 * Returns a Promise that resolves when all writes that were pending at the time
@@ -36875,6 +36890,14 @@ function __PRIVATE_configureFirestore(e) {
 			_online: t
 		};
 	}(e._componentsProvider));
+}
+/**
+* Re-enables use of the network for this {@link Firestore} instance after a prior
+* call to {@link disableNetwork}.
+*
+* @returns A `Promise` that is resolved once the network has been enabled.
+*/ function enableNetwork(e) {
+	return __PRIVATE_firestoreClientEnableNetwork(ha(e = ua(e, fa)));
 }
 /**
 * @license
@@ -43579,4 +43602,4 @@ function registerAnalytics() {
 	}
 }
 registerAnalytics();
-export { signInWithEmailAndPassword as $, collection as A, browserSessionPersistence as B, startAfter as C, Timestamp as D, writeBatch as E, initializeFirestore as F, linkWithPopup as G, getAuth as H, serverTimestamp as I, reauthenticateWithPopup as J, onAuthStateChanged as K, EmailAuthProvider as L, doc as M, getFirestore as N, arrayRemove as O, increment as P, signInWithCredential as Q, GoogleAuthProvider as R, setDoc as S, where as T, getRedirectResult as U, createUserWithEmailAndPassword as V, linkWithCredential as W, sendPasswordResetEmail as X, sendEmailVerification as Y, setPersistence as Z, memoryLocalCache as _, initializeAppCheck as a, getApps as at, query as b, getStorage as c, addDoc as d, signInWithPopup as et, deleteDoc as f, limit as g, getDocs as h, ReCaptchaV3Provider as i, getApp as it, deleteField as j, arrayUnion as k, ref as l, getDocFromServer as m, isSupported as n, signOut as nt, deleteObject as o, initializeApp as ot, getDoc as p, reauthenticateWithCredential as q, ReCaptchaEnterpriseProvider as r, updateProfile as rt, getDownloadURL as s, getAnalytics as t, signInWithRedirect as tt, uploadBytesResumable as u, onSnapshot as v, updateDoc as w, runTransaction as x, orderBy as y, browserLocalPersistence as z };
+export { signInWithCredential as $, collection as A, browserLocalPersistence as B, startAfter as C, Timestamp as D, writeBatch as E, increment as F, linkWithCredential as G, createUserWithEmailAndPassword as H, initializeFirestore as I, reauthenticateWithCredential as J, linkWithPopup as K, serverTimestamp as L, doc as M, enableNetwork as N, arrayRemove as O, getFirestore as P, setPersistence as Q, EmailAuthProvider as R, setDoc as S, where as T, getAuth as U, browserSessionPersistence as V, getRedirectResult as W, sendEmailVerification as X, reauthenticateWithPopup as Y, sendPasswordResetEmail as Z, memoryLocalCache as _, initializeAppCheck as a, getApp as at, query as b, getStorage as c, addDoc as d, signInWithEmailAndPassword as et, deleteDoc as f, limit as g, getDocs as h, ReCaptchaV3Provider as i, updateProfile as it, deleteField as j, arrayUnion as k, ref as l, getDocFromServer as m, isSupported as n, signInWithRedirect as nt, deleteObject as o, getApps as ot, getDoc as p, onAuthStateChanged as q, ReCaptchaEnterpriseProvider as r, signOut as rt, getDownloadURL as s, initializeApp as st, getAnalytics as t, signInWithPopup as tt, uploadBytesResumable as u, onSnapshot as v, updateDoc as w, runTransaction as x, orderBy as y, GoogleAuthProvider as z };

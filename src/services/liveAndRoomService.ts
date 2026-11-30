@@ -81,6 +81,8 @@ class LiveAndRoomService {
   }
 
   public subscribeLive(streamId: string, userId?: string) {
+    // Strictly clear any previous party room subscription so WS reconnect can NEVER re-attach both
+    this.activeRoomId = null;
     this.activeStreamId = streamId;
     if (userId) this.userId = userId;
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
@@ -96,6 +98,8 @@ class LiveAndRoomService {
   }
 
   public subscribeRoom(roomId: string, userId?: string) {
+    // Strictly clear any previous live stream subscription so WS reconnect can NEVER re-attach both
+    this.activeStreamId = null;
     this.activeRoomId = roomId;
     if (userId) this.userId = userId;
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {

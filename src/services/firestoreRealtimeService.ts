@@ -14,10 +14,15 @@ import {
 import { auth, db } from '../firebase';
 import { ChatMessage, GiftItem, LiveViewerInfo, PartyMusicState, PartyMusicTrackMeta, SeatInviteEntry, UserProfile } from '../types';
 import {
+  assignSeatAtomically,
+  buildSeatMetadataMap,
   clampPartyMaxSeatsForHostLevel,
   isSeatLockedByHostLevel,
+  releaseSeatByUserId,
+  resolveSafeMaxSeats,
   sanitizePartySeatsForHostLevel,
   sanitizeUserLevel,
+  VALID_PARTY_SEAT_COUNTS,
 } from '../utils/partySeatRules';
 
 const VALID_ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
@@ -800,7 +805,16 @@ export async function sendFirestoreRoomGiftEvent(
   gift: GiftItem,
   quantity: number,
   eventId: string,
-  isHost: boolean
+  isHost: boolean,
+  extraMeta?: {
+    allRecipientIds?: string[];
+    recipientDisplayLabel?: string;
+    recipientCount?: number;
+    isSendToAll?: boolean;
+    comboCount?: number;
+    comboGroupId?: string;
+    perRecipientQuantity?: number;
+  }
 ): Promise<boolean> {
   const uid = auth.currentUser?.uid;
   if (!uid || !isValidFirestoreId(roomId)) return false;
@@ -809,9 +823,21 @@ export async function sendFirestoreRoomGiftEvent(
     ? eventId
     : `gift_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   const qty = Math.max(1, Math.floor(quantity || 1));
+  const perRecipQty = Math.max(1, Math.floor(extraMeta?.perRecipientQuantity || qty));
   const now = Date.now();
-  const recipientName = recipient?.name || 'Host';
-  const text = `sent ${qty}x ${gift.name} to ${recipientName}`.slice(0, 500);
+  const recipientName = extraMeta?.recipientDisplayLabel || recipient?.name || 'Host';
+  const comboSuffix =
+    typeof extraMeta?.comboCount === 'number' && extraMeta.comboCount > 1
+      ? ` (Combo x${extraMeta.comboCount})`
+      : '';
+  const text = `sent ${qty}x ${gift.name} to ${recipientName}${comboSuffix}`.slice(0, 500);
+  const validRecipientIds = (
+    Array.isArray(extraMeta?.allRecipientIds) && extraMeta.allRecipientIds.length > 0
+      ? extraMeta.allRecipientIds
+      : recipient?.id
+        ? [recipient.id]
+        : []
+  ).filter((id): id is string => isValidFirestoreId(id));
 
   try {
     await setDoc(doc(db, 'party_rooms', roomId, 'messages', cleanId), {
@@ -837,7 +863,16 @@ export async function sendFirestoreRoomGiftEvent(
         ...(typeof gift.levelValue === 'number' ? { levelValue: gift.levelValue } : {}),
         quantity: qty,
         recipientId: recipient?.id || '',
+        ...(validRecipientIds.length > 1 ? { recipientIds: validRecipientIds } : {}),
         recipientName,
+        ...(typeof extraMeta?.recipientCount === 'number' && extraMeta.recipientCount > 1
+          ? { recipientCount: extraMeta.recipientCount }
+          : {}),
+        ...(extraMeta?.isSendToAll ? { isSendToAll: true } : {}),
+        ...(typeof extraMeta?.comboCount === 'number' && extraMeta.comboCount > 0
+          ? { comboCount: extraMeta.comboCount }
+          : {}),
+        ...(extraMeta?.comboGroupId ? { comboGroupId: extraMeta.comboGroupId } : {}),
         ...(gift.thumbnailUrl && gift.thumbnailUrl.length <= 4000
           ? { thumbnailUrl: gift.thumbnailUrl }
           : {}),
@@ -846,11 +881,13 @@ export async function sendFirestoreRoomGiftEvent(
         ...(gift.animationFormat ? { animationFormat: gift.animationFormat } : {}),
       },
     });
-    const grossCoins = Math.max(0, Math.floor(Number(gift.coins || 0)) * qty);
-    if (grossCoins > 0 && isValidFirestoreId(recipient?.id)) {
-      void updateDoc(doc(db, 'party_rooms', roomId), {
-        [`seatCoinsReceived.${recipient.id}`]: increment(grossCoins),
-      }).catch((err) => {
+    const perRecipientCoins = Math.max(0, Math.floor(Number(gift.coins || 0)) * perRecipQty);
+    if (perRecipientCoins > 0 && validRecipientIds.length > 0) {
+      const seatIncrements: Record<string, any> = {};
+      validRecipientIds.forEach((rid) => {
+        seatIncrements[`seatCoinsReceived.${rid}`] = increment(perRecipientCoins);
+      });
+      void updateDoc(doc(db, 'party_rooms', roomId), seatIncrements).catch((err) => {
         console.warn('[Firestore Room] seatCoinsReceived increment notice:', err);
       });
     }
@@ -957,7 +994,14 @@ export function subscribeFirestoreRoomMessages(
                 ...(typeof rawGift.levelValue === 'number' ? { levelValue: rawGift.levelValue } : {}),
                 quantity: Math.max(1, Number(rawGift.quantity || 1)),
                 ...(rawGift.recipientId ? { recipientId: String(rawGift.recipientId) } : {}),
+                ...(Array.isArray(rawGift.recipientIds)
+                  ? { recipientIds: rawGift.recipientIds.map((v: any) => String(v)) }
+                  : {}),
                 ...(rawGift.recipientName ? { recipientName: String(rawGift.recipientName) } : {}),
+                ...(typeof rawGift.recipientCount === 'number' ? { recipientCount: rawGift.recipientCount } : {}),
+                ...(rawGift.isSendToAll ? { isSendToAll: true } : {}),
+                ...(typeof rawGift.comboCount === 'number' ? { comboCount: rawGift.comboCount } : {}),
+                ...(rawGift.comboGroupId ? { comboGroupId: String(rawGift.comboGroupId) } : {}),
                 ...(rawGift.thumbnailUrl ? { thumbnailUrl: String(rawGift.thumbnailUrl) } : {}),
                 ...(rawGift.videoUrl ? { videoUrl: String(rawGift.videoUrl) } : {}),
                 ...(rawGift.svgaUrl ? { svgaUrl: String(rawGift.svgaUrl) } : {}),
@@ -1140,14 +1184,14 @@ export async function syncFirestorePartyRoomState(
         : undefined;
     const clampedMaxSeats =
       typeof patch.maxSeats === 'number'
-        ? resolvedHostLevel !== undefined
-          ? Math.max(
-              clampPartyMaxSeatsForHostLevel(patch.maxSeats, resolvedHostLevel),
-              Array.isArray(patch.seats) ? patch.seats.length : 0
-            )
-          : [5, 8, 16].includes(patch.maxSeats)
-          ? patch.maxSeats
-          : 8
+        ? resolveSafeMaxSeats(
+            resolvedHostLevel !== undefined
+              ? clampPartyMaxSeatsForHostLevel(patch.maxSeats, resolvedHostLevel)
+              : (VALID_PARTY_SEAT_COUNTS as readonly number[]).includes(patch.maxSeats)
+              ? patch.maxSeats
+              : clampPartyMaxSeatsForHostLevel(patch.maxSeats),
+            patch.seats
+          )
         : undefined;
 
     if (Array.isArray(patch.seats)) {
@@ -1155,6 +1199,11 @@ export async function syncFirestorePartyRoomState(
       const targetLen = Math.max(clampedMaxSeats ?? compacted.length, compacted.length);
       const preserved: (UserProfile | null)[] = Array.from({ length: targetLen }, (_, idx) => compacted[idx] || null);
       payload.seats = preserved;
+      payload.seatMeta = buildSeatMetadataMap(
+        preserved,
+        patch.host?.id || preserved[0]?.id || null,
+        patch.mutedSeatIndices
+      );
     }
     if (Array.isArray(patch.seatRequests)) {
       payload.seatRequests = patch.seatRequests
@@ -1271,23 +1320,22 @@ export async function submitFirestoreSeatRequest(
       if (currentSeats.some((s) => s && s.id === compactUser.id)) {
         throw new Error('You already occupy a seat in this room.');
       }
-      const hostLevel = sanitizeUserLevel(data.host?.level);
-      const maxSeats = clampPartyMaxSeatsForHostLevel(data.maxSeats, hostLevel);
-      const defaultSeat = isSeatLockedByHostLevel(1, hostLevel) ? 2 : 1;
+      const hostId = typeof data.host?.id === 'string' ? data.host.id : '';
+      const maxSeats = resolveSafeMaxSeats(data.maxSeats, currentSeats, 8);
       if (typeof request.seatIndex === 'number' && request.seatIndex >= maxSeats) {
-        throw new Error(
-          request.seatIndex >= 8
-            ? '16-seat stage unlocks at Host Level 20.'
-            : 'Selected seat is outside this room\'s current seat layout.'
-        );
+        throw new Error('Selected seat is outside this room\'s current seat layout.');
       }
+      if (request.seatIndex === 0 && hostId && compactUser.id !== hostId) {
+        throw new Error('Seat #1 is permanently reserved for the Room Host.');
+      }
+      const firstOpenNonHost = currentSeats.findIndex((s, i) => i > 0 && !s);
+      const defaultSeat = firstOpenNonHost > 0 ? firstOpenNonHost : 1;
       const safeIndex =
-        typeof request.seatIndex === 'number' && request.seatIndex >= 0 && request.seatIndex < maxSeats
+        typeof request.seatIndex === 'number' &&
+        request.seatIndex >= (hostId && compactUser.id !== hostId ? 1 : 0) &&
+        request.seatIndex < maxSeats
           ? request.seatIndex
           : defaultSeat;
-      if (isSeatLockedByHostLevel(safeIndex, hostLevel)) {
-        throw new Error('Seat #2 is locked until the host reaches Level 5.');
-      }
 
       const existing: FirestoreSeatRequestEntry[] = Array.isArray(data.seatRequests)
         ? data.seatRequests
@@ -1361,54 +1409,46 @@ export async function respondFirestoreSeatRequest(
         throw new Error('Party room not found.');
       }
       const data = snap.data() as Record<string, any>;
-      const hostLevel = sanitizeUserLevel(data.host?.level);
+      const hostId = typeof data.host?.id === 'string' ? data.host.id : '';
       const rawSeats: (UserProfile | null)[] = Array.isArray(data.seats) ? data.seats : [];
-      const storedMax = typeof data.maxSeats === 'number' && [5, 8, 16].includes(data.maxSeats)
-        ? data.maxSeats
-        : clampPartyMaxSeatsForHostLevel(data.maxSeats ?? maxSeatsFallback, hostLevel);
-      const maxSeats = storedMax;
-      const nextSeats: (UserProfile | null)[] = dedupeCompactSeats(rawSeats, maxSeats);
+      const maxSeats = resolveSafeMaxSeats(data.maxSeats ?? maxSeatsFallback, rawSeats, 8);
+      const compactedRaw: (UserProfile | null)[] = dedupeCompactSeats(rawSeats, maxSeats);
+      const mutedIndices: number[] = Array.isArray(data.mutedSeatIndices) ? data.mutedSeatIndices : [];
 
       const existingReqs: FirestoreSeatRequestEntry[] = Array.isArray(data.seatRequests)
         ? data.seatRequests
         : [];
       const nextRequests = existingReqs.filter((r) => r?.user?.id !== applicant.id);
       let assignedSeatIndex = -1;
+      let nextSeats = compactedRaw;
+      let nextSeatMeta = buildSeatMetadataMap(compactedRaw, hostId, mutedIndices, data.seatMeta);
 
       if (approve) {
-        // Clear applicant from any old seat
-        for (let i = 0; i < nextSeats.length; i++) {
-          if (nextSeats[i]?.id === applicant.id) {
-            nextSeats[i] = null;
-          }
+        const compactApplicant = compactSeatUser(applicant);
+        if (!compactApplicant) {
+          throw new Error('Invalid applicant profile.');
         }
-        const seatTwoLocked = isSeatLockedByHostLevel(1, hostLevel) && maxSeats <= 5;
-        const defaultSeat = seatTwoLocked ? 2 : 1;
-        let targetIdx =
-          typeof preferredSeatIndex === 'number' &&
-          preferredSeatIndex >= 0 &&
-          preferredSeatIndex < maxSeats &&
-          !(preferredSeatIndex === 1 && seatTwoLocked)
-            ? preferredSeatIndex
-            : defaultSeat;
-        if (
-          (nextSeats[targetIdx] !== null && nextSeats[targetIdx]?.id !== applicant.id) ||
-          (targetIdx === 1 && seatTwoLocked)
-        ) {
-          const openIdx = nextSeats.findIndex(
-            (s, idx) => s === null && !(idx === 1 && seatTwoLocked)
-          );
-          if (openIdx === -1) {
-            throw new Error('All unlocked seats are currently full.');
-          }
-          targetIdx = openIdx;
+        const assignment = assignSeatAtomically({
+          seats: compactedRaw,
+          maxSeats,
+          hostId,
+          user: compactApplicant,
+          targetSeatIndex: preferredSeatIndex,
+          autoAssign: true,
+          mutedSeatIndices: mutedIndices,
+          existingMeta: data.seatMeta,
+        });
+        if (!assignment.ok) {
+          throw new Error(assignment.error || 'All seats are currently full.');
         }
-        nextSeats[targetIdx] = compactSeatUser(applicant);
-        assignedSeatIndex = targetIdx;
+        nextSeats = assignment.seats;
+        nextSeatMeta = assignment.seatMeta;
+        assignedSeatIndex = assignment.assignedSeatIndex;
       }
 
       tx.update(roomRef, {
         seats: nextSeats,
+        seatMeta: nextSeatMeta,
         seatRequests: nextRequests,
       });
 
@@ -1449,34 +1489,33 @@ export async function takeFirestoreSeatDirect(
       const snap = await tx.get(roomRef);
       if (!snap.exists()) return { ok: false as const, error: 'Party room not found.' };
       const data = snap.data() as Record<string, any>;
-      const hostLevel = sanitizeUserLevel(data.host?.level);
+      const hostId = typeof data.host?.id === 'string' ? data.host.id : '';
       const rawSeats: (UserProfile | null)[] = Array.isArray(data.seats) ? data.seats : [];
-      const storedMax = typeof data.maxSeats === 'number' && [5, 8, 16].includes(data.maxSeats)
-        ? data.maxSeats
-        : clampPartyMaxSeatsForHostLevel(data.maxSeats ?? maxSeatsFallback, hostLevel);
-      const maxSeats = storedMax;
-      const seatTwoLocked = seatIndex === 1 && isSeatLockedByHostLevel(1, hostLevel) && maxSeats <= 5;
-      if (seatIndex < 0 || seatIndex >= maxSeats || seatTwoLocked) {
-        return { ok: false as const, error: 'Selected seat is unavailable.' };
-      }
-      const nextSeats: (UserProfile | null)[] = dedupeCompactSeats(rawSeats, maxSeats);
+      const maxSeats = resolveSafeMaxSeats(data.maxSeats ?? maxSeatsFallback, rawSeats, 8);
+      const compactedRaw: (UserProfile | null)[] = dedupeCompactSeats(rawSeats, maxSeats);
+      const mutedIndices: number[] = Array.isArray(data.mutedSeatIndices) ? data.mutedSeatIndices : [];
 
-      // CRITICAL: Never overwrite a seat already occupied by a different user!
-      const currentOccupant = nextSeats[seatIndex];
-      if (currentOccupant && currentOccupant.id !== compactUser.id) {
+      const assignment = assignSeatAtomically({
+        seats: compactedRaw,
+        maxSeats,
+        hostId,
+        user: compactUser,
+        targetSeatIndex: seatIndex,
+        autoAssign: false,
+        mutedSeatIndices: mutedIndices,
+        existingMeta: data.seatMeta,
+      });
+
+      if (!assignment.ok) {
         return {
           ok: false as const,
-          conflict: true,
-          seats: nextSeats,
-          error: `Seat #${seatIndex + 1} is already occupied.`,
+          conflict: Boolean(assignment.conflict),
+          seats: assignment.seats,
+          error: assignment.error || 'Selected seat is unavailable.',
         };
       }
 
-      // Remove user from any previous seat so no user ever occupies two seats
-      for (let i = 0; i < nextSeats.length; i++) {
-        if (nextSeats[i]?.id === compactUser.id) nextSeats[i] = null;
-      }
-      nextSeats[seatIndex] = compactUser;
+      const nextSeats = assignment.seats;
       const existingReqs: FirestoreSeatRequestEntry[] = Array.isArray(data.seatRequests)
         ? data.seatRequests
         : [];
@@ -1488,7 +1527,12 @@ export async function takeFirestoreSeatDirect(
       const nextInvites = existingInvites
         .filter((inv) => inv && inv.toUserId !== compactUser.id && (typeof inv.expiresAt !== 'number' || inv.expiresAt > nowTs))
         .slice(-20);
-      tx.update(roomRef, { seats: nextSeats, seatRequests: nextRequests, seatInvites: nextInvites });
+      tx.update(roomRef, {
+        seats: nextSeats,
+        seatMeta: assignment.seatMeta,
+        seatRequests: nextRequests,
+        seatInvites: nextInvites,
+      });
       return { ok: true as const, seats: nextSeats, seatRequests: nextRequests };
     });
 
@@ -1525,43 +1569,46 @@ export async function vacateFirestoreSeat(
       if (!snap.exists()) return null;
       const data = snap.data() as Record<string, any>;
       const roomOwnerId = typeof data.host?.id === 'string' ? data.host.id : '';
-      // Permanent Room Owner protection: no other user or moderator can ever vacate the Room Owner's seat
-      if (roomOwnerId && targetUserId === roomOwnerId && uid !== roomOwnerId) {
+      const rawSeats: (UserProfile | null)[] = Array.isArray(data.seats) ? data.seats : [];
+      const maxSeats = resolveSafeMaxSeats(data.maxSeats ?? maxSeatsFallback, rawSeats, 8);
+      const compactedRaw: (UserProfile | null)[] = dedupeCompactSeats(rawSeats, maxSeats);
+      const existingMuted: number[] = Array.isArray(data.mutedSeatIndices) ? data.mutedSeatIndices : [];
+
+      const release = releaseSeatByUserId({
+        seats: compactedRaw,
+        maxSeats,
+        hostId: roomOwnerId,
+        targetUserId,
+        actorUserId: uid,
+        mutedSeatIndices: existingMuted,
+        existingMeta: data.seatMeta,
+      });
+
+      if (!release.ok) {
         return null;
       }
-      const rawSeats: (UserProfile | null)[] = Array.isArray(data.seats) ? data.seats : [];
-      const storedMax = typeof data.maxSeats === 'number' && [5, 8, 16].includes(data.maxSeats)
-        ? data.maxSeats
-        : clampPartyMaxSeatsForHostLevel(data.maxSeats ?? maxSeatsFallback, sanitizeUserLevel(data.host?.level));
-      const maxSeats = storedMax;
-      const seats: (UserProfile | null)[] = dedupeCompactSeats(rawSeats, maxSeats);
 
-      const clearedIndices = new Set<number>();
-      // Strictly match by targetUserId (never blindly clear `seatIndex` if another user took it!)
-      for (let i = 0; i < seats.length; i++) {
-        if (seats[i]?.id === targetUserId) {
-          if (!roomOwnerId || seats[i]?.id !== roomOwnerId || uid === roomOwnerId) {
-            seats[i] = null;
-            clearedIndices.add(i);
-          }
-        }
+      if (!release.changed) {
+        return { seats: release.seats, mutedSeatIndices: existingMuted };
       }
 
-      // If nothing changed (user already left that seat), avoid unnecessary write
-      if (clearedIndices.size === 0) {
-        const existingMuted: number[] = Array.isArray(data.mutedSeatIndices) ? data.mutedSeatIndices : [];
-        return { seats, mutedSeatIndices: existingMuted };
-      }
-
-      const existingMuted: number[] = Array.isArray(data.mutedSeatIndices) ? data.mutedSeatIndices : [];
-      const nextMuted = existingMuted.filter((mIdx) => !clearedIndices.has(mIdx) && mIdx < maxSeats);
       const isHostActor = roomOwnerId === uid;
       if (isHostActor) {
-        tx.update(roomRef, { seats, mutedSeatIndices: nextMuted });
+        tx.update(roomRef, {
+          seats: release.seats,
+          seatMeta: release.seatMeta,
+          mutedSeatIndices: release.mutedSeatIndices,
+        });
       } else {
-        tx.update(roomRef, { seats });
+        tx.update(roomRef, {
+          seats: release.seats,
+          seatMeta: release.seatMeta,
+        });
       }
-      return { seats, mutedSeatIndices: isHostActor ? nextMuted : existingMuted };
+      return {
+        seats: release.seats,
+        mutedSeatIndices: isHostActor ? release.mutedSeatIndices : existingMuted,
+      };
     });
     return result ? { success: true, ...result } : { success: false };
   } catch {
@@ -1681,17 +1728,29 @@ export async function sendFirestoreSeatInvite(
         throw new Error('Party room not found.');
       }
       const data = snap.data() as Record<string, any>;
-      const hostLevel = sanitizeUserLevel(data.host?.level);
+      const hostId = typeof data.host?.id === 'string' ? data.host.id : '';
       const rawSeats: (UserProfile | null)[] = Array.isArray(data.seats) ? data.seats : [];
-      const storedMax =
-        typeof data.maxSeats === 'number' && [5, 8, 16].includes(data.maxSeats)
-          ? data.maxSeats
-          : clampPartyMaxSeatsForHostLevel(data.maxSeats ?? 8, hostLevel);
-      const maxSeats = Math.max(storedMax, rawSeats.length);
-      const safeSeatIndex =
-        typeof seatIndex === 'number' && seatIndex >= 0 && seatIndex < maxSeats
+      const maxSeats = resolveSafeMaxSeats(data.maxSeats ?? 8, rawSeats, 8);
+      const minInviteIdx = hostId && targetUserId !== hostId ? 1 : 0;
+      const firstOpenNonHost = rawSeats.findIndex((s, i) => i >= minInviteIdx && !s);
+      let safeSeatIndex =
+        typeof seatIndex === 'number' && seatIndex >= minInviteIdx && seatIndex < maxSeats
           ? seatIndex
-          : Math.max(1, rawSeats.findIndex((s, i) => i > 0 && !s));
+          : firstOpenNonHost >= minInviteIdx
+            ? firstOpenNonHost
+            : -1;
+
+      if (safeSeatIndex < 0) {
+        for (let i = minInviteIdx; i < maxSeats; i++) {
+          if (!rawSeats[i]) {
+            safeSeatIndex = i;
+            break;
+          }
+        }
+      }
+      if (safeSeatIndex < 0) {
+        throw new Error('All guest seats are currently full.');
+      }
 
       const occupant = rawSeats[safeSeatIndex];
       if (occupant && occupant.id !== targetUserId) {
