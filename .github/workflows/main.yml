@@ -107,19 +107,28 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
-          # Enforce release metadata after Capacitor sync (Python avoids shell/JS quote parsing issues).
+          # Read & validate authoritative release metadata from android/app/build.gradle (never revert to an old versionCode).
           python3 - <<'PY'
           from pathlib import Path
-          import re, sys
+          import os, re, sys
           p = Path("android/app/build.gradle")
           s = p.read_text()
-          s, c1 = re.subn(r'^\s*versionCode\s+\d+\s*$', '        versionCode 16843294', s, count=1, flags=re.M)
-          s, c2 = re.subn(r'^\s*versionName\s+"[^"]+"\s*$', '        versionName "1.1.0"', s, count=1, flags=re.M)
-          if c1 != 1 or c2 != 1 or not re.search(r'^\s*versionCode\s+16843294\s*$', s, re.M) or not re.search(r'^\s*versionName\s+"1\.1\.0"\s*$', s, re.M):
-              print("::error::Could not enforce Android versionCode 16843294 / versionName 1.1.0")
+          m_code = re.search(r'^\s*versionCode\s+(\d+)\s*$', s, flags=re.M)
+          m_name = re.search(r'^\s*versionName\s+"([^"]+)"\s*$', s, flags=re.M)
+          if not m_code or not m_name:
+              print("::error::Could not locate versionCode / versionName in android/app/build.gradle")
               sys.exit(1)
-          p.write_text(s)
-          print("Enforced Android versionName 1.1.0 and versionCode 16843294.")
+          vc = int(m_code.group(1))
+          vn = m_name.group(1).strip()
+          if vc <= 16843293:
+              print(f"::error::Android versionCode {vc} is <= 16843293 (already used on Google Play). Bump versionCode in android/app/build.gradle.")
+              sys.exit(1)
+          if vc != 16843295 or vn != "1.1.0":
+              print(f"::error::Expected android/app/build.gradle versionCode 16843295 / versionName 1.1.0; got {vc} / {vn}")
+              sys.exit(1)
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
+              env_f.write(f"EXPECTED_VER_CODE={vc}\nEXPECTED_VER_NAME={vn}\n")
+          print(f"Verified authoritative android/app/build.gradle versionName {vn} and versionCode {vc}.")
           PY
 
       - name: Configure Android SDK & Gradle for CI
@@ -289,8 +298,8 @@ jobs:
             echo "::error::Unexpected package name '$PKG_NAME' (expected com.lenzoparty.app)."
             exit 1
           fi
-          if [ "$VER_CODE" != "16843294" ] || [ "$VER_NAME" != "1.1.0" ]; then
-            echo "::error::APK version mismatch: expected versionName 1.1.0 and versionCode 16843294; got $VER_NAME / $VER_CODE."
+          if [ "$VER_CODE" != "$EXPECTED_VER_CODE" ] || [ "$VER_NAME" != "$EXPECTED_VER_NAME" ]; then
+            echo "::error::APK version mismatch: expected versionName $EXPECTED_VER_NAME and versionCode $EXPECTED_VER_CODE; got $VER_NAME / $VER_CODE."
             exit 1
           fi
 
@@ -329,8 +338,8 @@ jobs:
           java -jar "${{ runner.temp }}/bundletool.jar" validate --bundle=dist-android/app-release.aab
           java -jar "${{ runner.temp }}/bundletool.jar" dump manifest --bundle=dist-android/app-release.aab > aab_manifest.txt
           grep -E "package=|versionCode=|versionName=" aab_manifest.txt
-          if ! grep -Eq 'versionCode="16843294"' aab_manifest.txt || ! grep -Eq 'versionName="1.1.0"' aab_manifest.txt; then
-            echo "::error::AAB manifest version mismatch: expected versionName 1.1.0 and versionCode 16843294."
+          if ! grep -Eq "versionCode=\"${EXPECTED_VER_CODE}\"" aab_manifest.txt || ! grep -Eq "versionName=\"${EXPECTED_VER_NAME}\"" aab_manifest.txt; then
+            echo "::error::AAB manifest version mismatch: expected versionName ${EXPECTED_VER_NAME} and versionCode ${EXPECTED_VER_CODE}."
             exit 1
           fi
 
