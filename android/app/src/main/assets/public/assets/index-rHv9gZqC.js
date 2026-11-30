@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-c1LCM9_t.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-BXssHoVP.js","assets/firebase-BQ3ES5hd.js","assets/vendor-firebase-NxrWGyf7.js","assets/vendor-motion-CEJgnENi.js","assets/CreateRoomScreen-DE69NVxT.js","assets/partySeatRules-pLykI6Zh.js","assets/RankingsScreen-CgtXFrpV.js","assets/adminAuth--yisCyj_.js","assets/StoreScreen-NCKseeij.js","assets/StoreAssetPreview-ChsHKAzm.js","assets/pushNotificationService-Z7T_M7qf.js","assets/apiConfig-BU6vxDui.js","assets/SettingsScreen-DK4WNKDq.js","assets/UploadVideoScreen-CslpnmDa.js","assets/WalletModal-DAdwj1do.js","assets/LevelAndVIPModal-B_taj3pm.js","assets/AdminProgressionModal-ZdoGijqu.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-BfDIhGhQ.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-BXssHoVP.js","assets/firebase-BQ3ES5hd.js","assets/vendor-firebase-NxrWGyf7.js","assets/vendor-motion-CEJgnENi.js","assets/CreateRoomScreen-BkAzZqpG.js","assets/partySeatRules-pLykI6Zh.js","assets/RankingsScreen-D0KQ81Ym.js","assets/adminAuth--yisCyj_.js","assets/StoreScreen-mbbveemD.js","assets/StoreAssetPreview-ChsHKAzm.js","assets/pushNotificationService-Z7T_M7qf.js","assets/apiConfig-BU6vxDui.js","assets/SettingsScreen-DJxEo0h4.js","assets/UploadVideoScreen-CE5dFPBy.js","assets/WalletModal-CttH0UEa.js","assets/LevelAndVIPModal-CJTKEyYe.js","assets/AdminProgressionModal-B_i56gsy.js"])))=>i.map(i=>d[i]);
 import { a as __toESM, t as __commonJSMin } from "./rolldown-runtime-DQp2zzRu.js";
 import { t as require_client } from "./vendor-react-kWOzVqbC.js";
 import { $t as FileAudio, A as Sparkles, An as Camera, B as ShieldCheck, Bn as BadgeCheck, Bt as Headphones, C as Timer, Cn as ChevronUp, Ct as LogOut, Dn as Check, Dt as Link2, E as Swords, En as ChevronDown, Et as LoaderCircle, F as SkipForward, Fn as BookmarkCheck, G as Search, Gn as ArrowRightLeft, H as Share2, Hn as AtSign, Ht as Globe, I as SkipBack, In as Bell, It as House, J as Reply, Jt as Flag, K as Save, Kn as ArrowLeft, L as ShoppingBag, Ln as BellRing, Lt as History, M as Smartphone, Mn as Calendar, Mt as KeyRound, N as SlidersHorizontal, Nn as Building2, Nt as Info, O as Star, On as CheckCheck, Ot as LayoutGrid, Pn as Bookmark, Pt as Image$1, Q as Radio, R as Shield, Rn as BellOff, Rt as Hexagon, S as Trash2, Sn as CircleAlert, St as Mail, Tn as ChevronLeft, Tt as LockOpen, U as Settings, Ut as Gift, V as ShieldAlert, Vn as Award, Vt as Hash, W as Send, Wn as ArrowRight, Wt as Gem, X as RefreshCw, Xt as FileText, Y as Repeat2, Yn as require_react, Yt as Film, Z as Receipt, _ as Upload, _n as ClipboardPaste, _t as MessageCircle, an as EllipsisVertical, at as Pen, b as TriangleAlert, bn as CircleCheck, bt as Maximize2, c as VolumeX, ct as Paperclip, dn as Crop, en as Eye, et as Plus, f as Users, fn as CornerUpLeft, g as UserCheck, gn as Clock, gt as MessageSquare, h as UserPlus, hn as Coins, ht as MicOff, i as X, in as Ellipsis, it as Percent, j as Smile, jn as CameraOff, k as Square, kn as ChartColumn, l as Volume2, lt as Palette, m as UserX, mn as Compass, mt as Mic, n as Zap, nn as ExternalLink, nt as Pin, o as WifiOff, ot as PenLine, p as User, pn as Copy, pt as Minimize2, q as RotateCcw, qt as Flame, r as Youtube, rn as Eraser, rt as Phone, s as Wallet, st as Pause, t as ZoomIn, tn as EyeOff, tt as Play, u as Video, un as Crown, ut as Music, vn as CircleX, w as Target, wn as ChevronRight, wt as Lock, x as TrendingUp, xn as CircleArrowDown, y as Trophy, z as ShieldOff, zn as Ban, zt as Heart } from "./vendor-icons-BXssHoVP.js";
@@ -39314,628 +39314,635 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 				"data-party-zone": "upper-70",
 				className: "relative z-20 h-[70%] max-h-[70%] shrink-0 w-full flex flex-col overflow-hidden",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
-					className: "relative z-30 shrink-0 flex items-center justify-between gap-2 px-3 safe-pt-2.5 pb-1.5",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-							onClick: () => setShowExitRoomModal(true),
-							className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F0C3B]/80 hover:bg-[#2C1252] border border-white/15 flex items-center justify-center text-white transition-all active:scale-95 shrink-0",
-							title: "Exit Party Options",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, { className: "w-3.5 h-3.5 sm:w-4 sm:h-4" })
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							onClick: () => onSelectUser(room.host),
-							className: "flex items-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 transition-transform min-w-0 flex-1",
-							children: [room.host.avatar ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-								src: room.host.avatar,
-								alt: room.host.name,
-								className: "w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover ring-2 ring-[#FFDF00] shrink-0"
-							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#8B20FF] ring-2 ring-[#FFDF00] flex items-center justify-center text-xs font-black shrink-0",
-								children: (room.host.name || "H").charAt(0).toUpperCase()
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex flex-col min-w-0 flex-1",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-xs font-black text-white truncate leading-tight",
-									children: room.title
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-1 text-[9.5px] sm:text-[10px] text-white/80 font-mono leading-tight min-w-0",
-									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "truncate",
-											children: ["ID:", room.displayId || room.id.slice(-5)]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" }),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-emerald-400 font-bold shrink-0",
-											children: `${maxSeats}S`
-										})
-									]
-								})]
-							})]
-						})]
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-1 sm:gap-1.5 shrink-0",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PingLatencyIndicator, {}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								onClick: () => {
-									if (!hasFsParticipantsRef.current) liveAndRoomService.fetchRoomParticipants(room.id, 1, 50).then((r) => {
-										if (r.participants.length > 0 && !hasFsParticipantsRef.current) {
-											const reconciled = reconcileParticipantsWithSeats(r.participants, seatsRef.current);
-											setParticipantsList(reconciled);
-											participantsListRef.current = reconciled;
-											setParticipantTotal(reconciled.length);
-											participantTotalRef.current = reconciled.length;
-										}
-									});
-									setShowParticipantsModal(true);
-								},
-								className: "flex items-center gap-1 px-2 sm:pl-1.5 sm:pr-2.5 h-7 sm:h-8 rounded-full bg-[#1C0B35]/90 border border-white/15 text-white text-[10px] font-mono font-bold shadow hover:bg-[#2B1252] transition-colors shrink-0",
-								title: "Real-Time Connected Viewers",
-								children: [
-									participantsList.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "hidden sm:flex items-center -space-x-1.5",
-										children: participantsList.slice(0, 3).map((p) => p.avatar ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-											src: p.avatar,
-											alt: p.name,
-											className: "w-5 h-5 rounded-full object-cover border border-[#1C0B35] ring-1 ring-white/30"
-										}, p.userId) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "w-5 h-5 rounded-full bg-[#8B20FF] text-white text-[9px] font-black flex items-center justify-center border border-[#1C0B35] ring-1 ring-white/30",
-											children: (p.name || "V").charAt(0).toUpperCase()
-										}, p.userId))
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-3 h-3 text-cyan-300 shrink-0" }),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: participantTotal })
-								]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: () => setShowLeaderboardModal(true),
-								className: "w-7 h-7 sm:w-auto sm:h-8 sm:px-2.5 rounded-full bg-gradient-to-r from-[#3A2208]/95 to-[#241136]/95 hover:from-[#4E2E0B] hover:to-[#32174A] border border-[#FFC84A]/50 text-[#FFC84A] text-[10px] font-black shadow flex items-center justify-center gap-1 transition-all active:scale-95 shrink-0",
-								title: "Open Party Leaderboard (Hourly, Daily, Weekly, Monthly)",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trophy, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "hidden sm:inline",
-									children: "Rank"
-								})]
-							}),
-							isCurrentlySeated && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								onClick: handleToggleMyMic,
-								className: `hidden sm:flex w-8 h-8 rounded-full border items-center justify-center transition-all active:scale-95 shadow shrink-0 ${isMicMuted || isHostMutedOnMySeat ? "bg-rose-950/90 border-rose-500/50 text-rose-400" : "bg-[#1F0C3B]/80 border-emerald-400/50 text-emerald-400"}`,
-								title: isMicMuted || isHostMutedOnMySeat ? "Unmute Mic" : "Mute Mic",
-								children: isMicMuted || isHostMutedOnMySeat ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MicOff, { className: "w-3.5 h-3.5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: "w-3.5 h-3.5" })
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								onClick: () => {
-									const next = !isSpeakerMuted;
-									setIsSpeakerMuted(next);
-									if (!next) setAutoplayBlocked(false);
-									agoraRtcService.setSpeakerMuted(next);
-									webrtcMediaService.setPartySpeakerMuted(next);
-									if (!next) {
-										agoraRtcService.resumeRemoteAudio();
-										webrtcMediaService.resumePartyRemoteAudio();
-									}
-									showToast(next ? "Room audio muted" : "Room audio active");
-								},
-								className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F0C3B]/80 hover:bg-[#2C1252] border border-white/15 flex items-center justify-center text-white transition-all active:scale-95 shrink-0",
-								title: "Speaker Mute/Unmute",
-								children: isSpeakerMuted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, { className: "w-3.5 h-3.5 text-rose-400" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-3.5 h-3.5" })
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: () => setShowMusicModal(true),
-								"aria-label": "Open Party Music",
-								className: `relative w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all active:scale-95 shrink-0 ${partyMusicState.status === "playing" ? "bg-[#071A38] border border-[#00D4FF] text-cyan-300 shadow-[0_0_14px_rgba(0,212,255,0.6)]" : "bg-[#1F0C3B]/80 hover:bg-[#2C1252] border border-[#00D4FF]/40 text-cyan-200"}`,
-								title: isRoomHost ? "Party Music Player (Play for Room)" : "Now Playing in Party",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Music, { className: `w-3.5 h-3.5 ${partyMusicState.status === "playing" ? "animate-pulse" : ""}` }), partyMusicState.status === "playing" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#0D041B]" })]
-							}),
-							isRoomHost && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: () => openHostInviteModal(),
-								className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#071A38]/85 hover:bg-[#0D2B59] border border-[#00D4FF]/55 flex items-center justify-center text-cyan-300 shadow-[0_0_10px_rgba(0,212,255,0.3)] transition-all active:scale-95 shrink-0",
-								title: "Invite Users to Room or Seat",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserPlus, { className: "w-3.5 h-3.5" })
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								onClick: () => setShowSettingsSheet(true),
-								className: "relative w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F0C3B]/80 hover:bg-[#2C1252] border border-white/15 flex items-center justify-center text-white transition-all active:scale-95 shrink-0",
-								title: "Room Settings",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ellipsis, { className: "w-3.5 h-3.5" }), canModerate && seatRequests.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#FA26A0] text-[9px] font-black flex items-center justify-center",
-									children: seatRequests.length
-								})]
-							}),
-							onMinimize && !isMinimized && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: onMinimize,
-								"aria-label": "Minimize Party Room",
-								className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#071A38]/90 hover:bg-[#0D2B59] border border-[#00D4FF]/60 flex items-center justify-center text-cyan-300 shadow-[0_0_12px_rgba(0,212,255,0.38)] transition-all active:scale-95 shrink-0",
-								title: "Minimize Room (Stay Connected)",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Minimize2, { className: "w-3.5 h-3.5" })
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("header", {
+						className: "relative z-30 shrink-0 flex items-center justify-between gap-2 px-3 safe-pt-2.5 pb-1.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-1.5 sm:gap-2 flex-1 min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								onClick: () => setShowExitRoomModal(true),
-								className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-rose-600/80 hover:bg-rose-600 border border-rose-400/40 flex items-center justify-center text-white transition-all active:scale-95 shrink-0",
-								title: "Exit Party Room",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LogOut, { className: "w-3.5 h-3.5" })
-							})
-						]
-					})]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
-					onPointerDown: handleStagePointerDown,
-					className: "flex-1 min-h-0 relative z-10 flex flex-col justify-start px-2.5 sm:px-5 overflow-hidden gap-1.5 touch-manipulation",
-					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "max-w-md mx-auto w-full shrink-0 flex items-center justify-between gap-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#17092E]/85 border border-white/10 text-[10px] font-bold",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-1.5 h-1.5 rounded-full ${agoraVoiceState === "connected" ? "bg-emerald-400" : agoraVoiceState === "connecting" ? "bg-amber-400 animate-pulse" : "bg-rose-400"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-white/85",
-									children: agoraVoiceState === "connected" ? isCurrentlySeated ? isMicMuted || isHostMutedOnMySeat ? "Seated • Mic Muted" : "Voice Live" : "Listening Live" : agoraVoiceState === "connecting" ? "Connecting Voice..." : "Voice Reconnecting"
-								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: "flex items-center gap-1.5",
-								"data-no-doubletap": "true",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#240B3D]/85 border border-[#FA26A0]/35 text-[10px] font-black text-[#FFB3DE]",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "💖" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "font-mono",
-										children: roomLikesCount.toLocaleString()
-									})]
-								})
-							})]
-						}),
-						isRoomHost && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							"data-no-doubletap": "true",
-							onClick: () => setShowHostControlsModal(true),
-							"aria-label": "Open Host Control",
-							title: "Host Control — Seat Design, Seat Color & Background",
-							className: "fixed right-3 bottom-[calc(var(--safe-bottom)+78px)] sm:bottom-[86px] z-30 group flex flex-col items-center gap-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 rounded-full active:scale-90 hover:scale-105 transition-transform duration-150",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-								className: "relative w-11 h-11 flex items-center justify-center animate-host-orb-float",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										"aria-hidden": "true",
-										className: "absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(255,204,77,0.45)_0%,rgba(247,37,133,0.3)_55%,transparent_75%)] blur-[5px] pointer-events-none"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										"aria-hidden": "true",
-										className: "absolute inset-0 rounded-full host-orb-ring animate-host-orb-spin pointer-events-none"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										"aria-hidden": "true",
-										className: "absolute inset-[-3px] animate-host-orb-spin pointer-events-none",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
-											viewBox: "0 0 12 12",
-											className: "w-2.5 h-2.5 absolute -top-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(255,230,128,0.95)]",
-											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-												d: "M6 0L7.4 4.6L12 6L7.4 7.4L6 12L4.6 7.4L0 6L4.6 4.6Z",
-												fill: "#FFF4B8"
-											})
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
-											viewBox: "0 0 10 10",
-											className: "w-2 h-2 absolute -bottom-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(250,38,160,0.95)]",
-											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-												d: "M5 0L6.2 3.8L10 5L6.2 6.2L5 10L3.8 6.2L0 5L3.8 3.8Z",
-												fill: "#FF9EE0"
-											})
-										})]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "relative w-[38px] h-[38px] rounded-full overflow-hidden bg-[radial-gradient(circle_at_32%_25%,#5A1E96_0%,#260B4C_60%,#120526_100%)] border border-amber-200/45 shadow-[inset_0_1px_4px_rgba(255,244,184,0.4),0_4px_14px_rgba(18,5,38,0.75)] flex items-center justify-center",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											"aria-hidden": "true",
-											className: "absolute inset-y-0 w-3.5 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-host-orb-sheen pointer-events-none"
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-											viewBox: "0 0 28 28",
-											className: "w-[21px] h-[21px] relative z-10 animate-host-star-twinkle drop-shadow-[0_0_6px_rgba(255,216,107,0.85)]",
-											fill: "none",
-											children: [
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
-													id: "hostStarGold",
-													x1: "4",
-													y1: "3",
-													x2: "24",
-													y2: "25",
-													gradientUnits: "userSpaceOnUse",
-													children: [
-														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
-															offset: "0%",
-															stopColor: "#FFF7CC"
-														}),
-														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
-															offset: "48%",
-															stopColor: "#FFD24C"
-														}),
-														/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
-															offset: "100%",
-															stopColor: "#FF57B9"
-														})
-													]
-												}) }),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-													d: "M14 2.5L16.85 10.65L25 13.5L16.85 16.35L14 24.5L11.15 16.35L3 13.5L11.15 10.65L14 2.5Z",
-													fill: "url(#hostStarGold)",
-													stroke: "#FFF9DF",
-													strokeWidth: "0.9",
-													strokeLinejoin: "round"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
-													cx: "14",
-													cy: "13.5",
-													r: "2.2",
-													fill: "#FFFFFF",
-													opacity: "0.92"
-												}),
-												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-													d: "M22.2 4.2L23 6.2L25 7L23 7.8L22.2 9.8L21.4 7.8L19.4 7L21.4 6.2L22.2 4.2Z",
-													fill: "#FFF5C2"
-												})
-											]
-										})]
-									})
-								]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "text-[9.5px] font-bold tracking-wide text-amber-100/95 leading-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] whitespace-nowrap",
-								children: "Host"
-							})]
-						}),
-						roomAnnouncement && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "max-w-md mx-auto w-full px-3 py-1.5 rounded-full bg-[#17092E]/85 border border-white/10 text-[11px] text-[#E6DCF8] text-center truncate",
-							children: roomAnnouncement
-						}),
-						partyMusicState.activeTrack && (partyMusicState.status === "playing" || partyMusicState.status === "paused") && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							"data-no-doubletap": "true",
-							className: "max-w-md mx-auto w-full space-y-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								onClick: () => setShowMusicModal(true),
-								className: "w-full px-3 py-2 rounded-2xl bg-gradient-to-r from-[#071A38]/92 via-[#150C32]/92 to-[#220B3A]/92 border border-[#00D4FF]/45 shadow-[0_0_16px_rgba(0,212,255,0.22)] flex items-center justify-between gap-2 cursor-pointer backdrop-blur-md",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-2 min-w-0",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "w-7 h-7 rounded-xl bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center text-cyan-300 shrink-0",
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Radio, { className: `w-3.5 h-3.5 ${partyMusicState.status === "playing" ? "animate-pulse text-emerald-300" : "text-amber-300"}` })
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "min-w-0",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-											className: "text-[11px] font-black text-white truncate",
-											children: partyMusicState.activeTrack.title
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-											className: "text-[9.5px] font-bold text-cyan-200/80 truncate",
-											children: [
-												partyMusicState.status === "playing" ? "Live Party Music" : "Paused",
-												" •",
-												" ",
-												partyMusicState.activeTrack.sourceType === "youtube" ? "YouTube Sync" : partyMusicState.activeTrack.sourceType === "gallery_video" ? "Video Audio" : "Gallery Audio"
-											]
-										})]
-									})]
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-1.5 shrink-0",
-									children: [isRoomHost && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: (e) => {
-											e.stopPropagation();
-											handleMusicTogglePlayPause();
-										},
-										"aria-label": partyMusicState.status === "playing" ? "Pause Party Music" : "Resume Party Music",
-										className: "w-7 h-7 rounded-full bg-[#00D4FF]/20 hover:bg-[#00D4FF]/35 border border-[#00D4FF]/60 flex items-center justify-center text-cyan-200 active:scale-95",
-										children: partyMusicState.status === "playing" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, { className: "w-3.5 h-3.5 fill-current" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "w-3.5 h-3.5 fill-current ml-0.5" })
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: (e) => {
-											e.stopPropagation();
-											handleMusicStop();
-										},
-										"aria-label": "Stop and close shared player",
-										title: "Stop Playback for Room",
-										className: "w-7 h-7 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/55 flex items-center justify-center text-rose-200 active:scale-95",
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
-									})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "px-2 py-0.5 rounded-full bg-white/10 text-[9px] font-black text-white/85",
-										children: isRoomHost ? "Controls" : "View"
-									})]
-								})]
-							}), partyMusicState.activeTrack.sourceType === "youtube" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PartyYouTubeSyncPlayer, {
-								musicState: partyMusicState,
-								clockOffsetMs: musicClockOffsetMs,
-								isHost: isRoomHost,
-								isSpeakerMuted,
-								localVolumeOverride: isRoomHost ? null : localListenerMusicVol,
-								compact: true,
-								onProgress: (cur, dur) => {
-									setMusicDisplayPosSec(cur);
-									if (dur > 0) setMusicDisplayDurSec(dur);
-								},
-								onEnded: () => {
-									if (isRoomHost) handleMusicNextTrack();
-								},
-								onHostPlaybackChange: (ev, curPos) => {
-									if (isRoomHost) handleHostYouTubeIframeChange(ev, curPos);
-								},
-								onHostClose: isRoomHost ? () => void handleMusicStop() : void 0,
-								onError: (msg) => setMusicErrorMessage(msg)
-							})]
-						}),
-						partyEntryNotice && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "max-w-md mx-auto w-full flex justify-center animate-fade-in",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "inline-flex flex-wrap items-center justify-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-[#8B20FF]/90 to-[#FA26A0]/90 border border-white/25 text-white text-[11px] font-bold shadow-lg",
-								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LevelBadge, {
-										level: partyEntryNotice.level ?? 0,
-										size: "xs"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VipTierBadge, {
-										tier: partyEntryNotice.vipLevel ?? 0,
-										size: "xs"
-									}),
-									(partyEntryNotice.superVipLevel ?? 0) > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SuperVipTierBadge, {
-										tier: partyEntryNotice.superVipLevel ?? 0,
-										size: "xs"
-									}),
-									partyEntryNotice.userId && moderatorIdsSet.has(partyEntryNotice.userId) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-cyan-500 text-white text-[8.5px] font-black uppercase",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "w-2.5 h-2.5" }), "MOD"]
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [partyEntryNotice.name, " joined the party room"] })
-								]
-							})
-						}),
-						canModerate && seatRequests.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							"data-no-doubletap": "true",
-							className: "max-w-md mx-auto w-full rounded-2xl bg-[#240D42]/95 border border-[#FA26A0]/55 px-3 py-2 flex items-center justify-between gap-2 shadow-lg animate-fade-in",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: () => setShowSeatRequestsModal(true),
-								className: "flex items-center gap-2 min-w-0 text-left flex-1",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock, { className: "w-4 h-4 text-[#FF7AB8] shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-									className: "text-[11px] font-bold text-white truncate",
-									children: [
-										seatRequests[0].user.name,
-										" requested Seat #",
-										seatRequests[0].seatIndex + 1,
-										seatRequests.length > 1 ? ` (+${seatRequests.length - 1} more)` : ""
-									]
-								})]
+								className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F0C3B]/80 hover:bg-[#2C1252] border border-white/15 flex items-center justify-center text-white transition-all active:scale-95 shrink-0",
+								title: "Exit Party Options",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowLeft, { className: "w-3.5 h-3.5 sm:w-4 sm:h-4" })
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center gap-1.5 shrink-0",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									onClick: () => void handleRejectSeatRequest(seatRequests[0]),
-									className: "px-2 py-1 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/15 text-[10px] font-black text-rose-200 active:scale-95",
-									children: "Reject"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-									type: "button",
-									onClick: () => void handleAcceptSeatRequest(seatRequests[0]),
-									className: "px-2.5 py-1 rounded-xl bg-[#FA26A0] hover:bg-[#ff3dad] text-[10px] font-black text-white active:scale-95",
-									children: "Accept"
-								})]
-							})]
-						}),
-						myPendingSeatRequest && !isCurrentlySeated && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							"data-no-doubletap": "true",
-							className: "max-w-md mx-auto w-full rounded-2xl bg-[#240D42]/95 border border-amber-400/50 px-3 py-2 flex items-center justify-between gap-2 shadow-lg",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "flex items-center gap-2 min-w-0",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock, { className: "w-4 h-4 text-amber-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-									className: "text-[11px] font-bold text-amber-100 truncate",
-									children: [
-										"Seat #",
-										myPendingSeatRequest.seatIndex + 1,
-										" request pending Host approval..."
-									]
-								})]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: () => void handleCancelMySeatRequest(),
-								className: "px-2.5 py-1 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/15 text-[10px] font-black text-white shrink-0 active:scale-95",
-								children: "Cancel"
-							})]
-						}),
-						isCurrentlySeated && micPermissionDenied && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "max-w-md mx-auto w-full flex flex-wrap items-center justify-center gap-2",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: () => void handleRetryPartyMic(),
-								className: "px-4 py-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 text-[#060212] text-xs font-black flex items-center gap-1.5 shadow-lg active:scale-95 transition-all",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Allow Microphone Access to Speak" })]
-							}), isNativeAndroidApp() && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-								type: "button",
-								onClick: () => void openNativeAppSettings(),
-								className: "px-3.5 py-1.5 rounded-full bg-amber-500/25 border border-amber-400/40 text-amber-200 text-xs font-bold active:scale-95 transition-all",
-								children: "Open Phone Settings"
-							})]
-						}),
-						autoplayBlocked && !isSpeakerMuted && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "max-w-md mx-auto w-full flex justify-center",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "button",
-								onClick: () => {
-									setAutoplayBlocked(false);
-									agoraRtcService.resumeRemoteAudio();
-									webrtcMediaService.resumePartyRemoteAudio();
-									showToast("Party room voice enabled");
-								},
-								className: "px-4 py-1.5 rounded-full bg-[#FA26A0] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg animate-pulse",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Tap to Enable Party Voice Audio" })]
-							})
-						}),
-						canModerate && seatRequests.length > 0 && (() => {
-							const latestReq = seatRequests[seatRequests.length - 1];
-							if (!latestReq?.user) return null;
-							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								"data-no-doubletap": "true",
-								className: "max-w-md mx-auto w-full rounded-2xl bg-gradient-to-r from-[#281146]/95 via-[#3B135C]/95 to-[#281146]/95 border border-[#FA26A0]/60 shadow-[0_0_24px_rgba(250,38,160,0.3)] px-3 py-2 flex items-center justify-between gap-2",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-2.5 min-w-0",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "w-9 h-9 rounded-full overflow-hidden border-2 border-[#FA26A0] bg-[#160A2B] shrink-0 flex items-center justify-center",
-										children: latestReq.user.avatar ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-											src: latestReq.user.avatar,
-											alt: latestReq.user.name,
-											className: "w-full h-full object-cover"
-										}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-xs font-black text-white",
-											children: (latestReq.user.name || "U").charAt(0).toUpperCase()
-										})
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "min-w-0",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-											className: "text-xs font-black text-white truncate",
-											children: latestReq.user.name
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-											className: "text-[10px] font-bold text-[#FFD166] truncate",
-											children: [
-												"Wants Seat #",
-												latestReq.seatIndex + 1,
-												seatRequests.length > 1 ? ` • +${seatRequests.length - 1} waiting` : ""
-											]
-										})]
-									})]
+								onClick: () => onSelectUser(room.host),
+								className: "flex items-center gap-1.5 sm:gap-2 cursor-pointer active:scale-95 transition-transform min-w-0 flex-1",
+								children: [room.host.avatar ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+									src: room.host.avatar,
+									alt: room.host.name,
+									className: "w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover ring-2 ring-[#FFDF00] shrink-0"
+								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#8B20FF] ring-2 ring-[#FFDF00] flex items-center justify-center text-xs font-black shrink-0",
+									children: (room.host.name || "H").charAt(0).toUpperCase()
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-1.5 shrink-0",
-									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-											type: "button",
-											onClick: () => void handleAcceptSeatRequest(latestReq),
-											className: "px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-[#051B14] text-[11px] font-black flex items-center gap-1 shadow active:scale-95 transition-transform",
-											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5 stroke-[3]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Accept" })]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-											type: "button",
-											onClick: () => void handleRejectSeatRequest(latestReq),
-											"aria-label": "Decline seat request",
-											className: "w-7 h-7 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/15 text-white/80 flex items-center justify-center active:scale-95 transition-transform",
-											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
-										}),
-										seatRequests.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-											type: "button",
-											onClick: () => setShowSeatRequestsModal(true),
-											className: "px-2 py-1.5 rounded-xl bg-[#FA26A0]/25 border border-[#FA26A0]/50 text-[#FFB3DE] text-[10px] font-black active:scale-95",
-											children: [
-												"All (",
-												seatRequests.length,
-												")"
-											]
-										})
-									]
+									className: "flex flex-col min-w-0 flex-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-xs font-black text-white truncate leading-tight",
+										children: room.title
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1 text-[9.5px] sm:text-[10px] text-white/80 font-mono leading-tight min-w-0",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "truncate",
+												children: ["ID:", room.displayId || room.id.slice(-5)]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-emerald-400 font-bold shrink-0",
+												children: `${maxSeats}S`
+											})
+										]
+									})]
 								})]
-							});
-						})(),
-						isCurrentlySeated && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							"data-no-doubletap": "true",
-							className: "max-w-md mx-auto w-full flex flex-wrap items-center justify-center gap-2",
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-1 sm:gap-1.5 shrink-0",
 							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-									className: "px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10px] font-bold",
-									children: ["Seat #", userSeatIndex + 1]
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PingLatencyIndicator, {}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									onClick: () => {
+										if (!hasFsParticipantsRef.current) liveAndRoomService.fetchRoomParticipants(room.id, 1, 50).then((r) => {
+											if (r.participants.length > 0 && !hasFsParticipantsRef.current) {
+												const reconciled = reconcileParticipantsWithSeats(r.participants, seatsRef.current);
+												setParticipantsList(reconciled);
+												participantsListRef.current = reconciled;
+												setParticipantTotal(reconciled.length);
+												participantTotalRef.current = reconciled.length;
+											}
+										});
+										setShowParticipantsModal(true);
+									},
+									className: "flex items-center gap-1 px-2 sm:pl-1.5 sm:pr-2.5 h-7 sm:h-8 rounded-full bg-[#1C0B35]/90 border border-white/15 text-white text-[10px] font-mono font-bold shadow hover:bg-[#2B1252] transition-colors shrink-0",
+									title: "Real-Time Connected Viewers",
+									children: [
+										participantsList.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "hidden sm:flex items-center -space-x-1.5",
+											children: participantsList.slice(0, 3).map((p) => p.avatar ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+												src: p.avatar,
+												alt: p.name,
+												className: "w-5 h-5 rounded-full object-cover border border-[#1C0B35] ring-1 ring-white/30"
+											}, p.userId) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "w-5 h-5 rounded-full bg-[#8B20FF] text-white text-[9px] font-black flex items-center justify-center border border-[#1C0B35] ring-1 ring-white/30",
+												children: (p.name || "V").charAt(0).toUpperCase()
+											}, p.userId))
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-3 h-3 text-cyan-300 shrink-0" }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: participantTotal })
+									]
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
+									onClick: () => setShowLeaderboardModal(true),
+									className: "w-7 h-7 sm:w-auto sm:h-8 sm:px-2.5 rounded-full bg-gradient-to-r from-[#3A2208]/95 to-[#241136]/95 hover:from-[#4E2E0B] hover:to-[#32174A] border border-[#FFC84A]/50 text-[#FFC84A] text-[10px] font-black shadow flex items-center justify-center gap-1 transition-all active:scale-95 shrink-0",
+									title: "Open Party Leaderboard (Hourly, Daily, Weekly, Monthly)",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trophy, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "hidden sm:inline",
+										children: "Rank"
+									})]
+								}),
+								isCurrentlySeated && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 									onClick: handleToggleMyMic,
-									className: `px-3 py-1 rounded-full border text-[10px] font-extrabold flex items-center gap-1.5 active:scale-95 transition-all ${isMicMuted || isHostMutedOnMySeat ? "bg-rose-600/25 border-rose-400/50 text-rose-200" : "bg-emerald-500/25 border-emerald-400/50 text-emerald-200"}`,
-									children: isMicMuted || isHostMutedOnMySeat ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MicOff, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isHostMutedOnMySeat ? "Muted by Host" : "Mic OFF" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Mic ON" })] })
+									className: `hidden sm:flex w-8 h-8 rounded-full border items-center justify-center transition-all active:scale-95 shadow shrink-0 ${isMicMuted || isHostMutedOnMySeat ? "bg-rose-950/90 border-rose-500/50 text-rose-400" : "bg-[#1F0C3B]/80 border-emerald-400/50 text-emerald-400"}`,
+									title: isMicMuted || isHostMutedOnMySeat ? "Unmute Mic" : "Mute Mic",
+									children: isMicMuted || isHostMutedOnMySeat ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MicOff, { className: "w-3.5 h-3.5" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: "w-3.5 h-3.5" })
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									onClick: () => {
+										const next = !isSpeakerMuted;
+										setIsSpeakerMuted(next);
+										if (!next) setAutoplayBlocked(false);
+										agoraRtcService.setSpeakerMuted(next);
+										webrtcMediaService.setPartySpeakerMuted(next);
+										if (!next) {
+											agoraRtcService.resumeRemoteAudio();
+											webrtcMediaService.resumePartyRemoteAudio();
+										}
+										showToast(next ? "Room audio muted" : "Room audio active");
+									},
+									className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F0C3B]/80 hover:bg-[#2C1252] border border-white/15 flex items-center justify-center text-white transition-all active:scale-95 shrink-0",
+									title: "Speaker Mute/Unmute",
+									children: isSpeakerMuted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(VolumeX, { className: "w-3.5 h-3.5 text-rose-400" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-3.5 h-3.5" })
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 									type: "button",
-									onClick: () => handleLeaveSeat(userSeatIndex),
-									className: "px-3 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-[10px] font-extrabold active:scale-95 transition-all",
-									children: "Leave Seat"
+									onClick: () => setShowMusicModal(true),
+									"aria-label": "Open Party Music",
+									className: `relative w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-all active:scale-95 shrink-0 ${partyMusicState.status === "playing" ? "bg-[#071A38] border border-[#00D4FF] text-cyan-300 shadow-[0_0_14px_rgba(0,212,255,0.6)]" : "bg-[#1F0C3B]/80 hover:bg-[#2C1252] border border-[#00D4FF]/40 text-cyan-200"}`,
+									title: isRoomHost ? "Party Music Player (Play for Room)" : "Now Playing in Party",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Music, { className: `w-3.5 h-3.5 ${partyMusicState.status === "playing" ? "animate-pulse" : ""}` }), partyMusicState.status === "playing" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#0D041B]" })]
+								}),
+								isRoomHost && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => openHostInviteModal(),
+									className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#071A38]/85 hover:bg-[#0D2B59] border border-[#00D4FF]/55 flex items-center justify-center text-cyan-300 shadow-[0_0_10px_rgba(0,212,255,0.3)] transition-all active:scale-95 shrink-0",
+									title: "Invite Users to Room or Seat",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserPlus, { className: "w-3.5 h-3.5" })
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									onClick: () => setShowSettingsSheet(true),
+									className: "relative w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#1F0C3B]/80 hover:bg-[#2C1252] border border-white/15 flex items-center justify-center text-white transition-all active:scale-95 shrink-0",
+									title: "Room Settings",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ellipsis, { className: "w-3.5 h-3.5" }), canModerate && seatRequests.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#FA26A0] text-[9px] font-black flex items-center justify-center",
+										children: seatRequests.length
+									})]
+								}),
+								onMinimize && !isMinimized && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: onMinimize,
+									"aria-label": "Minimize Party Room",
+									className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#071A38]/90 hover:bg-[#0D2B59] border border-[#00D4FF]/60 flex items-center justify-center text-cyan-300 shadow-[0_0_12px_rgba(0,212,255,0.38)] transition-all active:scale-95 shrink-0",
+									title: "Minimize Room (Stay Connected)",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Minimize2, { className: "w-3.5 h-3.5" })
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									onClick: () => setShowExitRoomModal(true),
+									className: "w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-rose-600/80 hover:bg-rose-600 border border-rose-400/40 flex items-center justify-center text-white transition-all active:scale-95 shrink-0",
+									title: "Exit Party Room",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LogOut, { className: "w-3.5 h-3.5" })
 								})
 							]
-						}),
-						hostReconnecting && hostAwayClosesAt === null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "max-w-md mx-auto w-full shrink-0 flex justify-center",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950/85 border border-amber-400/50 text-[10px] font-bold text-amber-200 backdrop-blur-md",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Host reconnecting · Seat #1 reserved" })]
-							})
-						}),
-						hostAwayClosesAt !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "max-w-md mx-auto w-full shrink-0 flex justify-center",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-950/85 border border-rose-400/60 text-[10.5px] font-extrabold text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.35)] backdrop-blur-md",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: hostAwayReason === "host_left" ? `Host left the room · Closing in ${Math.max(1, hostAwayRemainingSec)}s` : `Room is empty · Closing in ${Math.max(1, hostAwayRemainingSec)}s` })]
-							})
-						}),
-						hostAwayClosesAt === null && !hostReconnecting && seats.every((s) => !s) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "shrink-0 flex items-center justify-center",
-							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-black/45 border border-white/15 text-[10px] font-semibold text-white/80 backdrop-blur-md",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-white/40" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isRoomHost ? "Room is empty · Tap Host seat to take the stage" : "Room is currently empty · Host is away" })]
-							})
-						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex-1 min-h-0 w-full flex flex-col items-center justify-center overflow-hidden py-0.5",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: `flex items-center justify-center shrink-0 ${maxSeats >= 12 ? "gap-5 sm:gap-9 pb-0.5" : "gap-6 sm:gap-11 pb-1"}`,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PartySofaSeat, {
-									seatId: "seat_0",
-									seatIndex: 0,
-									variant: "host",
-									sizeTier: seatLayout.sizeTier,
-									occupant: seatZero,
-									isMuted: Boolean(seatZero && (mutedSeatIndices.includes(0) || seatZero.id === currentUser.id && isMicMuted)),
-									isSpeaking: Boolean(speakingSeats[0] && seatZero && !mutedSeatIndices.includes(0) && !(seatZero.id === currentUser.id && isMicMuted)),
-									isLocked: false,
-									badgeText: "Host",
-									label: seatZero ? seatZero.name : isRoomHost ? "Take Seat" : "Host Seat",
-									seatTheme,
-									seatDesign,
-									receivedCoins: seatZero ? seatCoinsReceived[seatZero.id] || 0 : 0,
-									onSeatGiftClick: onOpenGiftShop ? handleSeatGiftStable : void 0,
-									onSeatClick: handleSeatClickStable
-								}, "seat_0"), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PartySofaSeat, {
-									seatId: "seat_1",
-									seatIndex: 1,
-									variant: "cohost",
-									sizeTier: seatLayout.sizeTier,
-									occupant: seatOne,
-									isMuted: Boolean(seatOne && (mutedSeatIndices.includes(1) || seatOne.id === currentUser.id && isMicMuted)),
-									isSpeaking: Boolean(speakingSeats[1] && seatOne && !mutedSeatIndices.includes(1) && !(seatOne.id === currentUser.id && isMicMuted)),
-									isLocked: isSeatLocked,
-									isLevelLocked: false,
-									badgeText: "Seat 2",
-									isModerator: Boolean(seatOne && moderatorIdsSet.has(seatOne.id)),
-									label: seatOne ? seatOne.name : "Join",
-									seatTheme,
-									seatDesign,
-									receivedCoins: seatOne ? seatCoinsReceived[seatOne.id] || 0 : 0,
-									onSeatGiftClick: onOpenGiftShop ? handleSeatGiftStable : void 0,
-									onSeatClick: handleSeatClickStable
-								}, "seat_1")]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-								className: `grid ${gridColsClass} ${maxSeats >= 16 ? "gap-x-1 gap-y-1" : maxSeats >= 10 ? "gap-x-1.5 gap-y-1.5" : "gap-x-2.5 gap-y-2"} mx-auto w-full pt-0.5`,
-								children: remainingSeatIndices.map((idx) => {
-									const member = seats[idx];
-									const isSeatMuted = mutedSeatIndices.includes(idx) || member?.id === currentUser.id && isMicMuted;
-									const isSpeaking = Boolean(speakingSeats[idx]) && Boolean(member) && !isSeatMuted;
-									return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PartySofaSeat, {
-										seatId: `seat_${idx}`,
-										seatIndex: idx,
-										variant: "guest",
+						})]
+					}),
+					isRoomHost && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						"data-no-doubletap": "true",
+						onPointerDown: (e) => e.stopPropagation(),
+						onClick: (e) => {
+							e.stopPropagation();
+							setShowHostControlsModal(true);
+						},
+						"aria-label": "Open Host Control",
+						title: "Host Control — Seats (4/6/8/16), Seat Style, Seat Color & Background",
+						className: "fixed right-2.5 top-[calc(var(--safe-top)+82px)] sm:top-[86px] z-40 cursor-pointer pointer-events-auto group flex flex-col items-center gap-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 rounded-full active:scale-90 hover:scale-105 transition-transform duration-150 touch-manipulation",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "relative w-11 h-11 flex items-center justify-center animate-host-orb-float",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									"aria-hidden": "true",
+									className: "absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(255,204,77,0.52)_0%,rgba(247,37,133,0.34)_55%,transparent_75%)] blur-[5px] pointer-events-none"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									"aria-hidden": "true",
+									className: "absolute inset-0 rounded-full host-orb-ring animate-host-orb-spin pointer-events-none"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									"aria-hidden": "true",
+									className: "absolute inset-[-3px] animate-host-orb-spin pointer-events-none",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+										viewBox: "0 0 12 12",
+										className: "w-2.5 h-2.5 absolute -top-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(255,230,128,0.95)]",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M6 0L7.4 4.6L12 6L7.4 7.4L6 12L4.6 7.4L0 6L4.6 4.6Z",
+											fill: "#FFF4B8"
+										})
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("svg", {
+										viewBox: "0 0 10 10",
+										className: "w-2 h-2 absolute -bottom-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(250,38,160,0.95)]",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											d: "M5 0L6.2 3.8L10 5L6.2 6.2L5 10L3.8 6.2L0 5L3.8 3.8Z",
+											fill: "#FF9EE0"
+										})
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "relative w-[38px] h-[38px] rounded-full overflow-hidden bg-[radial-gradient(circle_at_32%_25%,#6B24B2_0%,#2A0B54_60%,#120526_100%)] border border-amber-200/60 shadow-[inset_0_1px_4px_rgba(255,244,184,0.45),0_4px_16px_rgba(18,5,38,0.8)] flex items-center justify-center",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										"aria-hidden": "true",
+										className: "absolute inset-y-0 w-3.5 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-host-orb-sheen pointer-events-none"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+										viewBox: "0 0 28 28",
+										className: "w-[21px] h-[21px] relative z-10 animate-host-star-twinkle drop-shadow-[0_0_6px_rgba(255,216,107,0.9)]",
+										fill: "none",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("defs", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("linearGradient", {
+												id: "hostStarGold",
+												x1: "4",
+												y1: "3",
+												x2: "24",
+												y2: "25",
+												gradientUnits: "userSpaceOnUse",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "0%",
+														stopColor: "#FFF7CC"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "48%",
+														stopColor: "#FFD24C"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("stop", {
+														offset: "100%",
+														stopColor: "#FF57B9"
+													})
+												]
+											}) }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+												d: "M14 2.5L16.85 10.65L25 13.5L16.85 16.35L14 24.5L11.15 16.35L3 13.5L11.15 10.65L14 2.5Z",
+												fill: "url(#hostStarGold)",
+												stroke: "#FFF9DF",
+												strokeWidth: "0.9",
+												strokeLinejoin: "round"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("circle", {
+												cx: "14",
+												cy: "13.5",
+												r: "2.2",
+												fill: "#FFFFFF",
+												opacity: "0.95"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+												d: "M22.2 4.2L23 6.2L25 7L23 7.8L22.2 9.8L21.4 7.8L19.4 7L21.4 6.2L22.2 4.2Z",
+												fill: "#FFF5C2"
+											})
+										]
+									})]
+								})
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-[9.5px] font-extrabold tracking-wide text-amber-100 leading-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] whitespace-nowrap",
+							children: "Host"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("main", {
+						onPointerDown: handleStagePointerDown,
+						className: "flex-1 min-h-0 relative z-10 flex flex-col justify-start px-2.5 sm:px-5 overflow-hidden gap-1.5 touch-manipulation",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "max-w-md mx-auto w-full shrink-0 flex items-center justify-between gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#17092E]/85 border border-white/10 text-[10px] font-bold",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: `w-1.5 h-1.5 rounded-full ${agoraVoiceState === "connected" ? "bg-emerald-400" : agoraVoiceState === "connecting" ? "bg-amber-400 animate-pulse" : "bg-rose-400"}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-white/85",
+										children: agoraVoiceState === "connected" ? isCurrentlySeated ? isMicMuted || isHostMutedOnMySeat ? "Seated • Mic Muted" : "Voice Live" : "Listening Live" : agoraVoiceState === "connecting" ? "Connecting Voice..." : "Voice Reconnecting"
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "flex items-center gap-1.5",
+									"data-no-doubletap": "true",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#240B3D]/85 border border-[#FA26A0]/35 text-[10px] font-black text-[#FFB3DE]",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "💖" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "font-mono",
+											children: roomLikesCount.toLocaleString()
+										})]
+									})
+								})]
+							}),
+							roomAnnouncement && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "max-w-md mx-auto w-full px-3 py-1.5 rounded-full bg-[#17092E]/85 border border-white/10 text-[11px] text-[#E6DCF8] text-center truncate",
+								children: roomAnnouncement
+							}),
+							partyMusicState.activeTrack && (partyMusicState.status === "playing" || partyMusicState.status === "paused") && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								"data-no-doubletap": "true",
+								className: "max-w-md mx-auto w-full space-y-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									onClick: () => setShowMusicModal(true),
+									className: "w-full px-3 py-2 rounded-2xl bg-gradient-to-r from-[#071A38]/92 via-[#150C32]/92 to-[#220B3A]/92 border border-[#00D4FF]/45 shadow-[0_0_16px_rgba(0,212,255,0.22)] flex items-center justify-between gap-2 cursor-pointer backdrop-blur-md",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-2 min-w-0",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "w-7 h-7 rounded-xl bg-cyan-500/20 border border-cyan-400/50 flex items-center justify-center text-cyan-300 shrink-0",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Radio, { className: `w-3.5 h-3.5 ${partyMusicState.status === "playing" ? "animate-pulse text-emerald-300" : "text-amber-300"}` })
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: "text-[11px] font-black text-white truncate",
+												children: partyMusicState.activeTrack.title
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "text-[9.5px] font-bold text-cyan-200/80 truncate",
+												children: [
+													partyMusicState.status === "playing" ? "Live Party Music" : "Paused",
+													" •",
+													" ",
+													partyMusicState.activeTrack.sourceType === "youtube" ? "YouTube Sync" : partyMusicState.activeTrack.sourceType === "gallery_video" ? "Video Audio" : "Gallery Audio"
+												]
+											})]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1.5 shrink-0",
+										children: [isRoomHost && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: (e) => {
+												e.stopPropagation();
+												handleMusicTogglePlayPause();
+											},
+											"aria-label": partyMusicState.status === "playing" ? "Pause Party Music" : "Resume Party Music",
+											className: "w-7 h-7 rounded-full bg-[#00D4FF]/20 hover:bg-[#00D4FF]/35 border border-[#00D4FF]/60 flex items-center justify-center text-cyan-200 active:scale-95",
+											children: partyMusicState.status === "playing" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pause, { className: "w-3.5 h-3.5 fill-current" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Play, { className: "w-3.5 h-3.5 fill-current ml-0.5" })
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: (e) => {
+												e.stopPropagation();
+												handleMusicStop();
+											},
+											"aria-label": "Stop and close shared player",
+											title: "Stop Playback for Room",
+											className: "w-7 h-7 rounded-full bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/55 flex items-center justify-center text-rose-200 active:scale-95",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
+										})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "px-2 py-0.5 rounded-full bg-white/10 text-[9px] font-black text-white/85",
+											children: isRoomHost ? "Controls" : "View"
+										})]
+									})]
+								}), partyMusicState.activeTrack.sourceType === "youtube" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PartyYouTubeSyncPlayer, {
+									musicState: partyMusicState,
+									clockOffsetMs: musicClockOffsetMs,
+									isHost: isRoomHost,
+									isSpeakerMuted,
+									localVolumeOverride: isRoomHost ? null : localListenerMusicVol,
+									compact: true,
+									onProgress: (cur, dur) => {
+										setMusicDisplayPosSec(cur);
+										if (dur > 0) setMusicDisplayDurSec(dur);
+									},
+									onEnded: () => {
+										if (isRoomHost) handleMusicNextTrack();
+									},
+									onHostPlaybackChange: (ev, curPos) => {
+										if (isRoomHost) handleHostYouTubeIframeChange(ev, curPos);
+									},
+									onHostClose: isRoomHost ? () => void handleMusicStop() : void 0,
+									onError: (msg) => setMusicErrorMessage(msg)
+								})]
+							}),
+							partyEntryNotice && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "max-w-md mx-auto w-full flex justify-center animate-fade-in",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "inline-flex flex-wrap items-center justify-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-[#8B20FF]/90 to-[#FA26A0]/90 border border-white/25 text-white text-[11px] font-bold shadow-lg",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LevelBadge, {
+											level: partyEntryNotice.level ?? 0,
+											size: "xs"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(VipTierBadge, {
+											tier: partyEntryNotice.vipLevel ?? 0,
+											size: "xs"
+										}),
+										(partyEntryNotice.superVipLevel ?? 0) > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SuperVipTierBadge, {
+											tier: partyEntryNotice.superVipLevel ?? 0,
+											size: "xs"
+										}),
+										partyEntryNotice.userId && moderatorIdsSet.has(partyEntryNotice.userId) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-cyan-500 text-white text-[8.5px] font-black uppercase",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "w-2.5 h-2.5" }), "MOD"]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [partyEntryNotice.name, " joined the party room"] })
+									]
+								})
+							}),
+							canModerate && seatRequests.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								"data-no-doubletap": "true",
+								className: "max-w-md mx-auto w-full rounded-2xl bg-[#240D42]/95 border border-[#FA26A0]/55 px-3 py-2 flex items-center justify-between gap-2 shadow-lg animate-fade-in",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => setShowSeatRequestsModal(true),
+									className: "flex items-center gap-2 min-w-0 text-left flex-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock, { className: "w-4 h-4 text-[#FF7AB8] shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+										className: "text-[11px] font-bold text-white truncate",
+										children: [
+											seatRequests[0].user.name,
+											" requested Seat #",
+											seatRequests[0].seatIndex + 1,
+											seatRequests.length > 1 ? ` (+${seatRequests.length - 1} more)` : ""
+										]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-1.5 shrink-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => void handleRejectSeatRequest(seatRequests[0]),
+										className: "px-2 py-1 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/15 text-[10px] font-black text-rose-200 active:scale-95",
+										children: "Reject"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => void handleAcceptSeatRequest(seatRequests[0]),
+										className: "px-2.5 py-1 rounded-xl bg-[#FA26A0] hover:bg-[#ff3dad] text-[10px] font-black text-white active:scale-95",
+										children: "Accept"
+									})]
+								})]
+							}),
+							myPendingSeatRequest && !isCurrentlySeated && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								"data-no-doubletap": "true",
+								className: "max-w-md mx-auto w-full rounded-2xl bg-[#240D42]/95 border border-amber-400/50 px-3 py-2 flex items-center justify-between gap-2 shadow-lg",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center gap-2 min-w-0",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock, { className: "w-4 h-4 text-amber-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+										className: "text-[11px] font-bold text-amber-100 truncate",
+										children: [
+											"Seat #",
+											myPendingSeatRequest.seatIndex + 1,
+											" request pending Host approval..."
+										]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => void handleCancelMySeatRequest(),
+									className: "px-2.5 py-1 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/15 text-[10px] font-black text-white shrink-0 active:scale-95",
+									children: "Cancel"
+								})]
+							}),
+							isCurrentlySeated && micPermissionDenied && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "max-w-md mx-auto w-full flex flex-wrap items-center justify-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => void handleRetryPartyMic(),
+									className: "px-4 py-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500 text-[#060212] text-xs font-black flex items-center gap-1.5 shadow-lg active:scale-95 transition-all",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Allow Microphone Access to Speak" })]
+								}), isNativeAndroidApp() && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+									type: "button",
+									onClick: () => void openNativeAppSettings(),
+									className: "px-3.5 py-1.5 rounded-full bg-amber-500/25 border border-amber-400/40 text-amber-200 text-xs font-bold active:scale-95 transition-all",
+									children: "Open Phone Settings"
+								})]
+							}),
+							autoplayBlocked && !isSpeakerMuted && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "max-w-md mx-auto w-full flex justify-center",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => {
+										setAutoplayBlocked(false);
+										agoraRtcService.resumeRemoteAudio();
+										webrtcMediaService.resumePartyRemoteAudio();
+										showToast("Party room voice enabled");
+									},
+									className: "px-4 py-1.5 rounded-full bg-[#FA26A0] text-white text-xs font-bold flex items-center gap-1.5 shadow-lg animate-pulse",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Volume2, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Tap to Enable Party Voice Audio" })]
+								})
+							}),
+							canModerate && seatRequests.length > 0 && (() => {
+								const latestReq = seatRequests[seatRequests.length - 1];
+								if (!latestReq?.user) return null;
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									"data-no-doubletap": "true",
+									className: "max-w-md mx-auto w-full rounded-2xl bg-gradient-to-r from-[#281146]/95 via-[#3B135C]/95 to-[#281146]/95 border border-[#FA26A0]/60 shadow-[0_0_24px_rgba(250,38,160,0.3)] px-3 py-2 flex items-center justify-between gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-2.5 min-w-0",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "w-9 h-9 rounded-full overflow-hidden border-2 border-[#FA26A0] bg-[#160A2B] shrink-0 flex items-center justify-center",
+											children: latestReq.user.avatar ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+												src: latestReq.user.avatar,
+												alt: latestReq.user.name,
+												className: "w-full h-full object-cover"
+											}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-xs font-black text-white",
+												children: (latestReq.user.name || "U").charAt(0).toUpperCase()
+											})
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-xs font-black text-white truncate",
+												children: latestReq.user.name
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+												className: "text-[10px] font-bold text-[#FFD166] truncate",
+												children: [
+													"Wants Seat #",
+													latestReq.seatIndex + 1,
+													seatRequests.length > 1 ? ` • +${seatRequests.length - 1} waiting` : ""
+												]
+											})]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-1.5 shrink-0",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => void handleAcceptSeatRequest(latestReq),
+												className: "px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-[#051B14] text-[11px] font-black flex items-center gap-1 shadow active:scale-95 transition-transform",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5 stroke-[3]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Accept" })]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+												type: "button",
+												onClick: () => void handleRejectSeatRequest(latestReq),
+												"aria-label": "Decline seat request",
+												className: "w-7 h-7 rounded-xl bg-white/10 hover:bg-rose-500/30 border border-white/15 text-white/80 flex items-center justify-center active:scale-95 transition-transform",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
+											}),
+											seatRequests.length > 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => setShowSeatRequestsModal(true),
+												className: "px-2 py-1.5 rounded-xl bg-[#FA26A0]/25 border border-[#FA26A0]/50 text-[#FFB3DE] text-[10px] font-black active:scale-95",
+												children: [
+													"All (",
+													seatRequests.length,
+													")"
+												]
+											})
+										]
+									})]
+								});
+							})(),
+							isCurrentlySeated && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								"data-no-doubletap": "true",
+								className: "max-w-md mx-auto w-full flex flex-wrap items-center justify-center gap-2",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-[10px] font-bold",
+										children: ["Seat #", userSeatIndex + 1]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: handleToggleMyMic,
+										className: `px-3 py-1 rounded-full border text-[10px] font-extrabold flex items-center gap-1.5 active:scale-95 transition-all ${isMicMuted || isHostMutedOnMySeat ? "bg-rose-600/25 border-rose-400/50 text-rose-200" : "bg-emerald-500/25 border-emerald-400/50 text-emerald-200"}`,
+										children: isMicMuted || isHostMutedOnMySeat ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MicOff, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isHostMutedOnMySeat ? "Muted by Host" : "Mic OFF" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mic, { className: "w-3 h-3" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Mic ON" })] })
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => handleLeaveSeat(userSeatIndex),
+										className: "px-3 py-1 rounded-full bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-200 text-[10px] font-extrabold active:scale-95 transition-all",
+										children: "Leave Seat"
+									})
+								]
+							}),
+							hostReconnecting && hostAwayClosesAt === null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "max-w-md mx-auto w-full shrink-0 flex justify-center",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-950/85 border border-amber-400/50 text-[10px] font-bold text-amber-200 backdrop-blur-md",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Host reconnecting · Seat #1 reserved" })]
+								})
+							}),
+							hostAwayClosesAt !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "max-w-md mx-auto w-full shrink-0 flex justify-center",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-950/85 border border-rose-400/60 text-[10.5px] font-extrabold text-rose-100 shadow-[0_0_20px_rgba(244,63,94,0.35)] backdrop-blur-md",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 text-amber-300 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: hostAwayReason === "host_left" ? `Host left the room · Closing in ${Math.max(1, hostAwayRemainingSec)}s` : `Room is empty · Closing in ${Math.max(1, hostAwayRemainingSec)}s` })]
+								})
+							}),
+							hostAwayClosesAt === null && !hostReconnecting && seats.every((s) => !s) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "shrink-0 flex items-center justify-center",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-black/45 border border-white/15 text-[10px] font-semibold text-white/80 backdrop-blur-md",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-1.5 h-1.5 rounded-full bg-white/40" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isRoomHost ? "Room is empty · Tap Host seat to take the stage" : "Room is currently empty · Host is away" })]
+								})
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex-1 min-h-0 w-full flex flex-col items-center justify-center overflow-hidden py-0.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: `flex items-center justify-center shrink-0 ${maxSeats >= 12 ? "gap-5 sm:gap-9 pb-0.5" : "gap-6 sm:gap-11 pb-1"}`,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PartySofaSeat, {
+										seatId: "seat_0",
+										seatIndex: 0,
+										variant: "host",
 										sizeTier: seatLayout.sizeTier,
-										occupant: member,
-										isMuted: isSeatMuted,
-										isSpeaking,
-										isLocked: isSeatLocked,
-										compact: maxSeats >= 12,
-										isModerator: Boolean(member && moderatorIdsSet.has(member.id)),
-										label: member ? member.name.split(" ")[0] : `No.${idx + 1}`,
+										occupant: seatZero,
+										isMuted: Boolean(seatZero && (mutedSeatIndices.includes(0) || seatZero.id === currentUser.id && isMicMuted)),
+										isSpeaking: Boolean(speakingSeats[0] && seatZero && !mutedSeatIndices.includes(0) && !(seatZero.id === currentUser.id && isMicMuted)),
+										isLocked: false,
+										badgeText: "Host",
+										label: seatZero ? seatZero.name : isRoomHost ? "Take Seat" : "Host Seat",
 										seatTheme,
 										seatDesign,
-										receivedCoins: member ? seatCoinsReceived[member.id] || 0 : 0,
+										receivedCoins: seatZero ? seatCoinsReceived[seatZero.id] || 0 : 0,
 										onSeatGiftClick: onOpenGiftShop ? handleSeatGiftStable : void 0,
 										onSeatClick: handleSeatClickStable
-									}, `seat_${idx}`);
-								})
-							})]
-						})
-					]
-				})]
+									}, "seat_0"), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PartySofaSeat, {
+										seatId: "seat_1",
+										seatIndex: 1,
+										variant: "cohost",
+										sizeTier: seatLayout.sizeTier,
+										occupant: seatOne,
+										isMuted: Boolean(seatOne && (mutedSeatIndices.includes(1) || seatOne.id === currentUser.id && isMicMuted)),
+										isSpeaking: Boolean(speakingSeats[1] && seatOne && !mutedSeatIndices.includes(1) && !(seatOne.id === currentUser.id && isMicMuted)),
+										isLocked: isSeatLocked,
+										isLevelLocked: false,
+										badgeText: "Seat 2",
+										isModerator: Boolean(seatOne && moderatorIdsSet.has(seatOne.id)),
+										label: seatOne ? seatOne.name : "Join",
+										seatTheme,
+										seatDesign,
+										receivedCoins: seatOne ? seatCoinsReceived[seatOne.id] || 0 : 0,
+										onSeatGiftClick: onOpenGiftShop ? handleSeatGiftStable : void 0,
+										onSeatClick: handleSeatClickStable
+									}, "seat_1")]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: `grid ${gridColsClass} ${maxSeats >= 16 ? "gap-x-1 gap-y-1" : maxSeats >= 10 ? "gap-x-1.5 gap-y-1.5" : "gap-x-2.5 gap-y-2"} mx-auto w-full pt-0.5`,
+									children: remainingSeatIndices.map((idx) => {
+										const member = seats[idx];
+										const isSeatMuted = mutedSeatIndices.includes(idx) || member?.id === currentUser.id && isMicMuted;
+										const isSpeaking = Boolean(speakingSeats[idx]) && Boolean(member) && !isSeatMuted;
+										return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PartySofaSeat, {
+											seatId: `seat_${idx}`,
+											seatIndex: idx,
+											variant: "guest",
+											sizeTier: seatLayout.sizeTier,
+											occupant: member,
+											isMuted: isSeatMuted,
+											isSpeaking,
+											isLocked: isSeatLocked,
+											compact: maxSeats >= 12,
+											isModerator: Boolean(member && moderatorIdsSet.has(member.id)),
+											label: member ? member.name.split(" ")[0] : `No.${idx + 1}`,
+											seatTheme,
+											seatDesign,
+											receivedCoins: member ? seatCoinsReceived[member.id] || 0 : 0,
+											onSeatGiftClick: onOpenGiftShop ? handleSeatGiftStable : void 0,
+											onSeatClick: handleSeatClickStable
+										}, `seat_${idx}`);
+									})
+								})]
+							})
+						]
+					})
+				]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 				"data-party-zone": "lower-30",
@@ -41699,17 +41706,18 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			isRoomHost && showHostControlsModal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				"data-no-doubletap": "true",
 				onClick: () => setShowHostControlsModal(false),
-				className: "fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4 animate-fade-in",
+				className: "fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4 animate-fade-in",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					onClick: (e) => e.stopPropagation(),
-					className: "w-full max-w-md bg-[#140728]/98 border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden",
+					onTouchMove: (e) => e.stopPropagation(),
+					className: "w-full max-w-md bg-[#140728]/98 border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[82dvh]",
 					children: [
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-							className: "flex justify-center pt-2.5 pb-1 sm:hidden",
+							className: "flex justify-center pt-2.5 pb-1 sm:hidden shrink-0",
 							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "w-10 h-1 rounded-full bg-white/25" })
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-center justify-between px-5 py-3.5 border-b border-white/10",
+							className: "flex items-center justify-between px-5 py-3.5 border-b border-white/10 shrink-0",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex items-center gap-2.5",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -41720,7 +41728,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 									children: "Host Control"
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 									className: "text-[11px] text-white/60",
-									children: "Customize seat design, color & room background"
+									children: "Seats (4/6/8/16), seat style, color & background"
 								})] })]
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 								type: "button",
@@ -41731,8 +41739,43 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "p-5 space-y-5 max-h-[78dvh] overflow-y-auto no-scrollbar",
+							className: "p-5 space-y-5 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y",
+							style: { WebkitOverflowScrolling: "touch" },
 							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "space-y-2.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-[11px] font-black uppercase tracking-wider text-white/75 flex items-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Users, { className: "w-3.5 h-3.5 text-cyan-300" }), "Room Seats"]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-[10px] font-bold text-cyan-300",
+											children: [
+												"Active: ",
+												maxSeats,
+												" Seats"
+											]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "grid grid-cols-4 gap-2",
+										children: PARTY_SEAT_TIERS.map((tier) => {
+											const active = maxSeats === tier.maxSeats;
+											return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+												type: "button",
+												onClick: () => handleChangeSeatMode(tier.maxSeats),
+												className: `py-2.5 px-1 rounded-2xl text-center flex flex-col items-center gap-0.5 border transition-all active:scale-95 ${active ? "bg-gradient-to-b from-[#FA26A0] to-[#9B1DE8] border-[#FF9CD6] text-white shadow-[0_0_16px_rgba(250,38,160,0.45)]" : "bg-white/[0.05] border-white/12 text-white/90 hover:bg-white/[0.1] hover:border-[#FA26A0]/60"}`,
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-sm font-black leading-none",
+													children: tier.maxSeats
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[9px] font-bold uppercase opacity-85",
+													children: "Seats"
+												})]
+											}, `host-ctrl-seats-${tier.maxSeats}`);
+										})
+									})]
+								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "space-y-2.5",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -54310,15 +54353,15 @@ function lazyWithRetry(factory, retries = 3) {
 		throw lastError;
 	});
 }
-var CreateLiveScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateLiveScreen-c1LCM9_t.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
-var CreateRoomScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateRoomScreen-DE69NVxT.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
-var RankingsScreen = lazyWithRetry(() => __vitePreload(() => import("./RankingsScreen-CgtXFrpV.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
-var StoreScreen = lazyWithRetry(() => __vitePreload(() => import("./StoreScreen-NCKseeij.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
-var SettingsScreen = lazyWithRetry(() => __vitePreload(() => import("./SettingsScreen-DK4WNKDq.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
-var UploadVideoScreen = lazyWithRetry(() => __vitePreload(() => import("./UploadVideoScreen-CslpnmDa.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
-var WalletModal = lazyWithRetry(() => __vitePreload(() => import("./WalletModal-DAdwj1do.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
-var LevelAndVIPModal = lazyWithRetry(() => __vitePreload(() => import("./LevelAndVIPModal-B_taj3pm.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
-var AdminProgressionModal = lazyWithRetry(() => __vitePreload(() => import("./AdminProgressionModal-ZdoGijqu.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
+var CreateLiveScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateLiveScreen-BfDIhGhQ.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
+var CreateRoomScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateRoomScreen-BkAzZqpG.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
+var RankingsScreen = lazyWithRetry(() => __vitePreload(() => import("./RankingsScreen-D0KQ81Ym.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
+var StoreScreen = lazyWithRetry(() => __vitePreload(() => import("./StoreScreen-mbbveemD.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
+var SettingsScreen = lazyWithRetry(() => __vitePreload(() => import("./SettingsScreen-DJxEo0h4.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
+var UploadVideoScreen = lazyWithRetry(() => __vitePreload(() => import("./UploadVideoScreen-CE5dFPBy.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
+var WalletModal = lazyWithRetry(() => __vitePreload(() => import("./WalletModal-CttH0UEa.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
+var LevelAndVIPModal = lazyWithRetry(() => __vitePreload(() => import("./LevelAndVIPModal-CJTKEyYe.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
+var AdminProgressionModal = lazyWithRetry(() => __vitePreload(() => import("./AdminProgressionModal-B_i56gsy.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
 /**
 * Monitors `partyRooms` and `liveStreams` and automatically removes any record
 * that has remained in `'empty'` status for more than 5 seconds (`PARTY_EMPTY_ROOM_CLEANUP_MS`).

@@ -5743,6 +5743,101 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         </div>
       </header>
 
+      {/* Active Animated Star-Ring Host Control Orb (Upper-Right Corner, Right Below Top Bar / Voice & Likes Strip — Root z-40 so never blocked!) */}
+      {isRoomHost && (
+        <button
+          type="button"
+          data-no-doubletap="true"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowHostControlsModal(true);
+          }}
+          aria-label="Open Host Control"
+          title="Host Control — Seats (4/6/8/16), Seat Style, Seat Color & Background"
+          className="fixed right-2.5 top-[calc(var(--safe-top)+82px)] sm:top-[86px] z-40 cursor-pointer pointer-events-auto group flex flex-col items-center gap-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 rounded-full active:scale-90 hover:scale-105 transition-transform duration-150 touch-manipulation"
+        >
+          <span className="relative w-11 h-11 flex items-center justify-center animate-host-orb-float">
+            {/* Soft outer ambient jewel aura */}
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(255,204,77,0.52)_0%,rgba(247,37,133,0.34)_55%,transparent_75%)] blur-[5px] pointer-events-none"
+            />
+
+            {/* Rotating golden-magenta star-ring halo */}
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 rounded-full host-orb-ring animate-host-orb-spin pointer-events-none"
+            />
+
+            {/* Orbiting 4-point mini star sparkles */}
+            <span
+              aria-hidden="true"
+              className="absolute inset-[-3px] animate-host-orb-spin pointer-events-none"
+            >
+              <svg
+                viewBox="0 0 12 12"
+                className="w-2.5 h-2.5 absolute -top-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(255,230,128,0.95)]"
+              >
+                <path
+                  d="M6 0L7.4 4.6L12 6L7.4 7.4L6 12L4.6 7.4L0 6L4.6 4.6Z"
+                  fill="#FFF4B8"
+                />
+              </svg>
+              <svg
+                viewBox="0 0 10 10"
+                className="w-2 h-2 absolute -bottom-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(250,38,160,0.95)]"
+              >
+                <path
+                  d="M5 0L6.2 3.8L10 5L6.2 6.2L5 10L3.8 6.2L0 5L3.8 3.8Z"
+                  fill="#FF9EE0"
+                />
+              </svg>
+            </span>
+
+            {/* Inner Royal Jewel Core */}
+            <span className="relative w-[38px] h-[38px] rounded-full overflow-hidden bg-[radial-gradient(circle_at_32%_25%,#6B24B2_0%,#2A0B54_60%,#120526_100%)] border border-amber-200/60 shadow-[inset_0_1px_4px_rgba(255,244,184,0.45),0_4px_16px_rgba(18,5,38,0.8)] flex items-center justify-center">
+              {/* Diagonal specular sheen sweep */}
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-0 w-3.5 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-host-orb-sheen pointer-events-none"
+              />
+
+              {/* Gleaming Golden Star-Crown Control Emblem */}
+              <svg
+                viewBox="0 0 28 28"
+                className="w-[21px] h-[21px] relative z-10 animate-host-star-twinkle drop-shadow-[0_0_6px_rgba(255,216,107,0.9)]"
+                fill="none"
+              >
+                <defs>
+                  <linearGradient id="hostStarGold" x1="4" y1="3" x2="24" y2="25" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FFF7CC" />
+                    <stop offset="48%" stopColor="#FFD24C" />
+                    <stop offset="100%" stopColor="#FF57B9" />
+                  </linearGradient>
+                </defs>
+                <path
+                  d="M14 2.5L16.85 10.65L25 13.5L16.85 16.35L14 24.5L11.15 16.35L3 13.5L11.15 10.65L14 2.5Z"
+                  fill="url(#hostStarGold)"
+                  stroke="#FFF9DF"
+                  strokeWidth="0.9"
+                  strokeLinejoin="round"
+                />
+                <circle cx="14" cy="13.5" r="2.2" fill="#FFFFFF" opacity="0.95" />
+                <path
+                  d="M22.2 4.2L23 6.2L25 7L23 7.8L22.2 9.8L21.4 7.8L19.4 7L21.4 6.2L22.2 4.2Z"
+                  fill="#FFF5C2"
+                />
+              </svg>
+            </span>
+          </span>
+
+          <span className="text-[9.5px] font-extrabold tracking-wide text-amber-100 leading-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] whitespace-nowrap">
+            Host
+          </span>
+        </button>
+      )}
+
       {/* STAGE AREA (Double-tap anywhere on open stage to burst synced hearts!) */}
       <main
         onPointerDown={handleStagePointerDown}
@@ -5780,101 +5875,6 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             </div>
           </div>
         </div>
-
-        {/* Compact Animated Star-Ring Host Control Orb (Bottom-Right, Opposite Chat Feed) */}
-        {isRoomHost && (
-          <button
-            type="button"
-            data-no-doubletap="true"
-            onClick={() => setShowHostControlsModal(true)}
-            aria-label="Open Host Control"
-            title="Host Control — Seat Design, Seat Color & Background"
-            className="fixed right-3 bottom-[calc(var(--safe-bottom)+78px)] sm:bottom-[86px] z-30 group flex flex-col items-center gap-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/80 rounded-full active:scale-90 hover:scale-105 transition-transform duration-150"
-          >
-            <span className="relative w-11 h-11 flex items-center justify-center animate-host-orb-float">
-              {/* Soft outer ambient jewel aura */}
-              <span
-                aria-hidden="true"
-                className="absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(255,204,77,0.45)_0%,rgba(247,37,133,0.3)_55%,transparent_75%)] blur-[5px] pointer-events-none"
-              />
-
-              {/* Rotating golden-magenta star-ring halo with orbiting mini stars */}
-              <span
-                aria-hidden="true"
-                className="absolute inset-0 rounded-full host-orb-ring animate-host-orb-spin pointer-events-none"
-              />
-
-              {/* Orbiting 4-point mini star sparkles */}
-              <span
-                aria-hidden="true"
-                className="absolute inset-[-3px] animate-host-orb-spin pointer-events-none"
-              >
-                <svg
-                  viewBox="0 0 12 12"
-                  className="w-2.5 h-2.5 absolute -top-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(255,230,128,0.95)]"
-                >
-                  <path
-                    d="M6 0L7.4 4.6L12 6L7.4 7.4L6 12L4.6 7.4L0 6L4.6 4.6Z"
-                    fill="#FFF4B8"
-                  />
-                </svg>
-                <svg
-                  viewBox="0 0 10 10"
-                  className="w-2 h-2 absolute -bottom-0.5 left-1/2 -translate-x-1/2 drop-shadow-[0_0_4px_rgba(250,38,160,0.95)]"
-                >
-                  <path
-                    d="M5 0L6.2 3.8L10 5L6.2 6.2L5 10L3.8 6.2L0 5L3.8 3.8Z"
-                    fill="#FF9EE0"
-                  />
-                </svg>
-              </span>
-
-              {/* Inner Royal Jewel Core */}
-              <span className="relative w-[38px] h-[38px] rounded-full overflow-hidden bg-[radial-gradient(circle_at_32%_25%,#5A1E96_0%,#260B4C_60%,#120526_100%)] border border-amber-200/45 shadow-[inset_0_1px_4px_rgba(255,244,184,0.4),0_4px_14px_rgba(18,5,38,0.75)] flex items-center justify-center">
-                {/* Diagonal specular sheen sweep */}
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-y-0 w-3.5 bg-gradient-to-r from-transparent via-white/45 to-transparent animate-host-orb-sheen pointer-events-none"
-                />
-
-                {/* Gleaming Golden Star-Crown Control Emblem */}
-                <svg
-                  viewBox="0 0 28 28"
-                  className="w-[21px] h-[21px] relative z-10 animate-host-star-twinkle drop-shadow-[0_0_6px_rgba(255,216,107,0.85)]"
-                  fill="none"
-                >
-                  <defs>
-                    <linearGradient id="hostStarGold" x1="4" y1="3" x2="24" y2="25" gradientUnits="userSpaceOnUse">
-                      <stop offset="0%" stopColor="#FFF7CC" />
-                      <stop offset="48%" stopColor="#FFD24C" />
-                      <stop offset="100%" stopColor="#FF57B9" />
-                    </linearGradient>
-                  </defs>
-                  {/* Main 4-point celestial star */}
-                  <path
-                    d="M14 2.5L16.85 10.65L25 13.5L16.85 16.35L14 24.5L11.15 16.35L3 13.5L11.15 10.65L14 2.5Z"
-                    fill="url(#hostStarGold)"
-                    stroke="#FFF9DF"
-                    strokeWidth="0.9"
-                    strokeLinejoin="round"
-                  />
-                  {/* Inner jewel diamond */}
-                  <circle cx="14" cy="13.5" r="2.2" fill="#FFFFFF" opacity="0.92" />
-                  {/* Tiny companion twinkle */}
-                  <path
-                    d="M22.2 4.2L23 6.2L25 7L23 7.8L22.2 9.8L21.4 7.8L19.4 7L21.4 6.2L22.2 4.2Z"
-                    fill="#FFF5C2"
-                  />
-                </svg>
-              </span>
-            </span>
-
-            {/* Clean unboxed micro label */}
-            <span className="text-[9.5px] font-bold tracking-wide text-amber-100/95 leading-none drop-shadow-[0_1px_4px_rgba(0,0,0,0.95)] whitespace-nowrap">
-              Host
-            </span>
-          </button>
-        )}
 
         {roomAnnouncement && (
           <div className="max-w-md mx-auto w-full px-3 py-1.5 rounded-full bg-[#17092E]/85 border border-white/10 text-[11px] text-[#E6DCF8] text-center truncate">
@@ -8293,24 +8293,25 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         currentUser={currentUser}
         onSelectUser={onSelectUser}
       />
-      {/* UNIFIED HOST CONTROL SHEET (Seat Design, Seat Color & Room Background) */}
+      {/* UNIFIED HOST CONTROL SHEET (Room Seats 4/6/8/16, Seat Design, Seat Color & Room Background) */}
       {isRoomHost && showHostControlsModal && (
         <div
           data-no-doubletap="true"
           onClick={() => setShowHostControlsModal(false)}
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4 animate-fade-in"
+          className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-0 sm:p-4 animate-fade-in"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-[#140728]/98 border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden"
+            onTouchMove={(e) => e.stopPropagation()}
+            className="w-full max-w-md bg-[#140728]/98 border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[82dvh]"
           >
             {/* Mobile Drag Handle */}
-            <div className="flex justify-center pt-2.5 pb-1 sm:hidden">
+            <div className="flex justify-center pt-2.5 pb-1 sm:hidden shrink-0">
               <span className="w-10 h-1 rounded-full bg-white/25" />
             </div>
 
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/10 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#7B2CBF] via-[#FA26A0] to-[#F59E0B] flex items-center justify-center shadow-[0_0_14px_rgba(250,38,160,0.4)]">
                   <Sparkles className="w-4.5 h-4.5 text-white" />
@@ -8318,7 +8319,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                 <div>
                   <h3 className="text-sm font-black text-white leading-tight">Host Control</h3>
                   <p className="text-[11px] text-white/60">
-                    Customize seat design, color & room background
+                    Seats (4/6/8/16), seat style, color & background
                   </p>
                 </div>
               </div>
@@ -8332,7 +8333,43 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               </button>
             </div>
 
-            <div className="p-5 space-y-5 max-h-[78dvh] overflow-y-auto no-scrollbar">
+            <div
+              className="p-5 space-y-5 flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y"
+              style={{ WebkitOverflowScrolling: 'touch' }}
+            >
+              {/* 0. ROOM SEAT COUNT (4 / 6 / 8 / 16 SEATS) */}
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black uppercase tracking-wider text-white/75 flex items-center gap-1.5">
+                    <Users className="w-3.5 h-3.5 text-cyan-300" />
+                    Room Seats
+                  </span>
+                  <span className="text-[10px] font-bold text-cyan-300">
+                    Active: {maxSeats} Seats
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {PARTY_SEAT_TIERS.map((tier) => {
+                    const active = maxSeats === tier.maxSeats;
+                    return (
+                      <button
+                        key={`host-ctrl-seats-${tier.maxSeats}`}
+                        type="button"
+                        onClick={() => handleChangeSeatMode(tier.maxSeats)}
+                        className={`py-2.5 px-1 rounded-2xl text-center flex flex-col items-center gap-0.5 border transition-all active:scale-95 ${
+                          active
+                            ? 'bg-gradient-to-b from-[#FA26A0] to-[#9B1DE8] border-[#FF9CD6] text-white shadow-[0_0_16px_rgba(250,38,160,0.45)]'
+                            : 'bg-white/[0.05] border-white/12 text-white/90 hover:bg-white/[0.1] hover:border-[#FA26A0]/60'
+                        }`}
+                      >
+                        <span className="text-sm font-black leading-none">{tier.maxSeats}</span>
+                        <span className="text-[9px] font-bold uppercase opacity-85">Seats</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               {/* 1. SEAT DESIGN (3 Exclusive Luxury Animated Styles) */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
