@@ -110,20 +110,213 @@ export async function setNativeKeepScreenOn(enabled: boolean): Promise<boolean> 
   return false;
 }
 
+const ONE_TIME_MEDIA_PERM_STORAGE_KEY = 'lenzo_one_time_media_perm_v1';
+
+let cachedNativeMediaPerms: NativeMediaPermissionsResult | null = null;
+let inFlightOneTimePermPromise: Promise<NativeMediaPermissionsResult> | null = null;
+
+async function queryBrowserMediaPermissionState(
+  name: 'camera' | 'microphone'
+): Promise<'granted' | 'denied' | 'prompt' | 'unknown'> {
+  if (typeof navigator === 'undefined' || !navigator.permissions?.query) {
+    return 'unknown';
+  }
+  try {
+    const status = await navigator.permissions.query({ name: name as PermissionName });
+    if (status.state === 'granted' || status.state === 'denied' || status.state === 'prompt') {
+      return status.state;
+    }
+  } catch {
+    // Safari / older WebViews may not support camera/microphone in Permissions API
+  }
+  return 'unknown';
+}
+
+export function hasCompletedOneTimeMediaPermissionOnboarding(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const saved = window.localStorage.getItem(ONE_TIME_MEDIA_PERM_STORAGE_KEY);
+    return saved === 'granted' || saved === 'prompted';
+  } catch {
+    return false;
+  }
+}
+
+function markOneTimeMediaPermissionState(state: 'granted' | 'prompted'): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ONE_TIME_MEDIA_PERM_STORAGE_KEY, state);
+  } catch {
+    // ignore storage quota/private mode errors
+  }
+}
+
 /**
- * Request native Android runtime CAMERA / RECORD_AUDIO permissions before calling getUserMedia.
- * No-op on web browsers (where getUserMedia triggers the browser permission dialog directly).
+ * Request Camera & Microphone permissions ONCE right after app install / first launch
+ * (both Android Capacitor APK and installed Web App / PWA) so subsequent Party Rooms
+ * and Live Broadcasts connect silently without repeated permission popups.
+ */
+export async function requestOneTimeInstallMediaPermissions(options?: {
+  silentCheckOnly?: boolean;
+}): Promise<NativeMediaPermissionsResult & { needsUserGesture?: boolean }> {
+  if (typeof window === 'undefined') {
+    return { camera: false, microphone: false };
+  }
+
+  // 1. Native Android APK path
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const current = await NativeMediaPermissions.checkMediaPermissions();
+      cachedNativeMediaPerms = current;
+      if (current.camera && current.microphone) {
+        markOneTimeMediaPermissionState('granted');
+        return current;
+      }
+      if (options?.silentCheckOnly || hasCompletedOneTimeMediaPermissionOnboarding()) {
+        return current;
+      }
+      if (!inFlightOneTimePermPromise) {
+        inFlightOneTimePermPromise = NativeMediaPermissions.requestMediaPermissions({
+          video: true,
+          audio: true,
+        })
+          .then((res) => {
+            cachedNativeMediaPerms = res;
+            markOneTimeMediaPermissionState(res.camera && res.microphone ? 'granted' : 'prompted');
+            return res;
+          })
+          .finally(() => {
+            inFlightOneTimePermPromise = null;
+          });
+      }
+      return await inFlightOneTimePermPromise;
+    } catch (err) {
+      console.warn('[MediaPermissions] One-time native permission setup warning:', err);
+      return { camera: false, microphone: false };
+    }
+  }
+
+  // 2. Installed Web App / PWA / Browser path
+  const [camState, micState] = await Promise.all([
+    queryBrowserMediaPermissionState('camera'),
+    queryBrowserMediaPermissionState('microphone'),
+  ]);
+
+  if (camState === 'granted' && micState === 'granted') {
+    markOneTimeMediaPermissionState('granted');
+    return { camera: true, microphone: true, needsUserGesture: false };
+  }
+
+  if (camState === 'denied' && micState === 'denied') {
+    markOneTimeMediaPermissionState('prompted');
+    return {
+      camera: false,
+      microphone: false,
+      cameraPermanentlyDenied: true,
+      microphonePermanentlyDenied: true,
+      needsUserGesture: false,
+    };
+  }
+
+  // Already prompted on this install — never nag again on launch
+  if (hasCompletedOneTimeMediaPermissionOnboarding()) {
+    return {
+      camera: camState === 'granted',
+      microphone: micState === 'granted',
+      needsUserGesture: false,
+    };
+  }
+
+  if (options?.silentCheckOnly) {
+    return {
+      camera: camState === 'granted',
+      microphone: micState === 'granted',
+      needsUserGesture: camState !== 'granted' || micState !== 'granted',
+    };
+  }
+
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    return { camera: false, microphone: false, needsUserGesture: false };
+  }
+
+  if (!inFlightOneTimePermPromise) {
+    inFlightOneTimePermPromise = (async (): Promise<NativeMediaPermissionsResult> => {
+      let camOk = camState === 'granted';
+      let micOk = micState === 'granted';
+      try {
+        // Single atomic browser/PWA prompt for BOTH camera & microphone on first install!
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: camState !== 'denied',
+          audio: micState !== 'denied',
+        });
+        camOk = camOk || stream.getVideoTracks().length > 0;
+        micOk = micOk || stream.getAudioTracks().length > 0;
+        // Release hardware immediately; browser/PWA remembers the site-level Allow permanently
+        stopMediaStream(stream);
+      } catch {
+        // If camera hardware is unavailable (desktop/mic-only), still request microphone once
+        if (!micOk && micState !== 'denied') {
+          try {
+            const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+            micOk = audioOnly.getAudioTracks().length > 0;
+            stopMediaStream(audioOnly);
+          } catch {
+            // User declined or hardware unavailable
+          }
+        }
+      }
+      markOneTimeMediaPermissionState(camOk && micOk ? 'granted' : 'prompted');
+      return {
+        camera: camOk,
+        microphone: micOk,
+        cameraPermanentlyDenied: false,
+        microphonePermanentlyDenied: false,
+      };
+    })().finally(() => {
+      inFlightOneTimePermPromise = null;
+    });
+  }
+
+  return await inFlightOneTimePermPromise;
+}
+
+/**
+ * Ensure native Android runtime CAMERA / RECORD_AUDIO permissions before calling getUserMedia.
+ * Returns in 0ms from cache or silent OS check once granted — never re-prompts unnecessarily!
+ * No-op on web browsers (where site permissions persist after first grant).
  */
 export async function ensureNativeMediaPermissions(options: {
   video: boolean;
   audio: boolean;
 }): Promise<NativeMediaPermissionsResult> {
   if (typeof window !== 'undefined' && Capacitor.isNativePlatform()) {
+    // Fast-path 0ms return when already granted in this session
+    if (
+      cachedNativeMediaPerms &&
+      (!options.video || cachedNativeMediaPerms.camera) &&
+      (!options.audio || cachedNativeMediaPerms.microphone)
+    ) {
+      return cachedNativeMediaPerms;
+    }
+
     try {
-      return await NativeMediaPermissions.requestMediaPermissions({
-        video: options.video,
-        audio: options.audio,
+      // Silent OS permission check first (never opens a system dialog)
+      const current = await NativeMediaPermissions.checkMediaPermissions();
+      cachedNativeMediaPerms = current;
+      if ((!options.video || current.camera) && (!options.audio || current.microphone)) {
+        return current;
+      }
+
+      // Only ask Android OS for permissions that are genuinely not granted yet
+      const requested = await NativeMediaPermissions.requestMediaPermissions({
+        video: options.video && !current.camera,
+        audio: options.audio && !current.microphone,
       });
+      cachedNativeMediaPerms = requested;
+      if (requested.camera && requested.microphone) {
+        markOneTimeMediaPermissionState('granted');
+      }
+      return requested;
     } catch (err) {
       console.warn('[MediaPermissions] Native permission request warning:', err);
     }

@@ -59,7 +59,12 @@ import {
   deleteOwnReel,
 } from './services/reelService';
 import { androidBridge } from './utils/androidBridge';
-import { ensureNativeMediaPermissions } from './utils/mediaDeviceHelper';
+import {
+  isNativeAndroidApp,
+  requestOneTimeInstallMediaPermissions,
+} from './utils/mediaDeviceHelper';
+import { agoraRtcService } from './utils/agoraRtcService';
+import { buildPartyAgoraChannelName } from './utils/agoraChannel';
 import { 
   subscribeFirestoreLiveStreams, 
   subscribeFirestorePartyRooms, 
@@ -2031,6 +2036,36 @@ export default function App() {
     }
   }, [authenticatedUid, activeLiveStream?.id, activeAudioRoom?.id, currentScreen]);
 
+  // One-time install Camera & Microphone permission onboarding:
+  // Asks ONCE after app install/first login (both Android APK & installed Web App/PWA),
+  // so entering any Party Room or Live Broadcast afterward connects immediately without re-prompting!
+  useEffect(() => {
+    if (!authenticatedUid) return;
+    let cancelled = false;
+    let gestureCleanup: (() => void) | null = null;
+
+    if (isNativeAndroidApp()) {
+      void requestOneTimeInstallMediaPermissions();
+    } else {
+      void requestOneTimeInstallMediaPermissions({ silentCheckOnly: true }).then((status) => {
+        if (cancelled || !status.needsUserGesture) return;
+        const triggerOnceOnTap = () => {
+          gestureCleanup = null;
+          void requestOneTimeInstallMediaPermissions();
+        };
+        window.addEventListener('pointerdown', triggerOnceOnTap, { once: true, capture: true });
+        gestureCleanup = () => {
+          window.removeEventListener('pointerdown', triggerOnceOnTap, { capture: true });
+        };
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      if (gestureCleanup) gestureCleanup();
+    };
+  }, [authenticatedUid]);
+
   // Merge primary `reels` collection + paginated pages + legacy `posts` without duplicates
   useEffect(() => {
     const byId = new Map<string, VideoItem>();
@@ -2226,6 +2261,8 @@ export default function App() {
       clearTimeout(pendingHostCleanup);
       hostLeftRoomCleanupTimersRef.current.delete(room.id);
     }
+    // Prefetch Agora broadcaster token immediately on room tap so voice connects in ~1s!
+    agoraRtcService.prefetchRtcToken(buildPartyAgoraChannelName(room.id), currentUser.id, 'broadcaster');
     setActiveAudioRoom(room);
     setIsAudioRoomMinimized(false);
     setCurrentScreen('audio_room');
@@ -2478,6 +2515,7 @@ export default function App() {
         ...prev.filter((r) => r.id !== finalRoom.id && r.host?.id !== activeUid),
       ];
     });
+    agoraRtcService.prefetchRtcToken(buildPartyAgoraChannelName(finalRoom.id), activeUid, 'broadcaster');
     setActiveLiveStream(null);
     setIsLiveStreamMinimized(false);
     setActivePKSession(null);
@@ -3465,11 +3503,9 @@ export default function App() {
           setCurrentScreen(screen);
         }}
         onOpenCreateLive={() => {
-          void ensureNativeMediaPermissions({ video: true, audio: true });
           setCurrentScreen('create_live');
         }}
         onOpenCreateRoom={() => {
-          void ensureNativeMediaPermissions({ video: false, audio: true });
           setCurrentScreen('create_room');
         }}
         onOpenWallet={() => setIsWalletOpen(true)}
@@ -3812,11 +3848,9 @@ export default function App() {
         isOpen={isMicSelectionOpen}
         onClose={() => setIsMicSelectionOpen(false)}
         onSelectGoLive={() => {
-          void ensureNativeMediaPermissions({ video: true, audio: true });
           setCurrentScreen('create_live');
         }}
         onSelectCreateRoom={() => {
-          void ensureNativeMediaPermissions({ video: false, audio: true });
           setCurrentScreen('create_room');
         }}
       />

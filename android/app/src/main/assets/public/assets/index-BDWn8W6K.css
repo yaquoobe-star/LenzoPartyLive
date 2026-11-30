@@ -13,6 +13,9 @@
       --tw-rotate-z: initial;
       --tw-skew-x: initial;
       --tw-skew-y: initial;
+      --tw-pan-x: initial;
+      --tw-pan-y: initial;
+      --tw-pinch-zoom: initial;
       --tw-space-y-reverse: 0;
       --tw-space-x-reverse: 0;
       --tw-divide-x-reverse: 0;
@@ -1698,6 +1701,10 @@
     height: 65vh;
   }
 
+  .h-\[66dvh\] {
+    height: 66dvh;
+  }
+
   .h-\[70\%\] {
     height: 70%;
   }
@@ -1862,8 +1869,8 @@
     max-height: 30%;
   }
 
-  .max-h-\[62vh\] {
-    max-height: 62vh;
+  .max-h-\[66dvh\] {
+    max-height: 66dvh;
   }
 
   .max-h-\[68vh\] {
@@ -2636,6 +2643,11 @@
     cursor: pointer;
   }
 
+  .touch-pan-y {
+    --tw-pan-y: pan-y;
+    touch-action: var(--tw-pan-x, ) var(--tw-pan-y, ) var(--tw-pinch-zoom, );
+  }
+
   .touch-manipulation {
     touch-action: manipulation;
   }
@@ -2949,6 +2961,14 @@
 
   .overflow-y-auto {
     overflow-y: auto;
+  }
+
+  .overscroll-contain {
+    overscroll-behavior: contain;
+  }
+
+  .overscroll-none {
+    overscroll-behavior: none;
   }
 
   .rounded {
@@ -15511,6 +15531,10 @@
       height: calc(var(--spacing) * 72);
     }
 
+    .sm\:h-\[76dvh\] {
+      height: 76dvh;
+    }
+
     .sm\:h-\[85vh\] {
       height: 85vh;
     }
@@ -15527,8 +15551,8 @@
       height: 580px;
     }
 
-    .sm\:max-h-\[78vh\] {
-      max-height: 78vh;
+    .sm\:max-h-\[76dvh\] {
+      max-height: 76dvh;
     }
 
     .sm\:w-4 {
@@ -16830,6 +16854,21 @@
 }
 
 @property --tw-skew-y {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-pan-x {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-pan-y {
+  syntax: "*";
+  inherits: false
+}
+
+@property --tw-pinch-zoom {
   syntax: "*";
   inherits: false
 }

@@ -2767,13 +2767,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         setVoiceTransport('connecting');
         void setNativeLiveAudioMode(true, nativeAudioOwnerId);
 
-        // Reset speaker mute state to match fresh room entry & tear down any previous room's audio
+        // Reset speaker mute state to match fresh room entry
         agoraRtcService.setSpeakerMuted(false);
         webrtcMediaService.setPartySpeakerMuted(false);
         webrtcMediaService.stopPartyVoice();
-        if (agoraRtcService.getCurrentChannel() && agoraRtcService.getCurrentChannel() !== partyAgoraChannel) {
-          await agoraRtcService.leaveChannel().catch(() => {});
-        }
         if (realMicAnalyserRef.current) {
           realMicAnalyserRef.current.cleanup();
           realMicAnalyserRef.current = null;
@@ -2791,14 +2788,23 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           return { seated, muted };
         };
 
-        const initialSnap = computeSeatedAndMuted();
-        const tokenData = await agoraRtcService.requestRtcToken(
-          partyAgoraChannel,
-          currentUser.id,
-          initialSnap.seated ? 'broadcaster' : 'audience',
-          false,
-          8000
-        );
+        // Run previous-room cleanup IN PARALLEL with fetching a single 'broadcaster' RTC token
+        // (Broadcaster tokens support BOTH ultra-low-latency audience listening AND instant <200ms seat-up speaking!)
+        const prevChannelCleanup =
+          agoraRtcService.getCurrentChannel() && agoraRtcService.getCurrentChannel() !== partyAgoraChannel
+            ? agoraRtcService.leaveChannel().catch(() => {})
+            : Promise.resolve();
+
+        const [tokenData] = await Promise.all([
+          agoraRtcService.requestRtcToken(
+            partyAgoraChannel,
+            currentUser.id,
+            'broadcaster',
+            false,
+            3000
+          ),
+          prevChannelCleanup,
+        ]);
         if (!isMounted) return;
 
         const canJoinAgora =
@@ -2806,30 +2812,15 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           (Boolean(tokenData.token) || tokenData.tokenRequired === false);
 
         if (canJoinAgora) {
-          // Re-check seat state after token fetch in case Firestore hydrated seat while awaiting token
           const latestSnap = computeSeatedAndMuted();
-          let joinRole: 'host' | 'audience' = latestSnap.seated ? 'host' : 'audience';
-          let joinToken = tokenData.token;
-          let joinAccount = tokenData.uid || currentUser.id;
-
-          // If user became seated while audience token was in flight, grab broadcaster token before join
-          if (latestSnap.seated && !initialSnap.seated) {
-            const promotedRes = await agoraRtcService.requestRtcToken(
-              partyAgoraChannel,
-              joinAccount,
-              'broadcaster',
-              false,
-              8000
-            );
-            if (!isMounted) return;
-            if (promotedRes.token) joinToken = promotedRes.token;
-            if (promotedRes.uid) joinAccount = promotedRes.uid;
-          }
+          const joinRole: 'host' | 'audience' = latestSnap.seated ? 'host' : 'audience';
+          const joinToken = tokenData.token;
+          const joinAccount = tokenData.uid || currentUser.id;
 
           let agoraJoined = false;
           for (let attempt = 1; attempt <= 2; attempt++) {
             try {
-              // Let Agora own the SINGLE hardware microphone capture (no competing raw getUserMedia stream!)
+              // Let Agora own the SINGLE hardware microphone capture (acquires mic in parallel with join!)
               await agoraRtcService.joinChannel({
                 appId: tokenData.appId,
                 channelName: partyAgoraChannel,
@@ -2839,6 +2830,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                 enableVideo: false,
                 enableAudio: joinRole === 'host',
                 mediaStream: null,
+                hasBroadcasterToken: true,
               });
               agoraJoined = true;
               break;
@@ -2847,7 +2839,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               console.warn(`[Party Voice] Agora join attempt ${attempt} warning:`, agoraErr);
               await agoraRtcService.leaveChannel(partyAgoraChannel).catch(() => {});
               if (attempt < 2 && isMounted) {
-                await new Promise((r) => setTimeout(r, 650));
+                await new Promise((r) => setTimeout(r, 200));
                 if (!isMounted) return;
               }
             }

@@ -103,12 +103,24 @@ public class MediaPermissionsPlugin extends Plugin {
     public void requestMediaPermissions(PluginCall call) {
         boolean needVideo = Boolean.TRUE.equals(call.getBoolean("video", true));
         boolean needAudio = Boolean.TRUE.equals(call.getBoolean("audio", true));
+        Activity activity = getActivity();
+
+        boolean camAlreadyGranted =
+            getPermissionState("camera") == PermissionState.GRANTED ||
+            (activity != null &&
+                ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED);
+        boolean micAlreadyGranted =
+            getPermissionState("microphone") == PermissionState.GRANTED ||
+            (activity != null &&
+                ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED);
 
         List<String> aliasesToRequest = new ArrayList<>();
-        if (needVideo && getPermissionState("camera") != PermissionState.GRANTED) {
+        if (needVideo && !camAlreadyGranted) {
             aliasesToRequest.add("camera");
         }
-        if (needAudio && getPermissionState("microphone") != PermissionState.GRANTED) {
+        if (needAudio && !micAlreadyGranted) {
             aliasesToRequest.add("microphone");
         }
 

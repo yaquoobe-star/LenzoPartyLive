@@ -1,4 +1,4 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-DQsWyXGH.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-BXssHoVP.js","assets/firebase-BQ3ES5hd.js","assets/vendor-firebase-NxrWGyf7.js","assets/vendor-motion-CEJgnENi.js","assets/CreateRoomScreen-DHnETaoK.js","assets/partySeatRules-pLykI6Zh.js","assets/RankingsScreen-BfmbmmXf.js","assets/adminAuth--yisCyj_.js","assets/StoreScreen-D4wVwBU6.js","assets/StoreAssetPreview-ChsHKAzm.js","assets/pushNotificationService-Z7T_M7qf.js","assets/apiConfig-BU6vxDui.js","assets/SettingsScreen-Doqrv9hH.js","assets/UploadVideoScreen-BAD_AA06.js","assets/WalletModal-DXX0Gjo0.js","assets/LevelAndVIPModal-Dpx8ALwB.js","assets/AdminProgressionModal-EI7h0XUC.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-c1LCM9_t.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-BXssHoVP.js","assets/firebase-BQ3ES5hd.js","assets/vendor-firebase-NxrWGyf7.js","assets/vendor-motion-CEJgnENi.js","assets/CreateRoomScreen-DE69NVxT.js","assets/partySeatRules-pLykI6Zh.js","assets/RankingsScreen-CgtXFrpV.js","assets/adminAuth--yisCyj_.js","assets/StoreScreen-NCKseeij.js","assets/StoreAssetPreview-ChsHKAzm.js","assets/pushNotificationService-Z7T_M7qf.js","assets/apiConfig-BU6vxDui.js","assets/SettingsScreen-DK4WNKDq.js","assets/UploadVideoScreen-CslpnmDa.js","assets/WalletModal-DAdwj1do.js","assets/LevelAndVIPModal-B_taj3pm.js","assets/AdminProgressionModal-ZdoGijqu.js"])))=>i.map(i=>d[i]);
 import { a as __toESM, t as __commonJSMin } from "./rolldown-runtime-DQp2zzRu.js";
 import { t as require_client } from "./vendor-react-kWOzVqbC.js";
 import { $t as FileAudio, A as Sparkles, An as Camera, B as ShieldCheck, Bn as BadgeCheck, Bt as Headphones, C as Timer, Cn as ChevronUp, Ct as LogOut, Dn as Check, Dt as Link2, E as Swords, En as ChevronDown, Et as LoaderCircle, F as SkipForward, Fn as BookmarkCheck, G as Search, Gn as ArrowRightLeft, H as Share2, Hn as AtSign, Ht as Globe, I as SkipBack, In as Bell, It as House, J as Reply, Jt as Flag, K as Save, Kn as ArrowLeft, L as ShoppingBag, Ln as BellRing, Lt as History, M as Smartphone, Mn as Calendar, Mt as KeyRound, N as SlidersHorizontal, Nn as Building2, Nt as Info, O as Star, On as CheckCheck, Ot as LayoutGrid, Pn as Bookmark, Pt as Image$1, Q as Radio, R as Shield, Rn as BellOff, Rt as Hexagon, S as Trash2, Sn as CircleAlert, St as Mail, Tn as ChevronLeft, Tt as LockOpen, U as Settings, Ut as Gift, V as ShieldAlert, Vn as Award, Vt as Hash, W as Send, Wn as ArrowRight, Wt as Gem, X as RefreshCw, Xt as FileText, Y as Repeat2, Yn as require_react, Yt as Film, Z as Receipt, _ as Upload, _n as ClipboardPaste, _t as MessageCircle, an as EllipsisVertical, at as Pen, b as TriangleAlert, bn as CircleCheck, bt as Maximize2, c as VolumeX, ct as Paperclip, dn as Crop, en as Eye, et as Plus, f as Users, fn as CornerUpLeft, g as UserCheck, gn as Clock, gt as MessageSquare, h as UserPlus, hn as Coins, ht as MicOff, i as X, in as Ellipsis, it as Percent, j as Smile, jn as CameraOff, k as Square, kn as ChartColumn, l as Volume2, lt as Palette, m as UserX, mn as Compass, mt as Mic, n as Zap, nn as ExternalLink, nt as Pin, o as WifiOff, ot as PenLine, p as User, pn as Copy, pt as Minimize2, q as RotateCcw, qt as Flame, r as Youtube, rn as Eraser, rt as Phone, s as Wallet, st as Pause, t as ZoomIn, tn as EyeOff, tt as Play, u as Video, un as Crown, ut as Music, vn as CircleX, w as Target, wn as ChevronRight, wt as Lock, x as TrendingUp, xn as CircleArrowDown, y as Trophy, z as ShieldOff, zn as Ban, zt as Heart } from "./vendor-icons-BXssHoVP.js";
@@ -11945,18 +11945,157 @@ async function setNativeKeepScreenOn(enabled) {
 	}
 	return false;
 }
+var ONE_TIME_MEDIA_PERM_STORAGE_KEY = "lenzo_one_time_media_perm_v1";
+var cachedNativeMediaPerms = null;
+var inFlightOneTimePermPromise = null;
+async function queryBrowserMediaPermissionState(name) {
+	if (typeof navigator === "undefined" || !navigator.permissions?.query) return "unknown";
+	try {
+		const status = await navigator.permissions.query({ name });
+		if (status.state === "granted" || status.state === "denied" || status.state === "prompt") return status.state;
+	} catch {}
+	return "unknown";
+}
+function hasCompletedOneTimeMediaPermissionOnboarding() {
+	if (typeof window === "undefined") return false;
+	try {
+		const saved = window.localStorage.getItem(ONE_TIME_MEDIA_PERM_STORAGE_KEY);
+		return saved === "granted" || saved === "prompted";
+	} catch {
+		return false;
+	}
+}
+function markOneTimeMediaPermissionState(state) {
+	if (typeof window === "undefined") return;
+	try {
+		window.localStorage.setItem(ONE_TIME_MEDIA_PERM_STORAGE_KEY, state);
+	} catch {}
+}
 /**
-* Request native Android runtime CAMERA / RECORD_AUDIO permissions before calling getUserMedia.
-* No-op on web browsers (where getUserMedia triggers the browser permission dialog directly).
+* Request Camera & Microphone permissions ONCE right after app install / first launch
+* (both Android Capacitor APK and installed Web App / PWA) so subsequent Party Rooms
+* and Live Broadcasts connect silently without repeated permission popups.
+*/
+async function requestOneTimeInstallMediaPermissions(options) {
+	if (typeof window === "undefined") return {
+		camera: false,
+		microphone: false
+	};
+	if (Capacitor.isNativePlatform()) try {
+		const current = await NativeMediaPermissions.checkMediaPermissions();
+		cachedNativeMediaPerms = current;
+		if (current.camera && current.microphone) {
+			markOneTimeMediaPermissionState("granted");
+			return current;
+		}
+		if (options?.silentCheckOnly || hasCompletedOneTimeMediaPermissionOnboarding()) return current;
+		if (!inFlightOneTimePermPromise) inFlightOneTimePermPromise = NativeMediaPermissions.requestMediaPermissions({
+			video: true,
+			audio: true
+		}).then((res) => {
+			cachedNativeMediaPerms = res;
+			markOneTimeMediaPermissionState(res.camera && res.microphone ? "granted" : "prompted");
+			return res;
+		}).finally(() => {
+			inFlightOneTimePermPromise = null;
+		});
+		return await inFlightOneTimePermPromise;
+	} catch (err) {
+		console.warn("[MediaPermissions] One-time native permission setup warning:", err);
+		return {
+			camera: false,
+			microphone: false
+		};
+	}
+	const [camState, micState] = await Promise.all([queryBrowserMediaPermissionState("camera"), queryBrowserMediaPermissionState("microphone")]);
+	if (camState === "granted" && micState === "granted") {
+		markOneTimeMediaPermissionState("granted");
+		return {
+			camera: true,
+			microphone: true,
+			needsUserGesture: false
+		};
+	}
+	if (camState === "denied" && micState === "denied") {
+		markOneTimeMediaPermissionState("prompted");
+		return {
+			camera: false,
+			microphone: false,
+			cameraPermanentlyDenied: true,
+			microphonePermanentlyDenied: true,
+			needsUserGesture: false
+		};
+	}
+	if (hasCompletedOneTimeMediaPermissionOnboarding()) return {
+		camera: camState === "granted",
+		microphone: micState === "granted",
+		needsUserGesture: false
+	};
+	if (options?.silentCheckOnly) return {
+		camera: camState === "granted",
+		microphone: micState === "granted",
+		needsUserGesture: camState !== "granted" || micState !== "granted"
+	};
+	if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) return {
+		camera: false,
+		microphone: false,
+		needsUserGesture: false
+	};
+	if (!inFlightOneTimePermPromise) inFlightOneTimePermPromise = (async () => {
+		let camOk = camState === "granted";
+		let micOk = micState === "granted";
+		try {
+			const stream = await navigator.mediaDevices.getUserMedia({
+				video: camState !== "denied",
+				audio: micState !== "denied"
+			});
+			camOk = camOk || stream.getVideoTracks().length > 0;
+			micOk = micOk || stream.getAudioTracks().length > 0;
+			stopMediaStream(stream);
+		} catch {
+			if (!micOk && micState !== "denied") try {
+				const audioOnly = await navigator.mediaDevices.getUserMedia({
+					audio: true,
+					video: false
+				});
+				micOk = audioOnly.getAudioTracks().length > 0;
+				stopMediaStream(audioOnly);
+			} catch {}
+		}
+		markOneTimeMediaPermissionState(camOk && micOk ? "granted" : "prompted");
+		return {
+			camera: camOk,
+			microphone: micOk,
+			cameraPermanentlyDenied: false,
+			microphonePermanentlyDenied: false
+		};
+	})().finally(() => {
+		inFlightOneTimePermPromise = null;
+	});
+	return await inFlightOneTimePermPromise;
+}
+/**
+* Ensure native Android runtime CAMERA / RECORD_AUDIO permissions before calling getUserMedia.
+* Returns in 0ms from cache or silent OS check once granted — never re-prompts unnecessarily!
+* No-op on web browsers (where site permissions persist after first grant).
 */
 async function ensureNativeMediaPermissions(options) {
-	if (typeof window !== "undefined" && Capacitor.isNativePlatform()) try {
-		return await NativeMediaPermissions.requestMediaPermissions({
-			video: options.video,
-			audio: options.audio
-		});
-	} catch (err) {
-		console.warn("[MediaPermissions] Native permission request warning:", err);
+	if (typeof window !== "undefined" && Capacitor.isNativePlatform()) {
+		if (cachedNativeMediaPerms && (!options.video || cachedNativeMediaPerms.camera) && (!options.audio || cachedNativeMediaPerms.microphone)) return cachedNativeMediaPerms;
+		try {
+			const current = await NativeMediaPermissions.checkMediaPermissions();
+			cachedNativeMediaPerms = current;
+			if ((!options.video || current.camera) && (!options.audio || current.microphone)) return current;
+			const requested = await NativeMediaPermissions.requestMediaPermissions({
+				video: options.video && !current.camera,
+				audio: options.audio && !current.microphone
+			});
+			cachedNativeMediaPerms = requested;
+			if (requested.camera && requested.microphone) markOneTimeMediaPermissionState("granted");
+			return requested;
+		} catch (err) {
+			console.warn("[MediaPermissions] Native permission request warning:", err);
+		}
 	}
 	return {
 		camera: options.video,
@@ -12255,6 +12394,1475 @@ function createAudioAnalyser(stream) {
 			cleanup: () => {}
 		};
 	}
+}
+// src/utils/agoraRtcService.ts
+var import_AgoraRTC_N_production = /* @__PURE__ */ __toESM(require_AgoraRTC_N_production(), 1);
+var AgoraRtcService = class {
+	constructor() {
+		this.client = null;
+		this.localAudioTrack = null;
+		this.localMusicAudioTrack = null;
+		this.localVideoTrack = null;
+		this.currentChannel = null;
+		this.currentUserAccount = null;
+		this.currentRole = "audience";
+		this.currentUid = null;
+		this.isFrontCamera = true;
+		this.isCameraOn = true;
+		this.isMicMuted = false;
+		this.isSpeakerMuted = false;
+		this.cameraPermissionDenied = false;
+		this.micPermissionDenied = false;
+		this.availableCameras = [];
+		this.currentCameraIndex = 0;
+		this.isPublishingAudioFlag = false;
+		this.isPublishingMusicFlag = false;
+		this.isPublishingVideoFlag = false;
+		this.activeJoinPromise = null;
+		this.activeLeavePromise = null;
+		this.roleSwitchQueue = Promise.resolve();
+		this.inFlightSubscribes = /* @__PURE__ */ new Map();
+		this.isLeaving = false;
+		this.isRenewingToken = false;
+		this.backendUnavailableUntil = 0;
+		this.sessionGeneration = 0;
+		this.currentTokenHasBroadcasterPrivilege = false;
+		this.tokenCache = /* @__PURE__ */ new Map();
+		this.inFlightTokenRequests = /* @__PURE__ */ new Map();
+		this.lastJoinParams = null;
+		this.reconnectAttempts = 0;
+		this.reconnectTimer = null;
+		this.isAutoReconnecting = false;
+		this.remoteHosts = /* @__PURE__ */ new Map();
+		this.onRemoteTrackCallbacks = /* @__PURE__ */ new Set();
+		this.onUserLeftCallbacks = /* @__PURE__ */ new Set();
+		this.onStatusCallbacks = /* @__PURE__ */ new Set();
+		this.onVolumeCallbacks = /* @__PURE__ */ new Set();
+		this.onAutoplayBlockedCallbacks = /* @__PURE__ */ new Set();
+		this.onNetworkQualityCallbacks = /* @__PURE__ */ new Set();
+		import_AgoraRTC_N_production.default.setLogLevel(2);
+		import_AgoraRTC_N_production.default.onAudioAutoplayFailed = () => {
+			this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
+		};
+		if (typeof window !== "undefined") {
+			if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+				if (document.visibilityState === "visible") {
+					if (this.client?.connectionState === "CONNECTED") {
+						this.resumeRemoteAudio();
+						this.syncAllRemoteSubscriptions();
+					} else if (this.lastJoinParams && !this.isLeaving && !this.activeJoinPromise) this.scheduleAutoReconnect("visibility_resume");
+				}
+			});
+			window.addEventListener("online", () => {
+				if (this.client?.connectionState === "CONNECTED") {
+					this.resumeRemoteAudio();
+					this.syncAllRemoteSubscriptions();
+				} else if (this.lastJoinParams && !this.isLeaving && !this.activeJoinPromise) {
+					this.reconnectAttempts = 0;
+					this.scheduleAutoReconnect("network_online");
+				}
+			});
+			const navConn = navigator?.connection;
+			if (navConn && typeof navConn.addEventListener === "function") navConn.addEventListener("change", () => {
+				if (this.isLeaving || !this.lastJoinParams) return;
+				if (this.client?.connectionState === "CONNECTED") {
+					this.syncAllRemoteSubscriptions();
+					if (this.currentRole === "host" && (!this.isPublishingAudioFlag || !this.localAudioTrack)) this.ensureLocalAudioPublished(this.isMicMuted);
+				} else if (this.client?.connectionState === "DISCONNECTED" && !this.activeJoinPromise && !this.isAutoReconnecting) this.scheduleAutoReconnect("network_switch");
+			});
+			window.addEventListener("unhandledrejection", (event) => {
+				const reason = event.reason;
+				const msg = String(reason?.message || reason || "");
+				if (String(reason?.code || "") === "WS_ABORT" || msg.includes("WS_ABORT") || msg.includes("PERMISSION_DENIED") || msg.includes("NotAllowedError") || msg.includes("track-mic") || msg.includes("track-cam")) event.preventDefault();
+			});
+			const originalConsoleError = console.error;
+			console.error = function(...args) {
+				const fullMsg = args.map((a) => typeof a === "string" ? a : a?.message || "").join(" ");
+				if (fullMsg.includes("WS_ABORT") || fullMsg.includes("PERMISSION_DENIED") || fullMsg.includes("NotAllowedError") || fullMsg.includes("track-mic") || fullMsg.includes("track-cam") || fullMsg.includes("AgoraRTCError") && (fullMsg.includes("WS_ABORT") || fullMsg.includes("PERMISSION_DENIED"))) {
+					console.warn("[Agora RTC] Handled device permission or internal event gracefully:", fullMsg.trim());
+					return;
+				}
+				originalConsoleError.apply(console, args);
+			};
+		}
+	}
+	/**
+	* Fetch Agora Configuration from backend
+	*/
+	async getAgoraConfig() {
+		if (Date.now() < this.backendUnavailableUntil) return {
+			configured: false,
+			appId: "",
+			tokenRequired: true,
+			mode: "unconfigured"
+		};
+		try {
+			const res = await apiFetch("/api/agora/config", { timeoutMs: 5e3 });
+			if (res.ok && res.headers.get("content-type")?.includes("application/json")) {
+				const data = await res.json();
+				this.backendUnavailableUntil = 0;
+				return {
+					configured: Boolean(data.configured && data.appId),
+					appId: String(data.appId || ""),
+					tokenRequired: data.tokenRequired !== false,
+					requiresCertificate: Boolean(data.requiresCertificate),
+					mode: data.mode
+				};
+			}
+			if (res.status >= 500 || !res.headers.get("content-type")?.includes("application/json")) this.backendUnavailableUntil = Date.now() + 4e3;
+		} catch (e) {
+			this.backendUnavailableUntil = Date.now() + 4e3;
+			console.warn("[Agora RTC] Failed to fetch Agora config:", e);
+		}
+		return {
+			configured: false,
+			appId: "",
+			tokenRequired: true,
+			mode: "unconfigured"
+		};
+	}
+	/**
+	* Warmly prefetch and cache a broadcaster RTC token the instant a user taps a room card
+	* so joinChannel connects in ~1s with zero waiting on token round-trip.
+	*/
+	prefetchRtcToken(channelName, userAccount, role = "broadcaster") {
+		if (!channelName || !userAccount) return;
+		this.requestRtcToken(channelName, userAccount, role, false, 3e3).catch(() => {});
+	}
+	/**
+	* Fetch secure RTC Token from server-side token generator with 0ms in-memory cache hit
+	* and concurrent-request deduplication.
+	*/
+	async requestRtcToken(channelName, userAccount, role, isRefresh = false, timeoutMs) {
+		const cacheKey = `${channelName}::${userAccount}`;
+		const now = Date.now();
+		if (!isRefresh) {
+			const cached = this.tokenCache.get(cacheKey);
+			if (cached && cached.res.configured && cached.res.appId && now - cached.fetchedAt < 24e5 && (cached.role === "broadcaster" || role === "audience")) return cached.res;
+			const inFlight = this.inFlightTokenRequests.get(cacheKey);
+			if (inFlight) return inFlight;
+		}
+		if (!isRefresh && now < this.backendUnavailableUntil) return {
+			token: null,
+			appId: "",
+			configured: false,
+			error: "Agora token backend temporarily unavailable"
+		};
+		const effectiveTimeout = Math.max(1500, Math.min(timeoutMs ?? 3e3, 5e3));
+		const maxAttempts = 2;
+		const fetchOp = (async () => {
+			let lastError = "Token request failed";
+			for (let attempt = 1; attempt <= maxAttempts; attempt++) try {
+				const res = await apiFetch(isRefresh ? "/api/agora/refresh-token" : "/api/agora/token", {
+					method: "POST",
+					timeoutMs: effectiveTimeout,
+					body: JSON.stringify({
+						channelName,
+						uid: userAccount,
+						role
+					})
+				});
+				if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) {
+					lastError = await res.text().catch(() => "") || `Agora token endpoint returned ${res.status}`;
+					if (attempt < maxAttempts && (res.status >= 500 || res.status === 429 || res.status === 408)) {
+						await new Promise((r) => setTimeout(r, 150 * attempt));
+						continue;
+					}
+					if (!isRefresh && res.status >= 500) this.backendUnavailableUntil = Date.now() + 3e3;
+					return {
+						token: null,
+						appId: "",
+						configured: false,
+						error: lastError
+					};
+				}
+				const data = await res.json();
+				this.backendUnavailableUntil = 0;
+				const parsed = {
+					token: data.token ?? null,
+					appId: String(data.appId || ""),
+					uid: data.uid ? String(data.uid) : void 0,
+					configured: Boolean(data.configured),
+					tokenRequired: data.tokenRequired !== false,
+					expiresAt: data.expiresAt ?? null,
+					error: data.error
+				};
+				if (parsed.configured && parsed.appId && (parsed.token || parsed.tokenRequired === false)) this.tokenCache.set(cacheKey, {
+					res: parsed,
+					role,
+					fetchedAt: Date.now()
+				});
+				return parsed;
+			} catch (err) {
+				lastError = err?.message || "Token request failed";
+				if (attempt < maxAttempts) {
+					await new Promise((r) => setTimeout(r, 150 * attempt));
+					continue;
+				}
+				console.warn("[Agora RTC] Failed to request RTC token:", lastError);
+			}
+			return {
+				token: null,
+				appId: "",
+				configured: false,
+				error: lastError
+			};
+		})().finally(() => {
+			if (this.inFlightTokenRequests.get(cacheKey) === fetchOp) this.inFlightTokenRequests.delete(cacheKey);
+		});
+		if (!isRefresh) this.inFlightTokenRequests.set(cacheKey, fetchOp);
+		return fetchOp;
+	}
+	/**
+	* Initialize or retrieve the single shared Agora RTC Client
+	*/
+	getOrCreateClient() {
+		if (!this.client) {
+			this.client = import_AgoraRTC_N_production.default.createClient({
+				mode: "live",
+				codec: "vp8"
+			});
+			this.setupClientEvents(this.client);
+		}
+		return this.client;
+	}
+	async handleRemoteSubscribe(client, user, mediaType) {
+		if (!user || user.uid === void 0 || user.uid === null) return;
+		const key = String(user.uid);
+		const lockKey = `${key}:${mediaType}`;
+		const existingPromise = this.inFlightSubscribes.get(lockKey);
+		if (existingPromise) return existingPromise;
+		const op = (async () => {
+			for (let attempt = 1; attempt <= 2; attempt++) try {
+				if (this.client !== client || client.connectionState !== "CONNECTED") return;
+				if (!(mediaType === "audio" && Boolean(user.audioTrack) || mediaType === "video" && Boolean(user.videoTrack))) await client.subscribe(user, mediaType);
+				if (this.client !== client || client.connectionState !== "CONNECTED") {
+					if (mediaType === "audio" && user.audioTrack) try {
+						user.audioTrack.stop();
+					} catch {}
+					if (mediaType === "video" && user.videoTrack) try {
+						user.videoTrack.stop();
+					} catch {}
+					return;
+				}
+				let remote = this.remoteHosts.get(key);
+				if (!remote) {
+					remote = {
+						uid: user.uid,
+						hasVideo: false,
+						hasAudio: false,
+						isCameraOn: false,
+						isMicMuted: false
+					};
+					this.remoteHosts.set(key, remote);
+				}
+				if (mediaType === "video") {
+					remote.videoTrack = user.videoTrack;
+					remote.hasVideo = Boolean(user.videoTrack);
+					remote.isCameraOn = Boolean(user.videoTrack);
+				}
+				if (mediaType === "audio") {
+					if (remote.audioTrack && remote.audioTrack !== user.audioTrack) try {
+						remote.audioTrack.stop();
+					} catch {}
+					remote.audioTrack = user.audioTrack;
+					remote.hasAudio = Boolean(user.audioTrack);
+					remote.isMicMuted = false;
+					if (!this.isSpeakerMuted && user.audioTrack) try {
+						if (typeof user.audioTrack.setVolume === "function") {
+							const echoSafeVol = this.currentRole === "host" && !this.isMicMuted ? 85 : 95;
+							user.audioTrack.setVolume(echoSafeVol);
+						}
+						if (!user.audioTrack.isPlaying) {
+							const playResult = user.audioTrack.play();
+							if (playResult && typeof playResult.catch === "function") playResult.catch((e) => {
+								console.warn("[Agora RTC] Remote audio play promise rejected:", e);
+								this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
+							});
+						}
+					} catch (e) {
+						console.warn("[Agora RTC] Remote audio play blocked:", e);
+						this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
+					}
+				}
+				this.notifyRemoteTrackListeners(remote);
+				return;
+			} catch (err) {
+				if (attempt < 2 && this.client === client && client.connectionState === "CONNECTED") {
+					await new Promise((r) => setTimeout(r, 120 * attempt));
+					continue;
+				}
+				console.warn(`[Agora RTC] Subscribe ${mediaType} warning for uid=${user?.uid}:`, err);
+			}
+		})().finally(() => {
+			if (this.inFlightSubscribes.get(lockKey) === op) this.inFlightSubscribes.delete(lockKey);
+		});
+		this.inFlightSubscribes.set(lockKey, op);
+		return op;
+	}
+	/**
+	* Sweep all remote users in the active channel to guarantee every published audio/video track
+	* is subscribed and playing (critical for multi-participant rooms and post-reconnect recovery).
+	*/
+	async syncAllRemoteSubscriptions() {
+		const client = this.client;
+		if (!client || client.connectionState !== "CONNECTED" || !Array.isArray(client.remoteUsers)) return;
+		const tasks = [];
+		for (const remoteUser of client.remoteUsers) {
+			if (remoteUser.hasAudio) tasks.push(this.handleRemoteSubscribe(client, remoteUser, "audio"));
+			if (remoteUser.hasVideo) tasks.push(this.handleRemoteSubscribe(client, remoteUser, "video"));
+		}
+		if (tasks.length > 0) await Promise.allSettled(tasks);
+		this.resumeRemoteAudio();
+	}
+	async renewCurrentToken(client) {
+		if (this.isRenewingToken || !this.currentChannel || !this.currentUserAccount) return;
+		this.isRenewingToken = true;
+		try {
+			const tokenRes = await this.requestRtcToken(this.currentChannel, this.currentUserAccount, this.currentRole === "host" ? "broadcaster" : "audience", true);
+			if (tokenRes.token && this.client === client) {
+				await client.renewToken(tokenRes.token);
+				console.log("[Agora RTC] Token renewed cleanly for channel:", this.currentChannel);
+			}
+		} catch (err) {
+			console.warn("[Agora RTC] Token renewal failed:", err);
+		} finally {
+			this.isRenewingToken = false;
+		}
+	}
+	setupClientEvents(client) {
+		try {
+			client.enableAudioVolumeIndicator();
+			client.on("volume-indicator", (volumes) => {
+				if (this.client !== client) return;
+				const mapped = volumes.map((v) => ({
+					uid: v.uid,
+					level: v.level
+				}));
+				this.onVolumeCallbacks.forEach((cb) => cb(mapped));
+			});
+		} catch (e) {
+			console.warn("[Agora RTC] Volume indicator setup warning:", e);
+		}
+		client.on("user-joined", (user) => {
+			if (this.client !== client) return;
+			if (user?.hasAudio) this.handleRemoteSubscribe(client, user, "audio");
+			if (user?.hasVideo) this.handleRemoteSubscribe(client, user, "video");
+		});
+		client.on("user-published", async (user, mediaType) => {
+			if (this.client !== client) return;
+			if (mediaType === "audio" || mediaType === "video") await this.handleRemoteSubscribe(client, user, mediaType);
+		});
+		client.on("user-unpublished", (user, mediaType) => {
+			if (this.client !== client) return;
+			const key = String(user.uid);
+			const remote = this.remoteHosts.get(key);
+			if (remote) {
+				if (mediaType === "video") {
+					remote.videoTrack = void 0;
+					remote.hasVideo = false;
+					remote.isCameraOn = false;
+				}
+				if (mediaType === "audio") {
+					try {
+						remote.audioTrack?.stop();
+					} catch {}
+					remote.audioTrack = void 0;
+					remote.hasAudio = false;
+					remote.isMicMuted = true;
+				}
+				this.notifyRemoteTrackListeners(remote);
+			}
+		});
+		client.on("user-left", (user) => {
+			if (this.client !== client) return;
+			const key = String(user.uid);
+			const existing = this.remoteHosts.get(key);
+			if (existing?.audioTrack) try {
+				existing.audioTrack.stop();
+			} catch {}
+			if (existing?.videoTrack) try {
+				existing.videoTrack.stop();
+			} catch {}
+			this.remoteHosts.delete(key);
+			this.onUserLeftCallbacks.forEach((cb) => cb(user.uid));
+		});
+		client.on("connection-state-change", (curState, prevState, reason) => {
+			if (this.client !== client) return;
+			console.log(`[Agora RTC] Connection state ${prevState} -> ${curState} (reason: ${reason || "normal"})`);
+			this.notifyStatusListeners({
+				state: curState,
+				reason,
+				isBroadcaster: this.currentRole === "host",
+				channelName: this.currentChannel || "",
+				uid: this.currentUid || this.currentUserAccount || ""
+			});
+			if (curState === "CONNECTED") {
+				this.reconnectAttempts = 0;
+				this.clearReconnectTimer();
+			}
+			if (curState === "CONNECTED" && prevState === "RECONNECTING" && !this.activeJoinPromise) {
+				this.syncAllRemoteSubscriptions();
+				if (this.currentRole === "host" && (!this.isPublishingAudioFlag || !this.localAudioTrack)) this.ensureLocalAudioPublished(this.isMicMuted);
+				if (this.currentRole === "host" && this.localMusicAudioTrack && !this.isPublishingMusicFlag) client.publish([this.localMusicAudioTrack]).then(() => {
+					if (this.client === client) this.isPublishingMusicFlag = true;
+				}).catch(() => {});
+			}
+			if (curState === "DISCONNECTED" && !this.isLeaving && reason !== "LEAVE" && this.lastJoinParams && !this.activeJoinPromise) this.scheduleAutoReconnect(reason || "unexpected_disconnect");
+		});
+		client.on("token-privilege-will-expire", () => {
+			if (this.client !== client) return;
+			this.renewCurrentToken(client);
+		});
+		client.on("token-privilege-did-expire", () => {
+			if (this.client !== client) return;
+			this.renewCurrentToken(client);
+		});
+		client.on("network-quality", (stats) => {
+			if (this.client !== client) return;
+			const uplink = Number(stats?.uplinkNetworkQuality ?? 0);
+			const downlink = Number(stats?.downlinkNetworkQuality ?? 0);
+			this.onNetworkQualityCallbacks.forEach((cb) => {
+				try {
+					cb({
+						uplink,
+						downlink
+					});
+				} catch {}
+			});
+		});
+	}
+	clearReconnectTimer() {
+		if (this.reconnectTimer) {
+			clearTimeout(this.reconnectTimer);
+			this.reconnectTimer = null;
+		}
+	}
+	/**
+	* Bounded exponential-backoff auto-reconnect after unexpected network drop or Wi-Fi <-> 4G switch.
+	* Restores the exact channel, seat role, mute state, and remote audio subscriptions independently
+	* without disturbing any other participant in the party room.
+	*/
+	scheduleAutoReconnect(triggerReason) {
+		if (this.isLeaving || !this.lastJoinParams || this.isAutoReconnecting) return;
+		if (this.reconnectAttempts >= 5) return;
+		if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+		this.clearReconnectTimer();
+		const attempt = this.reconnectAttempts + 1;
+		const delayMs = Math.min(5e3, 400 * Math.pow(2, attempt - 1));
+		this.reconnectAttempts = attempt;
+		this.reconnectTimer = setTimeout(async () => {
+			this.reconnectTimer = null;
+			if (this.isLeaving || !this.lastJoinParams || this.activeJoinPromise) return;
+			if (this.client?.connectionState === "CONNECTED" || this.client?.connectionState === "CONNECTING") {
+				this.reconnectAttempts = 0;
+				return;
+			}
+			const snap = {
+				...this.lastJoinParams,
+				role: this.currentRole,
+				enableAudio: !this.isMicMuted
+			};
+			this.isAutoReconnecting = true;
+			try {
+				console.log(`[Agora RTC] Auto-reconnecting (${triggerReason}) attempt ${attempt}/5 to ${snap.channelName}`);
+				const tokenRes = await this.requestRtcToken(snap.channelName, snap.userAccount, snap.role === "host" ? "broadcaster" : "audience", true);
+				if (this.isLeaving || !this.lastJoinParams || this.lastJoinParams.channelName !== snap.channelName) return;
+				await this.joinChannel({
+					appId: tokenRes.appId || snap.appId,
+					channelName: snap.channelName,
+					userAccount: tokenRes.uid || snap.userAccount,
+					role: snap.role,
+					token: tokenRes.token,
+					enableVideo: snap.enableVideo,
+					enableAudio: snap.enableAudio,
+					isFront: snap.isFront
+				});
+				this.reconnectAttempts = 0;
+			} catch (err) {
+				console.warn(`[Agora RTC] Auto-reconnect attempt ${attempt} failed:`, err);
+				this.isAutoReconnecting = false;
+				if (!this.isLeaving && this.lastJoinParams && this.reconnectAttempts < 5) this.scheduleAutoReconnect("retry_after_failure");
+				return;
+			} finally {
+				this.isAutoReconnecting = false;
+			}
+		}, delayMs);
+	}
+	/**
+	* Enumerate real device camera inputs (front & back cameras)
+	*/
+	async enumerateVideoDevices() {
+		try {
+			const devices = await import_AgoraRTC_N_production.default.getCameras();
+			this.availableCameras = devices;
+			return devices;
+		} catch (e) {
+			console.warn("[Agora RTC] Failed to enumerate cameras:", e);
+			return [];
+		}
+	}
+	/**
+	* Host Broadcaster: Initialize physical device camera and microphone tracks safely.
+	* CRITICAL: Always clones external MediaStreamTracks so closing Agora tracks NEVER
+	* kills the caller's preview or fallback MediaStream!
+	*/
+	async createLocalTracks(options) {
+		const facing = options?.isFront ?? this.isFrontCamera;
+		this.isFrontCamera = facing;
+		const shouldEnableVideo = options?.enableVideo !== false;
+		const shouldEnableAudio = options?.enableAudio !== false;
+		if (shouldEnableAudio || shouldEnableVideo) try {
+			const perm = await ensureNativeMediaPermissions({
+				video: shouldEnableVideo,
+				audio: shouldEnableAudio
+			});
+			if (shouldEnableAudio && !perm.microphone) this.micPermissionDenied = true;
+			if (shouldEnableVideo && !perm.camera) this.cameraPermissionDenied = true;
+		} catch {}
+		if (shouldEnableAudio) {
+			let reusedLiveTrack = false;
+			if (this.localAudioTrack) {
+				try {
+					const underlying = this.localAudioTrack.getMediaStreamTrack?.();
+					if (underlying && underlying.readyState === "live") {
+						if (typeof this.localAudioTrack.setVolume === "function") this.localAudioTrack.setVolume(100);
+						await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
+						this.micPermissionDenied = false;
+						reusedLiveTrack = true;
+					}
+				} catch {
+					reusedLiveTrack = false;
+				}
+				if (!reusedLiveTrack) {
+					try {
+						this.localAudioTrack.stop();
+						this.localAudioTrack.close();
+					} catch {}
+					this.localAudioTrack = null;
+				}
+			}
+			if (!reusedLiveTrack) try {
+				this.localAudioTrack = await import_AgoraRTC_N_production.default.createMicrophoneAudioTrack({
+					encoderConfig: "speech_standard",
+					AEC: true,
+					ANS: true,
+					AGC: true
+				});
+				if (typeof this.localAudioTrack.setVolume === "function") this.localAudioTrack.setVolume(100);
+				await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
+				this.micPermissionDenied = false;
+			} catch (nativeErr) {
+				try {
+					try {
+						this.localAudioTrack = await import_AgoraRTC_N_production.default.createMicrophoneAudioTrack({
+							AEC: true,
+							ANS: true,
+							AGC: true
+						});
+					} catch {
+						this.localAudioTrack = await import_AgoraRTC_N_production.default.createMicrophoneAudioTrack();
+					}
+					if (typeof this.localAudioTrack.setVolume === "function") this.localAudioTrack.setVolume(100);
+					await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
+					this.micPermissionDenied = false;
+				} catch (minimalErr) {
+					const liveAudioTrack = options?.mediaStream?.getAudioTracks().find((t) => t.readyState === "live");
+					if (liveAudioTrack) try {
+						const clonedAudio = liveAudioTrack.clone();
+						clonedAudio.enabled = !this.isMicMuted;
+						this.localAudioTrack = import_AgoraRTC_N_production.default.createCustomAudioTrack({ mediaStreamTrack: clonedAudio });
+						if (typeof this.localAudioTrack.setVolume === "function") this.localAudioTrack.setVolume(100);
+						await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
+						this.micPermissionDenied = false;
+					} catch (customErr) {
+						console.warn("[Agora RTC] Fallback custom audio track failed:", customErr?.message || customErr);
+						this.localAudioTrack = null;
+						this.micPermissionDenied = true;
+					}
+					else {
+						console.warn("[Agora RTC] Microphone permission not granted or device unavailable:", minimalErr?.message || nativeErr?.message || nativeErr);
+						this.localAudioTrack = null;
+						this.micPermissionDenied = true;
+					}
+				}
+			}
+		}
+		if (shouldEnableVideo) {
+			const liveVideoTrack = options?.mediaStream?.getVideoTracks().find((t) => t.readyState === "live");
+			if (liveVideoTrack) try {
+				if (this.localVideoTrack) {
+					try {
+						this.localVideoTrack.stop();
+						this.localVideoTrack.close();
+					} catch {}
+					this.localVideoTrack = null;
+				}
+				const clonedVideo = liveVideoTrack.clone();
+				clonedVideo.enabled = this.isCameraOn;
+				this.localVideoTrack = import_AgoraRTC_N_production.default.createCustomVideoTrack({ mediaStreamTrack: clonedVideo });
+				this.cameraPermissionDenied = false;
+			} catch (err) {
+				console.warn("[Agora RTC] Could not create custom video track from stream:", err?.message || err);
+			}
+			if (!this.localVideoTrack) {
+				await this.enumerateVideoDevices();
+				try {
+					let chosenCameraId;
+					if (this.availableCameras.length > 0) {
+						const searchTerms = facing ? [
+							"front",
+							"user",
+							"face"
+						] : [
+							"back",
+							"rear",
+							"environment"
+						];
+						const matched = this.availableCameras.find((cam) => searchTerms.some((t) => cam.label.toLowerCase().includes(t)));
+						if (matched) chosenCameraId = matched.deviceId;
+					}
+					this.localVideoTrack = await import_AgoraRTC_N_production.default.createCameraVideoTrack({
+						cameraId: chosenCameraId,
+						facingMode: facing ? "user" : "environment",
+						encoderConfig: {
+							width: 1280,
+							height: 720,
+							frameRate: 30,
+							bitrateMin: 600,
+							bitrateMax: 1500
+						}
+					});
+					this.cameraPermissionDenied = false;
+				} catch (err) {
+					console.warn("[Agora RTC] Camera permission not granted or device unavailable:", err?.message || err);
+					this.localVideoTrack = null;
+					this.cameraPermissionDenied = true;
+				}
+			}
+		}
+		return {
+			videoTrack: this.localVideoTrack,
+			audioTrack: this.localAudioTrack,
+			hasAudio: Boolean(this.localAudioTrack),
+			hasVideo: Boolean(this.localVideoTrack)
+		};
+	}
+	/**
+	* Join an Agora RTC Channel as Host (Broadcaster) or Viewer (Audience).
+	* Serializes against any in-flight leave/join to guarantee single clean engine state.
+	*/
+	async joinChannel(params) {
+		if (this.activeLeavePromise) await this.activeLeavePromise.catch(() => {});
+		if (this.currentChannel && this.currentChannel !== params.channelName) await this.leaveChannel();
+		else if (this.currentChannel === params.channelName && this.client && (this.client.connectionState === "CONNECTED" || this.client.connectionState === "CONNECTING")) {
+			if (this.activeJoinPromise) await this.activeJoinPromise.catch(() => {});
+			if (this.currentChannel === params.channelName && this.client) {
+				if (this.currentRole !== params.role) await this.switchRole(params.role, {
+					enableVideo: params.enableVideo,
+					enableAudio: params.enableAudio,
+					isFront: params.isFront,
+					mediaStream: params.mediaStream,
+					token: params.token
+				});
+				return this.currentUid || params.userAccount;
+			}
+		} else if (this.client && this.client.connectionState !== "DISCONNECTED") await this.leaveChannel();
+		const myGeneration = ++this.sessionGeneration;
+		this.clearReconnectTimer();
+		this.reconnectAttempts = 0;
+		const client = this.getOrCreateClient();
+		this.currentChannel = params.channelName;
+		this.currentUserAccount = params.userAccount;
+		this.currentRole = params.role;
+		this.isCameraOn = params.enableVideo !== false;
+		this.isMicMuted = params.enableAudio === false;
+		this.currentTokenHasBroadcasterPrivilege = Boolean(params.hasBroadcasterToken || params.role === "host");
+		this.lastJoinParams = {
+			appId: params.appId,
+			channelName: params.channelName,
+			userAccount: params.userAccount,
+			role: params.role,
+			enableVideo: params.enableVideo,
+			enableAudio: params.enableAudio,
+			isFront: params.isFront,
+			hasBroadcasterToken: this.currentTokenHasBroadcasterPrivilege
+		};
+		const abortIfStale = async () => {
+			if (this.sessionGeneration !== myGeneration || this.client !== client) {
+				try {
+					if (client.connectionState !== "DISCONNECTED") await client.leave();
+					client.removeAllListeners();
+				} catch {}
+				throw new Error("AGORA_JOIN_SUPERSEDED");
+			}
+		};
+		const joinOperation = (async () => {
+			let targetAppId = params.appId;
+			let targetToken = params.token;
+			let effectiveAccount = params.userAccount;
+			const prewarmLocalTracksPromise = params.role === "host" ? this.createLocalTracks({
+				isFront: params.isFront ?? this.isFrontCamera,
+				enableVideo: params.enableVideo ?? true,
+				enableAudio: params.enableAudio ?? true,
+				mediaStream: params.mediaStream
+			}).catch(() => ({
+				videoTrack: this.localVideoTrack,
+				audioTrack: this.localAudioTrack,
+				hasAudio: Boolean(this.localAudioTrack),
+				hasVideo: Boolean(this.localVideoTrack)
+			})) : null;
+			if (!targetAppId || targetToken === void 0) {
+				const tokenRes = await this.requestRtcToken(params.channelName, params.userAccount, "broadcaster");
+				await abortIfStale();
+				if (tokenRes.appId) targetAppId = tokenRes.appId;
+				if (tokenRes.token !== void 0) targetToken = tokenRes.token;
+				if (tokenRes.uid) effectiveAccount = tokenRes.uid;
+				this.currentTokenHasBroadcasterPrivilege = true;
+			}
+			if (!targetAppId) {
+				const cfg = await this.getAgoraConfig();
+				await abortIfStale();
+				targetAppId = cfg.appId;
+			}
+			if (!targetAppId) throw new Error("Agora App ID is not configured on the server");
+			this.currentUserAccount = effectiveAccount;
+			if (params.role === "audience") await client.setClientRole("audience", { level: 2 });
+			else await client.setClientRole("host");
+			await abortIfStale();
+			const uid = await client.join(targetAppId, params.channelName, targetToken || null, effectiveAccount);
+			await abortIfStale();
+			this.currentUid = uid;
+			console.log(`[Agora RTC] Joined channel=${params.channelName} role=${params.role} uid=${uid}`);
+			const remoteSyncPromise = this.syncAllRemoteSubscriptions().catch(() => {});
+			setTimeout(() => {
+				if (this.sessionGeneration === myGeneration && this.client === client && client.connectionState === "CONNECTED") this.syncAllRemoteSubscriptions();
+			}, 450);
+			setTimeout(() => {
+				if (this.sessionGeneration === myGeneration && this.client === client && client.connectionState === "CONNECTED") this.syncAllRemoteSubscriptions();
+			}, 1400);
+			if (params.role === "host") {
+				if (prewarmLocalTracksPromise) await prewarmLocalTracksPromise;
+				if (this.sessionGeneration !== myGeneration || this.client !== client) {
+					this.stopLocalTracks();
+					await abortIfStale();
+				}
+				const tracksToPublish = [];
+				if (this.localAudioTrack) tracksToPublish.push(this.localAudioTrack);
+				if (this.localVideoTrack && params.enableVideo !== false) tracksToPublish.push(this.localVideoTrack);
+				if (tracksToPublish.length > 0 && client.connectionState === "CONNECTED") try {
+					await client.publish(tracksToPublish);
+					await abortIfStale();
+					this.isPublishingAudioFlag = Boolean(this.localAudioTrack);
+					this.isPublishingVideoFlag = Boolean(this.localVideoTrack && params.enableVideo !== false);
+					if (this.localAudioTrack) await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
+					console.log("[Agora RTC] Published local tracks:", tracksToPublish.map((t) => t.trackMediaType));
+				} catch (pubErr) {
+					if (pubErr?.message === "AGORA_JOIN_SUPERSEDED") throw pubErr;
+					console.warn("[Agora RTC] Warning publishing local tracks (refreshing token & retrying):", pubErr);
+					const refreshRes = await this.requestRtcToken(params.channelName, effectiveAccount, "broadcaster", true);
+					await abortIfStale();
+					if (refreshRes.token && client.connectionState === "CONNECTED") {
+						await client.renewToken(refreshRes.token).catch(() => {});
+						this.currentTokenHasBroadcasterPrivilege = true;
+					}
+					await client.setClientRole("host").catch(() => {});
+					await new Promise((r) => setTimeout(r, 150));
+					await abortIfStale();
+					if (client.connectionState === "CONNECTED") await client.publish(tracksToPublish).then(() => {
+						if (this.sessionGeneration === myGeneration && this.client === client) {
+							this.isPublishingAudioFlag = Boolean(this.localAudioTrack);
+							this.isPublishingVideoFlag = Boolean(this.localVideoTrack && params.enableVideo !== false);
+						}
+					}).catch((retryErr) => {
+						console.warn("[Agora RTC] Retry publish warning:", retryErr);
+					});
+				}
+			}
+			await Promise.race([remoteSyncPromise, new Promise((r) => setTimeout(r, 250))]);
+			return uid;
+		})();
+		this.activeJoinPromise = joinOperation;
+		try {
+			return await joinOperation;
+		} catch (err) {
+			if (this.sessionGeneration === myGeneration && this.client?.connectionState !== "CONNECTED") {
+				this.currentChannel = null;
+				this.currentUid = null;
+			}
+			throw err;
+		} finally {
+			if (this.activeJoinPromise === joinOperation) this.activeJoinPromise = null;
+		}
+	}
+	/**
+	* Dynamically switch client role (Host <-> Audience) for Party Live seat actions.
+	* Serialized via roleSwitchQueue so rapid seat updates never race or drop audio publishing.
+	*/
+	async switchRole(newRole, options) {
+		const runSwitch = async () => {
+			if (this.activeJoinPromise) try {
+				await this.activeJoinPromise;
+			} catch {
+				return false;
+			}
+			if (!this.client || this.client.connectionState !== "CONNECTED") {
+				console.warn("[Agora RTC] switchRole skipped: client not connected");
+				return false;
+			}
+			if (this.lastJoinParams) this.lastJoinParams.role = newRole;
+			if (newRole === "host") {
+				const wantAudio = options?.enableAudio !== false;
+				this.isMicMuted = !wantAudio;
+				if (this.lastJoinParams) this.lastJoinParams.enableAudio = wantAudio;
+				if (this.currentRole === "host" && this.isPublishingAudioFlag && this.localAudioTrack && !options?.forceRepublish) {
+					await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
+					this.syncAllRemoteSubscriptions();
+					return true;
+				}
+			} else if (this.currentRole === "audience" && !this.localAudioTrack && !this.localVideoTrack) return true;
+			const switchClient = this.client;
+			const switchGen = this.sessionGeneration;
+			const isSwitchStale = () => this.sessionGeneration !== switchGen || this.client !== switchClient || switchClient.connectionState !== "CONNECTED";
+			try {
+				if (newRole === "host") {
+					let freshToken = options?.token ?? null;
+					if (!freshToken && !this.currentTokenHasBroadcasterPrivilege && this.currentChannel && this.currentUserAccount) {
+						const tokenRes = await this.requestRtcToken(this.currentChannel, this.currentUserAccount, "broadcaster", true);
+						if (isSwitchStale()) return false;
+						freshToken = tokenRes.token;
+					}
+					if (freshToken && !isSwitchStale()) try {
+						await switchClient.renewToken(freshToken);
+						this.currentTokenHasBroadcasterPrivilege = true;
+					} catch (renewErr) {
+						console.warn("[Agora RTC] Token renewal notice before host promotion:", renewErr);
+					}
+					if (isSwitchStale()) return false;
+					if (options?.forceRepublish) {
+						const oldTracks = [];
+						if (this.localAudioTrack) oldTracks.push(this.localAudioTrack);
+						if (this.localVideoTrack) oldTracks.push(this.localVideoTrack);
+						if (oldTracks.length > 0) {
+							try {
+								await switchClient.unpublish(oldTracks);
+							} catch {}
+							this.stopLocalTracks();
+						}
+						if (isSwitchStale()) return false;
+					}
+					this.currentRole = "host";
+					const [,] = await Promise.all([switchClient.setClientRole("host"), this.createLocalTracks({
+						isFront: options?.isFront ?? this.isFrontCamera,
+						enableVideo: options?.enableVideo ?? false,
+						enableAudio: true,
+						mediaStream: options?.mediaStream ?? null
+					})]);
+					if (isSwitchStale()) {
+						this.stopLocalTracks();
+						return false;
+					}
+					const tracks = [];
+					if (this.localAudioTrack) tracks.push(this.localAudioTrack);
+					if (this.localVideoTrack && options?.enableVideo === true) tracks.push(this.localVideoTrack);
+					if (tracks.length > 0 && !isSwitchStale()) {
+						try {
+							await switchClient.publish(tracks);
+						} catch (pubErr) {
+							console.warn("[Agora RTC] First publish attempt failed on switchRole, renewing token & retrying:", pubErr);
+							if (this.currentChannel && this.currentUserAccount && !isSwitchStale()) {
+								const retryTokenRes = await this.requestRtcToken(this.currentChannel, this.currentUserAccount, "broadcaster", true);
+								if (isSwitchStale()) {
+									this.stopLocalTracks();
+									return false;
+								}
+								if (retryTokenRes.token) {
+									await switchClient.renewToken(retryTokenRes.token).catch(() => {});
+									this.currentTokenHasBroadcasterPrivilege = true;
+								}
+							}
+							if (isSwitchStale()) {
+								this.stopLocalTracks();
+								return false;
+							}
+							await switchClient.setClientRole("host").catch(() => {});
+							await new Promise((r) => setTimeout(r, 150));
+							if (isSwitchStale()) {
+								this.stopLocalTracks();
+								return false;
+							}
+							await switchClient.publish(tracks);
+						}
+						if (isSwitchStale()) {
+							this.stopLocalTracks();
+							return false;
+						}
+						this.isPublishingAudioFlag = Boolean(this.localAudioTrack);
+						this.isPublishingVideoFlag = Boolean(this.localVideoTrack && options?.enableVideo === true);
+						if (this.localAudioTrack) await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
+						console.log("[Agora RTC] Role upgraded to broadcaster, published tracks:", tracks.map((t) => t.trackMediaType));
+					}
+					this.syncAllRemoteSubscriptions();
+					setTimeout(() => {
+						if (!isSwitchStale()) this.syncAllRemoteSubscriptions();
+					}, 500);
+					return this.isPublishingAudioFlag;
+				} else {
+					const tracksToUnpublish = [];
+					if (this.localAudioTrack) tracksToUnpublish.push(this.localAudioTrack);
+					if (this.localMusicAudioTrack) tracksToUnpublish.push(this.localMusicAudioTrack);
+					if (this.localVideoTrack) tracksToUnpublish.push(this.localVideoTrack);
+					if (tracksToUnpublish.length > 0) try {
+						await switchClient.unpublish(tracksToUnpublish);
+					} catch (e) {
+						console.warn("[Agora RTC] Unpublish warning on role downgrade:", e);
+					}
+					this.stopLocalMusicTrack();
+					this.isPublishingAudioFlag = false;
+					this.isPublishingVideoFlag = false;
+					if (this.localVideoTrack) {
+						try {
+							this.localVideoTrack.stop();
+							this.localVideoTrack.close();
+						} catch {}
+						this.localVideoTrack = null;
+					}
+					if (this.localAudioTrack) await this.localAudioTrack.setEnabled(false).catch(() => {});
+					if (isSwitchStale()) return false;
+					this.currentRole = "audience";
+					await switchClient.setClientRole("audience", { level: 2 });
+					this.syncAllRemoteSubscriptions();
+					console.log("[Agora RTC] Role downgraded to ultra-low-latency audience (mic kept warm for instant re-seat)");
+					return true;
+				}
+			} catch (err) {
+				console.warn("[Agora RTC] Error switching role:", err?.message || err);
+				return false;
+			}
+		};
+		const next = this.roleSwitchQueue.then(runSwitch, runSwitch);
+		this.roleSwitchQueue = next.catch(() => false);
+		return next;
+	}
+	/**
+	* Guarantee that an active host/seated speaker has a live published local audio track.
+	*/
+	async ensureLocalAudioPublished(muted = false) {
+		this.isMicMuted = muted;
+		if (!this.client || this.client.connectionState !== "CONNECTED") return false;
+		if (this.currentRole === "host" && this.isPublishingAudioFlag && this.localAudioTrack) {
+			await this.localAudioTrack.setEnabled(!muted).catch(() => {});
+			return true;
+		}
+		const ok = await this.switchRole("host", {
+			enableVideo: this.isPublishingVideoFlag,
+			enableAudio: !muted,
+			forceRepublish: !this.localAudioTrack || !this.isPublishingAudioFlag
+		});
+		if (this.localAudioTrack) await this.localAudioTrack.setEnabled(!muted).catch(() => {});
+		return ok;
+	}
+	/**
+	* Publish a separate Party Music audio track into the active Agora RTC channel alongside
+	* the Host's microphone track. Agora SDK mixes multiple published audio tracks automatically
+	* so all seated speakers AND non-seated audience listeners hear voice + music simultaneously.
+	*/
+	async publishMusicAudioTrack(mediaStreamTrack) {
+		if (!mediaStreamTrack || mediaStreamTrack.readyState !== "live") return false;
+		if (this.activeJoinPromise) try {
+			await this.activeJoinPromise;
+		} catch {
+			return false;
+		}
+		if (!this.client || this.client.connectionState !== "CONNECTED") {
+			console.warn("[Agora RTC] publishMusicAudioTrack skipped: client not connected");
+			return false;
+		}
+		try {
+			if (this.currentRole !== "host") {
+				if (this.currentChannel && this.currentUserAccount) {
+					const tokenRes = await this.requestRtcToken(this.currentChannel, this.currentUserAccount, "broadcaster", true);
+					if (tokenRes.token && this.client) await this.client.renewToken(tokenRes.token).catch(() => {});
+				}
+				await this.client.setClientRole("host");
+				this.currentRole = "host";
+			}
+			await this.unpublishMusicAudioTrack();
+			const customMusicTrack = import_AgoraRTC_N_production.default.createCustomAudioTrack({
+				mediaStreamTrack,
+				encoderConfig: "music_standard"
+			});
+			this.localMusicAudioTrack = customMusicTrack;
+			await this.client.publish([customMusicTrack]);
+			this.isPublishingMusicFlag = true;
+			console.log("[Agora RTC] Published Party Music custom audio track alongside microphone");
+			return true;
+		} catch (err) {
+			console.warn("[Agora RTC] Failed to publish music audio track:", err?.message || err);
+			this.stopLocalMusicTrack();
+			return false;
+		}
+	}
+	/**
+	* Publish an Agora native BufferSourceAudioTrack (fallback for local audio files when
+	* MediaElementSource capture is unavailable on a specific device/browser).
+	*/
+	async publishMusicBufferTrack(bufferTrack) {
+		if (!bufferTrack) return false;
+		if (!this.client || this.client.connectionState !== "CONNECTED") return false;
+		try {
+			if (this.currentRole !== "host") {
+				if (this.currentChannel && this.currentUserAccount) {
+					const tokenRes = await this.requestRtcToken(this.currentChannel, this.currentUserAccount, "broadcaster", true);
+					if (tokenRes.token && this.client) await this.client.renewToken(tokenRes.token).catch(() => {});
+				}
+				await this.client.setClientRole("host");
+				this.currentRole = "host";
+			}
+			await this.unpublishMusicAudioTrack();
+			this.localMusicAudioTrack = bufferTrack;
+			await this.client.publish([bufferTrack]);
+			this.isPublishingMusicFlag = true;
+			console.log("[Agora RTC] Published Party Music buffer source track alongside microphone");
+			return true;
+		} catch (err) {
+			console.warn("[Agora RTC] Failed to publish music buffer track:", err?.message || err);
+			this.stopLocalMusicTrack();
+			return false;
+		}
+	}
+	async setMusicTrackEnabled(enabled) {
+		if (!this.localMusicAudioTrack) return;
+		try {
+			await this.localMusicAudioTrack.setEnabled(enabled);
+		} catch {}
+	}
+	async unpublishMusicAudioTrack() {
+		const track = this.localMusicAudioTrack;
+		if (!track) {
+			this.isPublishingMusicFlag = false;
+			return;
+		}
+		if (this.client && this.client.connectionState === "CONNECTED") try {
+			await this.client.unpublish([track]);
+		} catch {}
+		this.stopLocalMusicTrack();
+	}
+	stopLocalMusicTrack() {
+		this.isPublishingMusicFlag = false;
+		if (this.localMusicAudioTrack) {
+			try {
+				this.localMusicAudioTrack.stop();
+				this.localMusicAudioTrack.close();
+			} catch {}
+			this.localMusicAudioTrack = null;
+		}
+	}
+	isPublishingMusic() {
+		return this.isPublishingMusicFlag && Boolean(this.localMusicAudioTrack);
+	}
+	/**
+	* Play local video track directly inside a DOM container or element
+	*/
+	playLocalVideo(containerOrId) {
+		if (!this.localVideoTrack) return false;
+		try {
+			this.localVideoTrack.play(containerOrId, {
+				fit: "cover",
+				mirror: this.isFrontCamera
+			});
+			return true;
+		} catch (err) {
+			console.warn("[Agora RTC] Error playing local video:", err);
+			return false;
+		}
+	}
+	/**
+	* Play remote user's video track directly inside a DOM container or element
+	*/
+	playRemoteVideo(uid, containerOrId) {
+		const remote = this.remoteHosts.get(String(uid));
+		if (!remote?.videoTrack) return false;
+		try {
+			remote.videoTrack.play(containerOrId, { fit: "cover" });
+			return true;
+		} catch (err) {
+			console.warn("[Agora RTC] Error playing remote video:", err);
+			return false;
+		}
+	}
+	/**
+	* Flip between front and rear cameras during live stream without interruption
+	*/
+	async flipCamera() {
+		if (!this.localVideoTrack) return false;
+		await this.enumerateVideoDevices();
+		const nextFront = !this.isFrontCamera;
+		this.isFrontCamera = nextFront;
+		try {
+			if (this.availableCameras.length > 1 && "setDevice" in this.localVideoTrack) {
+				this.currentCameraIndex = (this.currentCameraIndex + 1) % this.availableCameras.length;
+				const targetDevice = this.availableCameras[this.currentCameraIndex];
+				await this.localVideoTrack.setDevice(targetDevice.deviceId);
+			} else {
+				const newTrack = await import_AgoraRTC_N_production.default.createCameraVideoTrack({
+					facingMode: nextFront ? "user" : "environment",
+					encoderConfig: {
+						width: 1280,
+						height: 720,
+						frameRate: 30
+					}
+				});
+				if (this.client && this.currentRole === "host" && this.client.connectionState === "CONNECTED") {
+					await this.client.unpublish([this.localVideoTrack]);
+					this.localVideoTrack.stop();
+					this.localVideoTrack.close();
+					this.localVideoTrack = newTrack;
+					await this.client.publish([newTrack]);
+				} else {
+					this.localVideoTrack.stop();
+					this.localVideoTrack.close();
+					this.localVideoTrack = newTrack;
+				}
+			}
+			return true;
+		} catch (err) {
+			console.warn("[Agora RTC] Failed to flip camera:", err);
+			return false;
+		}
+	}
+	/**
+	* Replace published video track from an external MediaStream (e.g. after hardware camera flip/retry)
+	*/
+	async replaceLocalVideoFromStream(mediaStream) {
+		if (!this.client || this.currentRole !== "host" || this.client.connectionState !== "CONNECTED") return false;
+		const liveVideo = mediaStream?.getVideoTracks().find((t) => t.readyState === "live");
+		if (!liveVideo) return false;
+		try {
+			const cloned = liveVideo.clone();
+			cloned.enabled = this.isCameraOn;
+			const nextTrack = import_AgoraRTC_N_production.default.createCustomVideoTrack({ mediaStreamTrack: cloned });
+			if (this.localVideoTrack) {
+				await this.client.unpublish([this.localVideoTrack]).catch(() => {});
+				try {
+					this.localVideoTrack.stop();
+					this.localVideoTrack.close();
+				} catch {}
+			}
+			this.localVideoTrack = nextTrack;
+			if (this.isCameraOn) {
+				await this.client.publish([nextTrack]);
+				this.isPublishingVideoFlag = true;
+			}
+			return true;
+		} catch (err) {
+			console.warn("[Agora RTC] replaceLocalVideoFromStream notice:", err);
+			return false;
+		}
+	}
+	/**
+	* Toggle camera video ON / OFF while keeping audio broadcast alive
+	*/
+	async setCameraEnabled(enabled) {
+		this.isCameraOn = enabled;
+		if (this.localVideoTrack) try {
+			await this.localVideoTrack.setEnabled(enabled);
+			this.isPublishingVideoFlag = enabled;
+		} catch (e) {
+			console.warn("[Agora RTC] Error setting camera enabled:", e);
+		}
+	}
+	/**
+	* Toggle microphone audio track Muted / Unmuted
+	*/
+	async setMicrophoneMuted(muted) {
+		this.isMicMuted = muted;
+		if (this.localAudioTrack) try {
+			await this.localAudioTrack.setEnabled(!muted);
+		} catch (e) {
+			console.warn("[Agora RTC] Error setting microphone muted:", e);
+		}
+		else if (!muted && this.currentRole === "host" && this.client?.connectionState === "CONNECTED") await this.ensureLocalAudioPublished(false);
+	}
+	/**
+	* Mute or unmute remote audio playback locally (Speaker toggle)
+	*/
+	setSpeakerMuted(muted) {
+		this.isSpeakerMuted = muted;
+		this.remoteHosts.forEach((host) => {
+			if (host.audioTrack) {
+				if (muted) try {
+					host.audioTrack.stop();
+				} catch {}
+				else try {
+					if (typeof host.audioTrack.setVolume === "function") host.audioTrack.setVolume(100);
+					if (!host.audioTrack.isPlaying) host.audioTrack.play();
+				} catch {
+					this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
+				}
+			}
+		});
+	}
+	/**
+	* Resume all remote audio tracks after user interaction (unlocks browser autoplay policy
+	* WITHOUT restarting tracks that are already actively playing).
+	*/
+	resumeRemoteAudio() {
+		if (this.isSpeakerMuted) return;
+		const echoSafeVol = this.currentRole === "host" && !this.isMicMuted ? 85 : 95;
+		this.remoteHosts.forEach((host) => {
+			if (host.audioTrack && !host.audioTrack.isPlaying) try {
+				if (typeof host.audioTrack.setVolume === "function") host.audioTrack.setVolume(echoSafeVol);
+				host.audioTrack.play();
+			} catch {}
+		});
+		if (this.client?.connectionState === "CONNECTED" && Array.isArray(this.client.remoteUsers)) {
+			for (const remoteUser of this.client.remoteUsers) if (remoteUser.audioTrack && !remoteUser.audioTrack.isPlaying) try {
+				if (typeof remoteUser.audioTrack.setVolume === "function") remoteUser.audioTrack.setVolume(echoSafeVol);
+				remoteUser.audioTrack.play();
+			} catch {}
+		}
+	}
+	/**
+	* Non-disruptive voice guardian called when secondary visuals/media (e.g. gift animations)
+	* start or finish. Never touches unrelated DOM <audio> elements (which causes double voice);
+	* only resumes paused Agora remote tracks and ensures local mic stays enabled if unmuted.
+	*/
+	keepVoiceAlive() {
+		if (!this.client || this.client.connectionState !== "CONNECTED") return;
+		if (!this.isSpeakerMuted) this.resumeRemoteAudio();
+		if (this.currentRole === "host" && this.localAudioTrack && !this.isMicMuted) try {
+			if (!this.localAudioTrack.enabled) this.localAudioTrack.setEnabled(true).catch(() => {});
+		} catch {}
+	}
+	/**
+	* Stop local camera and microphone tracks completely (only closes Agora-owned clones/tracks)
+	*/
+	stopLocalTracks() {
+		this.isPublishingAudioFlag = false;
+		this.isPublishingVideoFlag = false;
+		if (this.localVideoTrack) {
+			try {
+				this.localVideoTrack.stop();
+				this.localVideoTrack.close();
+			} catch (e) {
+				console.warn("[Agora RTC] Error closing video track:", e);
+			}
+			this.localVideoTrack = null;
+		}
+		if (this.localAudioTrack) {
+			try {
+				this.localAudioTrack.stop();
+				this.localAudioTrack.close();
+			} catch (e) {
+				console.warn("[Agora RTC] Error closing audio track:", e);
+			}
+			this.localAudioTrack = null;
+		}
+	}
+	/**
+	* Explicitly stop all subscribed remote audio & video tracks so zero orphaned audio can leak across rooms.
+	*/
+	stopAllRemoteTracks() {
+		this.remoteHosts.forEach((host) => {
+			if (host.audioTrack) try {
+				host.audioTrack.stop();
+			} catch {}
+			if (host.videoTrack) try {
+				host.videoTrack.stop();
+			} catch {}
+		});
+		this.remoteHosts.clear();
+	}
+	/**
+	* Leave Agora RTC channel and release all camera, microphone, remote audio & network resources cleanly.
+	* When `expectedChannel` is passed, skips teardown if a different room has already taken ownership.
+	*/
+	async leaveChannel(expectedChannel) {
+		if (expectedChannel && this.currentChannel !== expectedChannel) return;
+		if (this.activeLeavePromise) return this.activeLeavePromise;
+		this.isLeaving = true;
+		this.clearReconnectTimer();
+		this.reconnectAttempts = 0;
+		this.lastJoinParams = null;
+		this.isAutoReconnecting = false;
+		this.sessionGeneration += 1;
+		const leavingClient = this.client;
+		const pendingJoin = this.activeJoinPromise;
+		this.client = null;
+		this.currentChannel = null;
+		this.currentUserAccount = null;
+		this.currentUid = null;
+		this.currentRole = "audience";
+		this.currentTokenHasBroadcasterPrivilege = false;
+		this.isSpeakerMuted = false;
+		this.isMicMuted = false;
+		this.stopAllRemoteTracks();
+		this.inFlightSubscribes.clear();
+		const leaveOp = (async () => {
+			try {
+				if (pendingJoin) {
+					try {
+						await pendingJoin;
+					} catch {}
+					if (this.activeJoinPromise === pendingJoin) this.activeJoinPromise = null;
+				}
+				if (leavingClient) {
+					try {
+						leavingClient.removeAllListeners();
+					} catch {}
+					if (Array.isArray(leavingClient.remoteUsers)) leavingClient.remoteUsers.forEach((ru) => {
+						try {
+							ru.audioTrack?.stop();
+						} catch {}
+						try {
+							ru.videoTrack?.stop();
+						} catch {}
+					});
+					const tracksToUnpublish = [];
+					if (this.localAudioTrack) tracksToUnpublish.push(this.localAudioTrack);
+					if (this.localMusicAudioTrack) tracksToUnpublish.push(this.localMusicAudioTrack);
+					if (this.localVideoTrack) tracksToUnpublish.push(this.localVideoTrack);
+					if (tracksToUnpublish.length > 0 && leavingClient.connectionState === "CONNECTED") await leavingClient.unpublish(tracksToUnpublish).catch(() => {});
+				}
+				this.stopLocalMusicTrack();
+				this.stopLocalTracks();
+				if (leavingClient) {
+					const state = leavingClient.connectionState;
+					if (state === "CONNECTED" || state === "CONNECTING" || state === "RECONNECTING") try {
+						await leavingClient.leave();
+					} catch (leaveErr) {
+						console.warn("[Agora RTC] Handled leave exception:", leaveErr?.message || leaveErr);
+					}
+				}
+			} catch (err) {
+				console.warn("[Agora RTC] Error leaving channel:", err?.message || err);
+			} finally {
+				this.isLeaving = false;
+				this.activeLeavePromise = null;
+			}
+		})();
+		this.activeLeavePromise = leaveOp;
+		return leaveOp;
+	}
+	getConnectionState() {
+		return this.client?.connectionState || "DISCONNECTED";
+	}
+	isPublishingAudio() {
+		return this.isPublishingAudioFlag && Boolean(this.localAudioTrack) && !this.isMicMuted;
+	}
+	isPublishingVideo() {
+		return this.isPublishingVideoFlag && Boolean(this.localVideoTrack) && this.isCameraOn;
+	}
+	getLocalVideoTrack() {
+		return this.localVideoTrack;
+	}
+	getLocalAudioTrack() {
+		return this.localAudioTrack;
+	}
+	getIsFrontCamera() {
+		return this.isFrontCamera;
+	}
+	getIsCameraOn() {
+		return this.isCameraOn;
+	}
+	getIsMicMuted() {
+		return this.isMicMuted;
+	}
+	getIsCameraPermissionDenied() {
+		return this.cameraPermissionDenied;
+	}
+	getIsMicPermissionDenied() {
+		return this.micPermissionDenied;
+	}
+	resetPermissionDeniedFlags() {
+		this.cameraPermissionDenied = false;
+		this.micPermissionDenied = false;
+	}
+	getRemoteHosts() {
+		return Array.from(this.remoteHosts.values());
+	}
+	getCurrentChannel() {
+		return this.currentChannel;
+	}
+	getCurrentRole() {
+		return this.currentRole;
+	}
+	onRemoteTrack(cb, expectedChannel) {
+		this.onRemoteTrackCallbacks.add(cb);
+		if (!expectedChannel || this.currentChannel === expectedChannel) this.remoteHosts.forEach((host) => {
+			try {
+				cb(host);
+			} catch {}
+		});
+		return () => this.onRemoteTrackCallbacks.delete(cb);
+	}
+	onAutoplayBlocked(cb) {
+		this.onAutoplayBlockedCallbacks.add(cb);
+		return () => this.onAutoplayBlockedCallbacks.delete(cb);
+	}
+	onUserLeft(cb) {
+		this.onUserLeftCallbacks.add(cb);
+		return () => this.onUserLeftCallbacks.delete(cb);
+	}
+	onStatusChange(cb) {
+		this.onStatusCallbacks.add(cb);
+		if (this.client && this.currentChannel) try {
+			cb({
+				state: this.client.connectionState,
+				isBroadcaster: this.currentRole === "host",
+				channelName: this.currentChannel,
+				uid: this.currentUid || this.currentUserAccount || ""
+			});
+		} catch {}
+		return () => this.onStatusCallbacks.delete(cb);
+	}
+	onVolumeIndicator(cb) {
+		this.onVolumeCallbacks.add(cb);
+		return () => this.onVolumeCallbacks.delete(cb);
+	}
+	onNetworkQuality(cb) {
+		this.onNetworkQualityCallbacks.add(cb);
+		return () => this.onNetworkQualityCallbacks.delete(cb);
+	}
+	notifyRemoteTrackListeners(host) {
+		this.onRemoteTrackCallbacks.forEach((cb) => cb(host));
+	}
+	notifyStatusListeners(status) {
+		this.onStatusCallbacks.forEach((cb) => cb(status));
+	}
+};
+var agoraRtcService = new AgoraRtcService();
+// src/utils/agoraChannel.ts
+/**
+* Deterministic, collision-free Agora RTC channel name builders.
+* Agora channel names must be 1..64 bytes using ASCII letters, digits, or safe symbols.
+* Every Party Room and Live Stream is strictly isolated into its own unique channel namespace.
+*/
+function fnv1aHex(input) {
+	let hash = 2166136261;
+	for (let i = 0; i < input.length; i++) {
+		hash ^= input.charCodeAt(i);
+		hash = Math.imul(hash, 16777619);
+	}
+	return (hash >>> 0).toString(16).padStart(8, "0");
+}
+function sanitizeChannelCore(raw) {
+	return String(raw || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
+}
+/**
+* Builds a unique, isolated Agora channel name for a Party Room (`party_<roomId>`).
+* Guarantees length <= 64 characters and zero collisions even for long room IDs.
+*/
+function buildPartyAgoraChannelName(roomId) {
+	const raw = String(roomId || "").trim();
+	const clean = sanitizeChannelCore(raw);
+	const candidate = `party_${clean || "room"}`;
+	if (candidate.length <= 64 && clean === raw && clean.length > 0) return candidate;
+	const suffix = `_${fnv1aHex(raw)}`;
+	const prefix = "party_";
+	const maxCoreLen = 58 - suffix.length;
+	return `${prefix}${(clean || "room").slice(0, Math.max(1, maxCoreLen))}${suffix}`;
 }
 // src/services/firestoreRealtimeService.ts
 var VALID_ID_REGEX$1 = /^[a-zA-Z0-9_\-]+$/;
@@ -26693,1369 +28301,6 @@ var PingLatencyIndicator = ({ intervalMs = 8e3, className = "" }) => {
 		})]
 	});
 };
-// src/utils/agoraRtcService.ts
-var import_AgoraRTC_N_production = /* @__PURE__ */ __toESM(require_AgoraRTC_N_production(), 1);
-var AgoraRtcService = class {
-	constructor() {
-		this.client = null;
-		this.localAudioTrack = null;
-		this.localMusicAudioTrack = null;
-		this.localVideoTrack = null;
-		this.currentChannel = null;
-		this.currentUserAccount = null;
-		this.currentRole = "audience";
-		this.currentUid = null;
-		this.isFrontCamera = true;
-		this.isCameraOn = true;
-		this.isMicMuted = false;
-		this.isSpeakerMuted = false;
-		this.cameraPermissionDenied = false;
-		this.micPermissionDenied = false;
-		this.availableCameras = [];
-		this.currentCameraIndex = 0;
-		this.isPublishingAudioFlag = false;
-		this.isPublishingMusicFlag = false;
-		this.isPublishingVideoFlag = false;
-		this.activeJoinPromise = null;
-		this.activeLeavePromise = null;
-		this.roleSwitchQueue = Promise.resolve();
-		this.inFlightSubscribes = /* @__PURE__ */ new Map();
-		this.isLeaving = false;
-		this.isRenewingToken = false;
-		this.backendUnavailableUntil = 0;
-		this.sessionGeneration = 0;
-		this.lastJoinParams = null;
-		this.reconnectAttempts = 0;
-		this.reconnectTimer = null;
-		this.isAutoReconnecting = false;
-		this.remoteHosts = /* @__PURE__ */ new Map();
-		this.onRemoteTrackCallbacks = /* @__PURE__ */ new Set();
-		this.onUserLeftCallbacks = /* @__PURE__ */ new Set();
-		this.onStatusCallbacks = /* @__PURE__ */ new Set();
-		this.onVolumeCallbacks = /* @__PURE__ */ new Set();
-		this.onAutoplayBlockedCallbacks = /* @__PURE__ */ new Set();
-		this.onNetworkQualityCallbacks = /* @__PURE__ */ new Set();
-		import_AgoraRTC_N_production.default.setLogLevel(2);
-		import_AgoraRTC_N_production.default.onAudioAutoplayFailed = () => {
-			this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
-		};
-		if (typeof window !== "undefined") {
-			if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
-				if (document.visibilityState === "visible") {
-					if (this.client?.connectionState === "CONNECTED") {
-						this.resumeRemoteAudio();
-						this.syncAllRemoteSubscriptions();
-					} else if (this.lastJoinParams && !this.isLeaving && !this.activeJoinPromise) this.scheduleAutoReconnect("visibility_resume");
-				}
-			});
-			window.addEventListener("online", () => {
-				if (this.client?.connectionState === "CONNECTED") {
-					this.resumeRemoteAudio();
-					this.syncAllRemoteSubscriptions();
-				} else if (this.lastJoinParams && !this.isLeaving && !this.activeJoinPromise) {
-					this.reconnectAttempts = 0;
-					this.scheduleAutoReconnect("network_online");
-				}
-			});
-			const navConn = navigator?.connection;
-			if (navConn && typeof navConn.addEventListener === "function") navConn.addEventListener("change", () => {
-				if (this.isLeaving || !this.lastJoinParams) return;
-				if (this.client?.connectionState === "CONNECTED") {
-					this.syncAllRemoteSubscriptions();
-					if (this.currentRole === "host" && (!this.isPublishingAudioFlag || !this.localAudioTrack)) this.ensureLocalAudioPublished(this.isMicMuted);
-				} else if (this.client?.connectionState === "DISCONNECTED" && !this.activeJoinPromise && !this.isAutoReconnecting) this.scheduleAutoReconnect("network_switch");
-			});
-			window.addEventListener("unhandledrejection", (event) => {
-				const reason = event.reason;
-				const msg = String(reason?.message || reason || "");
-				if (String(reason?.code || "") === "WS_ABORT" || msg.includes("WS_ABORT") || msg.includes("PERMISSION_DENIED") || msg.includes("NotAllowedError") || msg.includes("track-mic") || msg.includes("track-cam")) event.preventDefault();
-			});
-			const originalConsoleError = console.error;
-			console.error = function(...args) {
-				const fullMsg = args.map((a) => typeof a === "string" ? a : a?.message || "").join(" ");
-				if (fullMsg.includes("WS_ABORT") || fullMsg.includes("PERMISSION_DENIED") || fullMsg.includes("NotAllowedError") || fullMsg.includes("track-mic") || fullMsg.includes("track-cam") || fullMsg.includes("AgoraRTCError") && (fullMsg.includes("WS_ABORT") || fullMsg.includes("PERMISSION_DENIED"))) {
-					console.warn("[Agora RTC] Handled device permission or internal event gracefully:", fullMsg.trim());
-					return;
-				}
-				originalConsoleError.apply(console, args);
-			};
-		}
-	}
-	/**
-	* Fetch Agora Configuration from backend
-	*/
-	async getAgoraConfig() {
-		if (Date.now() < this.backendUnavailableUntil) return {
-			configured: false,
-			appId: "",
-			tokenRequired: true,
-			mode: "unconfigured"
-		};
-		try {
-			const res = await apiFetch("/api/agora/config", { timeoutMs: 5e3 });
-			if (res.ok && res.headers.get("content-type")?.includes("application/json")) {
-				const data = await res.json();
-				this.backendUnavailableUntil = 0;
-				return {
-					configured: Boolean(data.configured && data.appId),
-					appId: String(data.appId || ""),
-					tokenRequired: data.tokenRequired !== false,
-					requiresCertificate: Boolean(data.requiresCertificate),
-					mode: data.mode
-				};
-			}
-			if (res.status >= 500 || !res.headers.get("content-type")?.includes("application/json")) this.backendUnavailableUntil = Date.now() + 4e3;
-		} catch (e) {
-			this.backendUnavailableUntil = Date.now() + 4e3;
-			console.warn("[Agora RTC] Failed to fetch Agora config:", e);
-		}
-		return {
-			configured: false,
-			appId: "",
-			tokenRequired: true,
-			mode: "unconfigured"
-		};
-	}
-	/**
-	* Fetch secure RTC Token from server-side token generator
-	*/
-	async requestRtcToken(channelName, userAccount, role, isRefresh = false, timeoutMs) {
-		if (!isRefresh && Date.now() < this.backendUnavailableUntil) return {
-			token: null,
-			appId: "",
-			configured: false,
-			error: "Agora token backend temporarily unavailable"
-		};
-		const effectiveTimeout = Math.max(timeoutMs ?? 0, isRefresh ? 8e3 : 8e3);
-		const maxAttempts = 3;
-		let lastError = "Token request failed";
-		for (let attempt = 1; attempt <= maxAttempts; attempt++) try {
-			const res = await apiFetch(isRefresh ? "/api/agora/refresh-token" : "/api/agora/token", {
-				method: "POST",
-				timeoutMs: effectiveTimeout,
-				body: JSON.stringify({
-					channelName,
-					uid: userAccount,
-					role
-				})
-			});
-			if (!res.ok || !res.headers.get("content-type")?.includes("application/json")) {
-				lastError = await res.text().catch(() => "") || `Agora token endpoint returned ${res.status}`;
-				if (attempt < maxAttempts && (res.status >= 500 || res.status === 429 || res.status === 408)) {
-					await new Promise((r) => setTimeout(r, 300 * attempt));
-					continue;
-				}
-				if (!isRefresh && res.status >= 500) this.backendUnavailableUntil = Date.now() + 3e3;
-				return {
-					token: null,
-					appId: "",
-					configured: false,
-					error: lastError
-				};
-			}
-			const data = await res.json();
-			this.backendUnavailableUntil = 0;
-			return {
-				token: data.token ?? null,
-				appId: String(data.appId || ""),
-				uid: data.uid ? String(data.uid) : void 0,
-				configured: Boolean(data.configured),
-				tokenRequired: data.tokenRequired !== false,
-				expiresAt: data.expiresAt ?? null,
-				error: data.error
-			};
-		} catch (err) {
-			lastError = err?.message || "Token request failed";
-			if (attempt < maxAttempts) {
-				await new Promise((r) => setTimeout(r, 350 * attempt));
-				continue;
-			}
-			console.warn("[Agora RTC] Failed to request RTC token:", lastError);
-		}
-		return {
-			token: null,
-			appId: "",
-			configured: false,
-			error: lastError
-		};
-	}
-	/**
-	* Initialize or retrieve the single shared Agora RTC Client
-	*/
-	getOrCreateClient() {
-		if (!this.client) {
-			this.client = import_AgoraRTC_N_production.default.createClient({
-				mode: "live",
-				codec: "vp8"
-			});
-			this.setupClientEvents(this.client);
-		}
-		return this.client;
-	}
-	async handleRemoteSubscribe(client, user, mediaType) {
-		if (!user || user.uid === void 0 || user.uid === null) return;
-		const key = String(user.uid);
-		const lockKey = `${key}:${mediaType}`;
-		const existingPromise = this.inFlightSubscribes.get(lockKey);
-		if (existingPromise) return existingPromise;
-		const op = (async () => {
-			for (let attempt = 1; attempt <= 2; attempt++) try {
-				if (this.client !== client || client.connectionState !== "CONNECTED") return;
-				if (!(mediaType === "audio" && Boolean(user.audioTrack) || mediaType === "video" && Boolean(user.videoTrack))) await client.subscribe(user, mediaType);
-				if (this.client !== client || client.connectionState !== "CONNECTED") {
-					if (mediaType === "audio" && user.audioTrack) try {
-						user.audioTrack.stop();
-					} catch {}
-					if (mediaType === "video" && user.videoTrack) try {
-						user.videoTrack.stop();
-					} catch {}
-					return;
-				}
-				let remote = this.remoteHosts.get(key);
-				if (!remote) {
-					remote = {
-						uid: user.uid,
-						hasVideo: false,
-						hasAudio: false,
-						isCameraOn: false,
-						isMicMuted: false
-					};
-					this.remoteHosts.set(key, remote);
-				}
-				if (mediaType === "video") {
-					remote.videoTrack = user.videoTrack;
-					remote.hasVideo = Boolean(user.videoTrack);
-					remote.isCameraOn = Boolean(user.videoTrack);
-				}
-				if (mediaType === "audio") {
-					if (remote.audioTrack && remote.audioTrack !== user.audioTrack) try {
-						remote.audioTrack.stop();
-					} catch {}
-					remote.audioTrack = user.audioTrack;
-					remote.hasAudio = Boolean(user.audioTrack);
-					remote.isMicMuted = false;
-					if (!this.isSpeakerMuted && user.audioTrack) try {
-						if (typeof user.audioTrack.setVolume === "function") {
-							const echoSafeVol = this.currentRole === "host" && !this.isMicMuted ? 85 : 95;
-							user.audioTrack.setVolume(echoSafeVol);
-						}
-						if (!user.audioTrack.isPlaying) {
-							const playResult = user.audioTrack.play();
-							if (playResult && typeof playResult.catch === "function") playResult.catch((e) => {
-								console.warn("[Agora RTC] Remote audio play promise rejected:", e);
-								this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
-							});
-						}
-					} catch (e) {
-						console.warn("[Agora RTC] Remote audio play blocked:", e);
-						this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
-					}
-				}
-				this.notifyRemoteTrackListeners(remote);
-				return;
-			} catch (err) {
-				if (attempt < 2 && this.client === client && client.connectionState === "CONNECTED") {
-					await new Promise((r) => setTimeout(r, 250 * attempt));
-					continue;
-				}
-				console.warn(`[Agora RTC] Subscribe ${mediaType} warning for uid=${user?.uid}:`, err);
-			}
-		})().finally(() => {
-			if (this.inFlightSubscribes.get(lockKey) === op) this.inFlightSubscribes.delete(lockKey);
-		});
-		this.inFlightSubscribes.set(lockKey, op);
-		return op;
-	}
-	/**
-	* Sweep all remote users in the active channel to guarantee every published audio/video track
-	* is subscribed and playing (critical for multi-participant rooms and post-reconnect recovery).
-	*/
-	async syncAllRemoteSubscriptions() {
-		const client = this.client;
-		if (!client || client.connectionState !== "CONNECTED" || !Array.isArray(client.remoteUsers)) return;
-		const tasks = [];
-		for (const remoteUser of client.remoteUsers) {
-			if (remoteUser.hasAudio) tasks.push(this.handleRemoteSubscribe(client, remoteUser, "audio"));
-			if (remoteUser.hasVideo) tasks.push(this.handleRemoteSubscribe(client, remoteUser, "video"));
-		}
-		if (tasks.length > 0) await Promise.allSettled(tasks);
-		this.resumeRemoteAudio();
-	}
-	async renewCurrentToken(client) {
-		if (this.isRenewingToken || !this.currentChannel || !this.currentUserAccount) return;
-		this.isRenewingToken = true;
-		try {
-			const tokenRes = await this.requestRtcToken(this.currentChannel, this.currentUserAccount, this.currentRole === "host" ? "broadcaster" : "audience", true);
-			if (tokenRes.token && this.client === client) {
-				await client.renewToken(tokenRes.token);
-				console.log("[Agora RTC] Token renewed cleanly for channel:", this.currentChannel);
-			}
-		} catch (err) {
-			console.warn("[Agora RTC] Token renewal failed:", err);
-		} finally {
-			this.isRenewingToken = false;
-		}
-	}
-	setupClientEvents(client) {
-		try {
-			client.enableAudioVolumeIndicator();
-			client.on("volume-indicator", (volumes) => {
-				if (this.client !== client) return;
-				const mapped = volumes.map((v) => ({
-					uid: v.uid,
-					level: v.level
-				}));
-				this.onVolumeCallbacks.forEach((cb) => cb(mapped));
-			});
-		} catch (e) {
-			console.warn("[Agora RTC] Volume indicator setup warning:", e);
-		}
-		client.on("user-joined", (user) => {
-			if (this.client !== client) return;
-			if (user?.hasAudio) this.handleRemoteSubscribe(client, user, "audio");
-			if (user?.hasVideo) this.handleRemoteSubscribe(client, user, "video");
-		});
-		client.on("user-published", async (user, mediaType) => {
-			if (this.client !== client) return;
-			if (mediaType === "audio" || mediaType === "video") await this.handleRemoteSubscribe(client, user, mediaType);
-		});
-		client.on("user-unpublished", (user, mediaType) => {
-			if (this.client !== client) return;
-			const key = String(user.uid);
-			const remote = this.remoteHosts.get(key);
-			if (remote) {
-				if (mediaType === "video") {
-					remote.videoTrack = void 0;
-					remote.hasVideo = false;
-					remote.isCameraOn = false;
-				}
-				if (mediaType === "audio") {
-					try {
-						remote.audioTrack?.stop();
-					} catch {}
-					remote.audioTrack = void 0;
-					remote.hasAudio = false;
-					remote.isMicMuted = true;
-				}
-				this.notifyRemoteTrackListeners(remote);
-			}
-		});
-		client.on("user-left", (user) => {
-			if (this.client !== client) return;
-			const key = String(user.uid);
-			const existing = this.remoteHosts.get(key);
-			if (existing?.audioTrack) try {
-				existing.audioTrack.stop();
-			} catch {}
-			if (existing?.videoTrack) try {
-				existing.videoTrack.stop();
-			} catch {}
-			this.remoteHosts.delete(key);
-			this.onUserLeftCallbacks.forEach((cb) => cb(user.uid));
-		});
-		client.on("connection-state-change", (curState, prevState, reason) => {
-			if (this.client !== client) return;
-			console.log(`[Agora RTC] Connection state ${prevState} -> ${curState} (reason: ${reason || "normal"})`);
-			this.notifyStatusListeners({
-				state: curState,
-				reason,
-				isBroadcaster: this.currentRole === "host",
-				channelName: this.currentChannel || "",
-				uid: this.currentUid || this.currentUserAccount || ""
-			});
-			if (curState === "CONNECTED") {
-				this.reconnectAttempts = 0;
-				this.clearReconnectTimer();
-			}
-			if (curState === "CONNECTED" && prevState === "RECONNECTING" && !this.activeJoinPromise) {
-				this.syncAllRemoteSubscriptions();
-				if (this.currentRole === "host" && (!this.isPublishingAudioFlag || !this.localAudioTrack)) this.ensureLocalAudioPublished(this.isMicMuted);
-				if (this.currentRole === "host" && this.localMusicAudioTrack && !this.isPublishingMusicFlag) client.publish([this.localMusicAudioTrack]).then(() => {
-					if (this.client === client) this.isPublishingMusicFlag = true;
-				}).catch(() => {});
-			}
-			if (curState === "DISCONNECTED" && !this.isLeaving && reason !== "LEAVE" && this.lastJoinParams && !this.activeJoinPromise) this.scheduleAutoReconnect(reason || "unexpected_disconnect");
-		});
-		client.on("token-privilege-will-expire", () => {
-			if (this.client !== client) return;
-			this.renewCurrentToken(client);
-		});
-		client.on("token-privilege-did-expire", () => {
-			if (this.client !== client) return;
-			this.renewCurrentToken(client);
-		});
-		client.on("network-quality", (stats) => {
-			if (this.client !== client) return;
-			const uplink = Number(stats?.uplinkNetworkQuality ?? 0);
-			const downlink = Number(stats?.downlinkNetworkQuality ?? 0);
-			this.onNetworkQualityCallbacks.forEach((cb) => {
-				try {
-					cb({
-						uplink,
-						downlink
-					});
-				} catch {}
-			});
-		});
-	}
-	clearReconnectTimer() {
-		if (this.reconnectTimer) {
-			clearTimeout(this.reconnectTimer);
-			this.reconnectTimer = null;
-		}
-	}
-	/**
-	* Bounded exponential-backoff auto-reconnect after unexpected network drop or Wi-Fi <-> 4G switch.
-	* Restores the exact channel, seat role, mute state, and remote audio subscriptions independently
-	* without disturbing any other participant in the party room.
-	*/
-	scheduleAutoReconnect(triggerReason) {
-		if (this.isLeaving || !this.lastJoinParams || this.isAutoReconnecting) return;
-		if (this.reconnectAttempts >= 5) return;
-		if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-		this.clearReconnectTimer();
-		const attempt = this.reconnectAttempts + 1;
-		const delayMs = Math.min(8e3, 1e3 * Math.pow(2, attempt - 1));
-		this.reconnectAttempts = attempt;
-		this.reconnectTimer = setTimeout(async () => {
-			this.reconnectTimer = null;
-			if (this.isLeaving || !this.lastJoinParams || this.activeJoinPromise) return;
-			if (this.client?.connectionState === "CONNECTED" || this.client?.connectionState === "CONNECTING") {
-				this.reconnectAttempts = 0;
-				return;
-			}
-			const snap = {
-				...this.lastJoinParams,
-				role: this.currentRole,
-				enableAudio: !this.isMicMuted
-			};
-			this.isAutoReconnecting = true;
-			try {
-				console.log(`[Agora RTC] Auto-reconnecting (${triggerReason}) attempt ${attempt}/5 to ${snap.channelName}`);
-				const tokenRes = await this.requestRtcToken(snap.channelName, snap.userAccount, snap.role === "host" ? "broadcaster" : "audience", true);
-				if (this.isLeaving || !this.lastJoinParams || this.lastJoinParams.channelName !== snap.channelName) return;
-				await this.joinChannel({
-					appId: tokenRes.appId || snap.appId,
-					channelName: snap.channelName,
-					userAccount: tokenRes.uid || snap.userAccount,
-					role: snap.role,
-					token: tokenRes.token,
-					enableVideo: snap.enableVideo,
-					enableAudio: snap.enableAudio,
-					isFront: snap.isFront
-				});
-				this.reconnectAttempts = 0;
-			} catch (err) {
-				console.warn(`[Agora RTC] Auto-reconnect attempt ${attempt} failed:`, err);
-				this.isAutoReconnecting = false;
-				if (!this.isLeaving && this.lastJoinParams && this.reconnectAttempts < 5) this.scheduleAutoReconnect("retry_after_failure");
-				return;
-			} finally {
-				this.isAutoReconnecting = false;
-			}
-		}, delayMs);
-	}
-	/**
-	* Enumerate real device camera inputs (front & back cameras)
-	*/
-	async enumerateVideoDevices() {
-		try {
-			const devices = await import_AgoraRTC_N_production.default.getCameras();
-			this.availableCameras = devices;
-			return devices;
-		} catch (e) {
-			console.warn("[Agora RTC] Failed to enumerate cameras:", e);
-			return [];
-		}
-	}
-	/**
-	* Host Broadcaster: Initialize physical device camera and microphone tracks safely.
-	* CRITICAL: Always clones external MediaStreamTracks so closing Agora tracks NEVER
-	* kills the caller's preview or fallback MediaStream!
-	*/
-	async createLocalTracks(options) {
-		const facing = options?.isFront ?? this.isFrontCamera;
-		this.isFrontCamera = facing;
-		const shouldEnableVideo = options?.enableVideo !== false;
-		const shouldEnableAudio = options?.enableAudio !== false;
-		if (shouldEnableAudio || shouldEnableVideo) try {
-			const perm = await ensureNativeMediaPermissions({
-				video: shouldEnableVideo,
-				audio: shouldEnableAudio
-			});
-			if (shouldEnableAudio && !perm.microphone) this.micPermissionDenied = true;
-			if (shouldEnableVideo && !perm.camera) this.cameraPermissionDenied = true;
-		} catch {}
-		if (shouldEnableAudio) {
-			if (this.localAudioTrack) {
-				try {
-					this.localAudioTrack.stop();
-					this.localAudioTrack.close();
-				} catch {}
-				this.localAudioTrack = null;
-			}
-			try {
-				this.localAudioTrack = await import_AgoraRTC_N_production.default.createMicrophoneAudioTrack({
-					encoderConfig: "speech_standard",
-					AEC: true,
-					ANS: true,
-					AGC: true
-				});
-				if (typeof this.localAudioTrack.setVolume === "function") this.localAudioTrack.setVolume(100);
-				await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
-				this.micPermissionDenied = false;
-			} catch (nativeErr) {
-				try {
-					try {
-						this.localAudioTrack = await import_AgoraRTC_N_production.default.createMicrophoneAudioTrack({
-							AEC: true,
-							ANS: true,
-							AGC: true
-						});
-					} catch {
-						this.localAudioTrack = await import_AgoraRTC_N_production.default.createMicrophoneAudioTrack();
-					}
-					if (typeof this.localAudioTrack.setVolume === "function") this.localAudioTrack.setVolume(100);
-					await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
-					this.micPermissionDenied = false;
-				} catch (minimalErr) {
-					const liveAudioTrack = options?.mediaStream?.getAudioTracks().find((t) => t.readyState === "live");
-					if (liveAudioTrack) try {
-						const clonedAudio = liveAudioTrack.clone();
-						clonedAudio.enabled = !this.isMicMuted;
-						this.localAudioTrack = import_AgoraRTC_N_production.default.createCustomAudioTrack({ mediaStreamTrack: clonedAudio });
-						if (typeof this.localAudioTrack.setVolume === "function") this.localAudioTrack.setVolume(100);
-						await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
-						this.micPermissionDenied = false;
-					} catch (customErr) {
-						console.warn("[Agora RTC] Fallback custom audio track failed:", customErr?.message || customErr);
-						this.localAudioTrack = null;
-						this.micPermissionDenied = true;
-					}
-					else {
-						console.warn("[Agora RTC] Microphone permission not granted or device unavailable:", minimalErr?.message || nativeErr?.message || nativeErr);
-						this.localAudioTrack = null;
-						this.micPermissionDenied = true;
-					}
-				}
-			}
-		}
-		if (shouldEnableVideo) {
-			const liveVideoTrack = options?.mediaStream?.getVideoTracks().find((t) => t.readyState === "live");
-			if (liveVideoTrack) try {
-				if (this.localVideoTrack) {
-					try {
-						this.localVideoTrack.stop();
-						this.localVideoTrack.close();
-					} catch {}
-					this.localVideoTrack = null;
-				}
-				const clonedVideo = liveVideoTrack.clone();
-				clonedVideo.enabled = this.isCameraOn;
-				this.localVideoTrack = import_AgoraRTC_N_production.default.createCustomVideoTrack({ mediaStreamTrack: clonedVideo });
-				this.cameraPermissionDenied = false;
-			} catch (err) {
-				console.warn("[Agora RTC] Could not create custom video track from stream:", err?.message || err);
-			}
-			if (!this.localVideoTrack) {
-				await this.enumerateVideoDevices();
-				try {
-					let chosenCameraId;
-					if (this.availableCameras.length > 0) {
-						const searchTerms = facing ? [
-							"front",
-							"user",
-							"face"
-						] : [
-							"back",
-							"rear",
-							"environment"
-						];
-						const matched = this.availableCameras.find((cam) => searchTerms.some((t) => cam.label.toLowerCase().includes(t)));
-						if (matched) chosenCameraId = matched.deviceId;
-					}
-					this.localVideoTrack = await import_AgoraRTC_N_production.default.createCameraVideoTrack({
-						cameraId: chosenCameraId,
-						facingMode: facing ? "user" : "environment",
-						encoderConfig: {
-							width: 1280,
-							height: 720,
-							frameRate: 30,
-							bitrateMin: 600,
-							bitrateMax: 1500
-						}
-					});
-					this.cameraPermissionDenied = false;
-				} catch (err) {
-					console.warn("[Agora RTC] Camera permission not granted or device unavailable:", err?.message || err);
-					this.localVideoTrack = null;
-					this.cameraPermissionDenied = true;
-				}
-			}
-		}
-		return {
-			videoTrack: this.localVideoTrack,
-			audioTrack: this.localAudioTrack,
-			hasAudio: Boolean(this.localAudioTrack),
-			hasVideo: Boolean(this.localVideoTrack)
-		};
-	}
-	/**
-	* Join an Agora RTC Channel as Host (Broadcaster) or Viewer (Audience).
-	* Serializes against any in-flight leave/join to guarantee single clean engine state.
-	*/
-	async joinChannel(params) {
-		if (this.activeLeavePromise) await this.activeLeavePromise.catch(() => {});
-		if (this.currentChannel && this.currentChannel !== params.channelName) await this.leaveChannel();
-		else if (this.currentChannel === params.channelName && this.client && (this.client.connectionState === "CONNECTED" || this.client.connectionState === "CONNECTING")) {
-			if (this.activeJoinPromise) await this.activeJoinPromise.catch(() => {});
-			if (this.currentChannel === params.channelName && this.client) {
-				if (this.currentRole !== params.role) await this.switchRole(params.role, {
-					enableVideo: params.enableVideo,
-					enableAudio: params.enableAudio,
-					isFront: params.isFront,
-					mediaStream: params.mediaStream,
-					token: params.token
-				});
-				return this.currentUid || params.userAccount;
-			}
-		} else if (this.client && this.client.connectionState !== "DISCONNECTED") await this.leaveChannel();
-		const myGeneration = ++this.sessionGeneration;
-		this.clearReconnectTimer();
-		this.reconnectAttempts = 0;
-		const client = this.getOrCreateClient();
-		this.currentChannel = params.channelName;
-		this.currentUserAccount = params.userAccount;
-		this.currentRole = params.role;
-		this.isCameraOn = params.enableVideo !== false;
-		this.isMicMuted = params.enableAudio === false;
-		this.lastJoinParams = {
-			appId: params.appId,
-			channelName: params.channelName,
-			userAccount: params.userAccount,
-			role: params.role,
-			enableVideo: params.enableVideo,
-			enableAudio: params.enableAudio,
-			isFront: params.isFront
-		};
-		const abortIfStale = async () => {
-			if (this.sessionGeneration !== myGeneration || this.client !== client) {
-				try {
-					if (client.connectionState !== "DISCONNECTED") await client.leave();
-					client.removeAllListeners();
-				} catch {}
-				throw new Error("AGORA_JOIN_SUPERSEDED");
-			}
-		};
-		const joinOperation = (async () => {
-			let targetAppId = params.appId;
-			let targetToken = params.token;
-			let effectiveAccount = params.userAccount;
-			if (!targetAppId || targetToken === void 0) {
-				const tokenRes = await this.requestRtcToken(params.channelName, params.userAccount, params.role === "host" ? "broadcaster" : "audience");
-				await abortIfStale();
-				if (tokenRes.appId) targetAppId = tokenRes.appId;
-				if (tokenRes.token !== void 0) targetToken = tokenRes.token;
-				if (tokenRes.uid) effectiveAccount = tokenRes.uid;
-			}
-			if (!targetAppId) {
-				const cfg = await this.getAgoraConfig();
-				await abortIfStale();
-				targetAppId = cfg.appId;
-			}
-			if (!targetAppId) throw new Error("Agora App ID is not configured on the server");
-			this.currentUserAccount = effectiveAccount;
-			if (params.role === "audience") await client.setClientRole("audience", { level: 2 });
-			else await client.setClientRole("host");
-			await abortIfStale();
-			const uid = await client.join(targetAppId, params.channelName, targetToken || null, effectiveAccount);
-			await abortIfStale();
-			this.currentUid = uid;
-			console.log(`[Agora RTC] Joined channel=${params.channelName} role=${params.role} uid=${uid}`);
-			await this.syncAllRemoteSubscriptions();
-			await abortIfStale();
-			setTimeout(() => {
-				if (this.sessionGeneration === myGeneration && this.client === client && client.connectionState === "CONNECTED") this.syncAllRemoteSubscriptions();
-			}, 800);
-			if (params.role === "host") {
-				await this.createLocalTracks({
-					isFront: params.isFront ?? this.isFrontCamera,
-					enableVideo: params.enableVideo ?? true,
-					enableAudio: params.enableAudio ?? true,
-					mediaStream: params.mediaStream
-				});
-				if (this.sessionGeneration !== myGeneration || this.client !== client) {
-					this.stopLocalTracks();
-					await abortIfStale();
-				}
-				const tracksToPublish = [];
-				if (this.localAudioTrack) tracksToPublish.push(this.localAudioTrack);
-				if (this.localVideoTrack && params.enableVideo !== false) tracksToPublish.push(this.localVideoTrack);
-				if (tracksToPublish.length > 0 && client.connectionState === "CONNECTED") try {
-					await client.publish(tracksToPublish);
-					await abortIfStale();
-					this.isPublishingAudioFlag = Boolean(this.localAudioTrack);
-					this.isPublishingVideoFlag = Boolean(this.localVideoTrack && params.enableVideo !== false);
-					if (this.localAudioTrack) await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
-					console.log("[Agora RTC] Published local tracks:", tracksToPublish.map((t) => t.trackMediaType));
-				} catch (pubErr) {
-					if (pubErr?.message === "AGORA_JOIN_SUPERSEDED") throw pubErr;
-					console.warn("[Agora RTC] Warning publishing local tracks (refreshing token & retrying):", pubErr);
-					const refreshRes = await this.requestRtcToken(params.channelName, effectiveAccount, "broadcaster", true);
-					await abortIfStale();
-					if (refreshRes.token && client.connectionState === "CONNECTED") await client.renewToken(refreshRes.token).catch(() => {});
-					await client.setClientRole("host").catch(() => {});
-					await new Promise((r) => setTimeout(r, 250));
-					await abortIfStale();
-					if (client.connectionState === "CONNECTED") await client.publish(tracksToPublish).then(() => {
-						if (this.sessionGeneration === myGeneration && this.client === client) {
-							this.isPublishingAudioFlag = Boolean(this.localAudioTrack);
-							this.isPublishingVideoFlag = Boolean(this.localVideoTrack && params.enableVideo !== false);
-						}
-					}).catch((retryErr) => {
-						console.warn("[Agora RTC] Retry publish warning:", retryErr);
-					});
-				}
-			}
-			return uid;
-		})();
-		this.activeJoinPromise = joinOperation;
-		try {
-			return await joinOperation;
-		} catch (err) {
-			if (this.sessionGeneration === myGeneration && this.client?.connectionState !== "CONNECTED") {
-				this.currentChannel = null;
-				this.currentUid = null;
-			}
-			throw err;
-		} finally {
-			if (this.activeJoinPromise === joinOperation) this.activeJoinPromise = null;
-		}
-	}
-	/**
-	* Dynamically switch client role (Host <-> Audience) for Party Live seat actions.
-	* Serialized via roleSwitchQueue so rapid seat updates never race or drop audio publishing.
-	*/
-	async switchRole(newRole, options) {
-		const runSwitch = async () => {
-			if (this.activeJoinPromise) try {
-				await this.activeJoinPromise;
-			} catch {
-				return false;
-			}
-			if (!this.client || this.client.connectionState !== "CONNECTED") {
-				console.warn("[Agora RTC] switchRole skipped: client not connected");
-				return false;
-			}
-			if (this.lastJoinParams) this.lastJoinParams.role = newRole;
-			if (newRole === "host") {
-				const wantAudio = options?.enableAudio !== false;
-				this.isMicMuted = !wantAudio;
-				if (this.lastJoinParams) this.lastJoinParams.enableAudio = wantAudio;
-				if (this.currentRole === "host" && this.isPublishingAudioFlag && this.localAudioTrack && !options?.forceRepublish) {
-					await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
-					this.syncAllRemoteSubscriptions();
-					return true;
-				}
-			} else if (this.currentRole === "audience" && !this.localAudioTrack && !this.localVideoTrack) return true;
-			const switchClient = this.client;
-			const switchGen = this.sessionGeneration;
-			const isSwitchStale = () => this.sessionGeneration !== switchGen || this.client !== switchClient || switchClient.connectionState !== "CONNECTED";
-			try {
-				if (newRole === "host") {
-					let freshToken = options?.token ?? null;
-					if (!freshToken && this.currentChannel && this.currentUserAccount) {
-						const tokenRes = await this.requestRtcToken(this.currentChannel, this.currentUserAccount, "broadcaster", true);
-						if (isSwitchStale()) return false;
-						freshToken = tokenRes.token;
-					}
-					if (freshToken && !isSwitchStale()) try {
-						await switchClient.renewToken(freshToken);
-					} catch (renewErr) {
-						console.warn("[Agora RTC] Token renewal notice before host promotion:", renewErr);
-					}
-					if (isSwitchStale()) return false;
-					const oldTracks = [];
-					if (this.localAudioTrack) oldTracks.push(this.localAudioTrack);
-					if (this.localVideoTrack) oldTracks.push(this.localVideoTrack);
-					if (oldTracks.length > 0) {
-						try {
-							await switchClient.unpublish(oldTracks);
-						} catch {}
-						this.stopLocalTracks();
-					}
-					if (isSwitchStale()) return false;
-					this.currentRole = "host";
-					await switchClient.setClientRole("host");
-					if (isSwitchStale()) return false;
-					await this.createLocalTracks({
-						isFront: options?.isFront ?? this.isFrontCamera,
-						enableVideo: options?.enableVideo ?? false,
-						enableAudio: true,
-						mediaStream: options?.mediaStream ?? null
-					});
-					if (isSwitchStale()) {
-						this.stopLocalTracks();
-						return false;
-					}
-					const tracks = [];
-					if (this.localAudioTrack) tracks.push(this.localAudioTrack);
-					if (this.localVideoTrack && options?.enableVideo === true) tracks.push(this.localVideoTrack);
-					if (tracks.length > 0 && !isSwitchStale()) {
-						try {
-							await switchClient.publish(tracks);
-						} catch (pubErr) {
-							console.warn("[Agora RTC] First publish attempt failed on switchRole, renewing token & retrying:", pubErr);
-							if (this.currentChannel && this.currentUserAccount && !isSwitchStale()) {
-								const retryTokenRes = await this.requestRtcToken(this.currentChannel, this.currentUserAccount, "broadcaster", true);
-								if (isSwitchStale()) {
-									this.stopLocalTracks();
-									return false;
-								}
-								if (retryTokenRes.token) await switchClient.renewToken(retryTokenRes.token).catch(() => {});
-							}
-							if (isSwitchStale()) {
-								this.stopLocalTracks();
-								return false;
-							}
-							await switchClient.setClientRole("host").catch(() => {});
-							await new Promise((r) => setTimeout(r, 250));
-							if (isSwitchStale()) {
-								this.stopLocalTracks();
-								return false;
-							}
-							await switchClient.publish(tracks);
-						}
-						if (isSwitchStale()) {
-							this.stopLocalTracks();
-							return false;
-						}
-						this.isPublishingAudioFlag = Boolean(this.localAudioTrack);
-						this.isPublishingVideoFlag = Boolean(this.localVideoTrack && options?.enableVideo === true);
-						if (this.localAudioTrack) await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
-						console.log("[Agora RTC] Role upgraded to broadcaster, published tracks:", tracks.map((t) => t.trackMediaType));
-					}
-					this.syncAllRemoteSubscriptions();
-					setTimeout(() => {
-						if (!isSwitchStale()) this.syncAllRemoteSubscriptions();
-					}, 700);
-					return this.isPublishingAudioFlag;
-				} else {
-					const tracksToUnpublish = [];
-					if (this.localAudioTrack) tracksToUnpublish.push(this.localAudioTrack);
-					if (this.localMusicAudioTrack) tracksToUnpublish.push(this.localMusicAudioTrack);
-					if (this.localVideoTrack) tracksToUnpublish.push(this.localVideoTrack);
-					if (tracksToUnpublish.length > 0) try {
-						await switchClient.unpublish(tracksToUnpublish);
-					} catch (e) {
-						console.warn("[Agora RTC] Unpublish warning on role downgrade:", e);
-					}
-					this.stopLocalMusicTrack();
-					this.stopLocalTracks();
-					if (isSwitchStale()) return false;
-					this.currentRole = "audience";
-					await switchClient.setClientRole("audience", { level: 2 });
-					this.syncAllRemoteSubscriptions();
-					console.log("[Agora RTC] Role downgraded to ultra-low-latency audience");
-					return true;
-				}
-			} catch (err) {
-				console.warn("[Agora RTC] Error switching role:", err?.message || err);
-				return false;
-			}
-		};
-		const next = this.roleSwitchQueue.then(runSwitch, runSwitch);
-		this.roleSwitchQueue = next.catch(() => false);
-		return next;
-	}
-	/**
-	* Guarantee that an active host/seated speaker has a live published local audio track.
-	*/
-	async ensureLocalAudioPublished(muted = false) {
-		this.isMicMuted = muted;
-		if (!this.client || this.client.connectionState !== "CONNECTED") return false;
-		if (this.currentRole === "host" && this.isPublishingAudioFlag && this.localAudioTrack) {
-			await this.localAudioTrack.setEnabled(!muted).catch(() => {});
-			return true;
-		}
-		const ok = await this.switchRole("host", {
-			enableVideo: this.isPublishingVideoFlag,
-			enableAudio: !muted,
-			forceRepublish: !this.localAudioTrack || !this.isPublishingAudioFlag
-		});
-		if (this.localAudioTrack) await this.localAudioTrack.setEnabled(!muted).catch(() => {});
-		return ok;
-	}
-	/**
-	* Publish a separate Party Music audio track into the active Agora RTC channel alongside
-	* the Host's microphone track. Agora SDK mixes multiple published audio tracks automatically
-	* so all seated speakers AND non-seated audience listeners hear voice + music simultaneously.
-	*/
-	async publishMusicAudioTrack(mediaStreamTrack) {
-		if (!mediaStreamTrack || mediaStreamTrack.readyState !== "live") return false;
-		if (this.activeJoinPromise) try {
-			await this.activeJoinPromise;
-		} catch {
-			return false;
-		}
-		if (!this.client || this.client.connectionState !== "CONNECTED") {
-			console.warn("[Agora RTC] publishMusicAudioTrack skipped: client not connected");
-			return false;
-		}
-		try {
-			if (this.currentRole !== "host") {
-				if (this.currentChannel && this.currentUserAccount) {
-					const tokenRes = await this.requestRtcToken(this.currentChannel, this.currentUserAccount, "broadcaster", true);
-					if (tokenRes.token && this.client) await this.client.renewToken(tokenRes.token).catch(() => {});
-				}
-				await this.client.setClientRole("host");
-				this.currentRole = "host";
-			}
-			await this.unpublishMusicAudioTrack();
-			const customMusicTrack = import_AgoraRTC_N_production.default.createCustomAudioTrack({
-				mediaStreamTrack,
-				encoderConfig: "music_standard"
-			});
-			this.localMusicAudioTrack = customMusicTrack;
-			await this.client.publish([customMusicTrack]);
-			this.isPublishingMusicFlag = true;
-			console.log("[Agora RTC] Published Party Music custom audio track alongside microphone");
-			return true;
-		} catch (err) {
-			console.warn("[Agora RTC] Failed to publish music audio track:", err?.message || err);
-			this.stopLocalMusicTrack();
-			return false;
-		}
-	}
-	/**
-	* Publish an Agora native BufferSourceAudioTrack (fallback for local audio files when
-	* MediaElementSource capture is unavailable on a specific device/browser).
-	*/
-	async publishMusicBufferTrack(bufferTrack) {
-		if (!bufferTrack) return false;
-		if (!this.client || this.client.connectionState !== "CONNECTED") return false;
-		try {
-			if (this.currentRole !== "host") {
-				if (this.currentChannel && this.currentUserAccount) {
-					const tokenRes = await this.requestRtcToken(this.currentChannel, this.currentUserAccount, "broadcaster", true);
-					if (tokenRes.token && this.client) await this.client.renewToken(tokenRes.token).catch(() => {});
-				}
-				await this.client.setClientRole("host");
-				this.currentRole = "host";
-			}
-			await this.unpublishMusicAudioTrack();
-			this.localMusicAudioTrack = bufferTrack;
-			await this.client.publish([bufferTrack]);
-			this.isPublishingMusicFlag = true;
-			console.log("[Agora RTC] Published Party Music buffer source track alongside microphone");
-			return true;
-		} catch (err) {
-			console.warn("[Agora RTC] Failed to publish music buffer track:", err?.message || err);
-			this.stopLocalMusicTrack();
-			return false;
-		}
-	}
-	async setMusicTrackEnabled(enabled) {
-		if (!this.localMusicAudioTrack) return;
-		try {
-			await this.localMusicAudioTrack.setEnabled(enabled);
-		} catch {}
-	}
-	async unpublishMusicAudioTrack() {
-		const track = this.localMusicAudioTrack;
-		if (!track) {
-			this.isPublishingMusicFlag = false;
-			return;
-		}
-		if (this.client && this.client.connectionState === "CONNECTED") try {
-			await this.client.unpublish([track]);
-		} catch {}
-		this.stopLocalMusicTrack();
-	}
-	stopLocalMusicTrack() {
-		this.isPublishingMusicFlag = false;
-		if (this.localMusicAudioTrack) {
-			try {
-				this.localMusicAudioTrack.stop();
-				this.localMusicAudioTrack.close();
-			} catch {}
-			this.localMusicAudioTrack = null;
-		}
-	}
-	isPublishingMusic() {
-		return this.isPublishingMusicFlag && Boolean(this.localMusicAudioTrack);
-	}
-	/**
-	* Play local video track directly inside a DOM container or element
-	*/
-	playLocalVideo(containerOrId) {
-		if (!this.localVideoTrack) return false;
-		try {
-			this.localVideoTrack.play(containerOrId, {
-				fit: "cover",
-				mirror: this.isFrontCamera
-			});
-			return true;
-		} catch (err) {
-			console.warn("[Agora RTC] Error playing local video:", err);
-			return false;
-		}
-	}
-	/**
-	* Play remote user's video track directly inside a DOM container or element
-	*/
-	playRemoteVideo(uid, containerOrId) {
-		const remote = this.remoteHosts.get(String(uid));
-		if (!remote?.videoTrack) return false;
-		try {
-			remote.videoTrack.play(containerOrId, { fit: "cover" });
-			return true;
-		} catch (err) {
-			console.warn("[Agora RTC] Error playing remote video:", err);
-			return false;
-		}
-	}
-	/**
-	* Flip between front and rear cameras during live stream without interruption
-	*/
-	async flipCamera() {
-		if (!this.localVideoTrack) return false;
-		await this.enumerateVideoDevices();
-		const nextFront = !this.isFrontCamera;
-		this.isFrontCamera = nextFront;
-		try {
-			if (this.availableCameras.length > 1 && "setDevice" in this.localVideoTrack) {
-				this.currentCameraIndex = (this.currentCameraIndex + 1) % this.availableCameras.length;
-				const targetDevice = this.availableCameras[this.currentCameraIndex];
-				await this.localVideoTrack.setDevice(targetDevice.deviceId);
-			} else {
-				const newTrack = await import_AgoraRTC_N_production.default.createCameraVideoTrack({
-					facingMode: nextFront ? "user" : "environment",
-					encoderConfig: {
-						width: 1280,
-						height: 720,
-						frameRate: 30
-					}
-				});
-				if (this.client && this.currentRole === "host" && this.client.connectionState === "CONNECTED") {
-					await this.client.unpublish([this.localVideoTrack]);
-					this.localVideoTrack.stop();
-					this.localVideoTrack.close();
-					this.localVideoTrack = newTrack;
-					await this.client.publish([newTrack]);
-				} else {
-					this.localVideoTrack.stop();
-					this.localVideoTrack.close();
-					this.localVideoTrack = newTrack;
-				}
-			}
-			return true;
-		} catch (err) {
-			console.warn("[Agora RTC] Failed to flip camera:", err);
-			return false;
-		}
-	}
-	/**
-	* Replace published video track from an external MediaStream (e.g. after hardware camera flip/retry)
-	*/
-	async replaceLocalVideoFromStream(mediaStream) {
-		if (!this.client || this.currentRole !== "host" || this.client.connectionState !== "CONNECTED") return false;
-		const liveVideo = mediaStream?.getVideoTracks().find((t) => t.readyState === "live");
-		if (!liveVideo) return false;
-		try {
-			const cloned = liveVideo.clone();
-			cloned.enabled = this.isCameraOn;
-			const nextTrack = import_AgoraRTC_N_production.default.createCustomVideoTrack({ mediaStreamTrack: cloned });
-			if (this.localVideoTrack) {
-				await this.client.unpublish([this.localVideoTrack]).catch(() => {});
-				try {
-					this.localVideoTrack.stop();
-					this.localVideoTrack.close();
-				} catch {}
-			}
-			this.localVideoTrack = nextTrack;
-			if (this.isCameraOn) {
-				await this.client.publish([nextTrack]);
-				this.isPublishingVideoFlag = true;
-			}
-			return true;
-		} catch (err) {
-			console.warn("[Agora RTC] replaceLocalVideoFromStream notice:", err);
-			return false;
-		}
-	}
-	/**
-	* Toggle camera video ON / OFF while keeping audio broadcast alive
-	*/
-	async setCameraEnabled(enabled) {
-		this.isCameraOn = enabled;
-		if (this.localVideoTrack) try {
-			await this.localVideoTrack.setEnabled(enabled);
-			this.isPublishingVideoFlag = enabled;
-		} catch (e) {
-			console.warn("[Agora RTC] Error setting camera enabled:", e);
-		}
-	}
-	/**
-	* Toggle microphone audio track Muted / Unmuted
-	*/
-	async setMicrophoneMuted(muted) {
-		this.isMicMuted = muted;
-		if (this.localAudioTrack) try {
-			await this.localAudioTrack.setEnabled(!muted);
-		} catch (e) {
-			console.warn("[Agora RTC] Error setting microphone muted:", e);
-		}
-		else if (!muted && this.currentRole === "host" && this.client?.connectionState === "CONNECTED") await this.ensureLocalAudioPublished(false);
-	}
-	/**
-	* Mute or unmute remote audio playback locally (Speaker toggle)
-	*/
-	setSpeakerMuted(muted) {
-		this.isSpeakerMuted = muted;
-		this.remoteHosts.forEach((host) => {
-			if (host.audioTrack) {
-				if (muted) try {
-					host.audioTrack.stop();
-				} catch {}
-				else try {
-					if (typeof host.audioTrack.setVolume === "function") host.audioTrack.setVolume(100);
-					if (!host.audioTrack.isPlaying) host.audioTrack.play();
-				} catch {
-					this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
-				}
-			}
-		});
-	}
-	/**
-	* Resume all remote audio tracks after user interaction (unlocks browser autoplay policy
-	* WITHOUT restarting tracks that are already actively playing).
-	*/
-	resumeRemoteAudio() {
-		if (this.isSpeakerMuted) return;
-		const echoSafeVol = this.currentRole === "host" && !this.isMicMuted ? 85 : 95;
-		this.remoteHosts.forEach((host) => {
-			if (host.audioTrack && !host.audioTrack.isPlaying) try {
-				if (typeof host.audioTrack.setVolume === "function") host.audioTrack.setVolume(echoSafeVol);
-				host.audioTrack.play();
-			} catch {}
-		});
-		if (this.client?.connectionState === "CONNECTED" && Array.isArray(this.client.remoteUsers)) {
-			for (const remoteUser of this.client.remoteUsers) if (remoteUser.audioTrack && !remoteUser.audioTrack.isPlaying) try {
-				if (typeof remoteUser.audioTrack.setVolume === "function") remoteUser.audioTrack.setVolume(echoSafeVol);
-				remoteUser.audioTrack.play();
-			} catch {}
-		}
-	}
-	/**
-	* Non-disruptive voice guardian called when secondary visuals/media (e.g. gift animations)
-	* start or finish. Never touches unrelated DOM <audio> elements (which causes double voice);
-	* only resumes paused Agora remote tracks and ensures local mic stays enabled if unmuted.
-	*/
-	keepVoiceAlive() {
-		if (!this.client || this.client.connectionState !== "CONNECTED") return;
-		if (!this.isSpeakerMuted) this.resumeRemoteAudio();
-		if (this.currentRole === "host" && this.localAudioTrack && !this.isMicMuted) try {
-			if (!this.localAudioTrack.enabled) this.localAudioTrack.setEnabled(true).catch(() => {});
-		} catch {}
-	}
-	/**
-	* Stop local camera and microphone tracks completely (only closes Agora-owned clones/tracks)
-	*/
-	stopLocalTracks() {
-		this.isPublishingAudioFlag = false;
-		this.isPublishingVideoFlag = false;
-		if (this.localVideoTrack) {
-			try {
-				this.localVideoTrack.stop();
-				this.localVideoTrack.close();
-			} catch (e) {
-				console.warn("[Agora RTC] Error closing video track:", e);
-			}
-			this.localVideoTrack = null;
-		}
-		if (this.localAudioTrack) {
-			try {
-				this.localAudioTrack.stop();
-				this.localAudioTrack.close();
-			} catch (e) {
-				console.warn("[Agora RTC] Error closing audio track:", e);
-			}
-			this.localAudioTrack = null;
-		}
-	}
-	/**
-	* Explicitly stop all subscribed remote audio & video tracks so zero orphaned audio can leak across rooms.
-	*/
-	stopAllRemoteTracks() {
-		this.remoteHosts.forEach((host) => {
-			if (host.audioTrack) try {
-				host.audioTrack.stop();
-			} catch {}
-			if (host.videoTrack) try {
-				host.videoTrack.stop();
-			} catch {}
-		});
-		this.remoteHosts.clear();
-	}
-	/**
-	* Leave Agora RTC channel and release all camera, microphone, remote audio & network resources cleanly.
-	* When `expectedChannel` is passed, skips teardown if a different room has already taken ownership.
-	*/
-	async leaveChannel(expectedChannel) {
-		if (expectedChannel && this.currentChannel !== expectedChannel) return;
-		if (this.activeLeavePromise) return this.activeLeavePromise;
-		this.isLeaving = true;
-		this.clearReconnectTimer();
-		this.reconnectAttempts = 0;
-		this.lastJoinParams = null;
-		this.isAutoReconnecting = false;
-		this.sessionGeneration += 1;
-		const leavingClient = this.client;
-		const pendingJoin = this.activeJoinPromise;
-		this.client = null;
-		this.currentChannel = null;
-		this.currentUserAccount = null;
-		this.currentUid = null;
-		this.currentRole = "audience";
-		this.isSpeakerMuted = false;
-		this.isMicMuted = false;
-		this.stopAllRemoteTracks();
-		this.inFlightSubscribes.clear();
-		const leaveOp = (async () => {
-			try {
-				if (pendingJoin) {
-					try {
-						await pendingJoin;
-					} catch {}
-					if (this.activeJoinPromise === pendingJoin) this.activeJoinPromise = null;
-				}
-				if (leavingClient) {
-					try {
-						leavingClient.removeAllListeners();
-					} catch {}
-					if (Array.isArray(leavingClient.remoteUsers)) leavingClient.remoteUsers.forEach((ru) => {
-						try {
-							ru.audioTrack?.stop();
-						} catch {}
-						try {
-							ru.videoTrack?.stop();
-						} catch {}
-					});
-					const tracksToUnpublish = [];
-					if (this.localAudioTrack) tracksToUnpublish.push(this.localAudioTrack);
-					if (this.localMusicAudioTrack) tracksToUnpublish.push(this.localMusicAudioTrack);
-					if (this.localVideoTrack) tracksToUnpublish.push(this.localVideoTrack);
-					if (tracksToUnpublish.length > 0 && leavingClient.connectionState === "CONNECTED") await leavingClient.unpublish(tracksToUnpublish).catch(() => {});
-				}
-				this.stopLocalMusicTrack();
-				this.stopLocalTracks();
-				if (leavingClient) {
-					const state = leavingClient.connectionState;
-					if (state === "CONNECTED" || state === "CONNECTING" || state === "RECONNECTING") try {
-						await leavingClient.leave();
-					} catch (leaveErr) {
-						console.warn("[Agora RTC] Handled leave exception:", leaveErr?.message || leaveErr);
-					}
-				}
-			} catch (err) {
-				console.warn("[Agora RTC] Error leaving channel:", err?.message || err);
-			} finally {
-				this.isLeaving = false;
-				this.activeLeavePromise = null;
-			}
-		})();
-		this.activeLeavePromise = leaveOp;
-		return leaveOp;
-	}
-	getConnectionState() {
-		return this.client?.connectionState || "DISCONNECTED";
-	}
-	isPublishingAudio() {
-		return this.isPublishingAudioFlag && Boolean(this.localAudioTrack) && !this.isMicMuted;
-	}
-	isPublishingVideo() {
-		return this.isPublishingVideoFlag && Boolean(this.localVideoTrack) && this.isCameraOn;
-	}
-	getLocalVideoTrack() {
-		return this.localVideoTrack;
-	}
-	getLocalAudioTrack() {
-		return this.localAudioTrack;
-	}
-	getIsFrontCamera() {
-		return this.isFrontCamera;
-	}
-	getIsCameraOn() {
-		return this.isCameraOn;
-	}
-	getIsMicMuted() {
-		return this.isMicMuted;
-	}
-	getIsCameraPermissionDenied() {
-		return this.cameraPermissionDenied;
-	}
-	getIsMicPermissionDenied() {
-		return this.micPermissionDenied;
-	}
-	resetPermissionDeniedFlags() {
-		this.cameraPermissionDenied = false;
-		this.micPermissionDenied = false;
-	}
-	getRemoteHosts() {
-		return Array.from(this.remoteHosts.values());
-	}
-	getCurrentChannel() {
-		return this.currentChannel;
-	}
-	getCurrentRole() {
-		return this.currentRole;
-	}
-	onRemoteTrack(cb, expectedChannel) {
-		this.onRemoteTrackCallbacks.add(cb);
-		if (!expectedChannel || this.currentChannel === expectedChannel) this.remoteHosts.forEach((host) => {
-			try {
-				cb(host);
-			} catch {}
-		});
-		return () => this.onRemoteTrackCallbacks.delete(cb);
-	}
-	onAutoplayBlocked(cb) {
-		this.onAutoplayBlockedCallbacks.add(cb);
-		return () => this.onAutoplayBlockedCallbacks.delete(cb);
-	}
-	onUserLeft(cb) {
-		this.onUserLeftCallbacks.add(cb);
-		return () => this.onUserLeftCallbacks.delete(cb);
-	}
-	onStatusChange(cb) {
-		this.onStatusCallbacks.add(cb);
-		if (this.client && this.currentChannel) try {
-			cb({
-				state: this.client.connectionState,
-				isBroadcaster: this.currentRole === "host",
-				channelName: this.currentChannel,
-				uid: this.currentUid || this.currentUserAccount || ""
-			});
-		} catch {}
-		return () => this.onStatusCallbacks.delete(cb);
-	}
-	onVolumeIndicator(cb) {
-		this.onVolumeCallbacks.add(cb);
-		return () => this.onVolumeCallbacks.delete(cb);
-	}
-	onNetworkQuality(cb) {
-		this.onNetworkQualityCallbacks.add(cb);
-		return () => this.onNetworkQualityCallbacks.delete(cb);
-	}
-	notifyRemoteTrackListeners(host) {
-		this.onRemoteTrackCallbacks.forEach((cb) => cb(host));
-	}
-	notifyStatusListeners(status) {
-		this.onStatusCallbacks.forEach((cb) => cb(status));
-	}
-};
-var agoraRtcService = new AgoraRtcService();
 // src/utils/webrtcMediaService.ts
 var DEFAULT_ICE_SERVERS = [
 	{ urls: "stun:stun.l.google.com:19302" },
@@ -34970,37 +35215,6 @@ function arePartySeatPropsEqual(prev, next) {
 }
 var PartySofaSeat = import_react.memo(PartySofaSeatInner, arePartySeatPropsEqual);
 PartySofaSeat.displayName = "PartySofaSeat";
-// src/utils/agoraChannel.ts
-/**
-* Deterministic, collision-free Agora RTC channel name builders.
-* Agora channel names must be 1..64 bytes using ASCII letters, digits, or safe symbols.
-* Every Party Room and Live Stream is strictly isolated into its own unique channel namespace.
-*/
-function fnv1aHex(input) {
-	let hash = 2166136261;
-	for (let i = 0; i < input.length; i++) {
-		hash ^= input.charCodeAt(i);
-		hash = Math.imul(hash, 16777619);
-	}
-	return (hash >>> 0).toString(16).padStart(8, "0");
-}
-function sanitizeChannelCore(raw) {
-	return String(raw || "").trim().replace(/[^a-zA-Z0-9_-]/g, "_");
-}
-/**
-* Builds a unique, isolated Agora channel name for a Party Room (`party_<roomId>`).
-* Guarantees length <= 64 characters and zero collisions even for long room IDs.
-*/
-function buildPartyAgoraChannelName(roomId) {
-	const raw = String(roomId || "").trim();
-	const clean = sanitizeChannelCore(raw);
-	const candidate = `party_${clean || "room"}`;
-	if (candidate.length <= 64 && clean === raw && clean.length > 0) return candidate;
-	const suffix = `_${fnv1aHex(raw)}`;
-	const prefix = "party_";
-	const maxCoreLen = 58 - suffix.length;
-	return `${prefix}${(clean || "room").slice(0, Math.max(1, maxCoreLen))}${suffix}`;
-}
 // src/utils/roomService.ts
 var RoomService = class {
 	async fetchRoomSeats(roomId, maxSeats = 8) {
@@ -36989,7 +37203,6 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 				agoraRtcService.setSpeakerMuted(false);
 				webrtcMediaService.setPartySpeakerMuted(false);
 				webrtcMediaService.stopPartyVoice();
-				if (agoraRtcService.getCurrentChannel() && agoraRtcService.getCurrentChannel() !== partyAgoraChannel) await agoraRtcService.leaveChannel().catch(() => {});
 				if (realMicAnalyserRef.current) {
 					realMicAnalyserRef.current.cleanup();
 					realMicAnalyserRef.current = null;
@@ -37006,20 +37219,13 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 						muted: isMicMutedRef.current || seatIdx !== -1 && mutedSeatIndicesRef.current.includes(seatIdx)
 					};
 				};
-				const initialSnap = computeSeatedAndMuted();
-				const tokenData = await agoraRtcService.requestRtcToken(partyAgoraChannel, currentUser.id, initialSnap.seated ? "broadcaster" : "audience", false, 8e3);
+				const prevChannelCleanup = agoraRtcService.getCurrentChannel() && agoraRtcService.getCurrentChannel() !== partyAgoraChannel ? agoraRtcService.leaveChannel().catch(() => {}) : Promise.resolve();
+				const [tokenData] = await Promise.all([agoraRtcService.requestRtcToken(partyAgoraChannel, currentUser.id, "broadcaster", false, 3e3), prevChannelCleanup]);
 				if (!isMounted) return;
 				if (Boolean(tokenData.configured && tokenData.appId) && (Boolean(tokenData.token) || tokenData.tokenRequired === false)) {
-					const latestSnap = computeSeatedAndMuted();
-					let joinRole = latestSnap.seated ? "host" : "audience";
-					let joinToken = tokenData.token;
-					let joinAccount = tokenData.uid || currentUser.id;
-					if (latestSnap.seated && !initialSnap.seated) {
-						const promotedRes = await agoraRtcService.requestRtcToken(partyAgoraChannel, joinAccount, "broadcaster", false, 8e3);
-						if (!isMounted) return;
-						if (promotedRes.token) joinToken = promotedRes.token;
-						if (promotedRes.uid) joinAccount = promotedRes.uid;
-					}
+					const joinRole = computeSeatedAndMuted().seated ? "host" : "audience";
+					const joinToken = tokenData.token;
+					const joinAccount = tokenData.uid || currentUser.id;
 					let agoraJoined = false;
 					for (let attempt = 1; attempt <= 2; attempt++) try {
 						await agoraRtcService.joinChannel({
@@ -37030,7 +37236,8 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 							token: joinToken,
 							enableVideo: false,
 							enableAudio: joinRole === "host",
-							mediaStream: null
+							mediaStream: null,
+							hasBroadcasterToken: true
 						});
 						agoraJoined = true;
 						break;
@@ -37039,7 +37246,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 						console.warn(`[Party Voice] Agora join attempt ${attempt} warning:`, agoraErr);
 						await agoraRtcService.leaveChannel(partyAgoraChannel).catch(() => {});
 						if (attempt < 2 && isMounted) {
-							await new Promise((r) => setTimeout(r, 650));
+							await new Promise((r) => setTimeout(r, 200));
 							if (!isMounted) return;
 						}
 					}
@@ -51453,7 +51660,7 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, seatedRecipi
 	const isComboActive = comboCount > 0;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		onClick: onClose,
-		className: "fixed inset-0 z-50 flex flex-col items-center justify-end sm:justify-center p-0 sm:p-4 bg-black/30 animate-fade-in select-none",
+		className: "fixed inset-0 z-50 flex flex-col items-center justify-end sm:justify-center p-0 sm:p-4 bg-black/30 animate-fade-in select-none overscroll-none",
 		children: [isComboActive && selectedGift && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "pointer-events-none mb-2.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#8B20FF]/95 via-[#F328D5]/95 to-[#FFC84A]/95 border border-white/40 shadow-[0_6px_28px_rgba(243,40,213,0.65)] flex items-center gap-2 animate-bounce",
 			children: [
@@ -51472,8 +51679,9 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, seatedRecipi
 				})
 			]
 		}, `combo-float-${comboPulseKey}`), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-			className: "w-full max-w-lg bg-[#160C25]/95 backdrop-blur-xl border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl flex flex-col max-h-[62vh] sm:max-h-[78vh] shadow-[0_-12px_48px_rgba(0,0,0,0.65)] relative overflow-hidden",
+			className: "w-full max-w-lg bg-[#160C25]/95 backdrop-blur-xl border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl flex flex-col h-[66dvh] max-h-[66dvh] sm:h-[76dvh] sm:max-h-[76dvh] shadow-[0_-12px_48px_rgba(0,0,0,0.65)] relative overflow-hidden",
 			onClick: (e) => e.stopPropagation(),
+			onTouchMove: (e) => e.stopPropagation(),
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "w-10 h-1 bg-white/20 rounded-full mx-auto mt-2 shrink-0 sm:hidden" }),
 				insufficientBalance && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -51697,44 +51905,48 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, seatedRecipi
 					})]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-					className: "p-2.5 overflow-y-auto no-scrollbar flex-1 grid grid-cols-4 gap-2",
-					children: filteredGifts.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-						className: "col-span-4 py-8 text-center text-xs text-[#B9AECF]",
-						children: "No gifts found in this category yet."
-					}) : filteredGifts.map((gift) => {
-						const isSelected = selectedGift?.id === gift.id;
-						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							onClick: () => setSelectedGiftId(gift.id),
-							className: `flex flex-col items-center justify-between p-1.5 rounded-2xl cursor-pointer transition-all active:scale-95 text-center relative overflow-hidden ${isSelected ? "bg-gradient-to-b from-[#2d1747] to-[#3a1b5d] border-2 border-[#F328D5] shadow-lg shadow-[#F328D5]/25" : "bg-gradient-to-b from-[#24133a] to-[#1a0d2b] hover:from-[#2c1747] border border-[#F328D5]/20"}`,
-							children: [
-								gift.thumbnailUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "relative w-full h-16 sm:h-20 rounded-xl overflow-hidden mb-1 bg-[#0c0618] border border-white/15 shrink-0",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-										src: gift.thumbnailUrl,
-										alt: gift.name,
-										loading: "eager",
-										referrerPolicy: "no-referrer",
-										className: `w-full h-full object-cover object-top origin-top transition-transform duration-300 ${isSelected ? "scale-[1.16]" : "scale-[1.08]"}`
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-[#120820] via-[#120820]/60 to-transparent" })]
-								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "w-10 h-10 rounded-xl flex items-center justify-center text-2xl my-1",
-									children: gift.icon
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-[10px] font-bold text-white leading-tight line-clamp-1 w-full mb-0.5",
-									children: gift.name
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-0.5 text-[9px] font-bold text-[#FFC84A] font-mono tabular-nums",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "🪙" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: gift.coins.toLocaleString() })]
-								}),
-								isSelected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-[#F328D5] text-white flex items-center justify-center shadow",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-2.5 h-2.5 stroke-[3]" })
-								})
-							]
-						}, gift.id);
+					className: "flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-2.5 py-2.5",
+					style: { WebkitOverflowScrolling: "touch" },
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "grid grid-cols-4 gap-2 pb-2",
+						children: filteredGifts.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "col-span-4 py-8 text-center text-xs text-[#B9AECF]",
+							children: "No gifts found in this category yet."
+						}) : filteredGifts.map((gift) => {
+							const isSelected = selectedGift?.id === gift.id;
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => setSelectedGiftId(gift.id),
+								className: `flex flex-col items-center justify-between p-1.5 rounded-2xl cursor-pointer transition-all active:scale-95 text-center relative overflow-hidden ${isSelected ? "bg-gradient-to-b from-[#2d1747] to-[#3a1b5d] border-2 border-[#F328D5] shadow-lg shadow-[#F328D5]/25" : "bg-gradient-to-b from-[#24133a] to-[#1a0d2b] hover:from-[#2c1747] border border-[#F328D5]/20"}`,
+								children: [
+									gift.thumbnailUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "relative w-full h-16 sm:h-20 rounded-xl overflow-hidden mb-1 bg-[#0c0618] border border-white/15 shrink-0",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+											src: gift.thumbnailUrl,
+											alt: gift.name,
+											loading: "eager",
+											referrerPolicy: "no-referrer",
+											className: `w-full h-full object-cover object-top origin-top transition-transform duration-300 ${isSelected ? "scale-[1.16]" : "scale-[1.08]"}`
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-[#120820] via-[#120820]/60 to-transparent" })]
+									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "w-10 h-10 rounded-xl flex items-center justify-center text-2xl my-1",
+										children: gift.icon
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] font-bold text-white leading-tight line-clamp-1 w-full mb-0.5",
+										children: gift.name
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-0.5 text-[9px] font-bold text-[#FFC84A] font-mono tabular-nums",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "🪙" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: gift.coins.toLocaleString() })]
+									}),
+									isSelected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-[#F328D5] text-white flex items-center justify-center shadow",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-2.5 h-2.5 stroke-[3]" })
+									})
+								]
+							}, gift.id);
+						})
 					})
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -54098,15 +54310,15 @@ function lazyWithRetry(factory, retries = 3) {
 		throw lastError;
 	});
 }
-var CreateLiveScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateLiveScreen-DQsWyXGH.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
-var CreateRoomScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateRoomScreen-DHnETaoK.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
-var RankingsScreen = lazyWithRetry(() => __vitePreload(() => import("./RankingsScreen-BfmbmmXf.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
-var StoreScreen = lazyWithRetry(() => __vitePreload(() => import("./StoreScreen-D4wVwBU6.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
-var SettingsScreen = lazyWithRetry(() => __vitePreload(() => import("./SettingsScreen-Doqrv9hH.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
-var UploadVideoScreen = lazyWithRetry(() => __vitePreload(() => import("./UploadVideoScreen-BAD_AA06.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
-var WalletModal = lazyWithRetry(() => __vitePreload(() => import("./WalletModal-DXX0Gjo0.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
-var LevelAndVIPModal = lazyWithRetry(() => __vitePreload(() => import("./LevelAndVIPModal-Dpx8ALwB.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
-var AdminProgressionModal = lazyWithRetry(() => __vitePreload(() => import("./AdminProgressionModal-EI7h0XUC.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
+var CreateLiveScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateLiveScreen-c1LCM9_t.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
+var CreateRoomScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateRoomScreen-DE69NVxT.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
+var RankingsScreen = lazyWithRetry(() => __vitePreload(() => import("./RankingsScreen-CgtXFrpV.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
+var StoreScreen = lazyWithRetry(() => __vitePreload(() => import("./StoreScreen-NCKseeij.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
+var SettingsScreen = lazyWithRetry(() => __vitePreload(() => import("./SettingsScreen-DK4WNKDq.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
+var UploadVideoScreen = lazyWithRetry(() => __vitePreload(() => import("./UploadVideoScreen-CslpnmDa.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
+var WalletModal = lazyWithRetry(() => __vitePreload(() => import("./WalletModal-DAdwj1do.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
+var LevelAndVIPModal = lazyWithRetry(() => __vitePreload(() => import("./LevelAndVIPModal-B_taj3pm.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
+var AdminProgressionModal = lazyWithRetry(() => __vitePreload(() => import("./AdminProgressionModal-ZdoGijqu.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
 /**
 * Monitors `partyRooms` and `liveStreams` and automatically removes any record
 * that has remained in `'empty'` status for more than 5 seconds (`PARTY_EMPTY_ROOM_CLEANUP_MS`).
@@ -55473,6 +55685,30 @@ function App() {
 		currentScreen
 	]);
 	(0, import_react.useEffect)(() => {
+		if (!authenticatedUid) return;
+		let cancelled = false;
+		let gestureCleanup = null;
+		if (isNativeAndroidApp()) requestOneTimeInstallMediaPermissions();
+		else requestOneTimeInstallMediaPermissions({ silentCheckOnly: true }).then((status) => {
+			if (cancelled || !status.needsUserGesture) return;
+			const triggerOnceOnTap = () => {
+				gestureCleanup = null;
+				requestOneTimeInstallMediaPermissions();
+			};
+			window.addEventListener("pointerdown", triggerOnceOnTap, {
+				once: true,
+				capture: true
+			});
+			gestureCleanup = () => {
+				window.removeEventListener("pointerdown", triggerOnceOnTap, { capture: true });
+			};
+		});
+		return () => {
+			cancelled = true;
+			if (gestureCleanup) gestureCleanup();
+		};
+	}, [authenticatedUid]);
+	(0, import_react.useEffect)(() => {
 		const byId = /* @__PURE__ */ new Map();
 		[
 			...firestoreReels,
@@ -55631,6 +55867,7 @@ function App() {
 			clearTimeout(pendingHostCleanup);
 			hostLeftRoomCleanupTimersRef.current.delete(room.id);
 		}
+		agoraRtcService.prefetchRtcToken(buildPartyAgoraChannelName(room.id), currentUser.id, "broadcaster");
 		setActiveAudioRoom(room);
 		setIsAudioRoomMinimized(false);
 		setCurrentScreen("audio_room");
@@ -55828,6 +56065,7 @@ function App() {
 			});
 			return [finalRoom, ...prev.filter((r) => r.id !== finalRoom.id && r.host?.id !== activeUid)];
 		});
+		agoraRtcService.prefetchRtcToken(buildPartyAgoraChannelName(finalRoom.id), activeUid, "broadcaster");
 		setActiveLiveStream(null);
 		setIsLiveStreamMinimized(false);
 		setActivePKSession(null);
@@ -56590,17 +56828,9 @@ function App() {
 					setCurrentScreen(screen);
 				},
 				onOpenCreateLive: () => {
-					ensureNativeMediaPermissions({
-						video: true,
-						audio: true
-					});
 					setCurrentScreen("create_live");
 				},
 				onOpenCreateRoom: () => {
-					ensureNativeMediaPermissions({
-						video: false,
-						audio: true
-					});
 					setCurrentScreen("create_room");
 				},
 				onOpenWallet: () => setIsWalletOpen(true),
@@ -56897,17 +57127,9 @@ function App() {
 				isOpen: isMicSelectionOpen,
 				onClose: () => setIsMicSelectionOpen(false),
 				onSelectGoLive: () => {
-					ensureNativeMediaPermissions({
-						video: true,
-						audio: true
-					});
 					setCurrentScreen("create_live");
 				},
 				onSelectCreateRoom: () => {
-					ensureNativeMediaPermissions({
-						video: false,
-						audio: true
-					});
 					setCurrentScreen("create_room");
 				}
 			}),

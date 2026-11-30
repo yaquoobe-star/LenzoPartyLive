@@ -422,7 +422,7 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-end sm:justify-center p-0 sm:p-4 bg-black/30 animate-fade-in select-none"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-end sm:justify-center p-0 sm:p-4 bg-black/30 animate-fade-in select-none overscroll-none"
     >
       {/* Floating Live Combo Indicator right above drawer so stage & full-screen animation stay visible */}
       {isComboActive && selectedGift && (
@@ -441,8 +441,9 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
       )}
 
       <div
-        className="w-full max-w-lg bg-[#160C25]/95 backdrop-blur-xl border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl flex flex-col max-h-[62vh] sm:max-h-[78vh] shadow-[0_-12px_48px_rgba(0,0,0,0.65)] relative overflow-hidden"
+        className="w-full max-w-lg bg-[#160C25]/95 backdrop-blur-xl border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl flex flex-col h-[66dvh] max-h-[66dvh] sm:h-[76dvh] sm:max-h-[76dvh] shadow-[0_-12px_48px_rgba(0,0,0,0.65)] relative overflow-hidden"
         onClick={(e) => e.stopPropagation()}
+        onTouchMove={(e) => e.stopPropagation()}
       >
         {/* Mobile grab handle */}
         <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-2 shrink-0 sm:hidden" />
@@ -685,8 +686,12 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
           </div>
         </div>
 
-        {/* Animated Gift Cards Grid */}
-        <div className="p-2.5 overflow-y-auto no-scrollbar flex-1 grid grid-cols-4 gap-2">
+        {/* Scrollable Animated Gift Cards Box (ONLY this gift list scrolls; header, DPs, tabs & send bar stay pinned) */}
+        <div
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-2.5 py-2.5"
+          style={{ WebkitOverflowScrolling: 'touch' }}
+        >
+          <div className="grid grid-cols-4 gap-2 pb-2">
           {filteredGifts.length === 0 ? (
             <div className="col-span-4 py-8 text-center text-xs text-[#B9AECF]">
               No gifts found in this category yet.
@@ -744,6 +749,7 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
               );
             })
           )}
+          </div>
         </div>
 
         {/* Bottom Bar: Quantity Selector, Live Total Cost & Multifunction Send / Combo Button */}
