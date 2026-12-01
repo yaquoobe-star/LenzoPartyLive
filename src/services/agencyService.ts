@@ -930,28 +930,32 @@ export async function transferCoinsFromAgency(params: {
         coins: prevUserCoins + coinAmount,
       });
 
+      const prevWalletCoins = recipientWalletSnap.exists()
+        ? Math.max(0, Math.floor(Number(recipientWalletSnap.data().walletPurchasedCoins || 0)))
+        : Math.max(0, Math.floor(prevUserCoins));
+      const newRecipientWalletCoins = prevWalletCoins + coinAmount;
+
       // 3) Credit wallets/{recipientUid}
       if (recipientWalletSnap.exists()) {
         const wData = recipientWalletSnap.data();
-        const prevWalletCoins = Number(wData.walletPurchasedCoins || 0);
         const prevTotalPurchased = Number(wData.totalCoinsPurchased || 0);
         tx.update(recipientWalletRef, {
           userId: params.recipient.uid,
-          walletPurchasedCoins: prevWalletCoins + coinAmount,
+          walletPurchasedCoins: newRecipientWalletCoins,
           totalCoinsPurchased: prevTotalPurchased + coinAmount,
           updatedAt: serverTimestamp(),
         });
       } else {
         tx.set(recipientWalletRef, {
           userId: params.recipient.uid,
-          walletPurchasedCoins: coinAmount,
-          totalCoinsPurchased: coinAmount,
+          walletPurchasedCoins: newRecipientWalletCoins,
+          totalCoinsPurchased: newRecipientWalletCoins,
           totalCoinsSpent: 0,
           updatedAt: serverTimestamp(),
         });
       }
 
-      // 4) Record wallet_transactions entry for recipient's Wallet history
+      // 4) Record wallet_transactions entry for recipient's Wallet history (NEVER affects User Level)
       const walletTxRef = doc(collection(db, 'wallet_transactions'));
       tx.set(walletTxRef, {
         id: walletTxRef.id,
@@ -959,6 +963,10 @@ export async function transferCoinsFromAgency(params: {
         category: 'coin_purchase',
         balanceType: 'wallet',
         amount: coinAmount,
+        previousBalance: prevWalletCoins,
+        balanceAfter: newRecipientWalletCoins,
+        creditSource: 'agency_credit',
+        actorId: senderUid,
         status: 'completed',
         description: `Coins received from ${agencyData.name} (${agencyData.agencyCode})${params.note ? ` — ${params.note.trim().slice(0, 80)}` : ''}`,
         timestamp: new Date().toLocaleString(),

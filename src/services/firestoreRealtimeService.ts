@@ -3,7 +3,9 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   increment,
   onSnapshot,
   runTransaction,
@@ -1121,6 +1123,77 @@ export function subscribeFirestorePartyRoomDoc(
     },
     () => {}
   );
+}
+
+/**
+ * Fetch the authoritative current party room document + live participants subcollection
+ * directly from the Firestore server (bypassing stale local cache on room entry, update, or reconnect).
+ */
+export async function fetchAuthoritativeFirestorePartyRoom(roomId: string): Promise<{
+  exists: boolean;
+  roomData: Record<string, any> | null;
+  participants: Map<string, { userId: string; lastSeen: number; joinedAt?: number; isSpeaker?: boolean }>;
+  fetchedFromServer: boolean;
+}> {
+  const emptyParticipants = new Map<string, { userId: string; lastSeen: number; joinedAt?: number; isSpeaker?: boolean }>();
+  if (!auth.currentUser || !isValidFirestoreId(roomId)) {
+    return { exists: false, roomData: null, participants: emptyParticipants, fetchedFromServer: false };
+  }
+  const roomRef = doc(db, 'party_rooms', roomId);
+  const participantsCol = collection(db, 'party_rooms', roomId, 'participants');
+
+  try {
+    const [roomSnap, partSnap] = await Promise.all([
+      getDocFromServer(roomRef),
+      getDocsFromServer(participantsCol),
+    ]);
+    const participants = new Map<string, { userId: string; lastSeen: number; joinedAt?: number; isSpeaker?: boolean }>();
+    partSnap.docs.forEach((d) => {
+      const p = d.data() as Record<string, any>;
+      const uid = String(p?.userId || d.id);
+      if (!uid) return;
+      participants.set(uid, {
+        userId: uid,
+        lastSeen: typeof p?.lastSeen === 'number' ? p.lastSeen : 0,
+        joinedAt: typeof p?.joinedAt === 'number' ? p.joinedAt : undefined,
+        isSpeaker: Boolean(p?.isSpeaker),
+      });
+    });
+    return {
+      exists: roomSnap.exists(),
+      roomData: roomSnap.exists() ? (roomSnap.data() as Record<string, any>) : null,
+      participants,
+      fetchedFromServer: true,
+    };
+  } catch {
+    // Fallback to standard getDoc/getDocs only when server fetch is transiently offline
+    try {
+      const [roomSnap, partSnap] = await Promise.all([
+        getDoc(roomRef),
+        getDocs(participantsCol),
+      ]);
+      const participants = new Map<string, { userId: string; lastSeen: number; joinedAt?: number; isSpeaker?: boolean }>();
+      partSnap.docs.forEach((d) => {
+        const p = d.data() as Record<string, any>;
+        const uid = String(p?.userId || d.id);
+        if (!uid) return;
+        participants.set(uid, {
+          userId: uid,
+          lastSeen: typeof p?.lastSeen === 'number' ? p.lastSeen : 0,
+          joinedAt: typeof p?.joinedAt === 'number' ? p.joinedAt : undefined,
+          isSpeaker: Boolean(p?.isSpeaker),
+        });
+      });
+      return {
+        exists: roomSnap.exists(),
+        roomData: roomSnap.exists() ? (roomSnap.data() as Record<string, any>) : null,
+        participants,
+        fetchedFromServer: false,
+      };
+    } catch {
+      return { exists: false, roomData: null, participants: emptyParticipants, fetchedFromServer: false };
+    }
+  }
 }
 
 function compactSeatUser(user: UserProfile | null | undefined): UserProfile | null {

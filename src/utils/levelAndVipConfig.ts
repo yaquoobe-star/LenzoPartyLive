@@ -78,6 +78,11 @@ export function calculateLevelProgression(
     equippedSuperVipFrame?: number;
     earnedAchievements?: EarnedAchievementRecord[];
     equippedAchievementBadges?: string[];
+    grantedVipTiers?: number[];
+    grantedSuperVipTiers?: number[];
+    autoUnlockVipByLevel?: boolean;
+    levelUpTimestamps?: Record<string, string>;
+    levelHistory?: UserLevelProgression['levelHistory'];
   }
 ): UserLevelProgression {
   const computed = calculateProgressionState(totalQualifyingCoinsSpent, {
@@ -86,6 +91,9 @@ export function calculateLevelProgression(
     equippedVipFrame,
     equippedSuperVipFrame: options?.equippedSuperVipFrame ?? 0,
     equippedAchievementBadges: options?.equippedAchievementBadges ?? [],
+    grantedVipTiers: options?.grantedVipTiers,
+    grantedSuperVipTiers: options?.grantedSuperVipTiers,
+    autoUnlockVipByLevel: options?.autoUnlockVipByLevel ?? false,
   });
 
   return {
@@ -109,5 +117,7 @@ export function calculateLevelProgression(
     equippedSuperVipFrame: computed.equippedSuperVipFrame,
     earnedAchievements: options?.earnedAchievements ?? [],
     equippedAchievementBadges: computed.equippedAchievementBadges,
+    levelUpTimestamps: options?.levelUpTimestamps,
+    levelHistory: options?.levelHistory,
   };
 }

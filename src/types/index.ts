@@ -325,6 +325,7 @@ export interface PartyRoom {
   emptySince?: number | null;
   closesAt?: number | null;
   musicState?: PartyMusicState;
+  roomSchemaVersion?: number;
 }
 
 export interface LiveViewerInfo {

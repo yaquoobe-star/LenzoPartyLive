@@ -1,15 +1,15 @@
-const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-BZZglz4i.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-BXssHoVP.js","assets/firebase-BQ3ES5hd.js","assets/vendor-firebase-NxrWGyf7.js","assets/vendor-motion-CEJgnENi.js","assets/CreateRoomScreen-B1F_SzTu.js","assets/partySeatRules-pLykI6Zh.js","assets/RankingsScreen-CcX3w6UM.js","assets/adminAuth--yisCyj_.js","assets/StoreScreen-BLQPRpNw.js","assets/StoreAssetPreview-ChsHKAzm.js","assets/pushNotificationService-Z7T_M7qf.js","assets/apiConfig-BU6vxDui.js","assets/SettingsScreen-DRHc1fI4.js","assets/UploadVideoScreen-WJ9H-sLF.js","assets/WalletModal-B4Gz8CoV.js","assets/LevelAndVIPModal-C5yfxViV.js","assets/AdminProgressionModal-C-VUE7n3.js"])))=>i.map(i=>d[i]);
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-BS3Vr9ql.js","assets/dist-ChHZ0Ezz.js","assets/web-WB3P7JcL.js","assets/CreateLiveScreen-CjaPA64w.js","assets/rolldown-runtime-DQp2zzRu.js","assets/vendor-icons-BXssHoVP.js","assets/firebase-Bpdf8-0e.js","assets/vendor-firebase-52HFyML4.js","assets/vendor-motion-CEJgnENi.js","assets/CreateRoomScreen-B5vW4h-3.js","assets/partySeatRules-pLykI6Zh.js","assets/RankingsScreen-lpHxFc15.js","assets/adminAuth-D9WlsKCQ.js","assets/StoreScreen-DZuh_4Oo.js","assets/StoreAssetPreview-CkQ9kPRV.js","assets/pushNotificationService-yFkEdO2f.js","assets/apiConfig-CLSqpEud.js","assets/SettingsScreen-UxSg-vUI.js","assets/UploadVideoScreen-Cvf0YuzB.js","assets/WalletModal-Tcr-oRoR.js","assets/LevelAndVIPModal-Cy9lWz_W.js","assets/AdminProgressionModal-BJly7j3L.js"])))=>i.map(i=>d[i]);
 import { a as __toESM, t as __commonJSMin } from "./rolldown-runtime-DQp2zzRu.js";
 import { t as require_client } from "./vendor-react-kWOzVqbC.js";
-import { $t as FileAudio, A as Sparkles, An as Camera, B as ShieldCheck, Bn as BadgeCheck, Bt as Headphones, C as Timer, Cn as ChevronUp, Ct as LogOut, Dn as Check, Dt as Link2, E as Swords, En as ChevronDown, Et as LoaderCircle, F as SkipForward, Fn as BookmarkCheck, G as Search, Gn as ArrowRightLeft, H as Share2, Hn as AtSign, Ht as Globe, I as SkipBack, In as Bell, It as House, J as Reply, Jt as Flag, K as Save, Kn as ArrowLeft, L as ShoppingBag, Ln as BellRing, Lt as History, M as Smartphone, Mn as Calendar, Mt as KeyRound, N as SlidersHorizontal, Nn as Building2, Nt as Info, O as Star, On as CheckCheck, Ot as LayoutGrid, Pn as Bookmark, Pt as Image$1, Q as Radio, R as Shield, Rn as BellOff, Rt as Hexagon, S as Trash2, Sn as CircleAlert, St as Mail, Tn as ChevronLeft, Tt as LockOpen, U as Settings, Ut as Gift, V as ShieldAlert, Vn as Award, Vt as Hash, W as Send, Wn as ArrowRight, Wt as Gem, X as RefreshCw, Xt as FileText, Y as Repeat2, Yn as require_react, Yt as Film, Z as Receipt, _ as Upload, _n as ClipboardPaste, _t as MessageCircle, an as EllipsisVertical, at as Pen, b as TriangleAlert, bn as CircleCheck, bt as Maximize2, c as VolumeX, ct as Paperclip, dn as Crop, en as Eye, et as Plus, f as Users, fn as CornerUpLeft, g as UserCheck, gn as Clock, gt as MessageSquare, h as UserPlus, hn as Coins, ht as MicOff, i as X, in as Ellipsis, it as Percent, j as Smile, jn as CameraOff, k as Square, kn as ChartColumn, l as Volume2, lt as Palette, m as UserX, mn as Compass, mt as Mic, n as Zap, nn as ExternalLink, nt as Pin, o as WifiOff, ot as PenLine, p as User, pn as Copy, pt as Minimize2, q as RotateCcw, qt as Flame, r as Youtube, rn as Eraser, rt as Phone, s as Wallet, st as Pause, t as ZoomIn, tn as EyeOff, tt as Play, u as Video, un as Crown, ut as Music, vn as CircleX, w as Target, wn as ChevronRight, wt as Lock, x as TrendingUp, xn as CircleArrowDown, y as Trophy, z as ShieldOff, zn as Ban, zt as Heart } from "./vendor-icons-BXssHoVP.js";
-import { _ as subscribeRealTimeNotifications, a as getPushPermissionState, b as DEFAULT_NOTIFICATION_PREFERENCES, c as markNotificationAsRead, d as notifyFollowersOfLiveOrRoom, f as registerDeviceForPushNotifications, g as subscribeGlobalPushAnnouncements, i as deliverOsDeviceNotification, l as normalizeNotificationCategory, m as sendPushNotification, n as clearAllNotifications, o as isCategoryEnabledForUser, r as deleteSingleNotification, s as markAllNotificationsAsRead, t as bindNotificationClickListener, u as notifyAdminsOfEvent, y as __vitePreload } from "./pushNotificationService-Z7T_M7qf.js";
-import { a as getWsUrl, i as getApiBaseUrl, n as apiFetch, o as resolveMediaUrl, r as apiUrl, t as DEFAULT_BACKEND_API_ORIGIN } from "./apiConfig-BU6vxDui.js";
-import { $ as signInWithCredential, A as collection, B as browserLocalPersistence, C as startAfter, D as Timestamp, E as writeBatch, F as increment, G as linkWithCredential, H as createUserWithEmailAndPassword, J as reauthenticateWithCredential, K as linkWithPopup, L as serverTimestamp, M as doc, O as arrayRemove, Q as setPersistence, R as EmailAuthProvider, S as setDoc, T as where, V as browserSessionPersistence, W as getRedirectResult, X as sendEmailVerification, Y as reauthenticateWithPopup, Z as sendPasswordResetEmail, b as query, d as addDoc, et as signInWithEmailAndPassword, f as deleteDoc, g as limit, h as getDocs, it as updateProfile, j as deleteField, k as arrayUnion, l as ref, m as getDocFromServer, nt as signInWithRedirect, o as deleteObject, p as getDoc, q as onAuthStateChanged, rt as signOut, s as getDownloadURL, tt as signInWithPopup, u as uploadBytesResumable, v as onSnapshot, w as updateDoc, x as runTransaction, y as orderBy, z as GoogleAuthProvider } from "./vendor-firebase-NxrWGyf7.js";
-import { a as handleFirestoreError, i as db, n as OperationType, o as storage, r as auth, s as firebase_applet_config_default, t as FIREBASE_RUNTIME_INFO } from "./firebase-BQ3ES5hd.js";
+import { $t as FileAudio, A as Sparkles, An as Camera, B as ShieldCheck, Bn as BadgeCheck, Bt as Headphones, C as Timer, Cn as ChevronUp, Ct as LogOut, Dn as Check, Dt as Link2, E as Swords, En as ChevronDown, Et as LoaderCircle, F as SkipForward, Fn as BookmarkCheck, G as Search, Gn as ArrowRightLeft, H as Share2, Hn as AtSign, Ht as Globe, I as SkipBack, In as Bell, It as House, J as Reply, Jt as Flag, K as Save, Kn as ArrowLeft, L as ShoppingBag, Ln as BellRing, Lt as History, M as Smartphone, Mn as Calendar, Mt as KeyRound, N as SlidersHorizontal, Nn as Building2, Nt as Info, O as Star, On as CheckCheck, Ot as LayoutGrid, Pn as Bookmark, Pt as Image$1, Q as Radio, R as Shield, Rn as BellOff, Rt as Hexagon, S as Trash2, Sn as CircleAlert, St as Mail, Tn as ChevronLeft, Tt as LockOpen, U as Settings, Ut as Gift, V as ShieldAlert, Vn as Award, Vt as Hash, W as Send, Wn as ArrowRight, Wt as Gem, X as RefreshCw, Xt as FileText, Y as Repeat2, Yn as require_react, Yt as Film, Z as Receipt, _ as Upload, _n as ClipboardPaste, _t as MessageCircle, an as EllipsisVertical, at as Pen, b as TriangleAlert, bn as CircleCheck, bt as Maximize2, c as VolumeX, ct as Paperclip, dn as Crop, en as Eye, et as Plus, f as Users, fn as CornerUpLeft, g as UserCheck, gn as Clock, gt as MessageSquare, h as UserPlus, hn as Coins, ht as MicOff, i as X, in as Ellipsis, it as Percent, j as Smile, jn as CameraOff, k as Square, kn as ChartColumn, l as Volume2, lt as Palette, m as UserX, mn as Compass, mt as Mic, n as Zap, nn as ExternalLink, nt as Pin, o as WifiOff, ot as PenLine, p as User, pn as Copy, pt as Minimize2, q as RotateCcw, qt as Flame, r as Youtube, rn as Eraser, rt as Phone, s as Wallet, sn as Download, st as Pause, t as ZoomIn, tn as EyeOff, tt as Play, u as Video, un as Crown, ut as Music, vn as CircleX, w as Target, wn as ChevronRight, wt as Lock, x as TrendingUp, xn as CircleArrowDown, y as Trophy, z as ShieldOff, zn as Ban, zt as Heart } from "./vendor-icons-BXssHoVP.js";
+import { _ as subscribeRealTimeNotifications, a as getPushPermissionState, b as DEFAULT_NOTIFICATION_PREFERENCES, c as markNotificationAsRead, d as notifyFollowersOfLiveOrRoom, f as registerDeviceForPushNotifications, g as subscribeGlobalPushAnnouncements, i as deliverOsDeviceNotification, l as normalizeNotificationCategory, m as sendPushNotification, n as clearAllNotifications, o as isCategoryEnabledForUser, r as deleteSingleNotification, s as markAllNotificationsAsRead, t as bindNotificationClickListener, u as notifyAdminsOfEvent, y as __vitePreload } from "./pushNotificationService-yFkEdO2f.js";
+import { a as getWsUrl, c as productionLogger, d as evaluateVersionCompatibility, f as getDefaultVersionPolicy, i as getApiBaseUrl, l as CENTRAL_RELEASE_CONFIG, n as apiFetch, o as resolveMediaUrl, r as apiUrl, s as installGlobalErrorHandlers, t as DEFAULT_BACKEND_API_ORIGIN, u as VERSION_MESSAGES } from "./apiConfig-CLSqpEud.js";
+import { $ as sendPasswordResetEmail, A as arrayUnion, B as EmailAuthProvider, C as setDoc, D as writeBatch, E as where, H as browserLocalPersistence, I as increment, J as linkWithPopup, K as getRedirectResult, M as deleteField, N as doc, O as Timestamp, Q as sendEmailVerification, R as serverTimestamp, S as runTransaction, T as updateDoc, U as browserSessionPersistence, V as GoogleAuthProvider, W as createUserWithEmailAndPassword, X as reauthenticateWithCredential, Y as onAuthStateChanged, Z as reauthenticateWithPopup, _ as limit, at as signOut, b as orderBy, d as addDoc, et as setPersistence, f as deleteDoc, g as getDocsFromServer, h as getDocs, it as signInWithRedirect, j as collection, k as arrayRemove, l as ref, m as getDocFromServer, nt as signInWithEmailAndPassword, o as deleteObject, ot as updateProfile, p as getDoc, q as linkWithCredential, rt as signInWithPopup, s as getDownloadURL, tt as signInWithCredential, u as uploadBytesResumable, w as startAfter, x as query, y as onSnapshot } from "./vendor-firebase-52HFyML4.js";
+import { a as handleFirestoreError, i as db, n as OperationType, o as storage, r as auth, s as firebase_applet_config_default, t as FIREBASE_RUNTIME_INFO } from "./firebase-Bpdf8-0e.js";
 import { n as AnimatePresence, r as require_jsx_runtime, t as motion } from "./vendor-motion-CEJgnENi.js";
 import { i as registerPlugin, n as CapacitorHttp, t as Capacitor } from "./dist-ChHZ0Ezz.js";
 import { _ as resizePartySeatsSafely, a as clampPartyMaxSeatsForHostLevel, b as sanitizeUserLevel, c as enforcePartyRoomSeatPolicy, d as getSeatLayoutConfig, f as isSeatIndexAllowedForRoom, g as releaseSeatByUserId, h as normalizePartyMaxSeats, i as buildSeatMetadataMap, l as getActiveSeatCapacity, m as mergeAuthoritativeSeats, n as VALID_PARTY_SEAT_COUNTS, o as countActiveOccupiedSeats, p as isSeatLockedByHostLevel, r as assignSeatAtomically, s as deduplicatePartySeats, t as PARTY_SEAT_TIERS, v as resolveSafeMaxSeats, y as sanitizePartySeatsForHostLevel } from "./partySeatRules-pLykI6Zh.js";
-import { a as isAuthorizedAdminEmail, i as getOrCreateDeviceId, n as getDeviceSummaryLabel, o as isCurrentAuthAdmin, r as getFirebaseUserEmail, s as isVerifiedAdminSession } from "./adminAuth--yisCyj_.js";
+import { a as isAuthorizedAdminEmail, i as getOrCreateDeviceId, n as getDeviceSummaryLabel, o as isCurrentAuthAdmin, r as getFirebaseUserEmail, s as isVerifiedAdminSession } from "./adminAuth-D9WlsKCQ.js";
 import { t as require_AgoraRTC_N_production } from "./vendor-agora-wey2stzM.js";
 // \0vite/modulepreload-polyfill.js
 (function polyfill() {
@@ -6931,9 +6931,9 @@ function calculateProgressionState(totalQualifyingCoinsSpent, options) {
 	const coinsInCurrentLevel = isMaxMastery ? coinsForCurrentLevel : Math.max(0, Math.min(coinsForCurrentLevel, safeCoins - currentLevelDef.cumulativeCoins));
 	const remainingCoinsNeeded = isMaxMastery || !nextLevelDef ? 0 : Math.max(0, nextLevelDef.cumulativeCoins - safeCoins);
 	const percentage = isMaxMastery ? 100 : Math.min(100, Math.max(0, Math.floor(coinsInCurrentLevel / Math.max(1, coinsForCurrentLevel) * 100)));
-	const unlockedVipTiers = getUnlockedVipTiersForLevel(currentLevel);
+	const unlockedVipTiers = options?.autoUnlockVipByLevel ? getUnlockedVipTiersForLevel(currentLevel) : Array.isArray(options?.grantedVipTiers) ? Array.from(new Set(options.grantedVipTiers.filter((t) => Number.isFinite(t) && t >= 1 && t <= 12))).sort((a, b) => a - b) : [];
 	const highestUnlockedVipTier = unlockedVipTiers.length > 0 ? unlockedVipTiers[unlockedVipTiers.length - 1] : 0;
-	const unlockedSuperVipTiers = getUnlockedSuperVipTiersForLevel(currentLevel);
+	const unlockedSuperVipTiers = options?.autoUnlockVipByLevel ? getUnlockedSuperVipTiersForLevel(currentLevel) : Array.isArray(options?.grantedSuperVipTiers) ? Array.from(new Set(options.grantedSuperVipTiers.filter((t) => Number.isFinite(t) && t >= 1 && t <= 6))).sort((a, b) => a - b) : [];
 	const highestUnlockedSuperVipTier = unlockedSuperVipTiers.length > 0 ? unlockedSuperVipTiers[unlockedSuperVipTiers.length - 1] : 0;
 	let activeFrameType = options?.activeFrameType || "none";
 	let equippedVipFrame = options?.equippedVipFrame ?? 0;
@@ -6971,18 +6971,19 @@ function calculateProgressionState(totalQualifyingCoinsSpent, options) {
 	};
 }
 /**
-* Computes exact crossed levels & milestone unlocks when coins advance from oldCoins -> newCoins.
-* Guarantees multi-level jumps award EVERY crossed VIP & Super VIP milestone exactly once.
+* Computes exact crossed levels when coins advance from oldCoins -> newCoins.
+* VIP remains decoupled from level-ups unless autoUnlockVipByLevel is explicitly enabled.
 */
-function detectMilestoneUnlocks(oldTotalCoins, newTotalCoins) {
-	const before = calculateProgressionState(oldTotalCoins);
-	const after = calculateProgressionState(newTotalCoins);
+function detectMilestoneUnlocks(oldTotalCoins, newTotalCoins, options) {
+	const autoVip = Boolean(options?.autoUnlockVipByLevel);
+	const before = calculateProgressionState(oldTotalCoins, { autoUnlockVipByLevel: autoVip });
+	const after = calculateProgressionState(newTotalCoins, { autoUnlockVipByLevel: autoVip });
 	const crossedLevels = [];
 	for (let lvl = before.currentLevel + 1; lvl <= after.currentLevel; lvl++) crossedLevels.push(lvl);
 	const oldVipSet = new Set(before.unlockedVipTiers);
-	const newlyUnlockedVipTiers = after.unlockedVipTiers.filter((t) => !oldVipSet.has(t));
+	const newlyUnlockedVipTiers = autoVip ? after.unlockedVipTiers.filter((t) => !oldVipSet.has(t)) : [];
 	const oldSuperVipSet = new Set(before.unlockedSuperVipTiers);
-	const newlyUnlockedSuperVipTiers = after.unlockedSuperVipTiers.filter((t) => !oldSuperVipSet.has(t));
+	const newlyUnlockedSuperVipTiers = autoVip ? after.unlockedSuperVipTiers.filter((t) => !oldSuperVipSet.has(t)) : [];
 	return {
 		oldLevel: before.currentLevel,
 		newLevel: after.currentLevel,
@@ -7177,8 +7178,26 @@ var PKService = class {
 		this.reconnectTimer = null;
 		this.isConnecting = false;
 		this.reconnectAttempts = 0;
-		this.maxReconnectAttempts = 5;
+		this.maxReconnectAttempts = 10;
+		this.hasConnectedOnce = false;
 		this.initWebSocket();
+		this.installNetworkRecoveryListeners();
+	}
+	installNetworkRecoveryListeners() {
+		if (typeof window === "undefined") return;
+		const recover = () => {
+			if (this.socket && this.socket.readyState === WebSocket.OPEN) return;
+			if (this.reconnectTimer) {
+				clearTimeout(this.reconnectTimer);
+				this.reconnectTimer = null;
+			}
+			this.reconnectAttempts = 0;
+			if (!this.isConnecting) this.initWebSocket();
+		};
+		window.addEventListener("online", recover);
+		if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+			if (document.visibilityState === "visible") recover();
+		});
 	}
 	setCurrentUser(userId) {
 		this.currentUserId = userId;
@@ -7218,6 +7237,8 @@ var PKService = class {
 			const wsUrl = getWsUrl("/ws/pk");
 			this.socket = new WebSocket(wsUrl);
 			this.socket.onopen = () => {
+				const wasReconnect = this.hasConnectedOnce;
+				this.hasConnectedOnce = true;
 				this.isConnecting = false;
 				this.reconnectAttempts = 0;
 				if (this.currentUserId) this.socket?.send(JSON.stringify({
@@ -7228,6 +7249,10 @@ var PKService = class {
 					type: "subscribe_match",
 					matchId: this.currentMatchId
 				}));
+				if (wasReconnect && this.currentMatchId) this.notify("pk:reconnected", {
+					matchId: this.currentMatchId,
+					reconnectedAt: Date.now()
+				});
 			};
 			this.socket.onmessage = (event) => {
 				try {
@@ -7250,12 +7275,14 @@ var PKService = class {
 	}
 	scheduleReconnect() {
 		if (this.reconnectTimer || this.reconnectAttempts >= this.maxReconnectAttempts) return;
-		const delayMs = Math.min(6e4, 3e3 * Math.pow(2, this.reconnectAttempts));
+		if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+		const baseDelay = Math.min(45e3, 2e3 * Math.pow(1.8, this.reconnectAttempts));
+		const jitter = Math.round(Math.random() * 600);
 		this.reconnectAttempts += 1;
 		this.reconnectTimer = setTimeout(() => {
 			this.reconnectTimer = null;
 			this.initWebSocket();
-		}, delayMs);
+		}, baseDelay + jitter);
 	}
 	async fetchEligibleHosts() {
 		try {
@@ -7396,6 +7423,191 @@ var PKService = class {
 	}
 };
 var pkService = new PKService();
+// src/shared/roomSchemaMigration.ts
+/**
+* Party room data schema version — versioned independently from app versionName/versionCode
+* so older and newer app clients remain backward-compatible across deployments.
+*/
+var CURRENT_ROOM_SCHEMA_VERSION = 2;
+var SEAT_RECONNECT_GRACE_WINDOW_MS = 75e3;
+var SEAT_ORPHAN_EXPIRY_MS = 12e4;
+function toSafeMillis(val) {
+	if (typeof val === "number" && Number.isFinite(val)) return val;
+	if (val && typeof val.toMillis === "function") try {
+		return val.toMillis();
+	} catch {
+		return 0;
+	}
+	if (val && typeof val.seconds === "number") return val.seconds * 1e3;
+	return 0;
+}
+/**
+* Backward-compatible Party Room schema migration (v1 / legacy -> v2).
+*
+* Guarantees:
+* - Preserves room ID, host ID, active seated users, and seat positions.
+* - Converts legacy/outdated fields safely (`viewersCount` -> `numericParticipants`,
+*   missing `seatMeta` -> normalized metadata map, legacy `host` / `seats` shapes).
+* - Deduplicates duplicate user IDs across seats so two seats never hold the same user.
+* - Never deletes valid room history or active users.
+*/
+function migratePartyRoomSchema(raw) {
+	const previousSchemaVersion = typeof raw.roomSchemaVersion === "number" && Number.isFinite(raw.roomSchemaVersion) ? Math.max(1, Math.floor(raw.roomSchemaVersion)) : 1;
+	const hostId = typeof raw.host?.id === "string" ? raw.host.id.trim() : "";
+	const rawSeats = Array.isArray(raw.seats) ? raw.seats : [];
+	const safeMaxSeats = resolveSafeMaxSeats(raw.maxSeats, rawSeats, 8);
+	const rawOccupiedCount = rawSeats.filter((s) => Boolean(s && s.id)).length;
+	const dedupedSeats = deduplicatePartySeats(rawSeats, safeMaxSeats, false, hostId);
+	const dedupedOccupiedCount = dedupedSeats.filter((s) => Boolean(s && s.id)).length;
+	const deduplicatedCount = Math.max(0, rawOccupiedCount - dedupedOccupiedCount);
+	const mutedSeatIndices = Array.isArray(raw.mutedSeatIndices) ? raw.mutedSeatIndices.filter((i) => typeof i === "number" && Number.isInteger(i) && i >= 0 && i < safeMaxSeats) : [];
+	const now = Date.now();
+	const normalizedSeatMeta = buildSeatMetadataMap(dedupedSeats, hostId || null, mutedSeatIndices, raw.seatMeta && typeof raw.seatMeta === "object" ? raw.seatMeta : void 0, now);
+	const numericParticipants = typeof raw.numericParticipants === "number" && Number.isFinite(raw.numericParticipants) ? Math.max(dedupedOccupiedCount, Math.floor(raw.numericParticipants)) : typeof raw.viewersCount === "number" && Number.isFinite(raw.viewersCount) ? Math.max(dedupedOccupiedCount, Math.floor(raw.viewersCount)) : dedupedOccupiedCount;
+	const updatedAt = toSafeMillis(raw.updatedAt ?? raw.hostLastSeen ?? raw.startTime ?? raw.createdAt) || now;
+	const hostLastSeen = toSafeMillis(raw.hostLastSeen ?? raw.updatedAt ?? raw.startTime ?? raw.createdAt) || updatedAt;
+	return {
+		room: {
+			...raw,
+			maxSeats: safeMaxSeats,
+			seats: dedupedSeats,
+			seatMeta: normalizedSeatMeta,
+			mutedSeatIndices,
+			numericParticipants,
+			participantCount: String(numericParticipants),
+			updatedAt,
+			hostLastSeen,
+			roomSchemaVersion: 2
+		},
+		previousSchemaVersion,
+		migrated: previousSchemaVersion < 2 || deduplicatedCount > 0 || !raw.seatMeta || typeof raw.numericParticipants !== "number",
+		deduplicatedCount
+	};
+}
+/**
+* Reconcile authoritative room seats against live participant presence, backend connection state,
+* and server timestamps.
+*
+* Rules:
+* 1. Never blindly trusts stale local cached seats.
+* 2. Never removes active users whose heartbeat or audio is fresh, or who are within reconnect grace.
+* 3. Never removes Host Seat #0 during transient disconnects unless Host explicitly left.
+* 4. Removes genuinely expired/orphaned seats left over from crashed/outdated sessions.
+* 5. Enforces strict seat uniqueness: one user per seat, one seat per user.
+* 6. Supports safe reconnection restoration when a reconnecting user's previous seat is valid and vacant.
+*/
+function reconcileAuthoritativeRoomSeats(params) {
+	const { authoritativeSeats, maxSeats: rawMax, hostId, existingSeatMeta, mutedSeatIndices = [], participantPresence, backendConnectedUserIds = null, backendAuthoritativeSeats = null, activeAudioUserIds = null, currentUserId = null, currentUserProfile = null, preferredReconnectSeatIndex = null, allowReconnectRestore = false, hostExplicitlyLeft = false, roomUpdatedAt = 0, serverNowMs = Date.now(), hasAuthoritativePresenceSnapshot } = params;
+	const cleanHostId = typeof hostId === "string" ? hostId.trim() : "";
+	const safeMax = resolveSafeMaxSeats(rawMax, authoritativeSeats, 8);
+	const removedStaleSeats = [];
+	const seenUids = /* @__PURE__ */ new Set();
+	const nextSeats = Array(safeMax).fill(null);
+	for (let idx = 0; idx < safeMax; idx++) {
+		const occupant = authoritativeSeats[idx] || null;
+		if (!occupant || !occupant.id) {
+			nextSeats[idx] = null;
+			continue;
+		}
+		const uid = String(occupant.id);
+		if (idx === 0 && cleanHostId && uid !== cleanHostId) {
+			removedStaleSeats.push({
+				seatIndex: idx,
+				userId: uid,
+				userName: occupant.name || "User",
+				reason: "host_slot_conflict"
+			});
+			nextSeats[idx] = null;
+			continue;
+		}
+		if (seenUids.has(uid)) {
+			removedStaleSeats.push({
+				seatIndex: idx,
+				userId: uid,
+				userName: occupant.name || "User",
+				reason: "duplicate_seat"
+			});
+			nextSeats[idx] = null;
+			continue;
+		}
+		if (cleanHostId && uid === cleanHostId) {
+			if (hostExplicitlyLeft) {
+				nextSeats[idx] = null;
+				continue;
+			}
+			seenUids.add(uid);
+			nextSeats[idx] = occupant;
+			continue;
+		}
+		if (currentUserId && uid === currentUserId) {
+			seenUids.add(uid);
+			nextSeats[idx] = occupant;
+			continue;
+		}
+		if (activeAudioUserIds?.has(uid) || backendConnectedUserIds?.has(uid)) {
+			seenUids.add(uid);
+			nextSeats[idx] = occupant;
+			continue;
+		}
+		const backendSeatUser = backendAuthoritativeSeats?.[idx];
+		const meta = existingSeatMeta?.[String(idx)];
+		const seatJoinedAt = typeof meta?.joinedAt === "number" && meta.joinedAt > 0 ? meta.joinedAt : roomUpdatedAt;
+		const seatAgeMs = seatJoinedAt > 0 ? Math.max(0, serverNowMs - seatJoinedAt) : 0;
+		if (!hasAuthoritativePresenceSnapshot) {
+			seenUids.add(uid);
+			nextSeats[idx] = occupant;
+			continue;
+		}
+		const presence = participantPresence.get(uid);
+		if (presence) {
+			const lastSeenAge = presence.lastSeen > 0 ? Math.max(0, serverNowMs - presence.lastSeen) : 0;
+			if (presence.connected || lastSeenAge <= 12e4) {
+				seenUids.add(uid);
+				nextSeats[idx] = occupant;
+				continue;
+			}
+			removedStaleSeats.push({
+				seatIndex: idx,
+				userId: uid,
+				userName: occupant.name || "Member",
+				reason: "heartbeat_expired"
+			});
+			nextSeats[idx] = null;
+			continue;
+		}
+		const confirmedAbsentOnBackend = backendConnectedUserIds !== null && !backendConnectedUserIds.has(uid) && (!backendSeatUser || backendSeatUser.id !== uid);
+		if (seatAgeMs >= 75e3 || confirmedAbsentOnBackend && seatAgeMs >= 3e4) {
+			removedStaleSeats.push({
+				seatIndex: idx,
+				userId: uid,
+				userName: occupant.name || "Member",
+				reason: "missing_presence_expired"
+			});
+			nextSeats[idx] = null;
+			continue;
+		}
+		seenUids.add(uid);
+		nextSeats[idx] = occupant;
+	}
+	let restoredCurrentUserSeatIndex = null;
+	if (allowReconnectRestore && currentUserId && currentUserProfile && typeof preferredReconnectSeatIndex === "number" && Number.isInteger(preferredReconnectSeatIndex) && preferredReconnectSeatIndex >= 0 && preferredReconnectSeatIndex < safeMax && !seenUids.has(currentUserId)) {
+		if ((!(preferredReconnectSeatIndex === 0) || !cleanHostId || currentUserId === cleanHostId) && nextSeats[preferredReconnectSeatIndex] === null) {
+			nextSeats[preferredReconnectSeatIndex] = currentUserProfile;
+			seenUids.add(currentUserId);
+			restoredCurrentUserSeatIndex = preferredReconnectSeatIndex;
+		}
+	}
+	const prevSig = Array.from({ length: safeMax }, (_, i) => `${i}:${authoritativeSeats[i]?.id || ""}`).join("|");
+	const nextSig = nextSeats.map((s, i) => `${i}:${s?.id || ""}`).join("|");
+	return {
+		seats: nextSeats,
+		seatMeta: buildSeatMetadataMap(nextSeats, cleanHostId || null, mutedSeatIndices, existingSeatMeta || void 0, serverNowMs),
+		removedStaleSeats,
+		restoredCurrentUserSeatIndex,
+		changed: prevSig !== nextSig,
+		roomSchemaVersion: 2
+	};
+}
 // src/services/firestoreService.ts
 /**
 * 1. REAL POSTS / VIDEOS FIRESTORE SERVICE
@@ -7603,7 +7815,7 @@ function normalizeFirestorePartyRoom(id, data) {
 	const numericParticipants = typeof data?.numericParticipants === "number" ? Math.max(0, Math.floor(data.numericParticipants)) : typeof data?.viewersCount === "number" ? Math.max(0, Math.floor(data.viewersCount)) : seatedCount;
 	const hostPresent = typeof data?.hostPresent === "boolean" ? data.hostPresent : typeof data?.isOwnerPresent === "boolean" ? data.isOwnerPresent : seats.some((s) => s?.id === hostCard.id);
 	const normalizedStatus = data?.status === "closed" || data?.status === "ended" ? "closed" : data?.status === "empty" ? "empty" : "active";
-	return {
+	return migratePartyRoomSchema({
 		id,
 		displayId: String(data?.displayId || id.replace(/[^0-9]/g, "").slice(-5) || "10001"),
 		title: String(data?.title || "Party Voice Room"),
@@ -7619,6 +7831,7 @@ function normalizeFirestorePartyRoom(id, data) {
 		...data?.password ? { password: String(data.password) } : {},
 		announcement: String(data?.announcement || "Welcome to my party voice room!"),
 		seats,
+		seatMeta: data?.seatMeta && typeof data.seatMeta === "object" ? data.seatMeta : void 0,
 		mutedSeatIndices: Array.isArray(data?.mutedSeatIndices) ? data.mutedSeatIndices : [],
 		seatRequests: Array.isArray(data?.seatRequests) ? data.seatRequests : [],
 		isLocked: Boolean(data?.isLocked),
@@ -7636,8 +7849,9 @@ function normalizeFirestorePartyRoom(id, data) {
 		backgroundId: typeof data?.backgroundId === "string" && data.backgroundId.trim() ? data.backgroundId : "royal_castle",
 		backgroundImage: typeof data?.backgroundImage === "string" ? data.backgroundImage : "",
 		seatTheme: data?.seatTheme === "gold" || data?.seatTheme === "green" ? data.seatTheme : "default",
-		seatDesign: data?.seatDesign === "crystal" || data?.seatDesign === "cyber" ? data.seatDesign : "throne"
-	};
+		seatDesign: data?.seatDesign === "crystal" || data?.seatDesign === "cyber" ? data.seatDesign : "throne",
+		roomSchemaVersion: typeof data?.roomSchemaVersion === "number" ? data.roomSchemaVersion : 1
+	}).room;
 }
 function normalizeFirestoreLiveStream(id, data) {
 	const numericViewers = typeof data?.numericViewers === "number" ? Math.max(0, Math.floor(data.numericViewers)) : typeof data?.viewersCount === "number" ? Math.max(0, Math.floor(data.viewersCount)) : 0;
@@ -7750,7 +7964,8 @@ async function createFirestorePartyRoom(room) {
 			hostPresent: true,
 			isOwnerPresent: true,
 			emptySince: null,
-			closesAt: null
+			closesAt: null,
+			roomSchemaVersion: 2
 		});
 		if (room.roomType === "private" && room.password && room.password.trim()) payload.password = room.password.trim();
 		await setDoc(doc(db, collPath, safeId), {
@@ -8752,9 +8967,18 @@ async function syncUserInFirestore(user, authProvider, extra) {
 				followersCount: 0,
 				followingCount: 0,
 				level: 0,
+				totalQualifyingCoinsSpent: 0,
 				coins: 0,
 				diamonds: 0,
 				vipLevel: 0,
+				isVIP: false,
+				superVipLevel: 0,
+				isSuperVIP: false,
+				activeFrameType: "none",
+				equippedVipFrame: 0,
+				equippedSuperVipFrame: 0,
+				unlockedVipTiers: [],
+				unlockedSuperVipTiers: [],
 				accountStatus: "active",
 				lastDeviceId: getOrCreateDeviceId(),
 				lastDeviceInfo: getDeviceSummaryLabel()
@@ -14537,6 +14761,71 @@ function subscribeFirestorePartyRoomDoc(roomId, onStatus) {
 		onStatus(snap.exists(), snap.exists() ? snap.data() : null);
 	}, () => {});
 }
+/**
+* Fetch the authoritative current party room document + live participants subcollection
+* directly from the Firestore server (bypassing stale local cache on room entry, update, or reconnect).
+*/
+async function fetchAuthoritativeFirestorePartyRoom(roomId) {
+	const emptyParticipants = /* @__PURE__ */ new Map();
+	if (!auth.currentUser || !isValidFirestoreId(roomId)) return {
+		exists: false,
+		roomData: null,
+		participants: emptyParticipants,
+		fetchedFromServer: false
+	};
+	const roomRef = doc(db, "party_rooms", roomId);
+	const participantsCol = collection(db, "party_rooms", roomId, "participants");
+	try {
+		const [roomSnap, partSnap] = await Promise.all([getDocFromServer(roomRef), getDocsFromServer(participantsCol)]);
+		const participants = /* @__PURE__ */ new Map();
+		partSnap.docs.forEach((d) => {
+			const p = d.data();
+			const uid = String(p?.userId || d.id);
+			if (!uid) return;
+			participants.set(uid, {
+				userId: uid,
+				lastSeen: typeof p?.lastSeen === "number" ? p.lastSeen : 0,
+				joinedAt: typeof p?.joinedAt === "number" ? p.joinedAt : void 0,
+				isSpeaker: Boolean(p?.isSpeaker)
+			});
+		});
+		return {
+			exists: roomSnap.exists(),
+			roomData: roomSnap.exists() ? roomSnap.data() : null,
+			participants,
+			fetchedFromServer: true
+		};
+	} catch {
+		try {
+			const [roomSnap, partSnap] = await Promise.all([getDoc(roomRef), getDocs(participantsCol)]);
+			const participants = /* @__PURE__ */ new Map();
+			partSnap.docs.forEach((d) => {
+				const p = d.data();
+				const uid = String(p?.userId || d.id);
+				if (!uid) return;
+				participants.set(uid, {
+					userId: uid,
+					lastSeen: typeof p?.lastSeen === "number" ? p.lastSeen : 0,
+					joinedAt: typeof p?.joinedAt === "number" ? p.joinedAt : void 0,
+					isSpeaker: Boolean(p?.isSpeaker)
+				});
+			});
+			return {
+				exists: roomSnap.exists(),
+				roomData: roomSnap.exists() ? roomSnap.data() : null,
+				participants,
+				fetchedFromServer: false
+			};
+		} catch {
+			return {
+				exists: false,
+				roomData: null,
+				participants: emptyParticipants,
+				fetchedFromServer: false
+			};
+		}
+	}
+}
 function compactSeatUser(user) {
 	if (!user || !user.id) return null;
 	const clean = {
@@ -15089,9 +15378,27 @@ var LiveAndRoomService = class {
 		this.reconnectTimer = null;
 		this.reconnectAttempts = 0;
 		this.isConnecting = false;
+		this.hasConnectedOnce = false;
 		this.pendingMessages = [];
 		this.initWebSocket();
 		this.installConsolePingHelper();
+		this.installNetworkRecoveryListeners();
+	}
+	installNetworkRecoveryListeners() {
+		if (typeof window === "undefined") return;
+		const recover = () => {
+			if (this.socket && this.socket.readyState === WebSocket.OPEN) return;
+			if (this.reconnectTimer) {
+				clearTimeout(this.reconnectTimer);
+				this.reconnectTimer = null;
+			}
+			this.reconnectAttempts = 0;
+			if (!this.isConnecting) this.initWebSocket();
+		};
+		window.addEventListener("online", recover);
+		if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+			if (document.visibilityState === "visible") recover();
+		});
 	}
 	setCurrentUser(userId) {
 		this.userId = userId;
@@ -15437,6 +15744,8 @@ var LiveAndRoomService = class {
 			const wsUrl = getWsUrl("/ws");
 			this.socket = new WebSocket(wsUrl);
 			this.socket.onopen = () => {
+				const wasReconnect = this.hasConnectedOnce;
+				this.hasConnectedOnce = true;
 				this.isConnecting = false;
 				this.reconnectAttempts = 0;
 				if (this.userId) this.socket?.send(JSON.stringify({
@@ -15457,6 +15766,11 @@ var LiveAndRoomService = class {
 					try {
 						this.socket?.send(raw);
 					} catch {}
+				});
+				if (wasReconnect) this.notify("realtime:reconnected", {
+					roomId: this.activeRoomId,
+					streamId: this.activeStreamId,
+					reconnectedAt: Date.now()
 				});
 				if (this.latencyListeners.size > 0 || this.pingMonitorRefCount > 0) this.ping();
 			};
@@ -15500,13 +15814,15 @@ var LiveAndRoomService = class {
 		}
 	}
 	scheduleReconnect() {
-		if (this.reconnectTimer || this.reconnectAttempts >= 6) return;
-		const delayMs = Math.min(3e4, 2e3 * Math.pow(2, this.reconnectAttempts));
+		if (this.reconnectTimer || this.reconnectAttempts >= 12) return;
+		if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+		const baseDelay = Math.min(3e4, 1500 * Math.pow(1.8, this.reconnectAttempts));
+		const jitter = Math.round(Math.random() * 600);
 		this.reconnectAttempts += 1;
 		this.reconnectTimer = setTimeout(() => {
 			this.reconnectTimer = null;
 			this.initWebSocket();
-		}, delayMs);
+		}, baseDelay + jitter);
 	}
 	async fetchActiveStreams() {
 		try {
@@ -16014,6 +16330,36 @@ var LiveAndRoomService = class {
 		}
 		return (await res.json()).config;
 	}
+	async fetchAuthoritativeRoomState(roomId) {
+		if (!roomId) return null;
+		try {
+			const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/authoritative-state`, {
+				method: "GET",
+				cache: "no-store",
+				timeoutMs: 6e3
+			});
+			if (!res.ok) return null;
+			const data = await res.json().catch(() => null);
+			if (!data || typeof data !== "object") return null;
+			return {
+				existsOnServer: Boolean(data.existsOnServer),
+				roomSchemaVersion: Number(data.roomSchemaVersion || 2),
+				serverTime: Number(data.serverTime || Date.now()),
+				status: String(data.status || "active"),
+				hostId: typeof data.hostId === "string" ? data.hostId : void 0,
+				hostPresent: typeof data.hostPresent === "boolean" ? data.hostPresent : void 0,
+				hostExplicitlyLeft: typeof data.hostExplicitlyLeft === "boolean" ? data.hostExplicitlyLeft : void 0,
+				maxSeats: typeof data.maxSeats === "number" ? data.maxSeats : void 0,
+				seats: Array.isArray(data.seats) ? data.seats : [],
+				mutedSeatIndices: Array.isArray(data.mutedSeatIndices) ? data.mutedSeatIndices : void 0,
+				connectedParticipantIds: Array.isArray(data.connectedParticipantIds) ? data.connectedParticipantIds.map((id) => String(id)) : [],
+				lastSeenByUserId: data.lastSeenByUserId && typeof data.lastSeenByUserId === "object" ? data.lastSeenByUserId : {},
+				numericParticipants: typeof data.numericParticipants === "number" ? data.numericParticipants : void 0
+			};
+		} catch {
+			return null;
+		}
+	}
 	async syncUser(user) {
 		if (!user?.id) return;
 		syncPublicProfile(user);
@@ -16152,6 +16498,92 @@ var OFFICIAL_DEFAULT_COIN_PACKAGES = [
 		enabled: true
 	}
 ];
+var OFFICIAL_GIFT_CATALOG = {
+	gift_rose: {
+		id: "gift_rose",
+		name: "Rose",
+		coins: 5,
+		icon: "🌹"
+	},
+	gift_heart: {
+		id: "gift_heart",
+		name: "Heart",
+		coins: 10,
+		icon: "💖"
+	},
+	gift_crown: {
+		id: "gift_crown",
+		name: "Crown",
+		coins: 20,
+		icon: "👑"
+	},
+	gift_teddy: {
+		id: "gift_teddy",
+		name: "Teddy Bear",
+		coins: 30,
+		icon: "🧸"
+	},
+	gift_yacht: {
+		id: "gift_yacht",
+		name: "Yacht",
+		coins: 50,
+		icon: "🛥️"
+	},
+	gift_diamond: {
+		id: "gift_diamond",
+		name: "Diamond",
+		coins: 100,
+		icon: "💎"
+	},
+	gift_rocket: {
+		id: "gift_rocket",
+		name: "Rocket",
+		coins: 200,
+		icon: "🚀"
+	},
+	gift_castle: {
+		id: "gift_castle",
+		name: "Castle",
+		coins: 500,
+		icon: "🏰"
+	},
+	gift_car: {
+		id: "gift_car",
+		name: "Sports Car",
+		coins: 1e3,
+		icon: "🏎️"
+	},
+	gift_dragon: {
+		id: "gift_dragon",
+		name: "Dragon",
+		coins: 1e4,
+		icon: "🐉"
+	},
+	gift_love: {
+		id: "gift_love",
+		name: "Love",
+		coins: 2e4,
+		icon: "💖"
+	},
+	gift_fireworks: {
+		id: "gift_fireworks",
+		name: "Fireworks",
+		coins: 5e4,
+		icon: "🎆"
+	},
+	gift_galaxy: {
+		id: "gift_galaxy",
+		name: "Galaxy",
+		coins: 8e4,
+		icon: "🌌"
+	},
+	gift_sports_car: {
+		id: "gift_sports_car",
+		name: "Supercar",
+		coins: 1e5,
+		icon: "🚀"
+	}
+};
 function roundPkr(value) {
 	if (!Number.isFinite(value)) return 0;
 	return Math.round((value + Number.EPSILON) * 100) / 100;
@@ -16341,8 +16773,87 @@ function calculateWithdrawalWaterfall(diamondsRequestedInput, config = OFFICIAL_
 		configVersion: config.configVersion
 	};
 }
+var INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE = "Insufficient Coins — Combo Stopped";
 /**
-* Production QA Test Suite (Tests A, B, C, D, E)
+* Authoritative deterministic Combo & Multi-Recipient Gifting Plan Calculator.
+* Enforces exact per-gift clamping formula:
+* - Single recipient:
+*   maxAffordableQty = Math.floor(availableCoins / unitPriceCoins)
+*   actualGiftsSent = Math.min(requestedQuantity, maxAffordableQty)
+*   totalDeduction = actualGiftsSent * unitPriceCoins
+*   remainingBalance = previousBalance - totalDeduction
+* - Multi-recipient ("Select All" / multi-select):
+*   costPerRound = unitPriceCoins * recipientCount
+*   maxAffordableRounds = Math.floor(availableCoins / costPerRound)
+*   actualRoundsSent = Math.min(requestedQuantity, maxAffordableRounds)
+*   actualGiftsSent = actualRoundsSent * recipientCount
+*   totalDeduction = actualRoundsSent * costPerRound
+*   remainingBalance = previousBalance - totalDeduction
+*/
+function calculateComboPurchasePlan(input) {
+	const previousBalance = Math.max(0, Math.floor(Number.isFinite(input.availableCoins) ? input.availableCoins : 0));
+	const unitPriceCoins = Math.floor(Number.isFinite(input.unitPriceCoins) ? input.unitPriceCoins : 0);
+	const requestedRounds = Math.max(1, Math.min(999, Math.floor(Number.isFinite(input.requestedQuantity) ? input.requestedQuantity : 1)));
+	const recipientCount = Math.max(1, Math.min(32, Math.floor(Number.isFinite(input.recipientCount ?? 1) ? input.recipientCount ?? 1 : 1)));
+	if (unitPriceCoins <= 0) return {
+		allowed: false,
+		unitPriceCoins: 0,
+		recipientCount,
+		costPerRound: 0,
+		requestedRounds,
+		maxAffordableRounds: 0,
+		actualRoundsSent: 0,
+		actualGiftsSent: 0,
+		totalDeduction: 0,
+		previousBalance,
+		remainingBalance: previousBalance,
+		wasClamped: false,
+		comboStopped: true,
+		stopReason: "Invalid gift price."
+	};
+	const costPerRound = unitPriceCoins * recipientCount;
+	const maxAffordableRounds = Math.floor(previousBalance / costPerRound);
+	const actualRoundsSent = Math.min(requestedRounds, maxAffordableRounds);
+	const actualGiftsSent = actualRoundsSent * recipientCount;
+	const totalDeduction = actualRoundsSent * costPerRound;
+	const remainingBalance = previousBalance - totalDeduction;
+	if (actualRoundsSent <= 0 || totalDeduction <= 0 || remainingBalance < 0) return {
+		allowed: false,
+		unitPriceCoins,
+		recipientCount,
+		costPerRound,
+		requestedRounds,
+		maxAffordableRounds: 0,
+		actualRoundsSent: 0,
+		actualGiftsSent: 0,
+		totalDeduction: 0,
+		previousBalance,
+		remainingBalance: previousBalance,
+		wasClamped: false,
+		comboStopped: true,
+		stopReason: INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE
+	};
+	const wasClamped = actualRoundsSent < requestedRounds;
+	const comboStopped = wasClamped || !(remainingBalance >= costPerRound);
+	return {
+		allowed: true,
+		unitPriceCoins,
+		recipientCount,
+		costPerRound,
+		requestedRounds,
+		maxAffordableRounds,
+		actualRoundsSent,
+		actualGiftsSent,
+		totalDeduction,
+		previousBalance,
+		remainingBalance,
+		wasClamped,
+		comboStopped,
+		stopReason: comboStopped ? INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE : void 0
+	};
+}
+/**
+* Production QA Test Suite (Tests A, B, C, D, E + Wallet & Combo Clamping F1-F5)
 * Verifies exact math & guardrails required by the Lenzo Party Financial Specification.
 */
 function runFinancialQaAssertions() {
@@ -16425,6 +16936,54 @@ function runFinancialQaAssertions() {
 		passed: !invalidSplit.valid && negativeGiftRejected && zeroWithdrawRejected,
 		expected: "All invalid financial inputs rejected",
 		actual: `invalidSplit=${!invalidSplit.valid}, negativeGiftRejected=${negativeGiftRejected}, zeroWithdrawRejected=${zeroWithdrawRejected}`
+	});
+	const testF1 = calculateComboPurchasePlan({
+		availableCoins: 500,
+		unitPriceCoins: 100,
+		requestedQuantity: 10
+	});
+	results.push({
+		testId: "TEST_F1",
+		name: "Combo Clamping (500 Coins, 100-Coin gift x10 -> 5 sent, 0 rem)",
+		passed: testF1.allowed && testF1.actualGiftsSent === 5 && testF1.totalDeduction === 500 && testF1.remainingBalance === 0 && testF1.comboStopped,
+		expected: "5 sent, 500 deducted, 0 remaining, comboStopped=true",
+		actual: `${testF1.actualGiftsSent} sent, ${testF1.totalDeduction} deducted, ${testF1.remainingBalance} remaining, comboStopped=${testF1.comboStopped}`
+	});
+	const testF2 = calculateComboPurchasePlan({
+		availableCoins: 450,
+		unitPriceCoins: 100,
+		requestedQuantity: 10
+	});
+	results.push({
+		testId: "TEST_F2",
+		name: "Combo Clamping (450 Coins, 100-Coin gift x10 -> 4 sent, 50 rem)",
+		passed: testF2.allowed && testF2.actualGiftsSent === 4 && testF2.totalDeduction === 400 && testF2.remainingBalance === 50 && testF2.comboStopped,
+		expected: "4 sent, 400 deducted, 50 remaining, comboStopped=true",
+		actual: `${testF2.actualGiftsSent} sent, ${testF2.totalDeduction} deducted, ${testF2.remainingBalance} remaining, comboStopped=${testF2.comboStopped}`
+	});
+	const testF3 = calculateComboPurchasePlan({
+		availableCoins: 2500,
+		unitPriceCoins: 1e3,
+		requestedQuantity: 5
+	});
+	results.push({
+		testId: "TEST_F3",
+		name: "Combo Clamping (2,500 Coins, 1,000-Coin gift x5 -> 2 sent, 500 rem)",
+		passed: testF3.allowed && testF3.actualGiftsSent === 2 && testF3.totalDeduction === 2e3 && testF3.remainingBalance === 500 && testF3.comboStopped,
+		expected: "2 sent, 2,000 deducted, 500 remaining, comboStopped=true",
+		actual: `${testF3.actualGiftsSent} sent, ${testF3.totalDeduction} deducted, ${testF3.remainingBalance} remaining, comboStopped=${testF3.comboStopped}`
+	});
+	const testF4 = calculateComboPurchasePlan({
+		availableCoins: 25e3,
+		unitPriceCoins: 3e4,
+		requestedQuantity: 1
+	});
+	results.push({
+		testId: "TEST_F4",
+		name: "Unaffordable Gift Rejection (25,000 Coins vs 30,000-Coin gift -> blocked)",
+		passed: !testF4.allowed && testF4.actualGiftsSent === 0 && testF4.totalDeduction === 0 && testF4.remainingBalance === 25e3 && testF4.comboStopped,
+		expected: "allowed=false, 0 sent, 0 deducted, 25,000 remaining",
+		actual: `allowed=${testF4.allowed}, ${testF4.actualGiftsSent} sent, ${testF4.totalDeduction} deducted, ${testF4.remainingBalance} remaining`
 	});
 	return {
 		allPassed: results.every((r) => r.passed),
@@ -16783,39 +17342,103 @@ function subscribeUserEarnings(userId, onUpdate) {
 *    - Credits 40% App Share as App Beans to `platform_revenue/global` AND immutable `platform_beans_ledger/{idempotencyKey}`.
 *    - Records immutable audit ledgers across root & user subcollections in real time.
 */
-async function processGiftTransaction(senderUser, recipientUser, gift, quantity = 1, settings = DEFAULT_WALLET_SETTINGS, options) {
+var senderGiftQueues = /* @__PURE__ */ new Map();
+function enqueueSenderGiftOperation(senderId, operation) {
+	const next = (senderGiftQueues.get(senderId) || Promise.resolve()).catch(() => {}).then(() => operation());
+	const tracked = next.finally(() => {
+		if (senderGiftQueues.get(senderId) === tracked) senderGiftQueues.delete(senderId);
+	});
+	senderGiftQueues.set(senderId, tracked);
+	return next;
+}
+/**
+* Logs rejected/failed gift attempts to `failed_gift_transactions` for Admin audit visibility
+* without ever modifying wallets, recipient Diamonds, or user levels.
+*/
+async function recordFailedGiftAttempt(payload) {
 	try {
+		const authUid = auth.currentUser?.uid;
+		if (!authUid || authUid !== payload.senderId) return;
+		const nowMillis = Date.now();
+		const id = generateIdempotencyId(`fgift_${payload.senderId.slice(0, 6)}`);
+		const record = {
+			...payload,
+			id,
+			createdAt: new Date(nowMillis).toISOString(),
+			createdAtMillis: nowMillis
+		};
+		await setDoc(doc(db, "failed_gift_transactions", id), record);
+	} catch {}
+}
+function subscribeFailedGiftTransactions(onUpdate, maxItems = 120) {
+	const q = query(collection(db, "failed_gift_transactions"), orderBy("createdAtMillis", "desc"), limit(maxItems));
+	return onSnapshot(q, (snap) => {
+		onUpdate(snap.docs.map((d) => ({
+			...d.data(),
+			id: d.id
+		})));
+	}, (err) => {
+		console.warn("Failed gift transactions listener notice:", err);
+	});
+}
+/**
+* ATOMIC SINGLE- OR MULTI-RECIPIENT GIFT & COMBO SETTLEMENT TRANSACTION:
+* 1. Serialized per-sender queue prevents parallel rapid-tap / combo race conditions.
+* 2. Authoritatively resolves gift price & enabled status from Firestore `gift_catalog/{giftId}`
+*    and official catalog — never trusts tampered client price or disabled gift.
+* 3. Reads authoritative `wallets/{senderId}.walletPurchasedCoins` (zero ghost-balance fallback!).
+* 4. Computes exact per-gift combo clamping via `calculateComboPurchasePlan`:
+*    - 500 Coins, 100-Coin gift, x10 -> exactly 5 gifts sent, 500 deducted, 0 remaining, comboStopped=true.
+*    - 450 Coins, 100-Coin gift, x10 -> exactly 4 gifts sent, 400 deducted, 50 remaining, comboStopped=true.
+*    - 2,500 Coins, 1,000-Coin gift, x5 -> exactly 2 gifts sent, 2,000 deducted, 500 remaining, comboStopped=true.
+*    - 25,000 Coins, 30,000-Coin gift -> rejected (0 sent, 0 deducted, 25,000 remaining, logged to failed_gift_transactions).
+* 5. Atomically deducts sender wallet ONCE, credits 60% Host Diamonds to every recipient,
+*    credits 40% App Beans, and writes immutable audit records in a single Firestore transaction.
+*/
+async function processBatchGiftTransaction(senderUser, recipientUsers, gift, requestedRounds = 1, settings = DEFAULT_WALLET_SETTINGS, options) {
+	return enqueueSenderGiftOperation(senderUser.id, async () => {
 		const authUid = auth.currentUser?.uid;
 		if (!authUid || authUid !== senderUser.id) return {
 			success: false,
+			actualRoundsSent: 0,
+			actualGiftsSent: 0,
+			actualCoinsDeducted: 0,
+			previousBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+			remainingBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+			comboStopped: true,
+			stopReason: "Authentication required to send gifts.",
 			netEarnings: 0,
 			commission: 0,
+			netEarningsByRecipient: {},
+			selfNetDiamonds: 0,
 			error: "Authentication required to send gifts."
 		};
-		const qty = Math.floor(Number(quantity || 1));
-		const unitCoins = Math.floor(Number(gift.coins || 0));
-		if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unitCoins) || unitCoins <= 0) return {
+		const uniqueRecipients = [];
+		const seenIds = /* @__PURE__ */ new Set();
+		for (const r of recipientUsers) if (r && r.id && !seenIds.has(r.id)) {
+			seenIds.add(r.id);
+			uniqueRecipients.push(r);
+		}
+		if (uniqueRecipients.length === 0) return {
 			success: false,
+			actualRoundsSent: 0,
+			actualGiftsSent: 0,
+			actualCoinsDeducted: 0,
+			previousBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+			remainingBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+			comboStopped: true,
+			stopReason: "No valid gift recipient selected.",
 			netEarnings: 0,
 			commission: 0,
-			error: "Invalid gift amount."
+			netEarningsByRecipient: {},
+			selfNetDiamonds: 0,
+			error: "No valid gift recipient selected."
 		};
+		const safeRequestedRounds = Math.max(1, Math.min(999, Math.floor(Number(requestedRounds || 1))));
 		const idempotencyKey = options?.idempotencyKey || generateIdempotencyId(`gift_${senderUser.id.slice(0, 6)}`);
 		const economyCfg = walletSettingsToEconomyConfig(settings);
-		const verifiedGrossCoins = unitCoins * qty;
-		const split = calculateGiftSplit(verifiedGrossCoins, economyCfg);
-		getBearerAuthHeaders().then((headers) => fetch(apiUrl("/api/finance/quote-gift"), {
-			method: "POST",
-			headers,
-			body: JSON.stringify({
-				receiverId: recipientUser.id,
-				giftId: gift.id,
-				giftName: gift.name,
-				quantity: qty,
-				customStoreGiftPriceCoins: unitCoins,
-				idempotencyKey
-			})
-		})).catch(() => {});
+		const recipientCount = uniqueRecipients.length;
+		const primaryRecipient = uniqueRecipients[0];
 		const nowMillis = Date.now();
 		const nowIso = new Date(nowMillis).toISOString();
 		const nowDisplay = new Date(nowMillis).toLocaleString();
@@ -16823,205 +17446,492 @@ async function processGiftTransaction(senderUser, recipientUser, gift, quantity 
 		const monthKey = getMonthKey(new Date(nowMillis));
 		const giftTxRef = doc(db, "gift_transactions", idempotencyKey);
 		const senderWalletRef = doc(db, "wallets", senderUser.id);
-		const recipientEarningsRef = doc(db, "earnings", recipientUser.id);
 		const senderUserRef = doc(db, "users", senderUser.id);
-		const recipientUserRef = doc(db, "users", recipientUser.id);
+		const giftCatalogRef = doc(db, "gift_catalog", gift.id);
 		const platformRevenueRef = doc(db, "platform_revenue", "global");
 		const beansLedgerRef = doc(db, "platform_beans_ledger", idempotencyKey);
-		await runTransaction(db, async (tx) => {
-			const [existingGiftSnap, senderSnap, senderUserSnap, recipientSnap] = await Promise.all([
-				tx.get(giftTxRef),
-				tx.get(senderWalletRef),
-				tx.get(senderUserRef),
-				tx.get(recipientEarningsRef)
-			]);
-			if (existingGiftSnap.exists()) throw new Error("This gift transaction was already processed.");
-			const walletCoins = senderSnap.exists() ? Number(senderSnap.data().walletPurchasedCoins ?? 0) : 0;
-			const profileCoins = senderUserSnap.exists() ? Number(senderUserSnap.data().coins ?? 0) : 0;
-			const senderCoins = senderSnap.exists() && walletCoins > 0 ? walletCoins : Math.max(walletCoins, profileCoins);
-			if (senderCoins < verifiedGrossCoins) throw new Error(`Insufficient Coin Wallet balance. You have ${senderCoins.toLocaleString()} Coins, but need ${verifiedGrossCoins.toLocaleString()} Coins.`);
-			const newSenderCoins = senderCoins - verifiedGrossCoins;
-			const prevSpent = senderSnap.exists() ? Number(senderSnap.data().totalCoinsSpent || 0) : 0;
-			tx.set(senderWalletRef, {
-				userId: senderUser.id,
-				walletPurchasedCoins: newSenderCoins,
-				totalCoinsSpent: prevSpent + verifiedGrossCoins,
-				updatedAt: serverTimestamp()
-			}, { merge: true });
-			tx.set(senderUserRef, { coins: newSenderCoins }, { merge: true });
-			const currentDiamonds = recipientSnap.exists() ? Number(recipientSnap.data().availableEarningsCoins || 0) : 0;
-			const prevTotalEarned = recipientSnap.exists() ? Math.max(Number(recipientSnap.data().totalEarnedDiamonds || 0), currentDiamonds) : 0;
-			const prevDaily = recipientSnap.exists() && recipientSnap.data().lastEarnedDayKey === todayKey ? Number(recipientSnap.data().dailyEarnedDiamonds || 0) : 0;
-			const prevMonthly = recipientSnap.exists() && recipientSnap.data().lastEarnedMonthKey === monthKey ? Number(recipientSnap.data().monthlyEarnedDiamonds || 0) : 0;
-			const prevGross = recipientSnap.exists() ? Number(recipientSnap.data().grossGiftCoinsReceived || 0) : 0;
-			const prevCommission = recipientSnap.exists() ? Number(recipientSnap.data().totalCommissionDeducted || 0) : 0;
-			const prevGiftCount = recipientSnap.exists() ? Number(recipientSnap.data().totalGiftsCount || 0) : 0;
-			const newAvailableDiamonds = currentDiamonds + split.hostDiamondsAmount;
-			tx.set(recipientEarningsRef, {
-				userId: recipientUser.id,
-				availableEarningsCoins: newAvailableDiamonds,
-				totalEarnedDiamonds: prevTotalEarned + split.hostDiamondsAmount,
-				dailyEarnedDiamonds: prevDaily + split.hostDiamondsAmount,
-				monthlyEarnedDiamonds: prevMonthly + split.hostDiamondsAmount,
-				lastEarnedDayKey: todayKey,
-				lastEarnedMonthKey: monthKey,
-				grossGiftCoinsReceived: prevGross + verifiedGrossCoins,
-				totalCommissionDeducted: prevCommission + split.appBeansAmount,
-				totalGiftsCount: prevGiftCount + qty,
-				updatedAt: serverTimestamp()
-			}, { merge: true });
-			tx.set(recipientUserRef, { diamonds: newAvailableDiamonds }, { merge: true });
-			tx.set(platformRevenueRef, {
-				id: "global",
-				totalBeansEarned: increment(split.appBeansAmount),
-				totalGiftingCoinsProcessed: increment(verifiedGrossCoins),
-				totalHostDiamondsIssued: increment(split.hostDiamondsAmount),
-				totalGiftCount: increment(qty),
-				updatedAt: nowIso
-			}, { merge: true });
-			tx.set(beansLedgerRef, {
-				id: idempotencyKey,
-				idempotencyKey,
-				source: "gift_split",
-				senderId: senderUser.id,
-				senderName: senderUser.name || "User",
-				receiverId: recipientUser.id,
-				receiverName: recipientUser.name || "Host",
-				giftId: gift.id,
-				giftName: gift.name,
-				context: options?.context || "live_stream",
-				grossCoins: verifiedGrossCoins,
-				appSharePercent: split.appSharePercent,
-				hostSharePercent: split.hostSharePercent,
-				beansAmount: split.appBeansAmount,
-				hostDiamondsIssued: split.hostDiamondsAmount,
-				estimatedAppRevenuePkr: split.appRevenuePkrEstimate,
-				hostGrossPkr: split.hostGrossPkrValue,
-				configVersion: split.configVersion,
-				dayKey: todayKey,
-				monthKey,
-				createdAt: nowIso,
-				createdAtMillis: nowMillis
-			});
-			tx.set(giftTxRef, {
-				id: idempotencyKey,
-				idempotencyKey,
-				senderId: senderUser.id,
-				senderName: senderUser.name || "User",
-				receiverId: recipientUser.id,
-				receiverName: recipientUser.name || "Host",
-				giftId: gift.id,
-				giftName: gift.name,
-				giftIcon: gift.icon || "🎁",
-				quantity: qty,
-				unitPriceCoins: unitCoins,
-				coinAmount: verifiedGrossCoins,
-				appSharePercent: split.appSharePercent,
-				hostSharePercent: split.hostSharePercent,
-				appBeansAmount: split.appBeansAmount,
-				hostDiamondsAmount: split.hostDiamondsAmount,
-				hostGrossPkr: split.hostGrossPkrValue,
-				context: options?.context || "live_stream",
-				roomId: options?.roomId || "",
-				configVersion: split.configVersion,
-				status: "completed",
-				createdAt: nowIso,
-				createdAtMillis: nowMillis
-			});
-			const senderTxId = `${idempotencyKey}_coin`;
-			const senderTxPayload = {
-				id: senderTxId,
-				userId: senderUser.id,
-				category: "gift_sent",
-				balanceType: "wallet",
-				amount: -verifiedGrossCoins,
-				pkrAmount: roundPkr(verifiedGrossCoins * economyCfg.coinPurchasePkrPerCoin),
-				status: "completed",
-				description: `Sent ${qty}x ${gift.name} ${gift.icon} to ${recipientUser.name}`,
-				timestamp: nowDisplay,
-				timestampMillis: nowMillis,
-				referenceId: idempotencyKey,
-				idempotencyKey,
-				configVersion: split.configVersion,
-				metadata: {
-					recipientId: recipientUser.id,
-					recipientName: recipientUser.name,
-					giftId: gift.id,
-					giftName: gift.name,
-					quantity: qty,
-					context: options?.context || "live_stream"
+		const officialEntry = OFFICIAL_GIFT_CATALOG[gift.id];
+		const builtinEntry = ALL_500_GIFTS.find((g) => g.id === gift.id);
+		let txOutcome = null;
+		let failedAuditPayload = null;
+		try {
+			await runTransaction(db, async (tx) => {
+				const recipientEarningsRefs = uniqueRecipients.map((r) => doc(db, "earnings", r.id));
+				const [existingGiftSnap, senderSnap, senderUserSnap, catalogSnap, ...recipientSnaps] = await Promise.all([
+					tx.get(giftTxRef),
+					tx.get(senderWalletRef),
+					tx.get(senderUserRef),
+					tx.get(giftCatalogRef),
+					...recipientEarningsRefs.map((ref) => tx.get(ref))
+				]);
+				const authoritativeSenderBalance = senderSnap.exists() ? Math.max(0, Math.floor(Number(senderSnap.data().walletPurchasedCoins ?? 0))) : senderUserSnap.exists() ? Math.max(0, Math.floor(Number(senderUserSnap.data().coins ?? 0))) : 0;
+				if (existingGiftSnap.exists()) {
+					const prev = existingGiftSnap.data();
+					txOutcome = {
+						success: true,
+						duplicate: true,
+						actualRoundsSent: Number(prev.actualRoundsDelivered || prev.quantity || 0),
+						actualGiftsSent: Number(prev.quantity || 0),
+						actualCoinsDeducted: Number(prev.coinAmount || 0),
+						previousBalance: Number(prev.previousBalance ?? authoritativeSenderBalance),
+						remainingBalance: authoritativeSenderBalance,
+						comboStopped: Boolean(prev.comboStopped),
+						netEarnings: Number(prev.hostDiamondsAmount || 0),
+						commission: Number(prev.appBeansAmount || 0),
+						netEarningsByRecipient: {},
+						selfNetDiamonds: 0,
+						transactionId: idempotencyKey
+					};
+					return;
 				}
-			};
-			tx.set(doc(db, "wallet_transactions", senderTxId), senderTxPayload);
-			tx.set(doc(db, "users", senderUser.id, "coin_transactions", senderTxId), senderTxPayload);
-			const receiverTxId = `${idempotencyKey}_dia`;
-			const receiverTxPayload = {
-				id: receiverTxId,
-				userId: recipientUser.id,
-				category: "gift_received",
-				balanceType: "earnings",
-				amount: split.hostDiamondsAmount,
-				pkrAmount: split.hostGrossPkrValue,
-				status: "completed",
-				description: `Received ${qty}x ${gift.name} ${gift.icon} from ${senderUser.name} (+${split.hostDiamondsAmount.toLocaleString()} Diamonds • ${split.hostSharePercent}% Host Share)`,
-				timestamp: nowDisplay,
-				timestampMillis: nowMillis,
-				referenceId: idempotencyKey,
-				idempotencyKey,
-				configVersion: split.configVersion,
-				metadata: {
+				let authoritativeUnitPrice = 0;
+				let resolvedGiftName = gift.name || "Gift";
+				let resolvedGiftIcon = gift.icon || "🎁";
+				if (catalogSnap.exists()) {
+					const catData = catalogSnap.data();
+					if (catData.enabled === false || catData.isActive === false) {
+						failedAuditPayload = {
+							idempotencyKey,
+							senderId: senderUser.id,
+							senderDisplayId: senderUser.displayId || "",
+							senderName: senderUser.name || "User",
+							receiverId: primaryRecipient.id,
+							receiverIds: uniqueRecipients.map((r) => r.id),
+							receiverName: recipientCount > 1 ? `All (${recipientCount})` : primaryRecipient.name,
+							recipientCount,
+							giftId: gift.id,
+							giftName: String(catData.name || resolvedGiftName),
+							unitPriceCoins: Math.floor(Number(catData.coins || 0)),
+							requestedQuantity: safeRequestedRounds,
+							availableBalance: authoritativeSenderBalance,
+							requiredCoins: 0,
+							isCombo: Boolean(options?.isCombo),
+							comboGroupId: options?.comboGroupId || "",
+							context: options?.context || "live_stream",
+							roomId: options?.roomId || "",
+							reason: "Gift is currently disabled by Admin.",
+							errorCode: "GIFT_DISABLED",
+							status: "rejected"
+						};
+						throw new Error("GIFT_DISABLED");
+					}
+					authoritativeUnitPrice = Math.floor(Number(catData.coins || 0));
+					if (catData.name) resolvedGiftName = String(catData.name);
+					if (catData.icon) resolvedGiftIcon = String(catData.icon);
+				} else if (officialEntry) {
+					authoritativeUnitPrice = officialEntry.coins;
+					resolvedGiftName = officialEntry.name;
+				} else if (builtinEntry) {
+					authoritativeUnitPrice = builtinEntry.coins;
+					resolvedGiftName = builtinEntry.name;
+					resolvedGiftIcon = builtinEntry.icon || resolvedGiftIcon;
+				} else authoritativeUnitPrice = Math.floor(Number(gift.coins || 0));
+				if (!Number.isFinite(authoritativeUnitPrice) || authoritativeUnitPrice <= 0) {
+					failedAuditPayload = {
+						idempotencyKey,
+						senderId: senderUser.id,
+						senderDisplayId: senderUser.displayId || "",
+						senderName: senderUser.name || "User",
+						receiverId: primaryRecipient.id,
+						receiverIds: uniqueRecipients.map((r) => r.id),
+						receiverName: recipientCount > 1 ? `All (${recipientCount})` : primaryRecipient.name,
+						recipientCount,
+						giftId: gift.id,
+						giftName: resolvedGiftName,
+						unitPriceCoins: 0,
+						requestedQuantity: safeRequestedRounds,
+						availableBalance: authoritativeSenderBalance,
+						requiredCoins: 0,
+						isCombo: Boolean(options?.isCombo),
+						comboGroupId: options?.comboGroupId || "",
+						context: options?.context || "live_stream",
+						roomId: options?.roomId || "",
+						reason: "Invalid or unknown gift price.",
+						errorCode: "INVALID_GIFT_PRICE",
+						status: "rejected"
+					};
+					throw new Error("INVALID_GIFT_PRICE");
+				}
+				const plan = calculateComboPurchasePlan({
+					availableCoins: authoritativeSenderBalance,
+					unitPriceCoins: authoritativeUnitPrice,
+					requestedQuantity: safeRequestedRounds,
+					recipientCount
+				});
+				if (!plan.allowed || plan.actualRoundsSent <= 0 || plan.totalDeduction <= 0 || plan.remainingBalance < 0) {
+					failedAuditPayload = {
+						idempotencyKey,
+						senderId: senderUser.id,
+						senderDisplayId: senderUser.displayId || "",
+						senderName: senderUser.name || "User",
+						receiverId: primaryRecipient.id,
+						receiverIds: uniqueRecipients.map((r) => r.id),
+						receiverName: recipientCount > 1 ? `All (${recipientCount})` : primaryRecipient.name,
+						recipientCount,
+						giftId: gift.id,
+						giftName: resolvedGiftName,
+						unitPriceCoins: authoritativeUnitPrice,
+						requestedQuantity: safeRequestedRounds,
+						availableBalance: authoritativeSenderBalance,
+						requiredCoins: authoritativeUnitPrice * recipientCount,
+						isCombo: Boolean(options?.isCombo),
+						comboGroupId: options?.comboGroupId || "",
+						context: options?.context || "live_stream",
+						roomId: options?.roomId || "",
+						reason: INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+						errorCode: "INSUFFICIENT_COINS",
+						status: "rejected"
+					};
+					txOutcome = {
+						success: false,
+						actualRoundsSent: 0,
+						actualGiftsSent: 0,
+						actualCoinsDeducted: 0,
+						previousBalance: authoritativeSenderBalance,
+						remainingBalance: authoritativeSenderBalance,
+						comboStopped: true,
+						stopReason: INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+						netEarnings: 0,
+						commission: 0,
+						netEarningsByRecipient: {},
+						selfNetDiamonds: 0,
+						error: INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE
+					};
+					throw new Error("INSUFFICIENT_COINS");
+				}
+				const newSenderCoins = plan.remainingBalance;
+				const prevSpent = senderSnap.exists() ? Number(senderSnap.data().totalCoinsSpent || 0) : 0;
+				tx.set(senderWalletRef, {
+					userId: senderUser.id,
+					walletPurchasedCoins: newSenderCoins,
+					totalCoinsSpent: prevSpent + plan.totalDeduction,
+					updatedAt: serverTimestamp()
+				}, { merge: true });
+				tx.set(senderUserRef, { coins: newSenderCoins }, { merge: true });
+				const perRecipientGross = plan.actualRoundsSent * authoritativeUnitPrice;
+				const perRecipientSplit = calculateGiftSplit(perRecipientGross, economyCfg);
+				const totalAppBeans = perRecipientSplit.appBeansAmount * recipientCount;
+				const totalHostDiamonds = perRecipientSplit.hostDiamondsAmount * recipientCount;
+				const totalHostGrossPkr = roundPkr(perRecipientSplit.hostGrossPkrValue * recipientCount);
+				const totalAppRevenuePkr = roundPkr(perRecipientSplit.appRevenuePkrEstimate * recipientCount);
+				const netEarningsByRecipient = {};
+				let selfNetDiamonds = 0;
+				for (let idx = 0; idx < uniqueRecipients.length; idx++) {
+					const recUser = uniqueRecipients[idx];
+					const recSnap = recipientSnaps[idx];
+					const recEarningsRef = recipientEarningsRefs[idx];
+					const recUserRef = doc(db, "users", recUser.id);
+					const currentDiamonds = recSnap.exists() ? Number(recSnap.data().availableEarningsCoins || 0) : 0;
+					const prevTotalEarned = recSnap.exists() ? Math.max(Number(recSnap.data().totalEarnedDiamonds || 0), currentDiamonds) : 0;
+					const prevDaily = recSnap.exists() && recSnap.data().lastEarnedDayKey === todayKey ? Number(recSnap.data().dailyEarnedDiamonds || 0) : 0;
+					const prevMonthly = recSnap.exists() && recSnap.data().lastEarnedMonthKey === monthKey ? Number(recSnap.data().monthlyEarnedDiamonds || 0) : 0;
+					const prevGross = recSnap.exists() ? Number(recSnap.data().grossGiftCoinsReceived || 0) : 0;
+					const prevCommission = recSnap.exists() ? Number(recSnap.data().totalCommissionDeducted || 0) : 0;
+					const prevGiftCount = recSnap.exists() ? Number(recSnap.data().totalGiftsCount || 0) : 0;
+					const newAvailableDiamonds = currentDiamonds + perRecipientSplit.hostDiamondsAmount;
+					netEarningsByRecipient[recUser.id] = perRecipientSplit.hostDiamondsAmount;
+					if (recUser.id === senderUser.id) selfNetDiamonds += perRecipientSplit.hostDiamondsAmount;
+					tx.set(recEarningsRef, {
+						userId: recUser.id,
+						availableEarningsCoins: newAvailableDiamonds,
+						totalEarnedDiamonds: prevTotalEarned + perRecipientSplit.hostDiamondsAmount,
+						dailyEarnedDiamonds: prevDaily + perRecipientSplit.hostDiamondsAmount,
+						monthlyEarnedDiamonds: prevMonthly + perRecipientSplit.hostDiamondsAmount,
+						lastEarnedDayKey: todayKey,
+						lastEarnedMonthKey: monthKey,
+						grossGiftCoinsReceived: prevGross + perRecipientGross,
+						totalCommissionDeducted: prevCommission + perRecipientSplit.appBeansAmount,
+						totalGiftsCount: prevGiftCount + plan.actualRoundsSent,
+						updatedAt: serverTimestamp()
+					}, { merge: true });
+					tx.set(recUserRef, { diamonds: newAvailableDiamonds }, { merge: true });
+					const receiverTxId = recipientCount > 1 ? `${idempotencyKey}_dia_${idx}` : `${idempotencyKey}_dia`;
+					const receiverTxPayload = {
+						id: receiverTxId,
+						userId: recUser.id,
+						category: "gift_received",
+						balanceType: "earnings",
+						amount: perRecipientSplit.hostDiamondsAmount,
+						previousBalance: currentDiamonds,
+						balanceAfter: newAvailableDiamonds,
+						pkrAmount: perRecipientSplit.hostGrossPkrValue,
+						status: "completed",
+						description: `Received ${plan.actualRoundsSent}x ${resolvedGiftName} ${resolvedGiftIcon} from ${senderUser.name} (+${perRecipientSplit.hostDiamondsAmount.toLocaleString()} Diamonds • ${perRecipientSplit.hostSharePercent}% Host Share)`,
+						timestamp: nowDisplay,
+						timestampMillis: nowMillis,
+						referenceId: idempotencyKey,
+						idempotencyKey,
+						configVersion: perRecipientSplit.configVersion,
+						metadata: {
+							senderId: senderUser.id,
+							senderName: senderUser.name,
+							grossGiftCost: perRecipientGross,
+							appBeansAmount: perRecipientSplit.appBeansAmount,
+							appSharePercent: perRecipientSplit.appSharePercent,
+							hostSharePercent: perRecipientSplit.hostSharePercent,
+							hostGrossPkr: perRecipientSplit.hostGrossPkrValue
+						}
+					};
+					tx.set(doc(db, "earnings_transactions", receiverTxId), receiverTxPayload);
+					tx.set(doc(db, "users", recUser.id, "diamond_transactions", receiverTxId), receiverTxPayload);
+				}
+				tx.set(platformRevenueRef, {
+					id: "global",
+					totalBeansEarned: increment(totalAppBeans),
+					totalGiftingCoinsProcessed: increment(plan.totalDeduction),
+					totalHostDiamondsIssued: increment(totalHostDiamonds),
+					totalGiftCount: increment(plan.actualGiftsSent),
+					updatedAt: nowIso
+				}, { merge: true });
+				const receiverLabel = recipientCount > 1 ? `All Seated (${recipientCount})` : primaryRecipient.name || "Host";
+				tx.set(beansLedgerRef, {
+					id: idempotencyKey,
+					idempotencyKey,
+					source: "gift_split",
 					senderId: senderUser.id,
-					senderName: senderUser.name,
-					grossGiftCost: verifiedGrossCoins,
-					appBeansAmount: split.appBeansAmount,
-					appSharePercent: split.appSharePercent,
-					hostSharePercent: split.hostSharePercent,
-					hostGrossPkr: split.hostGrossPkrValue
-				}
-			};
-			tx.set(doc(db, "earnings_transactions", receiverTxId), receiverTxPayload);
-			tx.set(doc(db, "users", recipientUser.id, "diamond_transactions", receiverTxId), receiverTxPayload);
-			const commTxId = `${idempotencyKey}_comm`;
-			tx.set(doc(db, "commission_transactions", commTxId), {
-				id: commTxId,
-				senderId: senderUser.id,
-				recipientId: recipientUser.id,
-				grossCost: verifiedGrossCoins,
-				commissionCoins: split.appBeansAmount,
-				netEarningsCoins: split.hostDiamondsAmount,
-				commissionPercent: split.appSharePercent,
-				configVersion: split.configVersion,
-				timestamp: serverTimestamp(),
-				timestampMillis: nowMillis
+					senderName: senderUser.name || "User",
+					receiverId: primaryRecipient.id,
+					receiverName: receiverLabel,
+					giftId: gift.id,
+					giftName: resolvedGiftName,
+					context: options?.context || "live_stream",
+					grossCoins: plan.totalDeduction,
+					appSharePercent: perRecipientSplit.appSharePercent,
+					hostSharePercent: perRecipientSplit.hostSharePercent,
+					beansAmount: totalAppBeans,
+					hostDiamondsIssued: totalHostDiamonds,
+					estimatedAppRevenuePkr: totalAppRevenuePkr,
+					hostGrossPkr: totalHostGrossPkr,
+					configVersion: perRecipientSplit.configVersion,
+					dayKey: todayKey,
+					monthKey,
+					createdAt: nowIso,
+					createdAtMillis: nowMillis
+				});
+				tx.set(giftTxRef, {
+					id: idempotencyKey,
+					idempotencyKey,
+					senderId: senderUser.id,
+					senderDisplayId: senderUser.displayId || "",
+					senderName: senderUser.name || "User",
+					receiverId: primaryRecipient.id,
+					receiverDisplayId: primaryRecipient.displayId || "",
+					receiverIds: uniqueRecipients.map((r) => r.id),
+					receiverDisplayIds: uniqueRecipients.map((r) => r.displayId || ""),
+					receiverName: receiverLabel,
+					recipientCount,
+					giftId: gift.id,
+					giftName: resolvedGiftName,
+					giftIcon: resolvedGiftIcon,
+					requestedQuantity: safeRequestedRounds,
+					actualRoundsDelivered: plan.actualRoundsSent,
+					quantity: plan.actualGiftsSent,
+					unitPriceCoins: authoritativeUnitPrice,
+					coinAmount: plan.totalDeduction,
+					previousBalance: authoritativeSenderBalance,
+					remainingBalance: newSenderCoins,
+					isCombo: Boolean(options?.isCombo || safeRequestedRounds > 1 || (options?.comboCount || 0) > 1),
+					comboCount: options?.comboCount || plan.actualRoundsSent,
+					comboGroupId: options?.comboGroupId || "",
+					comboStopped: plan.comboStopped,
+					appSharePercent: perRecipientSplit.appSharePercent,
+					hostSharePercent: perRecipientSplit.hostSharePercent,
+					appBeansAmount: totalAppBeans,
+					hostDiamondsAmount: totalHostDiamonds,
+					hostGrossPkr: totalHostGrossPkr,
+					context: options?.context || "live_stream",
+					roomId: options?.roomId || "",
+					configVersion: perRecipientSplit.configVersion,
+					status: "completed",
+					createdAt: nowIso,
+					createdAtMillis: nowMillis
+				});
+				const senderTxId = `${idempotencyKey}_coin`;
+				const senderTxPayload = {
+					id: senderTxId,
+					userId: senderUser.id,
+					category: "gift_sent",
+					balanceType: "wallet",
+					amount: -plan.totalDeduction,
+					previousBalance: authoritativeSenderBalance,
+					balanceAfter: newSenderCoins,
+					creditSource: "gift_debit",
+					actorId: senderUser.id,
+					pkrAmount: roundPkr(plan.totalDeduction * economyCfg.coinPurchasePkrPerCoin),
+					status: "completed",
+					description: recipientCount > 1 ? `Sent ${plan.actualRoundsSent}x ${resolvedGiftName} ${resolvedGiftIcon} to ${recipientCount} hosts (${plan.actualGiftsSent} gifts)` : `Sent ${plan.actualRoundsSent}x ${resolvedGiftName} ${resolvedGiftIcon} to ${primaryRecipient.name}`,
+					timestamp: nowDisplay,
+					timestampMillis: nowMillis,
+					referenceId: idempotencyKey,
+					idempotencyKey,
+					configVersion: perRecipientSplit.configVersion,
+					metadata: {
+						recipientId: primaryRecipient.id,
+						recipientIds: uniqueRecipients.map((r) => r.id),
+						recipientName: receiverLabel,
+						recipientCount,
+						giftId: gift.id,
+						giftName: resolvedGiftName,
+						requestedQuantity: safeRequestedRounds,
+						actualRoundsSent: plan.actualRoundsSent,
+						quantity: plan.actualGiftsSent,
+						isCombo: Boolean(options?.isCombo || safeRequestedRounds > 1),
+						comboStopped: plan.comboStopped,
+						context: options?.context || "live_stream"
+					}
+				};
+				tx.set(doc(db, "wallet_transactions", senderTxId), senderTxPayload);
+				tx.set(doc(db, "users", senderUser.id, "coin_transactions", senderTxId), senderTxPayload);
+				const commTxId = `${idempotencyKey}_comm`;
+				tx.set(doc(db, "commission_transactions", commTxId), {
+					id: commTxId,
+					senderId: senderUser.id,
+					recipientId: primaryRecipient.id,
+					grossCost: plan.totalDeduction,
+					commissionCoins: totalAppBeans,
+					netEarningsCoins: totalHostDiamonds,
+					commissionPercent: perRecipientSplit.appSharePercent,
+					configVersion: perRecipientSplit.configVersion,
+					timestamp: serverTimestamp(),
+					timestampMillis: nowMillis
+				});
+				txOutcome = {
+					success: true,
+					actualRoundsSent: plan.actualRoundsSent,
+					actualGiftsSent: plan.actualGiftsSent,
+					actualCoinsDeducted: plan.totalDeduction,
+					previousBalance: authoritativeSenderBalance,
+					remainingBalance: newSenderCoins,
+					comboStopped: plan.comboStopped,
+					stopReason: plan.stopReason,
+					netEarnings: totalHostDiamonds,
+					commission: totalAppBeans,
+					netEarningsByRecipient,
+					selfNetDiamonds,
+					transactionId: idempotencyKey,
+					duplicate: false
+				};
 			});
-		});
-		if (recipientUser.id && recipientUser.id !== senderUser.id) sendPushNotification({
-			targetUserId: recipientUser.id,
-			type: "gifts",
-			title: `🎁 ${senderUser.name} sent ${quantity}× ${gift.name}!`,
-			message: `You earned +${split.hostDiamondsAmount.toLocaleString()} Host Diamonds 💎 (worth PKR ${split.hostGrossPkrValue.toLocaleString()}).`,
-			avatar: senderUser.avatar || void 0,
-			senderId: senderUser.id,
-			senderName: senderUser.name,
-			actionType: "open_wallet",
-			targetId: idempotencyKey,
-			priority: verifiedGrossCoins >= 1e4 ? "high" : "normal",
-			eventKey: "gift_received"
-		});
-		return {
-			success: true,
-			netEarnings: split.hostDiamondsAmount,
-			commission: split.appBeansAmount,
-			transactionId: idempotencyKey
-		};
-	} catch (err) {
-		return {
-			success: false,
-			netEarnings: 0,
-			commission: 0,
-			error: err?.message || "Gift transaction failed."
-		};
-	}
+			const settledOutcome = txOutcome;
+			if (settledOutcome && settledOutcome.success && !settledOutcome.duplicate) {
+				const confirmed = settledOutcome;
+				getBearerAuthHeaders().then((headers) => fetch(apiUrl("/api/finance/quote-gift"), {
+					method: "POST",
+					headers,
+					body: JSON.stringify({
+						receiverId: primaryRecipient.id,
+						receiverIds: uniqueRecipients.map((r) => r.id),
+						recipientCount,
+						giftId: gift.id,
+						giftName: gift.name,
+						quantity: confirmed.actualRoundsSent,
+						availableCoins: confirmed.previousBalance,
+						customStoreGiftPriceCoins: Math.floor(confirmed.actualCoinsDeducted / Math.max(1, confirmed.actualGiftsSent)),
+						idempotencyKey
+					})
+				})).catch(() => {});
+				for (const recUser of uniqueRecipients) {
+					const earnedDiamonds = confirmed.netEarningsByRecipient[recUser.id] || 0;
+					if (recUser.id && recUser.id !== senderUser.id && earnedDiamonds > 0) {
+						const pkrVal = roundPkr(earnedDiamonds * economyCfg.diamondWithdrawalPkrPerDiamond);
+						sendPushNotification({
+							targetUserId: recUser.id,
+							type: "gifts",
+							title: `🎁 ${senderUser.name} sent ${confirmed.actualRoundsSent}× ${gift.name}!`,
+							message: `You earned +${earnedDiamonds.toLocaleString()} Host Diamonds 💎 (worth PKR ${pkrVal.toLocaleString()}).`,
+							avatar: senderUser.avatar || void 0,
+							senderId: senderUser.id,
+							senderName: senderUser.name,
+							actionType: "open_wallet",
+							targetId: idempotencyKey,
+							priority: confirmed.actualCoinsDeducted >= 1e4 ? "high" : "normal",
+							eventKey: "gift_received"
+						});
+					}
+				}
+			}
+			return settledOutcome || {
+				success: false,
+				actualRoundsSent: 0,
+				actualGiftsSent: 0,
+				actualCoinsDeducted: 0,
+				previousBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+				remainingBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+				comboStopped: true,
+				netEarnings: 0,
+				commission: 0,
+				netEarningsByRecipient: {},
+				selfNetDiamonds: 0,
+				error: "Gift transaction did not produce a settlement result."
+			};
+		} catch (err) {
+			if (failedAuditPayload) recordFailedGiftAttempt(failedAuditPayload);
+			if (txOutcome) return txOutcome;
+			const errCode = String(err?.code || "").toLowerCase();
+			const errMsg = String(err?.message || "").toLowerCase();
+			if (!(err?.message === "GIFT_DISABLED" || err?.message === "INVALID_GIFT_PRICE" || err?.message === "INSUFFICIENT_COINS") && (errCode.includes("unavailable") || errCode.includes("deadline") || errCode.includes("aborted") || errMsg.includes("network") || errMsg.includes("failed to fetch") || errMsg.includes("offline"))) try {
+				const [verifiedTxSnap, freshWalletSnap] = await Promise.all([getDoc(giftTxRef), getDoc(senderWalletRef)]);
+				const freshBalance = freshWalletSnap.exists() ? Math.max(0, Math.floor(Number(freshWalletSnap.data()?.walletPurchasedCoins ?? 0))) : Math.max(0, Math.floor(senderUser.coins || 0));
+				if (verifiedTxSnap.exists()) {
+					const committed = verifiedTxSnap.data();
+					return {
+						success: true,
+						duplicate: true,
+						actualRoundsSent: Number(committed.actualRoundsDelivered || committed.quantity || 0),
+						actualGiftsSent: Number(committed.quantity || 0),
+						actualCoinsDeducted: Number(committed.coinAmount || 0),
+						previousBalance: Number(committed.previousBalance ?? freshBalance),
+						remainingBalance: freshBalance,
+						comboStopped: Boolean(committed.comboStopped),
+						netEarnings: Number(committed.hostDiamondsAmount || 0),
+						commission: Number(committed.appBeansAmount || 0),
+						netEarningsByRecipient: {},
+						selfNetDiamonds: 0,
+						transactionId: idempotencyKey
+					};
+				}
+				const headers = await getBearerAuthHeaders().catch(() => ({}));
+				const statusRes = await fetch(apiUrl(`/api/finance/tx-status/${encodeURIComponent(idempotencyKey)}`), { headers }).catch(() => null);
+				if (statusRes && statusRes.ok) {
+					const statusData = await statusRes.json().catch(() => null);
+					if (statusData?.found && statusData?.receipt) {
+						const r = statusData.receipt;
+						return {
+							success: true,
+							duplicate: true,
+							actualRoundsSent: Number(r.actualRoundsSent || r.quantity || 0),
+							actualGiftsSent: Number(r.actualGiftsSent || r.quantity || 0),
+							actualCoinsDeducted: Number(r.totalDeduction || r.coinAmount || 0),
+							previousBalance: Number(r.previousBalance ?? freshBalance),
+							remainingBalance: freshBalance,
+							comboStopped: Boolean(r.comboStopped),
+							netEarnings: Number(r.hostDiamondsAmount || 0),
+							commission: Number(r.appBeansAmount || 0),
+							netEarningsByRecipient: {},
+							selfNetDiamonds: 0,
+							transactionId: idempotencyKey
+						};
+					}
+				}
+			} catch {}
+			const message = err?.message === "GIFT_DISABLED" ? "This gift is currently disabled." : err?.message === "INVALID_GIFT_PRICE" ? "Invalid gift price." : err?.message === "INSUFFICIENT_COINS" ? INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE : err?.message || "Gift transaction failed.";
+			return {
+				success: false,
+				actualRoundsSent: 0,
+				actualGiftsSent: 0,
+				actualCoinsDeducted: 0,
+				previousBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+				remainingBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+				comboStopped: true,
+				stopReason: message,
+				netEarnings: 0,
+				commission: 0,
+				netEarningsByRecipient: {},
+				selfNetDiamonds: 0,
+				error: message
+			};
+		}
+	});
 }
 /**
 * 7. ATOMIC 1:1 DIAMONDS -> GIFTING COINS EXCHANGE
@@ -17634,6 +18544,10 @@ async function adminAdjustBalance(targetUserId, balanceType, coinDelta, reason, 
 					category: "admin_adjustment",
 					balanceType: "wallet",
 					amount: coinDelta,
+					previousBalance: current,
+					balanceAfter: next,
+					creditSource: "admin_credit",
+					actorId: adminUid || adminEmail,
 					status: "completed",
 					description: `Admin Adjustment (${adminEmail}): ${reason}`,
 					timestamp: nowDisplay,
@@ -18339,7 +19253,10 @@ function calculateLevelProgression(totalQualifyingCoinsSpent, userId = "", equip
 		activeFrameType: options?.activeFrameType,
 		equippedVipFrame,
 		equippedSuperVipFrame: options?.equippedSuperVipFrame ?? 0,
-		equippedAchievementBadges: options?.equippedAchievementBadges ?? []
+		equippedAchievementBadges: options?.equippedAchievementBadges ?? [],
+		grantedVipTiers: options?.grantedVipTiers,
+		grantedSuperVipTiers: options?.grantedSuperVipTiers,
+		autoUnlockVipByLevel: options?.autoUnlockVipByLevel ?? false
 	});
 	return {
 		userId,
@@ -18361,7 +19278,9 @@ function calculateLevelProgression(totalQualifyingCoinsSpent, userId = "", equip
 		equippedVipFrame: computed.equippedVipFrame,
 		equippedSuperVipFrame: computed.equippedSuperVipFrame,
 		earnedAchievements: options?.earnedAchievements ?? [],
-		equippedAchievementBadges: computed.equippedAchievementBadges
+		equippedAchievementBadges: computed.equippedAchievementBadges,
+		levelUpTimestamps: options?.levelUpTimestamps,
+		levelHistory: options?.levelHistory
 	};
 }
 // src/services/adminService.ts
@@ -18582,19 +19501,32 @@ async function adminAdjustUserCoins(params) {
 				updatedAt: serverTimestamp()
 			});
 			const txId = makeAuditId("admc");
-			tx.set(doc(db, "wallet_transactions", txId), {
+			const nowMillis = Date.now();
+			const txPayload = {
+				id: txId,
 				userId: targetUid,
 				category: "admin_adjustment",
+				balanceType: "wallet",
 				amount: deltaApplied,
+				previousBalance: currentBalance,
 				balanceAfter: nextBalance,
+				creditSource: "admin_credit",
+				actorId: admin.uid || admin.email,
+				status: "completed",
 				description: params.reason?.trim() || `Admin ${params.mode === "add" ? "System Coin Credit" : params.mode === "deduct" ? "Coin Deduction" : "Balance Set"} by ${admin.email}`,
+				timestamp: new Date(nowMillis).toLocaleString(),
+				timestampMillis: nowMillis,
 				metadata: {
 					adminEmail: admin.email,
 					mode: params.mode,
-					previousBalance: currentBalance
+					previousBalance: currentBalance,
+					balanceAfter: nextBalance,
+					creditSource: "admin_credit"
 				},
 				createdAt: serverTimestamp()
-			});
+			};
+			tx.set(doc(db, "wallet_transactions", txId), txPayload);
+			tx.set(doc(db, "users", targetUid, "coin_transactions", txId), txPayload);
 		});
 		await writeAdminAuditLog({
 			adminUid: admin.uid,
@@ -18988,7 +19920,18 @@ async function adminSendSystemCoinsToAgency(params) {
 var DEFAULT_APP_SETTINGS = {
 	maintenanceMode: false,
 	maintenanceMessage: "LenzoPartyLive is undergoing scheduled maintenance. Please check back shortly.",
-	minAppVersion: "1.0.0",
+	minAppVersion: CENTRAL_RELEASE_CONFIG.minSupportedVersion,
+	latestAndroidVersionName: CENTRAL_RELEASE_CONFIG.versionName,
+	latestAndroidVersionCode: CENTRAL_RELEASE_CONFIG.versionCode,
+	minSupportedAndroidVersionName: CENTRAL_RELEASE_CONFIG.minSupportedVersion,
+	minSupportedAndroidVersionCode: CENTRAL_RELEASE_CONFIG.minSupportedVersionCode,
+	latestWebVersion: CENTRAL_RELEASE_CONFIG.webVersion,
+	minSupportedWebVersion: CENTRAL_RELEASE_CONFIG.minSupportedWebVersion,
+	releaseChannel: CENTRAL_RELEASE_CONFIG.releaseChannel,
+	apiCompatibilityVersion: CENTRAL_RELEASE_CONFIG.apiCompatibilityVersion,
+	updateMessage: VERSION_MESSAGES.UPDATE_AVAILABLE,
+	mandatoryUpdateMessage: VERSION_MESSAGES.MANDATORY_UPDATE,
+	playStoreUrl: CENTRAL_RELEASE_CONFIG.playStoreUrl,
 	welcomeMessage: "Welcome to LenzoPartyLive! Enjoy live voice party rooms, solo streams & VIP rewards.",
 	supportEmail: "lenzopartyofficial@gmail.com",
 	supportWhatsapp: "",
@@ -19990,7 +20933,18 @@ function subscribeAppSettings(onUpdate, onError) {
 			...DEFAULT_APP_SETTINGS,
 			maintenanceMode: Boolean(data.maintenanceMode),
 			maintenanceMessage: String(data.maintenanceMessage || DEFAULT_APP_SETTINGS.maintenanceMessage),
-			minAppVersion: String(data.minAppVersion || DEFAULT_APP_SETTINGS.minAppVersion),
+			minAppVersion: String(data.minSupportedAndroidVersionName || data.minAppVersion || DEFAULT_APP_SETTINGS.minAppVersion),
+			latestAndroidVersionName: String(data.latestAndroidVersionName || DEFAULT_APP_SETTINGS.latestAndroidVersionName),
+			latestAndroidVersionCode: typeof data.latestAndroidVersionCode === "number" && data.latestAndroidVersionCode > 0 ? Math.floor(data.latestAndroidVersionCode) : DEFAULT_APP_SETTINGS.latestAndroidVersionCode,
+			minSupportedAndroidVersionName: String(data.minSupportedAndroidVersionName || data.minAppVersion || DEFAULT_APP_SETTINGS.minSupportedAndroidVersionName),
+			minSupportedAndroidVersionCode: typeof data.minSupportedAndroidVersionCode === "number" && data.minSupportedAndroidVersionCode > 0 ? Math.floor(data.minSupportedAndroidVersionCode) : DEFAULT_APP_SETTINGS.minSupportedAndroidVersionCode,
+			latestWebVersion: String(data.latestWebVersion || DEFAULT_APP_SETTINGS.latestWebVersion),
+			minSupportedWebVersion: String(data.minSupportedWebVersion || DEFAULT_APP_SETTINGS.minSupportedWebVersion),
+			releaseChannel: String(data.releaseChannel || DEFAULT_APP_SETTINGS.releaseChannel),
+			apiCompatibilityVersion: String(data.apiCompatibilityVersion || DEFAULT_APP_SETTINGS.apiCompatibilityVersion),
+			updateMessage: String(data.updateMessage || DEFAULT_APP_SETTINGS.updateMessage),
+			mandatoryUpdateMessage: String(data.mandatoryUpdateMessage || DEFAULT_APP_SETTINGS.mandatoryUpdateMessage),
+			playStoreUrl: String(data.playStoreUrl || DEFAULT_APP_SETTINGS.playStoreUrl),
 			welcomeMessage: String(data.welcomeMessage || DEFAULT_APP_SETTINGS.welcomeMessage),
 			supportEmail: String(data.supportEmail || DEFAULT_APP_SETTINGS.supportEmail),
 			supportWhatsapp: String(data.supportWhatsapp || ""),
@@ -20016,10 +20970,29 @@ async function adminSaveAppSettings(settings) {
 	try {
 		const admin = assertVerifiedSuperAdmin();
 		const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+		const cleanMinAndroidName = (settings.minSupportedAndroidVersionName || settings.minAppVersion || "").trim().slice(0, 32) || CENTRAL_RELEASE_CONFIG.minSupportedVersion;
+		const cleanLatestAndroidName = (settings.latestAndroidVersionName || "").trim().slice(0, 32) || CENTRAL_RELEASE_CONFIG.versionName;
+		const cleanLatestAndroidCode = Math.max(1, Math.floor(Number(settings.latestAndroidVersionCode || CENTRAL_RELEASE_CONFIG.versionCode)));
+		const cleanMinAndroidCode = Math.min(cleanLatestAndroidCode, Math.max(1, Math.floor(Number(settings.minSupportedAndroidVersionCode || CENTRAL_RELEASE_CONFIG.minSupportedVersionCode))));
+		const cleanLatestWeb = (settings.latestWebVersion || "").trim().slice(0, 32) || CENTRAL_RELEASE_CONFIG.webVersion;
+		const cleanMinWeb = (settings.minSupportedWebVersion || "").trim().slice(0, 32) || CENTRAL_RELEASE_CONFIG.minSupportedWebVersion;
+		const cleanChannel = (settings.releaseChannel || "").trim().slice(0, 32) || CENTRAL_RELEASE_CONFIG.releaseChannel;
+		const cleanApiCompat = (settings.apiCompatibilityVersion || "").trim().slice(0, 32) || CENTRAL_RELEASE_CONFIG.apiCompatibilityVersion;
 		await setDoc(doc(db, "app_settings", "global"), {
 			maintenanceMode: Boolean(settings.maintenanceMode),
 			maintenanceMessage: settings.maintenanceMessage.trim().slice(0, 300),
-			minAppVersion: settings.minAppVersion.trim().slice(0, 32) || "1.0.0",
+			minAppVersion: cleanMinAndroidName,
+			latestAndroidVersionName: cleanLatestAndroidName,
+			latestAndroidVersionCode: cleanLatestAndroidCode,
+			minSupportedAndroidVersionName: cleanMinAndroidName,
+			minSupportedAndroidVersionCode: cleanMinAndroidCode,
+			latestWebVersion: cleanLatestWeb,
+			minSupportedWebVersion: cleanMinWeb,
+			releaseChannel: cleanChannel,
+			apiCompatibilityVersion: cleanApiCompat,
+			updateMessage: (settings.updateMessage || VERSION_MESSAGES.UPDATE_AVAILABLE).trim().slice(0, 260),
+			mandatoryUpdateMessage: (settings.mandatoryUpdateMessage || VERSION_MESSAGES.MANDATORY_UPDATE).trim().slice(0, 260),
+			playStoreUrl: (settings.playStoreUrl || CENTRAL_RELEASE_CONFIG.playStoreUrl).trim().slice(0, 260),
 			welcomeMessage: settings.welcomeMessage.trim().slice(0, 240),
 			supportEmail: settings.supportEmail.trim().slice(0, 120),
 			supportWhatsapp: settings.supportWhatsapp.trim().slice(0, 40),
@@ -20041,9 +21014,9 @@ async function adminSaveAppSettings(settings) {
 			adminEmail: admin.email,
 			action: "app_settings_updated",
 			targetUid: "global",
-			targetLabel: "App Settings",
-			summary: `Updated global app settings (Maintenance: ${settings.maintenanceMode ? "ON" : "OFF"}, Min v${settings.minAppVersion})`,
-			reason: "App configuration saved"
+			targetLabel: "App Settings & Version Policy",
+			summary: `Updated global settings (Maintenance: ${settings.maintenanceMode ? "ON" : "OFF"}, Android v${cleanLatestAndroidName} [${cleanLatestAndroidCode}] / Min v${cleanMinAndroidName} [${cleanMinAndroidCode}], Web v${cleanLatestWeb} / Min v${cleanMinWeb})`,
+			reason: "App configuration & version policy saved"
 		});
 		return { success: true };
 	} catch (err) {
@@ -20206,6 +21179,229 @@ async function adminDeleteAppBanner(id, title) {
 		return {
 			success: false,
 			error: err?.message || "Failed to delete banner."
+		};
+	}
+}
+// src/services/versionService.ts
+var NativeGoogleAuthDiagnostics = registerPlugin("NativeGoogleAuth");
+var cachedRuntimeInfo = null;
+/**
+* Detect the authoritative installed version of the running app:
+* - On Capacitor Android: queries native PackageManager (versionName + versionCode), falling back to central config.
+* - On Web: uses centralized webVersion (checked strictly separately from Android versionCode).
+*/
+async function getRuntimeClientVersion() {
+	if (cachedRuntimeInfo) return cachedRuntimeInfo;
+	if (Capacitor.isNativePlatform()) {
+		try {
+			if (typeof NativeGoogleAuthDiagnostics?.getSigningDiagnostics === "function") {
+				const diag = await NativeGoogleAuthDiagnostics.getSigningDiagnostics();
+				const nativeCode = Number(diag?.versionCode);
+				const nativeName = typeof diag?.versionName === "string" ? diag.versionName.trim() : "";
+				if (nativeName && Number.isInteger(nativeCode) && nativeCode > 0) {
+					cachedRuntimeInfo = {
+						platform: "android",
+						versionName: nativeName,
+						versionCode: nativeCode,
+						apiCompatibilityVersion: CENTRAL_RELEASE_CONFIG.apiCompatibilityVersion,
+						roomSchemaVersion: CENTRAL_RELEASE_CONFIG.roomSchemaVersion,
+						source: "native_package_info"
+					};
+					return cachedRuntimeInfo;
+				}
+			}
+		} catch {}
+		cachedRuntimeInfo = {
+			platform: "android",
+			versionName: CENTRAL_RELEASE_CONFIG.versionName,
+			versionCode: CENTRAL_RELEASE_CONFIG.versionCode,
+			apiCompatibilityVersion: CENTRAL_RELEASE_CONFIG.apiCompatibilityVersion,
+			roomSchemaVersion: CENTRAL_RELEASE_CONFIG.roomSchemaVersion,
+			source: "central_release_config"
+		};
+		return cachedRuntimeInfo;
+	}
+	cachedRuntimeInfo = {
+		platform: "web",
+		versionName: CENTRAL_RELEASE_CONFIG.webVersion,
+		versionCode: null,
+		apiCompatibilityVersion: CENTRAL_RELEASE_CONFIG.apiCompatibilityVersion,
+		roomSchemaVersion: CENTRAL_RELEASE_CONFIG.roomSchemaVersion,
+		source: "central_release_config"
+	};
+	return cachedRuntimeInfo;
+}
+/**
+* Synchronous label helper for UI displays (e.g., Settings -> About).
+*/
+function getDisplayVersionLabel(runtimeInfo) {
+	if (runtimeInfo ? runtimeInfo.platform === "android" : Capacitor.isNativePlatform()) return `v${runtimeInfo?.versionName || CENTRAL_RELEASE_CONFIG.versionName} (Build ${runtimeInfo?.versionCode || CENTRAL_RELEASE_CONFIG.versionCode})`;
+	return `v${runtimeInfo?.versionName || CENTRAL_RELEASE_CONFIG.webVersion} (Web · Build ${CENTRAL_RELEASE_CONFIG.versionCode})`;
+}
+/**
+* Query the authoritative backend `/api/version` endpoint (with Firestore fallback if backend is temporarily unreachable).
+*
+* CRITICAL SAFETY GUARANTEES:
+* - Never displays a false version mismatch if the backend is temporarily unavailable.
+* - Never creates an endless update loop.
+* - Never blocks forward-compatible (newer) APK or Web builds.
+*/
+async function checkBackendVersionCompatibility() {
+	const client = await getRuntimeClientVersion();
+	const params = new URLSearchParams({
+		platform: client.platform,
+		versionName: client.versionName
+	});
+	if (client.platform === "android" && client.versionCode !== null) params.set("versionCode", String(client.versionCode));
+	try {
+		const resp = await apiFetch(`/api/version?${params.toString()}`, {
+			method: "GET",
+			cache: "no-store",
+			skipAuth: true,
+			timeoutMs: 6500
+		});
+		if (resp.ok) {
+			const data = await resp.json();
+			if (data && typeof data === "object" && typeof data.status === "string") return {
+				evaluation: {
+					platform: data.platform === "android" ? "android" : "web",
+					status: data.status,
+					compatible: Boolean(data.compatible),
+					updateRecommended: Boolean(data.updateRecommended),
+					updateMandatory: Boolean(data.updateMandatory),
+					message: String(data.message || VERSION_MESSAGES.UP_TO_DATE),
+					clientVersionName: client.versionName,
+					clientVersionCode: client.versionCode,
+					latestVersionName: String(data.latestVersionName || CENTRAL_RELEASE_CONFIG.versionName),
+					latestVersionCode: Number(data.latestVersionCode || CENTRAL_RELEASE_CONFIG.versionCode),
+					minSupportedVersionName: String(data.minSupportedVersionName || CENTRAL_RELEASE_CONFIG.minSupportedVersion),
+					minSupportedVersionCode: Number(data.minSupportedVersionCode || CENTRAL_RELEASE_CONFIG.minSupportedVersionCode),
+					latestWebVersion: String(data.latestWebVersion || CENTRAL_RELEASE_CONFIG.webVersion),
+					minSupportedWebVersion: String(data.minSupportedWebVersion || CENTRAL_RELEASE_CONFIG.minSupportedWebVersion),
+					releaseChannel: String(data.releaseChannel || CENTRAL_RELEASE_CONFIG.releaseChannel),
+					apiCompatibilityVersion: String(data.apiCompatibilityVersion || CENTRAL_RELEASE_CONFIG.apiCompatibilityVersion),
+					roomSchemaVersion: Number(data.roomSchemaVersion || CENTRAL_RELEASE_CONFIG.roomSchemaVersion),
+					playStoreUrl: String(data.playStoreUrl || CENTRAL_RELEASE_CONFIG.playStoreUrl),
+					releaseDate: String(data.releaseDate || CENTRAL_RELEASE_CONFIG.releaseDate)
+				},
+				backendReachable: true,
+				policySource: String(data.policySource || "backend"),
+				releaseHistory: Array.isArray(data.releaseHistory) ? data.releaseHistory : CENTRAL_RELEASE_CONFIG.releaseHistory
+			};
+		}
+	} catch {}
+	try {
+		const snap = await getDoc(doc(db, "app_settings", "global"));
+		if (snap.exists()) {
+			const data = snap.data();
+			const base = getDefaultVersionPolicy();
+			const fsPolicy = {
+				...base,
+				latestVersionName: typeof data.latestAndroidVersionName === "string" && data.latestAndroidVersionName.trim() ? data.latestAndroidVersionName.trim() : base.latestVersionName,
+				latestVersionCode: typeof data.latestAndroidVersionCode === "number" && data.latestAndroidVersionCode > 0 ? Math.floor(data.latestAndroidVersionCode) : base.latestVersionCode,
+				minSupportedVersionName: typeof data.minSupportedAndroidVersionName === "string" && data.minSupportedAndroidVersionName.trim() ? data.minSupportedAndroidVersionName.trim() : typeof data.minAppVersion === "string" && data.minAppVersion.trim() ? data.minAppVersion.trim() : base.minSupportedVersionName,
+				minSupportedVersionCode: typeof data.minSupportedAndroidVersionCode === "number" && data.minSupportedAndroidVersionCode > 0 ? Math.floor(data.minSupportedAndroidVersionCode) : base.minSupportedVersionCode,
+				latestWebVersion: typeof data.latestWebVersion === "string" && data.latestWebVersion.trim() ? data.latestWebVersion.trim() : base.latestWebVersion,
+				minSupportedWebVersion: typeof data.minSupportedWebVersion === "string" && data.minSupportedWebVersion.trim() ? data.minSupportedWebVersion.trim() : base.minSupportedWebVersion,
+				releaseChannel: typeof data.releaseChannel === "string" && data.releaseChannel.trim() ? data.releaseChannel.trim() : base.releaseChannel,
+				apiCompatibilityVersion: typeof data.apiCompatibilityVersion === "string" && data.apiCompatibilityVersion.trim() ? data.apiCompatibilityVersion.trim() : base.apiCompatibilityVersion,
+				updateMessage: typeof data.updateMessage === "string" && data.updateMessage.trim() ? data.updateMessage.trim() : base.updateMessage,
+				mandatoryUpdateMessage: typeof data.mandatoryUpdateMessage === "string" && data.mandatoryUpdateMessage.trim() ? data.mandatoryUpdateMessage.trim() : base.mandatoryUpdateMessage,
+				playStoreUrl: typeof data.playStoreUrl === "string" && data.playStoreUrl.trim() ? data.playStoreUrl.trim() : base.playStoreUrl,
+				source: "firestore"
+			};
+			return {
+				evaluation: evaluateVersionCompatibility({
+					platform: client.platform,
+					clientVersionName: client.versionName,
+					clientVersionCode: client.versionCode,
+					policy: fsPolicy
+				}),
+				backendReachable: false,
+				policySource: "firestore_fallback",
+				releaseHistory: CENTRAL_RELEASE_CONFIG.releaseHistory
+			};
+		}
+	} catch {}
+	const fallback = getDefaultVersionPolicy();
+	return {
+		evaluation: {
+			platform: client.platform,
+			status: "unavailable",
+			compatible: true,
+			updateRecommended: false,
+			updateMandatory: false,
+			message: VERSION_MESSAGES.UNAVAILABLE,
+			clientVersionName: client.versionName,
+			clientVersionCode: client.versionCode,
+			latestVersionName: fallback.latestVersionName,
+			latestVersionCode: fallback.latestVersionCode,
+			minSupportedVersionName: fallback.minSupportedVersionName,
+			minSupportedVersionCode: fallback.minSupportedVersionCode,
+			latestWebVersion: fallback.latestWebVersion,
+			minSupportedWebVersion: fallback.minSupportedWebVersion,
+			releaseChannel: fallback.releaseChannel,
+			apiCompatibilityVersion: fallback.apiCompatibilityVersion,
+			roomSchemaVersion: fallback.roomSchemaVersion,
+			playStoreUrl: fallback.playStoreUrl,
+			releaseDate: fallback.releaseDate
+		},
+		backendReachable: false,
+		policySource: "unavailable",
+		releaseHistory: CENTRAL_RELEASE_CONFIG.releaseHistory,
+		errorMessage: VERSION_MESSAGES.UNAVAILABLE
+	};
+}
+/**
+* Super Admin helper to fetch live backend version policy & release history.
+*/
+async function fetchAdminBackendVersionConfig() {
+	try {
+		const resp = await apiFetch("/api/admin/version-config", {
+			method: "GET",
+			cache: "no-store",
+			timeoutMs: 8e3
+		});
+		const data = await resp.json().catch(() => ({}));
+		if (!resp.ok) return {
+			ok: false,
+			error: data?.error || `HTTP ${resp.status}`
+		};
+		return {
+			ok: true,
+			policy: data.policy,
+			releaseHistory: Array.isArray(data.releaseHistory) ? data.releaseHistory : CENTRAL_RELEASE_CONFIG.releaseHistory
+		};
+	} catch (err) {
+		return {
+			ok: false,
+			error: err?.message || VERSION_MESSAGES.UNAVAILABLE
+		};
+	}
+}
+/**
+* Super Admin helper to push updated production version requirements to the backend API.
+*/
+async function updateAdminBackendVersionConfig(payload) {
+	try {
+		const resp = await apiFetch("/api/admin/version-config", {
+			method: "POST",
+			body: JSON.stringify(payload),
+			timeoutMs: 1e4
+		});
+		const data = await resp.json().catch(() => ({}));
+		if (!resp.ok) return {
+			ok: false,
+			error: data?.error || `HTTP ${resp.status}`
+		};
+		return {
+			ok: true,
+			policy: data.policy
+		};
+	} catch (err) {
+		return {
+			ok: false,
+			error: err?.message || "Unable to update backend version policy."
 		};
 	}
 }
@@ -24784,20 +25980,21 @@ async function transferCoinsFromAgency(params) {
 			});
 			const prevUserCoins = Number(recipientUserSnap.data()?.coins || 0);
 			tx.update(recipientUserRef, { coins: prevUserCoins + coinAmount });
+			const prevWalletCoins = recipientWalletSnap.exists() ? Math.max(0, Math.floor(Number(recipientWalletSnap.data().walletPurchasedCoins || 0))) : Math.max(0, Math.floor(prevUserCoins));
+			const newRecipientWalletCoins = prevWalletCoins + coinAmount;
 			if (recipientWalletSnap.exists()) {
 				const wData = recipientWalletSnap.data();
-				const prevWalletCoins = Number(wData.walletPurchasedCoins || 0);
 				const prevTotalPurchased = Number(wData.totalCoinsPurchased || 0);
 				tx.update(recipientWalletRef, {
 					userId: params.recipient.uid,
-					walletPurchasedCoins: prevWalletCoins + coinAmount,
+					walletPurchasedCoins: newRecipientWalletCoins,
 					totalCoinsPurchased: prevTotalPurchased + coinAmount,
 					updatedAt: serverTimestamp()
 				});
 			} else tx.set(recipientWalletRef, {
 				userId: params.recipient.uid,
-				walletPurchasedCoins: coinAmount,
-				totalCoinsPurchased: coinAmount,
+				walletPurchasedCoins: newRecipientWalletCoins,
+				totalCoinsPurchased: newRecipientWalletCoins,
 				totalCoinsSpent: 0,
 				updatedAt: serverTimestamp()
 			});
@@ -24808,6 +26005,10 @@ async function transferCoinsFromAgency(params) {
 				category: "coin_purchase",
 				balanceType: "wallet",
 				amount: coinAmount,
+				previousBalance: prevWalletCoins,
+				balanceAfter: newRecipientWalletCoins,
+				creditSource: "agency_credit",
+				actorId: senderUid,
 				status: "completed",
 				description: `Coins received from ${agencyData.name} (${agencyData.agencyCode})${params.note ? ` — ${params.note.trim().slice(0, 80)}` : ""}`,
 				timestamp: (/* @__PURE__ */ new Date()).toLocaleString(),
@@ -36000,6 +37201,114 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 		liveAndRoomService.setCurrentUser(currentUser.id);
 		liveAndRoomService.subscribeRoom(room.id, currentUser.id);
 		joinFirestoreRoomParticipant(room.id, currentUser, isRoomHost, seatsRef.current.some((s) => s?.id === currentUser.id));
+		let lastKnownOwnSeatIndex = (() => {
+			const idx = seatsRef.current.findIndex((s) => s?.id === currentUser.id);
+			return idx >= 0 ? idx : null;
+		})();
+		const validateAuthoritativeRoomState = async (isReconnect = false) => {
+			if (!active || hasExplicitlyLeftRef.current) return;
+			try {
+				const [fsAuth, backendAuth] = await Promise.all([fetchAuthoritativeFirestorePartyRoom(room.id), liveAndRoomService.fetchAuthoritativeRoomState(room.id)]);
+				if (!active || hasExplicitlyLeftRef.current) return;
+				if (!fsAuth.exists || !fsAuth.roomData) return;
+				const migrated = migratePartyRoomSchema({
+					...roomRef.current,
+					...fsAuth.roomData,
+					id: room.id
+				});
+				const presenceMap = /* @__PURE__ */ new Map();
+				fsAuth.participants.forEach((p, uid) => {
+					presenceMap.set(uid, {
+						userId: uid,
+						lastSeen: p.lastSeen,
+						joinedAt: p.joinedAt,
+						isSpeaker: p.isSpeaker
+					});
+				});
+				const backendConnectedSet = backendAuth && backendAuth.existsOnServer ? new Set(backendAuth.connectedParticipantIds) : null;
+				if (backendAuth && backendAuth.existsOnServer) Object.entries(backendAuth.lastSeenByUserId).forEach(([uid, ts]) => {
+					const existing = presenceMap.get(uid);
+					if (!existing || ts > existing.lastSeen) presenceMap.set(uid, {
+						userId: uid,
+						lastSeen: ts,
+						connected: backendConnectedSet?.has(uid) ?? false
+					});
+				});
+				const activeAudioIds = /* @__PURE__ */ new Set();
+				const nowMs = backendAuth?.serverTime || Date.now();
+				lastRemoteAudioActiveRef.current.forEach((lastTs, uid) => {
+					if (nowMs - lastTs < 75e3) activeAudioIds.add(uid);
+				});
+				const currentOwnIdx = seatsRef.current.findIndex((s) => s?.id === currentUser.id);
+				if (currentOwnIdx >= 0) lastKnownOwnSeatIndex = currentOwnIdx;
+				const reconciled = reconcileAuthoritativeRoomSeats({
+					authoritativeSeats: migrated.room.seats,
+					maxSeats: migrated.room.maxSeats,
+					hostId: migrated.room.host?.id || room.host.id,
+					existingSeatMeta: migrated.room.seatMeta,
+					mutedSeatIndices: migrated.room.mutedSeatIndices,
+					participantPresence: presenceMap,
+					backendConnectedUserIds: backendConnectedSet,
+					backendAuthoritativeSeats: backendAuth?.existsOnServer ? backendAuth.seats : null,
+					activeAudioUserIds: activeAudioIds,
+					currentUserId: currentUser.id,
+					currentUserProfile: currentUser,
+					preferredReconnectSeatIndex: isReconnect ? lastKnownOwnSeatIndex : null,
+					allowReconnectRestore: isReconnect && !selfLeftSeatRef.current && !kickedByHostRef.current && (!migrated.room.isLocked || isRoomHost),
+					hostExplicitlyLeft: Boolean(backendAuth?.hostExplicitlyLeft || migrated.room.hostPresent === false),
+					roomUpdatedAt: migrated.room.updatedAt || migrated.room.hostLastSeen || 0,
+					serverNowMs: nowMs,
+					hasAuthoritativePresenceSnapshot: fsAuth.fetchedFromServer || fsAuth.participants.size > 0
+				});
+				hasFsRoomDocRef.current = true;
+				const safeMax = resolveSafeMaxSeats(migrated.room.maxSeats, reconciled.seats, maxSeatsRef.current);
+				if (safeMax !== maxSeatsRef.current) {
+					setMaxSeats(safeMax);
+					maxSeatsRef.current = safeMax;
+				}
+				const nextSig = reconciled.seats.map((s, idx) => `${idx}:${s?.id || ""}`).join("|");
+				const prevSig = seatsRef.current.map((s, idx) => `${idx}:${s?.id || ""}`).join("|");
+				lastFsSeatsSignatureRef.current = nextSig;
+				if (nextSig !== prevSig) {
+					setSeats(reconciled.seats);
+					seatsRef.current = reconciled.seats;
+					const nextParticipants = reconcileParticipantsWithSeats(participantsListRef.current, reconciled.seats);
+					setParticipantsList(nextParticipants);
+					participantsListRef.current = nextParticipants;
+					setParticipantTotal(nextParticipants.length);
+					participantTotalRef.current = nextParticipants.length;
+					onUpdateRoom?.({
+						...roomRef.current,
+						...migrated.room,
+						maxSeats: safeMax,
+						seats: reconciled.seats,
+						seatMeta: reconciled.seatMeta,
+						roomSchemaVersion: reconciled.roomSchemaVersion,
+						numericParticipants: nextParticipants.length,
+						participantCount: String(nextParticipants.length)
+					});
+				}
+				if ((isRoomHost || isCurrentUserModerator) && reconciled.removedStaleSeats.length > 0) {
+					for (const stale of reconciled.removedStaleSeats) if (stale.userId && stale.userId !== room.host.id && stale.userId !== currentUser.id) {
+						vacateFirestoreSeat(room.id, stale.userId, stale.seatIndex, safeMax).catch(() => {});
+						liveAndRoomService.leaveOwnSeat(room.id, stale.userId).catch(() => {});
+					}
+				}
+				if (reconciled.restoredCurrentUserSeatIndex !== null) {
+					const restoredIdx = reconciled.restoredCurrentUserSeatIndex;
+					lastSelfSeatedAtRef.current = Date.now();
+					takeFirestoreSeatDirect(room.id, restoredIdx, currentUser, safeMax).catch(() => {});
+					joinFirestoreRoomParticipant(room.id, currentUser, isRoomHost, true);
+				}
+			} catch {}
+		};
+		validateAuthoritativeRoomState(false);
+		const handleNetworkOnlineReconnect = () => {
+			if (!active || hasExplicitlyLeftRef.current) return;
+			joinFirestoreRoomParticipant(room.id, currentUser, isRoomHost, seatsRef.current.some((s) => s?.id === currentUser.id));
+			validateAuthoritativeRoomState(true);
+		};
+		window.addEventListener("online", handleNetworkOnlineReconnect);
 		const applyServerRoomState = (nextRoom, allowSeatClear = false, excludeUserId) => {
 			const effectiveLevel = isRoomHost ? hostLevelRef.current : typeof nextRoom.host?.level === "number" ? sanitizeUserLevel(nextRoom.host.level) : hostLevelRef.current;
 			if (!isRoomHost && typeof nextRoom.host?.level === "number") setLiveHostLevel(effectiveLevel);
@@ -36734,6 +38043,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 					return;
 				}
 				fireDualHeartbeat(true);
+				validateAuthoritativeRoomState(true);
 			}
 		};
 		document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -37162,6 +38472,7 @@ var AudioRoomScreen = ({ room, currentUser, onClose, onOpenGiftShop, onOpenWalle
 			window.removeEventListener("beforeunload", cleanupOnUnexpectedExit);
 			window.removeEventListener("pagehide", handlePageHide);
 			window.removeEventListener("pageshow", handlePageShow);
+			window.removeEventListener("online", handleNetworkOnlineReconnect);
 			document.removeEventListener("visibilitychange", handleVisibilityChange);
 			if (backgroundCloseTimer) {
 				clearTimeout(backgroundCloseTimer);
@@ -44219,22 +45530,27 @@ async function getAuthHeaders() {
 	return headers;
 }
 /**
-* Normalizes any remote progression payload through our exact local 0–100 Coin Chart engine
-* so stale backend deployments or cached snapshots can never revert the exact CSV thresholds.
+* Normalizes any remote progression payload through our exact local 0–100 Coin Chart engine.
+* Respects Firestore as source of truth (including Super Admin resets to 0) and keeps VIP decoupled.
 */
-function normalizeProgressionPayload(raw, userId, minCoinsFloor = 0) {
-	const totalCoins = Math.max(minCoinsFloor, typeof raw?.totalQualifyingCoinsSpent === "number" && Number.isFinite(raw.totalQualifyingCoinsSpent) ? Math.floor(raw.totalQualifyingCoinsSpent) : 0);
+function normalizeProgressionPayload(raw, userId, authoritativeFirestoreCoins = null, grantedVip) {
+	const remoteCoins = typeof raw?.totalQualifyingCoinsSpent === "number" && Number.isFinite(raw.totalQualifyingCoinsSpent) ? Math.max(0, Math.floor(raw.totalQualifyingCoinsSpent)) : 0;
+	const totalCoins = authoritativeFirestoreCoins !== null && Number.isFinite(authoritativeFirestoreCoins) ? Math.max(0, Math.floor(authoritativeFirestoreCoins)) : remoteCoins;
 	const equippedVipFrame = typeof raw?.equippedVipFrame === "number" ? raw.equippedVipFrame : 0;
 	const equippedSuperVipFrame = typeof raw?.equippedSuperVipFrame === "number" ? raw.equippedSuperVipFrame : 0;
 	return calculateLevelProgression(totalCoins, userId, equippedVipFrame, {
-		activeFrameType: raw?.activeFrameType === "vip" || raw?.activeFrameType === "super_vip" || raw?.activeFrameType === "none" ? raw.activeFrameType : equippedSuperVipFrame > 0 ? "super_vip" : equippedVipFrame > 0 ? "vip" : "none",
+		activeFrameType: raw?.activeFrameType === "vip" || raw?.activeFrameType === "super_vip" || raw?.activeFrameType === "none" ? raw.activeFrameType : "none",
 		equippedSuperVipFrame,
+		grantedVipTiers: grantedVip?.unlockedVipTiers ?? (Array.isArray(raw?.unlockedVipTiers) ? raw.unlockedVipTiers : []),
+		grantedSuperVipTiers: grantedVip?.unlockedSuperVipTiers ?? (Array.isArray(raw?.unlockedSuperVipTiers) ? raw.unlockedSuperVipTiers : []),
 		earnedAchievements: Array.isArray(raw?.earnedAchievements) ? raw.earnedAchievements : [],
-		equippedAchievementBadges: Array.isArray(raw?.equippedAchievementBadges) ? raw.equippedAchievementBadges.slice(0, 3) : []
+		equippedAchievementBadges: Array.isArray(raw?.equippedAchievementBadges) ? raw.equippedAchievementBadges.slice(0, 3) : [],
+		levelUpTimestamps: raw?.levelUpTimestamps,
+		levelHistory: Array.isArray(raw?.levelHistory) ? raw.levelHistory : []
 	});
 }
 /**
-* 1. SUBSCRIBE TO USER LEVEL PROGRESSION (Realtime Firestore Primary + Non-Destructive Sync)
+* 1. SUBSCRIBE TO USER LEVEL PROGRESSION (Realtime Firestore Primary — Reset-Safe & VIP-Decoupled)
 */
 function subscribeUserLevelProgression(userId, initialCoinsSpent = 0, onUpdate) {
 	const docRef = doc(db, "user_levels", userId);
@@ -44243,48 +45559,57 @@ function subscribeUserLevelProgression(userId, initialCoinsSpent = 0, onUpdate) 
 	return onSnapshot(docRef, (snap) => {
 		if (snap.exists()) {
 			const data = snap.data();
-			const totalCoins = typeof data.totalQualifyingCoinsSpent === "number" ? Math.max(0, Math.floor(data.totalQualifyingCoinsSpent)) : latestFirestoreCoins;
-			latestFirestoreCoins = Math.max(latestFirestoreCoins, totalCoins);
+			const totalCoins = typeof data.totalQualifyingCoinsSpent === "number" && Number.isFinite(data.totalQualifyingCoinsSpent) ? Math.max(0, Math.floor(data.totalQualifyingCoinsSpent)) : 0;
+			latestFirestoreCoins = totalCoins;
+			const grantedVipTiers = Array.isArray(data.unlockedVipTiers) ? data.unlockedVipTiers : [];
+			const grantedSuperVipTiers = Array.isArray(data.unlockedSuperVipTiers) ? data.unlockedSuperVipTiers : [];
 			const equippedVipFrame = typeof data.equippedVipFrame === "number" ? data.equippedVipFrame : 0;
 			const equippedSuperVipFrame = typeof data.equippedSuperVipFrame === "number" ? data.equippedSuperVipFrame : 0;
 			const prog = calculateLevelProgression(totalCoins, userId, equippedVipFrame, {
-				activeFrameType: data.activeFrameType === "vip" || data.activeFrameType === "super_vip" || data.activeFrameType === "none" ? data.activeFrameType : equippedSuperVipFrame > 0 ? "super_vip" : equippedVipFrame > 0 ? "vip" : "none",
+				activeFrameType: data.activeFrameType === "vip" || data.activeFrameType === "super_vip" || data.activeFrameType === "none" ? data.activeFrameType : "none",
 				equippedSuperVipFrame,
+				grantedVipTiers,
+				grantedSuperVipTiers,
 				earnedAchievements: Array.isArray(data.earnedAchievements) ? data.earnedAchievements : [],
-				equippedAchievementBadges: Array.isArray(data.equippedAchievementBadges) ? data.equippedAchievementBadges.slice(0, 3) : []
+				equippedAchievementBadges: Array.isArray(data.equippedAchievementBadges) ? data.equippedAchievementBadges.slice(0, 3) : [],
+				levelUpTimestamps: data.levelUpTimestamps && typeof data.levelUpTimestamps === "object" ? data.levelUpTimestamps : {},
+				levelHistory: Array.isArray(data.levelHistory) ? data.levelHistory : []
 			});
 			if (data.currentLevel !== prog.currentLevel || data.currentTier !== prog.currentTier) {
 				setDoc(docRef, {
 					currentLevel: prog.currentLevel,
 					currentTier: prog.currentTier,
-					unlockedVipTiers: prog.unlockedVipTiers,
-					unlockedSuperVipTiers: prog.unlockedSuperVipTiers,
 					updatedAt: serverTimestamp()
 				}, { merge: true }).catch(() => {});
 				setDoc(userRef, {
 					level: prog.currentLevel,
-					totalQualifyingCoinsSpent: prog.totalQualifyingCoinsSpent,
-					vipLevel: prog.highestUnlockedVipTier,
-					isVIP: prog.highestUnlockedVipTier > 0,
-					superVipLevel: prog.highestUnlockedSuperVipTier,
-					isSuperVIP: prog.highestUnlockedSuperVipTier > 0
+					totalQualifyingCoinsSpent: prog.totalQualifyingCoinsSpent
 				}, { merge: true }).catch(() => {});
 			}
 			onUpdate(prog);
 		} else {
-			const initialProg = calculateLevelProgression(latestFirestoreCoins, userId, 0);
+			const initialProg = calculateLevelProgression(0, userId, 0, {
+				grantedVipTiers: [],
+				grantedSuperVipTiers: []
+			});
 			setDoc(docRef, {
 				userId,
-				currentLevel: initialProg.currentLevel,
+				currentLevel: 0,
 				currentTier: initialProg.currentTier,
-				totalQualifyingCoinsSpent: latestFirestoreCoins,
-				activeFrameType: initialProg.activeFrameType,
-				equippedVipFrame: initialProg.equippedVipFrame,
-				equippedSuperVipFrame: initialProg.equippedSuperVipFrame,
-				unlockedVipTiers: initialProg.unlockedVipTiers,
-				unlockedSuperVipTiers: initialProg.unlockedSuperVipTiers,
+				totalQualifyingCoinsSpent: 0,
+				vipLevel: 0,
+				superVipLevel: 0,
+				isVIP: false,
+				isSuperVIP: false,
+				activeFrameType: "none",
+				equippedVipFrame: 0,
+				equippedSuperVipFrame: 0,
+				unlockedVipTiers: [],
+				unlockedSuperVipTiers: [],
 				earnedAchievements: [],
 				equippedAchievementBadges: [],
+				levelUpTimestamps: {},
+				levelHistory: [],
 				updatedAt: serverTimestamp()
 			}, { merge: true }).catch(() => {});
 			onUpdate(initialProg);
@@ -44296,14 +45621,25 @@ function subscribeUserLevelProgression(userId, initialCoinsSpent = 0, onUpdate) 
 }
 /**
 * Fetch authoritative progression, evaluated achievements, and unlock history from backend,
-* strictly normalized through the exact 0–100 CSV coin chart and merged with Firestore coins.
+* strictly respecting live Firestore state (so resets to 0 are never overwritten by stale cache).
 */
 async function fetchAuthoritativeProgression(userId) {
 	try {
-		let firestoreCoins = 0;
+		let firestoreCoins = null;
+		let grantedVip = {
+			unlockedVipTiers: [],
+			unlockedSuperVipTiers: []
+		};
 		try {
 			const snap = await getDoc(doc(db, "user_levels", userId));
-			if (snap.exists() && typeof snap.data().totalQualifyingCoinsSpent === "number") firestoreCoins = Math.max(0, Math.floor(snap.data().totalQualifyingCoinsSpent));
+			if (snap.exists()) {
+				const d = snap.data();
+				if (typeof d.totalQualifyingCoinsSpent === "number") firestoreCoins = Math.max(0, Math.floor(d.totalQualifyingCoinsSpent));
+				grantedVip = {
+					unlockedVipTiers: Array.isArray(d.unlockedVipTiers) ? d.unlockedVipTiers : [],
+					unlockedSuperVipTiers: Array.isArray(d.unlockedSuperVipTiers) ? d.unlockedSuperVipTiers : []
+				};
+			}
 		} catch {}
 		const headers = await getAuthHeaders();
 		const res = await apiFetch(`/api/progression/user/${encodeURIComponent(userId)}`, { headers });
@@ -44311,109 +45647,147 @@ async function fetchAuthoritativeProgression(userId) {
 			const data = await res.json();
 			return {
 				...data,
-				progression: normalizeProgressionPayload(data.progression, userId, firestoreCoins)
+				progression: normalizeProgressionPayload(data.progression, userId, firestoreCoins, grantedVip)
 			};
 		}
 	} catch {}
 	return null;
 }
 /**
-* 2. RECORD QUALIFYING SPENT COINS & REAL-TIME LEVEL UP
-* Executes atomic Firestore transaction first so every real coin spend immediately upgrades
-* the user's Level (0–100), Tier, VIP/Super VIP unlocks, and remaining coins required in real time,
-* then mirrors to Express backend for global rankings & audit trail.
+* 2. RECORD QUALIFYING SPENT COINS & REAL-TIME LEVEL UP (Strictly From Verified Gift Coin Deductions)
+* - Deduplicates by confirmed gift transactionId inside `user_levels/{userId}/processed_txs/{txId}`
+*   so repeated taps, retries, or replays can NEVER double-count level progression.
+* - Persists complete permanent level history & level-up timestamps.
+* - STRICT VIP SEPARATION: NEVER automatically grants or activates VIP status or VIP frames.
 */
 async function addQualifyingGiftingCoins(userId, coinsSpent, options) {
 	const safeSpend = Math.max(0, Math.floor(Number.isFinite(coinsSpent) ? coinsSpent : 0));
-	const txId = options?.transactionId || `tx_prog_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+	const rawTxId = (options?.transactionId || "").trim();
+	const reasonLower = (options?.reason || "gift_sent").toLowerCase();
+	if (safeSpend <= 0 || !rawTxId || reasonLower.includes("admin_credit") || reasonLower.includes("agency_credit") || reasonLower.includes("free_coin") || reasonLower.includes("refund")) return {
+		progression: calculateLevelProgression(0, userId, 0),
+		duplicate: false
+	};
+	const txId = rawTxId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 120);
 	const docRef = doc(db, "user_levels", userId);
 	const userRef = doc(db, "users", userId);
-	let resultProgression = calculateLevelProgression(safeSpend, userId, 0);
+	const publicProfileRef = doc(db, "public_profiles", userId);
+	const processedTxRef = doc(db, "user_levels", userId, "processed_txs", txId);
+	let resultProgression = calculateLevelProgression(0, userId, 0);
 	let levelUpEvent;
-	if (safeSpend > 0) {
-		try {
-			await runTransaction(db, async (tx) => {
-				const [snap, userSnap] = await Promise.all([tx.get(docRef), tx.get(userRef)]);
-				const data = snap.exists() ? snap.data() : {};
-				const userData = userSnap.exists() ? userSnap.data() : {};
-				const storedLevelCoins = typeof data.totalQualifyingCoinsSpent === "number" ? data.totalQualifyingCoinsSpent : 0;
-				const storedUserCoins = typeof userData.totalQualifyingCoinsSpent === "number" ? userData.totalQualifyingCoinsSpent : 0;
-				const currentCoins = Math.max(0, Math.floor(Math.max(storedLevelCoins, storedUserCoins)));
-				const equippedVip = typeof data.equippedVipFrame === "number" ? data.equippedVipFrame : typeof userData.equippedVipFrame === "number" ? userData.equippedVipFrame : 0;
-				const equippedSuperVip = typeof data.equippedSuperVipFrame === "number" ? data.equippedSuperVipFrame : typeof userData.equippedSuperVipFrame === "number" ? userData.equippedSuperVipFrame : 0;
-				const activeFrameType = data.activeFrameType === "vip" || data.activeFrameType === "super_vip" || data.activeFrameType === "none" ? data.activeFrameType : userData.activeFrameType === "vip" || userData.activeFrameType === "super_vip" ? userData.activeFrameType : "none";
-				const earnedAchievements = Array.isArray(data.earnedAchievements) ? data.earnedAchievements : [];
-				const equippedAchievementBadges = Array.isArray(data.equippedAchievementBadges) ? data.equippedAchievementBadges : [];
-				const newTotalCoins = currentCoins + safeSpend;
-				const diff = detectMilestoneUnlocks(currentCoins, newTotalCoins);
-				const newProg = calculateLevelProgression(newTotalCoins, userId, equippedVip, {
+	let wasDuplicate = false;
+	try {
+		await runTransaction(db, async (tx) => {
+			const [processedSnap, snap, userSnap] = await Promise.all([
+				tx.get(processedTxRef),
+				tx.get(docRef),
+				tx.get(userRef)
+			]);
+			const data = snap.exists() ? snap.data() : {};
+			const userData = userSnap.exists() ? userSnap.data() : {};
+			const grantedVipTiers = Array.isArray(data.unlockedVipTiers) ? data.unlockedVipTiers : Array.isArray(userData.unlockedVipTiers) ? userData.unlockedVipTiers : [];
+			const grantedSuperVipTiers = Array.isArray(data.unlockedSuperVipTiers) ? data.unlockedSuperVipTiers : Array.isArray(userData.unlockedSuperVipTiers) ? userData.unlockedSuperVipTiers : [];
+			const equippedVip = typeof data.equippedVipFrame === "number" ? data.equippedVipFrame : typeof userData.equippedVipFrame === "number" ? userData.equippedVipFrame : 0;
+			const equippedSuperVip = typeof data.equippedSuperVipFrame === "number" ? data.equippedSuperVipFrame : typeof userData.equippedSuperVipFrame === "number" ? userData.equippedSuperVipFrame : 0;
+			const activeFrameType = data.activeFrameType === "vip" || data.activeFrameType === "super_vip" || data.activeFrameType === "none" ? data.activeFrameType : userData.activeFrameType === "vip" || userData.activeFrameType === "super_vip" ? userData.activeFrameType : "none";
+			const earnedAchievements = Array.isArray(data.earnedAchievements) ? data.earnedAchievements : [];
+			const equippedAchievementBadges = Array.isArray(data.equippedAchievementBadges) ? data.equippedAchievementBadges : [];
+			const existingTimestamps = data.levelUpTimestamps && typeof data.levelUpTimestamps === "object" ? { ...data.levelUpTimestamps } : {};
+			const existingHistory = Array.isArray(data.levelHistory) ? [...data.levelHistory] : [];
+			const currentCoins = snap.exists() ? Math.max(0, Math.floor(Number(data.totalQualifyingCoinsSpent || 0))) : Math.max(0, Math.floor(Number(userData.totalQualifyingCoinsSpent || 0)));
+			if (processedSnap.exists()) {
+				wasDuplicate = true;
+				resultProgression = calculateLevelProgression(currentCoins, userId, equippedVip, {
 					activeFrameType,
 					equippedSuperVipFrame: equippedSuperVip,
-					earnedAchievements,
-					equippedAchievementBadges
-				});
-				resultProgression = newProg;
-				if (diff.leveledUp) {
-					const latestVip = diff.newlyUnlockedVipTiers[diff.newlyUnlockedVipTiers.length - 1];
-					const latestSuperVip = diff.newlyUnlockedSuperVipFrames[diff.newlyUnlockedSuperVipFrames.length - 1];
-					levelUpEvent = {
-						oldLevel: diff.oldLevel,
-						newLevel: diff.newLevel,
-						oldTier: diff.oldTierId,
-						newTier: diff.newTierId,
-						tierChanged: diff.tierChanged,
-						coinsSpent: safeSpend,
-						badge: getLevelDefinition(diff.newLevel),
-						unlockedVipFrame: latestVip ? getVipFrameDefinition(latestVip) : void 0,
-						unlockedVipFrames: diff.newlyUnlockedVipFrames,
-						unlockedSuperVipFrame: latestSuperVip,
-						unlockedSuperVipFrames: diff.newlyUnlockedSuperVipFrames
-					};
-				}
-				tx.set(docRef, {
-					userId,
-					currentLevel: newProg.currentLevel,
-					currentTier: newProg.currentTier,
-					totalQualifyingCoinsSpent: newTotalCoins,
-					activeFrameType: newProg.activeFrameType,
-					equippedVipFrame: newProg.equippedVipFrame,
-					equippedSuperVipFrame: newProg.equippedSuperVipFrame,
-					unlockedVipTiers: newProg.unlockedVipTiers,
-					unlockedSuperVipTiers: newProg.unlockedSuperVipTiers,
+					grantedVipTiers,
+					grantedSuperVipTiers,
 					earnedAchievements,
 					equippedAchievementBadges,
-					updatedAt: serverTimestamp()
-				}, { merge: true });
-				tx.set(userRef, {
-					level: newProg.currentLevel,
-					totalQualifyingCoinsSpent: newTotalCoins,
-					vipLevel: newProg.highestUnlockedVipTier,
-					isVIP: newProg.highestUnlockedVipTier > 0,
-					superVipLevel: newProg.highestUnlockedSuperVipTier,
-					isSuperVIP: newProg.highestUnlockedSuperVipTier > 0,
-					activeFrameType: newProg.activeFrameType,
-					equippedVipFrame: newProg.equippedVipFrame,
-					equippedSuperVipFrame: newProg.equippedSuperVipFrame
-				}, { merge: true });
+					levelUpTimestamps: existingTimestamps,
+					levelHistory: existingHistory
+				});
+				return;
+			}
+			const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+			const newTotalCoins = currentCoins + safeSpend;
+			const diff = detectMilestoneUnlocks(currentCoins, newTotalCoins, { autoUnlockVipByLevel: false });
+			if (diff.leveledUp) {
+				for (const lvl of diff.crossedLevels) existingTimestamps[`level_${lvl}`] = nowIso;
+				existingHistory.unshift({
+					fromLevel: diff.oldLevel,
+					toLevel: diff.newLevel,
+					coinsSpent: safeSpend,
+					totalCoinsAfter: newTotalCoins,
+					transactionId: txId,
+					timestamp: nowIso
+				});
+				if (existingHistory.length > 100) existingHistory.length = 100;
+			}
+			const newProg = calculateLevelProgression(newTotalCoins, userId, equippedVip, {
+				activeFrameType,
+				equippedSuperVipFrame: equippedSuperVip,
+				grantedVipTiers,
+				grantedSuperVipTiers,
+				earnedAchievements,
+				equippedAchievementBadges,
+				levelUpTimestamps: existingTimestamps,
+				levelHistory: existingHistory
 			});
-		} catch (err) {
-			console.warn("Level progression Firestore tx error:", err);
-		}
-		getAuthHeaders().then((headers) => apiFetch("/api/progression/spend", {
-			method: "POST",
-			headers,
-			body: JSON.stringify({
+			resultProgression = newProg;
+			if (diff.leveledUp) levelUpEvent = {
+				oldLevel: diff.oldLevel,
+				newLevel: diff.newLevel,
+				oldTier: diff.oldTierId,
+				newTier: diff.newTierId,
+				tierChanged: diff.tierChanged,
+				coinsSpent: safeSpend,
+				badge: getLevelDefinition(diff.newLevel)
+			};
+			tx.set(processedTxRef, {
+				transactionId: txId,
 				userId,
 				coinsSpent: safeSpend,
-				transactionId: txId,
-				reason: options?.reason || "gift_sent",
-				userSnapshot: options?.userSnapshot
-			})
-		})).catch(() => {});
+				oldLevel: diff.oldLevel,
+				newLevel: diff.newLevel,
+				totalCoinsAfter: newTotalCoins,
+				createdAt: nowIso
+			});
+			tx.set(docRef, {
+				userId,
+				currentLevel: newProg.currentLevel,
+				currentTier: newProg.currentTier,
+				totalQualifyingCoinsSpent: newTotalCoins,
+				earnedAchievements,
+				equippedAchievementBadges,
+				levelUpTimestamps: existingTimestamps,
+				levelHistory: existingHistory,
+				updatedAt: serverTimestamp()
+			}, { merge: true });
+			tx.set(userRef, {
+				level: newProg.currentLevel,
+				totalQualifyingCoinsSpent: newTotalCoins
+			}, { merge: true });
+			tx.set(publicProfileRef, { level: newProg.currentLevel }, { merge: true });
+		});
+	} catch (err) {
+		console.warn("Level progression Firestore tx error:", err);
 	}
+	if (!wasDuplicate) getAuthHeaders().then((headers) => apiFetch("/api/progression/spend", {
+		method: "POST",
+		headers,
+		body: JSON.stringify({
+			userId,
+			coinsSpent: safeSpend,
+			transactionId: txId,
+			reason: options?.reason || "gift_sent",
+			userSnapshot: options?.userSnapshot
+		})
+	})).catch(() => {});
 	return {
 		progression: resultProgression,
-		levelUpEvent
+		levelUpEvent,
+		duplicate: wasDuplicate
 	};
 }
 /**
@@ -51439,14 +52813,17 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, seatedRecipi
 	const [comboCount, setComboCount] = (0, import_react.useState)(0);
 	const [comboProgress, setComboProgress] = (0, import_react.useState)(0);
 	const [comboPulseKey, setComboPulseKey] = (0, import_react.useState)(0);
+	const [isSendingGift, setIsSendingGift] = (0, import_react.useState)(false);
+	const [comboStoppedMessage, setComboStoppedMessage] = (0, import_react.useState)("");
 	const comboCountRef = (0, import_react.useRef)(0);
 	const comboGroupIdRef = (0, import_react.useRef)("");
 	const comboExpiresAtRef = (0, import_react.useRef)(0);
 	const comboTimeoutRef = (0, import_react.useRef)(null);
 	const comboRafRef = (0, import_react.useRef)(null);
 	const liveCoinsRef = (0, import_react.useRef)(currentUser.coins);
+	const inFlightSendRef = (0, import_react.useRef)(false);
 	(0, import_react.useEffect)(() => {
-		liveCoinsRef.current = currentUser.coins;
+		liveCoinsRef.current = Math.max(0, Math.floor(currentUser.coins || 0));
 	}, [currentUser.coins]);
 	const hasSeatedStrip = seatedRecipients.length > 0;
 	const allEligibleSeats = (0, import_react.useMemo)(() => {
@@ -51605,6 +52982,7 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, seatedRecipi
 	const selectedIdsKey = (0, import_react.useMemo)(() => `${isAllSelected ? "ALL:" : ""}${targetRecipients.map((r) => r.id).join(",")}`, [isAllSelected, targetRecipients]);
 	(0, import_react.useEffect)(() => {
 		if (insufficientBalance) setInsufficientBalance(false);
+		if (comboStoppedMessage) setComboStoppedMessage("");
 		resetCombo();
 	}, [
 		selectedGiftId,
@@ -51613,9 +52991,22 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, seatedRecipi
 	]);
 	if (!isOpen) return null;
 	const recipientCount = Math.max(1, targetRecipients.length);
-	const totalCost = (selectedGift?.coins || 0) * quantity * recipientCount;
-	const totalLevelExp = (typeof selectedGift?.levelValue === "number" && selectedGift.levelValue >= 0 ? selectedGift.levelValue : selectedGift?.coins || 0) * quantity * recipientCount;
-	const canAfford = currentUser.coins >= totalCost;
+	const unitPriceCoins = Math.max(0, Math.floor(selectedGift?.coins || 0));
+	const availableWalletCoins = Math.max(0, Math.floor(currentUser.coins || 0));
+	const comboPlan = calculateComboPurchasePlan({
+		availableCoins: availableWalletCoins,
+		unitPriceCoins,
+		requestedQuantity: quantity,
+		recipientCount
+	});
+	const costPerRound = unitPriceCoins * recipientCount;
+	const totalCost = costPerRound * quantity;
+	const expectedDeduction = comboPlan.allowed ? comboPlan.totalDeduction : totalCost;
+	const maxAffordableRounds = comboPlan.maxAffordableRounds;
+	const canAffordAtLeastOne = comboPlan.allowed && comboPlan.actualRoundsSent > 0;
+	const canAffordFullCombo = availableWalletCoins >= totalCost && totalCost > 0;
+	const totalLevelExp = expectedDeduction;
+	const canAfford = canAffordAtLeastOne;
 	const recipientSummaryLabel = (() => {
 		if (hasSeatedStrip && isAllSelected && recipientCount > 1) return `All Seated (${recipientCount})`;
 		if (recipientCount === 1) return targetRecipients[0]?.name || "Host";
@@ -51677,28 +53068,56 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, seatedRecipi
 			resetCombo();
 		}, COMBO_WINDOW_MS);
 	};
-	const handleSendOrCombo = () => {
+	const handleSendOrCombo = async () => {
 		if (!selectedGift || targetRecipients.length === 0) return;
-		const availableCoins = Math.min(currentUser.coins, liveCoinsRef.current);
-		if (availableCoins < totalCost) {
+		if (inFlightSendRef.current) return;
+		const preCheck = calculateComboPurchasePlan({
+			availableCoins: Math.max(0, Math.floor(Math.min(currentUser.coins, liveCoinsRef.current))),
+			unitPriceCoins: selectedGift.coins,
+			requestedQuantity: quantity,
+			recipientCount: targetRecipients.length
+		});
+		if (!preCheck.allowed || preCheck.actualRoundsSent <= 0) {
 			resetCombo();
+			setComboStoppedMessage(INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
 			setInsufficientBalance(true);
 			return;
 		}
-		liveCoinsRef.current = Math.max(0, availableCoins - totalCost);
 		const isContinuingCombo = comboCountRef.current > 0 && comboExpiresAtRef.current > Date.now() && Boolean(comboGroupIdRef.current);
-		const nextComboCount = isContinuingCombo ? comboCountRef.current + 1 : 1;
+		const proposedComboCount = isContinuingCombo ? comboCountRef.current + 1 : 1;
 		const activeGroupId = isContinuingCombo ? comboGroupIdRef.current : `cgrp_${currentUser.id.slice(0, 6)}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-		comboCountRef.current = nextComboCount;
-		comboGroupIdRef.current = activeGroupId;
-		setComboCount(nextComboCount);
-		setComboPulseKey((k) => k + 1);
-		startComboTimer();
-		onSendGift(selectedGift, quantity, targetRecipients, {
-			isSendToAll: Boolean(hasSeatedStrip && isAllSelected && targetRecipients.length > 1),
-			comboCount: nextComboCount,
-			comboGroupId: activeGroupId
-		});
+		inFlightSendRef.current = true;
+		setIsSendingGift(true);
+		setComboStoppedMessage("");
+		try {
+			const settlement = await Promise.resolve(onSendGift(selectedGift, quantity, targetRecipients, {
+				isSendToAll: Boolean(hasSeatedStrip && isAllSelected && targetRecipients.length > 1),
+				comboCount: proposedComboCount,
+				comboGroupId: activeGroupId
+			}));
+			if (settlement && typeof settlement === "object") {
+				liveCoinsRef.current = Math.max(0, Math.floor(settlement.remainingBalance));
+				if (!settlement.success || settlement.actualGiftsSent <= 0) {
+					resetCombo();
+					setComboStoppedMessage(settlement.stopReason || "Insufficient Coins — Combo Stopped");
+					setInsufficientBalance(true);
+					return;
+				}
+				if (settlement.comboStopped || settlement.remainingBalance < costPerRound) {
+					resetCombo();
+					setComboStoppedMessage(settlement.actualRoundsSent < quantity ? `Delivered ${settlement.actualGiftsSent}× · ${INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE}` : INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
+				} else {
+					comboCountRef.current = proposedComboCount;
+					comboGroupIdRef.current = activeGroupId;
+					setComboCount(proposedComboCount);
+					setComboPulseKey((k) => k + 1);
+					startComboTimer();
+				}
+			}
+		} finally {
+			inFlightSendRef.current = false;
+			setIsSendingGift(false);
+		}
 	};
 	const isComboActive = comboCount > 0;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -51957,20 +53376,30 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, seatedRecipi
 							children: "No gifts found in this category yet."
 						}) : filteredGifts.map((gift) => {
 							const isSelected = selectedGift?.id === gift.id;
+							const minGiftCost = Math.max(1, gift.coins) * recipientCount;
+							const isAffordable = availableWalletCoins >= minGiftCost;
 							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
 								type: "button",
 								onClick: () => setSelectedGiftId(gift.id),
-								className: `flex flex-col items-center justify-between p-1.5 rounded-2xl cursor-pointer transition-all active:scale-95 text-center relative overflow-hidden ${isSelected ? "bg-gradient-to-b from-[#2d1747] to-[#3a1b5d] border-2 border-[#F328D5] shadow-lg shadow-[#F328D5]/25" : "bg-gradient-to-b from-[#24133a] to-[#1a0d2b] hover:from-[#2c1747] border border-[#F328D5]/20"}`,
+								"aria-disabled": !isAffordable,
+								className: `flex flex-col items-center justify-between p-1.5 rounded-2xl transition-all text-center relative overflow-hidden ${!isAffordable ? isSelected ? "bg-[#1b1029]/90 border-2 border-rose-500/70 opacity-65 grayscale-[45%] cursor-not-allowed" : "bg-[#150c22]/80 border border-white/10 opacity-50 grayscale-[55%] cursor-not-allowed" : isSelected ? "bg-gradient-to-b from-[#2d1747] to-[#3a1b5d] border-2 border-[#F328D5] shadow-lg shadow-[#F328D5]/25 cursor-pointer active:scale-95" : "bg-gradient-to-b from-[#24133a] to-[#1a0d2b] hover:from-[#2c1747] border border-[#F328D5]/20 cursor-pointer active:scale-95"}`,
 								children: [
 									gift.thumbnailUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "relative w-full h-16 sm:h-20 rounded-xl overflow-hidden mb-1 bg-[#0c0618] border border-white/15 shrink-0",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-											src: gift.thumbnailUrl,
-											alt: gift.name,
-											loading: "eager",
-											referrerPolicy: "no-referrer",
-											className: `w-full h-full object-cover object-top origin-top transition-transform duration-300 ${isSelected ? "scale-[1.16]" : "scale-[1.08]"}`
-										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-[#120820] via-[#120820]/60 to-transparent" })]
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+												src: gift.thumbnailUrl,
+												alt: gift.name,
+												loading: "eager",
+												referrerPolicy: "no-referrer",
+												className: `w-full h-full object-cover object-top origin-top transition-transform duration-300 ${isSelected && isAffordable ? "scale-[1.16]" : "scale-[1.08]"}`
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-[#120820] via-[#120820]/60 to-transparent" }),
+											!isAffordable && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "absolute top-1 left-1 px-1.5 py-[1px] rounded-md bg-rose-950/90 border border-rose-500/50 text-[8px] font-bold text-rose-200",
+												children: "Low Coins"
+											})
+										]
 									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 										className: "w-10 h-10 rounded-xl flex items-center justify-center text-2xl my-1",
 										children: gift.icon
@@ -51980,17 +53409,74 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, seatedRecipi
 										children: gift.name
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-										className: "flex items-center gap-0.5 text-[9px] font-bold text-[#FFC84A] font-mono tabular-nums",
+										className: `flex items-center gap-0.5 text-[9px] font-bold font-mono tabular-nums ${isAffordable ? "text-[#FFC84A]" : "text-rose-300"}`,
 										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "🪙" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: gift.coins.toLocaleString() })]
 									}),
 									isSelected && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-[#F328D5] text-white flex items-center justify-center shadow",
+										className: `absolute top-1 right-1 w-3.5 h-3.5 rounded-full text-white flex items-center justify-center shadow ${isAffordable ? "bg-[#F328D5]" : "bg-rose-500"}`,
 										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-2.5 h-2.5 stroke-[3]" })
 									})
 								]
 							}, gift.id);
 						})
 					})
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "px-3 py-1.5 bg-[#110820] border-t border-white/[0.08] flex items-center justify-between gap-2 text-[10px] shrink-0",
+					children: comboStoppedMessage ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center justify-between gap-2 w-full",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-rose-300 font-bold flex items-center gap-1 truncate",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleAlert, { className: "w-3.5 h-3.5 shrink-0 text-rose-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "truncate",
+								children: comboStoppedMessage
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => {
+								onClose();
+								onOpenWallet();
+							},
+							className: "px-2 py-0.5 rounded-md bg-[#FFC84A] text-[#090611] font-black text-[9px] shrink-0",
+							children: "Recharge"
+						})]
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "text-[#B9AECF] font-mono tabular-nums truncate",
+						children: selectedGift ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+							"Price ",
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+								className: "text-white",
+								children: unitPriceCoins.toLocaleString()
+							}),
+							" · ",
+							comboPlan.wasClamped ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "text-amber-300 font-bold",
+								children: [
+									"Clamped: ",
+									comboPlan.actualRoundsSent,
+									"× (",
+									expectedDeduction.toLocaleString(),
+									" 🪙)"
+								]
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+								"Deduct ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+									className: canAfford ? "text-[#FFC84A]" : "text-rose-400",
+									children: expectedDeduction.toLocaleString()
+								}),
+								" 🪙"
+							] })
+						] }) : null
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "font-mono tabular-nums shrink-0 text-right",
+						children: maxAffordableRounds > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-emerald-300 font-bold",
+							children: ["Max Combo ×", maxAffordableRounds.toLocaleString()]
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-rose-400 font-bold",
+							children: "Insufficient Coins"
+						})
+					})] })
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "px-3 py-2.5 bg-[#0c0717] border-t border-white/[0.08] flex items-center justify-between gap-2 shrink-0 safe-pb-2",
@@ -52014,17 +53500,20 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, seatedRecipi
 							className: "text-right",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 								className: `block text-[11px] font-black font-mono tabular-nums ${canAfford ? "text-[#FFC84A]" : "text-rose-400"}`,
-								children: ["🪙 ", totalCost.toLocaleString()]
+								children: ["🪙 ", expectedDeduction.toLocaleString()]
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 								className: "block text-[9px] text-[#B9AECF] font-mono tabular-nums whitespace-nowrap",
-								children: canAfford ? recipientCount > 1 ? `${recipientCount} seats · +${totalLevelExp.toLocaleString()} LV` : `LV +${totalLevelExp.toLocaleString()}` : "Low Coins"
+								children: canAfford ? comboPlan.wasClamped ? `Sends ${comboPlan.actualGiftsSent}× · ${comboPlan.remainingBalance.toLocaleString()} left` : recipientCount > 1 ? `${recipientCount} seats · +${totalLevelExp.toLocaleString()} LV` : `LV +${totalLevelExp.toLocaleString()}` : !canAffordFullCombo ? "Low Coins" : "Low Coins"
 							})]
 						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 							type: "button",
 							onClick: handleSendOrCombo,
-							disabled: !selectedGift,
-							className: `relative overflow-hidden min-w-[108px] h-11 px-4 rounded-2xl text-xs font-black shadow-lg active:scale-90 transition-transform flex flex-col items-center justify-center disabled:opacity-50 select-none ${!canAfford ? "bg-white/10 text-white/60 border border-rose-500/40" : isComboActive ? "bg-gradient-to-r from-[#FFC84A] via-[#FF3D9A] to-[#8B20FF] text-white shadow-[0_0_24px_rgba(255,200,74,0.65)] ring-2 ring-[#FFC84A]/90" : "bg-gradient-to-r from-[#8B20FF] via-[#F328D5] to-[#FFC84A] text-white shadow-[#F328D5]/35"}`,
-							children: isComboActive ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+							disabled: !selectedGift || !canAfford || isSendingGift,
+							className: `relative overflow-hidden min-w-[108px] h-11 px-4 rounded-2xl text-xs font-black shadow-lg active:scale-90 transition-transform flex flex-col items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed select-none ${!canAfford ? "bg-white/10 text-white/60 border border-rose-500/40" : isComboActive ? "bg-gradient-to-r from-[#FFC84A] via-[#FF3D9A] to-[#8B20FF] text-white shadow-[0_0_24px_rgba(255,200,74,0.65)] ring-2 ring-[#FFC84A]/90" : "bg-gradient-to-r from-[#8B20FF] via-[#F328D5] to-[#FFC84A] text-white shadow-[#F328D5]/35"}`,
+							children: isSendingGift ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[11px] font-black tracking-wide",
+								children: "Sending..."
+							}) : isComboActive ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "flex items-center gap-1 leading-none animate-pulse",
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Flame, { className: "w-3.5 h-3.5 text-[#FFE87C] fill-[#FFE87C] shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
@@ -52045,7 +53534,7 @@ var GiftShopModal = ({ isOpen, onClose, currentUser, recipientUser, seatedRecipi
 								})
 							] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex items-center gap-1.5 whitespace-nowrap",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Send, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: hasSeatedStrip && isAllSelected && recipientCount > 1 ? `Send All` : recipientCount > 1 ? `Send (${recipientCount})` : "Send" })]
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Send, { className: "w-3.5 h-3.5 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: !canAfford ? "Low Coins" : comboPlan.wasClamped ? `Send ${comboPlan.actualRoundsSent}×` : hasSeatedStrip && isAllSelected && recipientCount > 1 ? `Send All` : recipientCount > 1 ? `Send (${recipientCount})` : "Send" })]
 							})
 						})]
 					})]
@@ -54353,15 +55842,15 @@ function lazyWithRetry(factory, retries = 3) {
 		throw lastError;
 	});
 }
-var CreateLiveScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateLiveScreen-BZZglz4i.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
-var CreateRoomScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateRoomScreen-B1F_SzTu.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
-var RankingsScreen = lazyWithRetry(() => __vitePreload(() => import("./RankingsScreen-CcX3w6UM.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
-var StoreScreen = lazyWithRetry(() => __vitePreload(() => import("./StoreScreen-BLQPRpNw.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
-var SettingsScreen = lazyWithRetry(() => __vitePreload(() => import("./SettingsScreen-DRHc1fI4.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
-var UploadVideoScreen = lazyWithRetry(() => __vitePreload(() => import("./UploadVideoScreen-WJ9H-sLF.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
-var WalletModal = lazyWithRetry(() => __vitePreload(() => import("./WalletModal-B4Gz8CoV.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
-var LevelAndVIPModal = lazyWithRetry(() => __vitePreload(() => import("./LevelAndVIPModal-C5yfxViV.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
-var AdminProgressionModal = lazyWithRetry(() => __vitePreload(() => import("./AdminProgressionModal-C-VUE7n3.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
+var CreateLiveScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateLiveScreen-CjaPA64w.js").then((m) => ({ default: m.CreateLiveScreen })), __vite__mapDeps([3,4,5,6,7,8])));
+var CreateRoomScreen = lazyWithRetry(() => __vitePreload(() => import("./CreateRoomScreen-B5vW4h-3.js").then((m) => ({ default: m.CreateRoomScreen })), __vite__mapDeps([9,4,5,6,7,10,8])));
+var RankingsScreen = lazyWithRetry(() => __vitePreload(() => import("./RankingsScreen-lpHxFc15.js").then((m) => ({ default: m.RankingsScreen })), __vite__mapDeps([11,4,5,12,6,7,8])));
+var StoreScreen = lazyWithRetry(() => __vitePreload(() => import("./StoreScreen-DZuh_4Oo.js").then((m) => ({ default: m.StoreScreen })), __vite__mapDeps([13,4,5,14,15,1,7,6,16,12,8])));
+var SettingsScreen = lazyWithRetry(() => __vitePreload(() => import("./SettingsScreen-UxSg-vUI.js").then((m) => ({ default: m.SettingsScreen })), __vite__mapDeps([17,4,5,15,1,7,6,16,12,8])));
+var UploadVideoScreen = lazyWithRetry(() => __vitePreload(() => import("./UploadVideoScreen-Cvf0YuzB.js").then((m) => ({ default: m.UploadVideoScreen })), __vite__mapDeps([18,4,5,8])));
+var WalletModal = lazyWithRetry(() => __vitePreload(() => import("./WalletModal-Tcr-oRoR.js").then((m) => ({ default: m.WalletModal })), __vite__mapDeps([19,4,5,6,7,12,8])));
+var LevelAndVIPModal = lazyWithRetry(() => __vitePreload(() => import("./LevelAndVIPModal-Cy9lWz_W.js").then((m) => ({ default: m.LevelAndVIPModal })), __vite__mapDeps([20,4,5,12,6,7,8])));
+var AdminProgressionModal = lazyWithRetry(() => __vitePreload(() => import("./AdminProgressionModal-BJly7j3L.js").then((m) => ({ default: m.AdminProgressionModal })), __vite__mapDeps([21,4,5,7,6,12,16,1,15,8,14])));
 /**
 * Monitors `partyRooms` and `liveStreams` and automatically removes any record
 * that has remained in `'empty'` status for more than 5 seconds (`PARTY_EMPTY_ROOM_CLEANUP_MS`).
@@ -54582,6 +56071,16 @@ function App() {
 	const isBlockedRelationship = (userId) => isBlockedByMe(userId) || isBlockedByTarget(userId);
 	const [myModerators, setMyModerators] = (0, import_react.useState)([]);
 	const [activeDeviceBan, setActiveDeviceBan] = (0, import_react.useState)(null);
+	const [versionCheckResult, setVersionCheckResult] = (0, import_react.useState)(null);
+	const [isRecheckingVersion, setIsRecheckingVersion] = (0, import_react.useState)(false);
+	const [dismissedOptionalVersionKey, setDismissedOptionalVersionKey] = (0, import_react.useState)(() => {
+		try {
+			return sessionStorage.getItem("lenzo_dismissed_update_version") || "";
+		} catch {
+			return "";
+		}
+	});
+	const lastVersionCheckAtRef = (0, import_react.useRef)(0);
 	const currentDeviceId = getOrCreateDeviceId();
 	const [authenticatedUid, setAuthenticatedUid] = (0, import_react.useState)(auth.currentUser?.uid || null);
 	const [authenticatedEmail, setAuthenticatedEmail] = (0, import_react.useState)(getFirebaseUserEmail(auth.currentUser));
@@ -54611,6 +56110,33 @@ function App() {
 		isAuthorizedAdmin,
 		isAdminProgressionOpen
 	]);
+	const runVersionCompatibilityCheck = (0, import_react.useCallback)(async (force = false) => {
+		const now = Date.now();
+		if (!force && now - lastVersionCheckAtRef.current < 3e4) return;
+		lastVersionCheckAtRef.current = now;
+		if (force) setIsRecheckingVersion(true);
+		try {
+			const result = await checkBackendVersionCompatibility();
+			setVersionCheckResult(result);
+		} catch {} finally {
+			if (force) setIsRecheckingVersion(false);
+		}
+	}, []);
+	(0, import_react.useEffect)(() => {
+		runVersionCompatibilityCheck(true);
+		const onResume = () => {
+			if (document.visibilityState === "visible") runVersionCompatibilityCheck(false);
+		};
+		const onOnline = () => {
+			runVersionCompatibilityCheck(false);
+		};
+		document.addEventListener("visibilitychange", onResume);
+		window.addEventListener("online", onOnline);
+		return () => {
+			document.removeEventListener("visibilitychange", onResume);
+			window.removeEventListener("online", onOnline);
+		};
+	}, [runVersionCompatibilityCheck]);
 	(0, import_react.useEffect)(() => {
 		const uid = authenticatedUid;
 		if (!uid) {
@@ -55300,35 +56826,37 @@ function App() {
 			});
 		};
 		const loadRealtimeBackendState = async () => {
-			const [streams, rooms, rankings] = await Promise.all([
-				liveAndRoomService.fetchActiveStreams(),
-				liveAndRoomService.fetchActiveRooms(),
-				liveAndRoomService.fetchTopBroadcasters()
-			]);
-			if (!active) return;
-			backendLiveIdsRef.current = new Set(streams.map((s) => s.id));
-			backendRoomIdsRef.current = new Set(rooms.map((r) => r.id));
-			setLiveStreams((prev) => {
-				const mergedMap = /* @__PURE__ */ new Map();
-				prev.forEach((s) => {
-					if (!endedLiveIdsRef.current.has(s.id)) mergedMap.set(s.id, s);
+			try {
+				const [streams, rooms, rankings] = await Promise.all([
+					liveAndRoomService.fetchActiveStreams(),
+					liveAndRoomService.fetchActiveRooms(),
+					liveAndRoomService.fetchTopBroadcasters()
+				]);
+				if (!active) return;
+				backendLiveIdsRef.current = new Set(streams.map((s) => s.id));
+				backendRoomIdsRef.current = new Set(rooms.map((r) => r.id));
+				setLiveStreams((prev) => {
+					const mergedMap = /* @__PURE__ */ new Map();
+					prev.forEach((s) => {
+						if (!endedLiveIdsRef.current.has(s.id)) mergedMap.set(s.id, s);
+					});
+					streams.forEach((s) => {
+						if (!endedLiveIdsRef.current.has(s.id)) mergedMap.set(s.id, s);
+					});
+					return dedupeLiveStreamsByHost(Array.from(mergedMap.values()));
 				});
-				streams.forEach((s) => {
-					if (!endedLiveIdsRef.current.has(s.id)) mergedMap.set(s.id, s);
+				setPartyRooms((prev) => {
+					const mergedMap = /* @__PURE__ */ new Map();
+					prev.forEach((r) => {
+						if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
+					});
+					rooms.forEach((r) => {
+						if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
+					});
+					return dedupePartyRoomsByHost(Array.from(mergedMap.values()));
 				});
-				return dedupeLiveStreamsByHost(Array.from(mergedMap.values()));
-			});
-			setPartyRooms((prev) => {
-				const mergedMap = /* @__PURE__ */ new Map();
-				prev.forEach((r) => {
-					if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
-				});
-				rooms.forEach((r) => {
-					if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
-				});
-				return dedupePartyRoomsByHost(Array.from(mergedMap.values()));
-			});
-			setTopBroadcasters(rankings.broadcasters);
+				setTopBroadcasters(rankings.broadcasters);
+			} catch {}
 		};
 		loadRealtimeBackendState();
 		const unsubRealtime = liveAndRoomService.addEventListener((event, payload) => {
@@ -55344,13 +56872,13 @@ function App() {
 					}
 					liveAndRoomService.fetchTopBroadcasters().then((res) => {
 						if (active) setTopBroadcasters(res.broadcasters);
-					});
+					}).catch(() => {});
 				} else if (payload.stream) {
 					endedLiveIdsRef.current.delete(payload.stream.id);
 					upsertStream(payload.stream);
 					if (payload.action === "started") liveAndRoomService.fetchTopBroadcasters().then((res) => {
 						if (active) setTopBroadcasters(res.broadcasters);
-					});
+					}).catch(() => {});
 				}
 			} else if (event === "live:ended" && payload?.streamId) {
 				endedLiveIdsRef.current.add(payload.streamId);
@@ -55363,7 +56891,7 @@ function App() {
 				}
 				liveAndRoomService.fetchTopBroadcasters().then((res) => {
 					if (active) setTopBroadcasters(res.broadcasters);
-				});
+				}).catch(() => {});
 			} else if ((event === "live:empty_countdown_started" || event === "live:reactivated" || event === "live:host_left") && payload?.stream) upsertStream(payload.stream);
 			else if ((event === "live:viewer_count_updated" || event === "live:viewer_joined" || event === "live:viewer_left") && payload?.streamId) {
 				if (payload.stream) upsertStream(payload.stream);
@@ -56131,10 +57659,14 @@ function App() {
 		setCurrentScreen("upload_video");
 	};
 	const handleGalleryFileSelected = (file) => {
-		const url = URL.createObjectURL(file);
-		setStagedVideoData({
-			url,
-			file
+		setStagedVideoData((prev) => {
+			if (prev?.url && prev.url.startsWith("blob:")) try {
+				URL.revokeObjectURL(prev.url);
+			} catch {}
+			return {
+				url: URL.createObjectURL(file),
+				file
+			};
 		});
 		setCurrentScreen("upload_video");
 	};
@@ -56172,8 +57704,11 @@ function App() {
 					crewName: updated.crewName || "",
 					crewBadge: updated.crewBadge || ""
 				};
-				if (updated.avatar && updated.avatar.trim() && updated.avatar.length <= 18e4) payload.profileImage = updated.avatar.trim();
-				if (typeof updated.coverImage === "string" && updated.coverImage.length <= 18e4) payload.coverImage = updated.coverImage.trim();
+				const safeAvatar = updated.avatar?.trim() || "";
+				const isPersistableMediaUrl = (u) => u.length > 0 && u.length <= 18e4 && !/^(blob:|file:|javascript:|vbscript:)/i.test(u);
+				if (isPersistableMediaUrl(safeAvatar)) payload.profileImage = safeAvatar;
+				const safeCover = typeof updated.coverImage === "string" ? updated.coverImage.trim() : "";
+				if (safeCover === "" || isPersistableMediaUrl(safeCover)) payload.coverImage = safeCover;
 				await updateDoc(userRef, payload);
 			} catch (err) {
 				console.warn("[Firestore] Profile update notice:", err);
@@ -56215,29 +57750,44 @@ function App() {
 			seenIds.add(r.id);
 			dedupedRecipients.push(r);
 		}
-		if (dedupedRecipients.length === 0) return;
+		const requestedQuantity = Math.max(1, Math.floor(Number(quantity) || 1));
+		const currentKnownBalance = Math.max(0, Math.floor(Number(currentUser.coins) || 0));
+		if (dedupedRecipients.length === 0) return {
+			success: false,
+			actualRoundsSent: 0,
+			actualGiftsSent: 0,
+			actualCoinsDeducted: 0,
+			previousBalance: currentKnownBalance,
+			remainingBalance: currentKnownBalance,
+			comboStopped: true,
+			stopReason: "Please select at least one recipient.",
+			error: "Please select at least one recipient."
+		};
 		const allowedRecipients = dedupedRecipients.filter((r) => r.id === currentUser.id || !isBlockedRelationship(r.id));
 		if (allowedRecipients.length === 0) {
 			const firstBlocked = dedupedRecipients[0];
 			setIsGiftShopOpen(false);
-			showAppToast(isBlockedByMe(firstBlocked.id) ? `Unblock ${firstBlocked.name} to send gifts.` : "You cannot send gifts to this user.");
-			return;
+			const blockedMsg = isBlockedByMe(firstBlocked.id) ? `Unblock ${firstBlocked.name} to send gifts.` : "You cannot send gifts to this user.";
+			showAppToast(blockedMsg);
+			return {
+				success: false,
+				actualRoundsSent: 0,
+				actualGiftsSent: 0,
+				actualCoinsDeducted: 0,
+				previousBalance: currentKnownBalance,
+				remainingBalance: currentKnownBalance,
+				comboStopped: true,
+				stopReason: blockedMsg,
+				error: blockedMsg
+			};
 		}
 		const recipientCount = allowedRecipients.length;
-		const perRecipientCost = gift.coins * quantity;
-		const totalCost = perRecipientCost * recipientCount;
-		const availableBalance = Math.min(currentUser.coins, liveCoinsGuardRef.current);
-		if (availableBalance < totalCost) {
-			showAppToast(`Insufficient Coins (${availableBalance.toLocaleString()}). Buy coins from an Active Agency.`);
-			return;
-		}
-		liveCoinsGuardRef.current = Math.max(0, availableBalance - totalCost);
 		const primaryRecipient = allowedRecipients[0];
 		const isSendToAll = Boolean(options?.isSendToAll && recipientCount > 1);
 		const recipientDisplayLabel = isSendToAll ? `All (${recipientCount} Seated)` : recipientCount > 1 ? `${primaryRecipient.name} +${recipientCount - 1} more` : primaryRecipient.name;
-		const combinedQuantity = quantity * recipientCount;
 		const comboCount = typeof options?.comboCount === "number" && options.comboCount > 0 ? options.comboCount : void 0;
 		const comboGroupId = options?.comboGroupId || void 0;
+		const isComboSend = Boolean(comboCount || comboGroupId || requestedQuantity > 1);
 		const giftEventId = `gift_${currentUser.id.slice(0, 8)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 		const senderSnapshot = currentUser;
 		const inActiveLive = Boolean(activeLiveStream && !isLiveStreamMinimized && currentScreen === "live_active");
@@ -56247,17 +57797,40 @@ function App() {
 		const targetStreamId = inActiveLive && activeLiveStream ? activeLiveStream.id : void 0;
 		const targetRoomHostId = inActivePartyRoom && activeAudioRoom ? activeAudioRoom.host.id : void 0;
 		const targetStreamHostId = inActiveLive && activeLiveStream ? activeLiveStream.host.id : void 0;
+		const settlement = await processBatchGiftTransaction(senderSnapshot, allowedRecipients, gift, requestedQuantity, walletSettingsRef.current, {
+			context: targetRoomId ? "party_room" : targetStreamId ? "live_stream" : "direct",
+			roomId: targetRoomId || targetStreamId || "",
+			idempotencyKey: giftEventId,
+			isCombo: isComboSend,
+			comboCount,
+			comboGroupId
+		});
+		const authoritativeRemainingCoins = Math.max(0, Math.floor(Number(settlement.remainingBalance) || 0));
+		const selfNetDiamonds = Math.max(0, Math.floor(Number(settlement.selfNetDiamonds) || 0));
 		setCurrentUser((prev) => {
 			const next = {
 				...prev,
-				coins: Math.max(0, prev.coins - totalCost)
+				coins: authoritativeRemainingCoins,
+				...selfNetDiamonds > 0 ? { diamonds: (prev.diamonds || 0) + selfNetDiamonds } : {}
 			};
 			liveCoinsGuardRef.current = next.coins;
 			saveStoredUserProfile(next);
 			return next;
 		});
+		if (!settlement.success || settlement.actualGiftsSent <= 0 || settlement.actualCoinsDeducted <= 0) {
+			showAppToast(settlement.error || settlement.stopReason || "Insufficient Coins — Combo Stopped");
+			return settlement;
+		}
+		const confirmedRounds = settlement.actualRoundsSent;
+		const confirmedTotalGifts = settlement.actualGiftsSent;
+		const confirmedCoinsDeducted = settlement.actualCoinsDeducted;
+		const confirmedTxId = settlement.transactionId || giftEventId;
+		if (settlement.comboStopped) {
+			if (confirmedRounds < requestedQuantity) showAppToast(`Delivered ${confirmedRounds}/${requestedQuantity}× (${confirmedCoinsDeducted.toLocaleString()} Coins) — ${INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE}`);
+			else if (isComboSend) showAppToast(INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
+		}
 		setActiveGiftCelebration({
-			id: giftEventId,
+			id: confirmedTxId,
 			gift,
 			sender: senderSnapshot.name,
 			senderId: senderSnapshot.id,
@@ -56268,7 +57841,7 @@ function App() {
 			...isSendToAll ? { isSendToAll: true } : {},
 			...comboCount ? { comboCount } : {},
 			...comboGroupId ? { comboGroupId } : {},
-			quantity: combinedQuantity,
+			quantity: confirmedTotalGifts,
 			timestamp: Date.now(),
 			...targetRoomId ? {
 				roomId: targetRoomId,
@@ -56283,23 +57856,23 @@ function App() {
 			name: recipientDisplayLabel
 		} : primaryRecipient;
 		if (targetStreamId) {
-			liveAndRoomService.emitLiveGiftRealtime(targetStreamId, senderSnapshot, displayRecipientProfile, gift, combinedQuantity, giftEventId);
-			sendFirestoreLiveGiftEvent(targetStreamId, senderSnapshot, displayRecipientProfile, gift, combinedQuantity, giftEventId, senderSnapshot.id === targetStreamHostId);
-			liveAndRoomService.recordLiveGift(targetStreamId, senderSnapshot, displayRecipientProfile, gift, combinedQuantity, giftEventId).then(() => liveAndRoomService.fetchTopBroadcasters()).then(({ broadcasters }) => setTopBroadcasters(broadcasters)).catch(() => {});
+			liveAndRoomService.emitLiveGiftRealtime(targetStreamId, senderSnapshot, displayRecipientProfile, gift, confirmedTotalGifts, confirmedTxId);
+			sendFirestoreLiveGiftEvent(targetStreamId, senderSnapshot, displayRecipientProfile, gift, confirmedTotalGifts, confirmedTxId, senderSnapshot.id === targetStreamHostId);
+			liveAndRoomService.recordLiveGift(targetStreamId, senderSnapshot, displayRecipientProfile, gift, confirmedTotalGifts, confirmedTxId).then(() => liveAndRoomService.fetchTopBroadcasters()).then(({ broadcasters }) => setTopBroadcasters(broadcasters)).catch(() => {});
 		} else if (targetRoomId) {
-			liveAndRoomService.emitRoomGiftRealtime(targetRoomId, senderSnapshot, displayRecipientProfile, gift, combinedQuantity, giftEventId);
-			sendFirestoreRoomGiftEvent(targetRoomId, senderSnapshot, primaryRecipient, gift, combinedQuantity, giftEventId, senderSnapshot.id === targetRoomHostId, {
+			liveAndRoomService.emitRoomGiftRealtime(targetRoomId, senderSnapshot, displayRecipientProfile, gift, confirmedTotalGifts, confirmedTxId);
+			sendFirestoreRoomGiftEvent(targetRoomId, senderSnapshot, primaryRecipient, gift, confirmedTotalGifts, confirmedTxId, senderSnapshot.id === targetRoomHostId, {
 				allRecipientIds: allowedRecipients.map((r) => r.id),
 				recipientDisplayLabel,
 				recipientCount,
 				isSendToAll,
 				comboCount,
 				comboGroupId,
-				perRecipientQuantity: quantity
+				perRecipientQuantity: confirmedRounds
 			});
-			liveAndRoomService.recordRoomGift(targetRoomId, senderSnapshot, displayRecipientProfile, gift, combinedQuantity, giftEventId).catch(() => {});
+			liveAndRoomService.recordRoomGift(targetRoomId, senderSnapshot, displayRecipientProfile, gift, confirmedTotalGifts, confirmedTxId).catch(() => {});
 		}
-		if (activePKSession) pkService.sendPKGift(activePKSession.id, senderSnapshot, primaryRecipient.id, gift, combinedQuantity).then((res) => {
+		if (activePKSession) pkService.sendPKGift(activePKSession.id, senderSnapshot, primaryRecipient.id, gift, confirmedTotalGifts).then((res) => {
 			if (res?.host1Score !== void 0 && res?.host2Score !== void 0) setActivePKSession((prev) => {
 				if (!prev) return null;
 				return {
@@ -56317,119 +57890,61 @@ function App() {
 		}).catch((err) => {
 			console.warn("PK gift error:", err);
 		});
-		let successfulCount = 0;
-		let refundCoins = 0;
-		let selfNetDiamonds = 0;
-		let firstErrorMsg = "";
-		await Promise.all(allowedRecipients.map(async (recipient, idx) => {
-			try {
-				const result = await processGiftTransaction(senderSnapshot, recipient, gift, quantity, walletSettingsRef.current, {
-					context: targetRoomId ? "party_room" : targetStreamId ? "live_stream" : "direct",
-					roomId: targetRoomId || targetStreamId || "",
-					idempotencyKey: recipientCount === 1 ? giftEventId : `${giftEventId}_r${idx}`
-				});
-				if (!result.success) {
-					refundCoins += perRecipientCost;
-					if (!firstErrorMsg) firstErrorMsg = result.error || "Gift failed. Please check your Coin balance.";
-					return;
+		if (confirmedCoinsDeducted > 0) addQualifyingGiftingCoins(senderSnapshot.id, confirmedCoinsDeducted, {
+			transactionId: confirmedTxId,
+			reason: `gift:${gift.name}x${confirmedTotalGifts}`,
+			userSnapshot: {
+				name: senderSnapshot.name,
+				avatar: senderSnapshot.avatar,
+				email: senderSnapshot.email,
+				metrics: {
+					diamondsEarned: senderSnapshot.diamonds || 0,
+					followersCount: senderSnapshot.followersCount || 0,
+					followingCount: senderSnapshot.followingCount || 0,
+					totalLikesCount: senderSnapshot.totalLikes || 0,
+					liveSessionsHosted: senderSnapshot.liveSessionsHosted || 0,
+					loginStreakDays: senderSnapshot.loginStreakDays || 1,
+					hasAgency: Boolean(senderSnapshot.agencyId && senderSnapshot.agencyStatus === "active")
 				}
-				successfulCount++;
-				if (recipient.id === senderSnapshot.id) selfNetDiamonds += result.netEarnings;
-			} catch (e) {
-				refundCoins += perRecipientCost;
-				if (!firstErrorMsg) firstErrorMsg = e?.message || "Gift failed. Please try again.";
 			}
-		}));
-		if (refundCoins > 0) {
+		}).then((levelRes) => {
+			const prog = levelRes.progression;
 			setCurrentUser((prev) => {
-				const restored = {
+				const next = {
 					...prev,
-					coins: prev.coins + refundCoins
+					level: prog.currentLevel,
+					totalQualifyingCoinsSpent: prog.totalQualifyingCoinsSpent,
+					earnedAchievements: prog.earnedAchievements,
+					giftsSentCount: (prev.giftsSentCount || 0) + confirmedTotalGifts
 				};
-				liveCoinsGuardRef.current = restored.coins;
-				saveStoredUserProfile(restored);
-				return restored;
+				saveStoredUserProfile(next);
+				return next;
 			});
-			if (successfulCount === 0 && firstErrorMsg) {
-				showAppToast(firstErrorMsg);
-				return;
-			}
-		}
-		if (selfNetDiamonds > 0) setCurrentUser((prev) => {
-			const next = {
-				...prev,
-				diamonds: (prev.diamonds || 0) + selfNetDiamonds
-			};
-			saveStoredUserProfile(next);
-			return next;
-		});
-		const levelProgressionValue = (typeof gift.levelValue === "number" && Number.isFinite(gift.levelValue) && gift.levelValue >= 0 ? Math.floor(gift.levelValue) : gift.coins) * quantity * successfulCount;
-		if (successfulCount > 0 && levelProgressionValue > 0) {
-			const txId = `gift_prog_${senderSnapshot.id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-			addQualifyingGiftingCoins(senderSnapshot.id, levelProgressionValue, {
-				transactionId: txId,
-				reason: `gift:${gift.name}x${quantity * successfulCount}`,
-				userSnapshot: {
-					name: senderSnapshot.name,
-					avatar: senderSnapshot.avatar,
-					email: senderSnapshot.email,
-					metrics: {
-						diamondsEarned: senderSnapshot.diamonds || 0,
-						followersCount: senderSnapshot.followersCount || 0,
-						followingCount: senderSnapshot.followingCount || 0,
-						totalLikesCount: senderSnapshot.totalLikes || 0,
-						liveSessionsHosted: senderSnapshot.liveSessionsHosted || 0,
-						loginStreakDays: senderSnapshot.loginStreakDays || 1,
-						hasAgency: Boolean(senderSnapshot.agencyId && senderSnapshot.agencyStatus === "active")
-					}
-				}
-			}).then((levelRes) => {
-				const prog = levelRes.progression;
-				setCurrentUser((prev) => {
-					const next = {
-						...prev,
-						level: prog.currentLevel,
-						totalQualifyingCoinsSpent: prog.totalQualifyingCoinsSpent,
-						vipLevel: prog.highestUnlockedVipTier,
-						isVIP: prog.highestUnlockedVipTier > 0,
-						superVipLevel: prog.highestUnlockedSuperVipTier,
-						isSuperVIP: prog.highestUnlockedSuperVipTier > 0,
-						activeFrameType: prog.activeFrameType,
-						equippedVipFrame: prog.equippedVipFrame,
-						equippedSuperVipFrame: prog.equippedSuperVipFrame,
-						unlockedVipTiers: prog.unlockedVipTiers,
-						unlockedSuperVipTiers: prog.unlockedSuperVipTiers,
-						earnedAchievements: prog.earnedAchievements,
-						giftsSentCount: (prev.giftsSentCount || 0) + successfulCount
-					};
-					saveStoredUserProfile(next);
-					return next;
+			if (levelRes.levelUpEvent && levelRes.levelUpEvent.newLevel > levelRes.levelUpEvent.oldLevel) {
+				const event = levelRes.levelUpEvent;
+				setLevelUpData({
+					oldLevel: event.oldLevel,
+					newLevel: event.newLevel,
+					coinsSpent: confirmedCoinsDeducted,
+					unlockedVipFrames: [],
+					unlockedSuperVipFrames: [],
+					newlyEarnedAchievements: event.newlyEarnedAchievements
 				});
-				if (levelRes.levelUpEvent && levelRes.levelUpEvent.newLevel > levelRes.levelUpEvent.oldLevel) {
-					const event = levelRes.levelUpEvent;
-					setLevelUpData({
-						oldLevel: event.oldLevel,
-						newLevel: event.newLevel,
-						coinsSpent: perRecipientCost * successfulCount,
-						unlockedVipFrames: event.unlockedVipFrames,
-						unlockedSuperVipFrames: event.unlockedSuperVipFrames,
-						newlyEarnedAchievements: event.newlyEarnedAchievements
-					});
-					sendPushNotification({
-						targetUserId: senderSnapshot.id,
-						type: "progression",
-						title: `🏆 Level ${event.newLevel} Unlocked!`,
-						message: `Congratulations! You reached Level ${event.newLevel} on Lenzo Party Live!`,
-						actionType: "open_profile",
-						priority: "high",
-						allowSelf: true,
-						eventKey: `level_up_${event.newLevel}`
-					}).catch(() => {});
-				}
-			}).catch((levelErr) => {
-				console.warn("Level progression update error:", levelErr);
-			});
-		}
+				sendPushNotification({
+					targetUserId: senderSnapshot.id,
+					type: "progression",
+					title: `🏆 Level ${event.newLevel} Unlocked!`,
+					message: `Congratulations! You reached Level ${event.newLevel} on Lenzo Party Live!`,
+					actionType: "open_profile",
+					priority: "high",
+					allowSelf: true,
+					eventKey: `level_up_${event.newLevel}`
+				}).catch(() => {});
+			}
+		}).catch((levelErr) => {
+			console.warn("Level progression update error:", levelErr);
+		});
+		return settlement;
 	};
 	const handleRechargeSuccess = (addedCoins) => {
 		setCurrentUser((prev) => {
@@ -57413,6 +58928,114 @@ function App() {
 					setShowSecurePasswordModal(false);
 				}
 			}),
+			(() => {
+				const evalRes = versionCheckResult?.evaluation;
+				if (!evalRes || evalRes.status !== "update_available") return null;
+				const versionKey = evalRes.platform === "android" ? `android:${evalRes.latestVersionCode}` : `web:${evalRes.latestWebVersion}`;
+				if (dismissedOptionalVersionKey === versionKey) return null;
+				return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "fixed bottom-[76px] sm:bottom-5 left-1/2 -translate-x-1/2 z-[140] w-[92vw] max-w-md px-3.5 py-2.5 rounded-2xl bg-[#160b29]/95 border border-amber-400/45 shadow-[0_12px_36px_rgba(0,0,0,0.75)] backdrop-blur-md flex items-center justify-between gap-2.5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "min-w-0 flex items-center gap-2.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "w-8 h-8 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-4 h-4" })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "min-w-0",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "text-xs font-bold text-white truncate",
+								children: [
+									"Update Available (v",
+									evalRes.platform === "android" ? evalRes.latestVersionName : evalRes.latestWebVersion,
+									")"
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "text-[11px] text-[#C5B9DE] truncate",
+								children: evalRes.message
+							})]
+						})]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex items-center gap-1.5 shrink-0",
+						children: [evalRes.platform === "android" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("a", {
+							href: evalRes.playStoreUrl,
+							target: "_blank",
+							rel: "noopener noreferrer",
+							className: "px-2.5 py-1.5 rounded-lg bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-[11px] font-bold",
+							children: "Update"
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							onClick: () => window.location.reload(),
+							className: "px-2.5 py-1.5 rounded-lg bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-[11px] font-bold",
+							children: "Refresh"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							type: "button",
+							"aria-label": "Dismiss update notice",
+							onClick: () => {
+								setDismissedOptionalVersionKey(versionKey);
+								try {
+									sessionStorage.setItem("lenzo_dismissed_update_version", versionKey);
+								} catch {}
+							},
+							className: "p-1 rounded-lg text-[#B9AECF] hover:text-white hover:bg-white/10",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, { className: "w-3.5 h-3.5" })
+						})]
+					})]
+				});
+			})(),
+			versionCheckResult?.evaluation.status === "mandatory_update" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "fixed inset-0 z-[220] bg-black/80 backdrop-blur-md flex items-center justify-center p-4",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "w-full max-w-sm rounded-3xl bg-[#160C25] border border-amber-400/40 p-6 text-center space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.85)]",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center mx-auto",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-6 h-6" })
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+								className: "text-lg font-black text-white",
+								children: "Update Required"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-[#C5B9DE] leading-relaxed",
+								children: versionCheckResult.evaluation.message
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "rounded-xl bg-[#0B0716] border border-white/10 p-3 text-[11px] font-mono text-[#B4A9D1] space-y-1",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+								"Installed: v",
+								versionCheckResult.evaluation.clientVersionName,
+								versionCheckResult.evaluation.clientVersionCode ? ` (Build ${versionCheckResult.evaluation.clientVersionCode})` : ""
+							] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "text-[#FFC84A]",
+								children: ["Required: v", versionCheckResult.evaluation.platform === "android" ? `${versionCheckResult.evaluation.minSupportedVersionName} (Build ${versionCheckResult.evaluation.minSupportedVersionCode}+)` : `${versionCheckResult.evaluation.minSupportedWebVersion}+`]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-col gap-2 pt-1",
+							children: [versionCheckResult.evaluation.platform === "android" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
+								href: versionCheckResult.evaluation.playStoreUrl,
+								target: "_blank",
+								rel: "noopener noreferrer",
+								className: "w-full py-2.5 rounded-xl bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-xs font-black flex items-center justify-center gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Update on Google Play" })]
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => window.location.reload(),
+								className: "w-full py-2.5 rounded-xl bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-xs font-black flex items-center justify-center gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reload Latest Web App" })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								disabled: isRecheckingVersion,
+								onClick: () => void runVersionCompatibilityCheck(true),
+								className: "w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: `w-3.5 h-3.5 ${isRecheckingVersion ? "animate-spin" : ""}` }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: isRecheckingVersion ? "Checking..." : "Retry Compatibility Check" })]
+							})]
+						})
+					]
+				})
+			}),
 			appToast && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "fixed top-5 left-1/2 -translate-x-1/2 z-[150] px-4 py-2.5 rounded-2xl bg-[#160b29]/95 border border-rose-500/40 text-white text-xs font-bold shadow-[0_12px_32px_rgba(0,0,0,0.65)] backdrop-blur-md text-center max-w-[90vw]",
 				children: appToast
@@ -57449,7 +59072,7 @@ var AppErrorBoundary = class extends import_react.Component {
 			message: error instanceof Error ? error.message : String(error || "Unexpected error")
 		};
 	}
-	componentDidCatch(error) {
+	componentDidCatch(error, errorInfo) {
 		if (isDynamicImportOrChunkError(error) && typeof window !== "undefined") try {
 			const key = "lenzo_chunk_reload_at";
 			const lastReload = Number(window.sessionStorage.getItem(key) || "0");
@@ -57460,7 +59083,10 @@ var AppErrorBoundary = class extends import_react.Component {
 				return;
 			}
 		} catch {}
-		console.error("[AppErrorBoundary]", error);
+		productionLogger.crash("crash", error instanceof Error ? `${error.name}: ${error.message}` : String(error || "Render crash"), {
+			componentStack: errorInfo?.componentStack ? errorInfo.componentStack.slice(0, 180) : void 0,
+			isChunkError: isDynamicImportOrChunkError(error)
+		});
 	}
 	render() {
 		if (!this.state.hasError) return this.props.children;
@@ -57494,5 +59120,6 @@ var AppErrorBoundary = class extends import_react.Component {
 };
 // src/main.tsx
 androidBridge.initViewportMetrics();
+installGlobalErrorHandlers();
 (0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AppErrorBoundary, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(App, {}) }));
-export { adminBanDevice as $, uploadReelVideoAndThumbnail as $t, adminEndLiveStream as A, OFFICIAL_DEFAULT_COIN_PACKAGES as At, fetchBackendLiveOverview as B, validateEconomySettings as Bt, SuperVipTierBadge as C, subscribeTransactions as Ct, adminDeleteAppBanner as D, subscribeWalletSettings as Dt, adminDeleteAppAnnouncement as E, subscribeUserWithdrawalRequests as Et, adminSaveGiftCategory as F, getDayKey as Ft, subscribeAllAnnouncementsForAdmin as G, isNativeAndroidApp as Gt, subscribeActiveLiveStreamsForAdmin as H, acquireRealDeviceCamera as Ht, adminToggleAppAnnouncement as I, getMonthKey as It, subscribeGiftCatalogOverrides as J, stopMediaStream as Jt, subscribeAllAppBannersForAdmin as K, openNativeAppSettings as Kt, adminUpdateAgencyHostMembership as L, normalizeEconomyConfig as Lt, adminSaveAppBanner as M, calculateCoinPurchasePricePkr as Mt, adminSaveAppSettings as N, calculateGiftSplit as Nt, adminDeleteGiftCatalogItem as O, updateWalletSettings as Ot, adminSaveGiftCatalogItem as P, calculateWithdrawalWaterfall as Pt, adminAdjustUserCoins as Q, uploadPartyBackgroundImage as Qt, adminUpdateReportStatus as R, roundPkr as Rt, AvatarWithFrame as S, isSvgaAssetUrl as Sn, subscribeCoinSellerAgencies as St, DEFAULT_APP_SETTINGS as T, subscribeUserWallet as Tt, subscribeActivePartyRoomsForAdmin as U, acquireRealMicrophone as Ut, fetchUserTransactionHistory as V, liveAndRoomService as Vt, subscribeAllAgencyHostRequestsForAdmin as W, createAudioAnalyser as Wt, subscribeReportsForAdmin as X, generateReelId as Xt, subscribeGiftCategories as Y, createReelDocument as Yt, verifySuperAdminBackendAccess as Z, uploadMediaDataUrlWithProgress as Zt, subscribeActiveAgencies as _, formatCoinsCompact as _n, lookupActiveHostAgencyContract as _t, fetchAuthoritativeProgression as a, loadUserSettingsFromFirestore as an, subscribeAdminAuditLogs as at, LevelBadge as b, ALL_500_GIFTS as bn, subscribeAllWithdrawalRequests as bt, DEFAULT_PARTY_BACKGROUND_ID as c, subscribeUserSettings as cn, VIP_FRAME_DEFINITIONS as ct, resolvePartyRoomBackground as d, LEVELS_1_TO_50_EXACT_TOTAL as dn, DEFAULT_PAYOUT_METHODS as dt, uploadUserImage as en, adminEditUserProfileAndProgression as et, VerifiedTick as f, LEVELS_51_TO_100_EXACT_TOTAL as fn, DEFAULT_WALLET_SETTINGS as ft, buildWhatsAppUrl as g, evaluateAchievementBadges as gn, deleteCoinSellerAgency as gt, adminSetAgencyStatus as h, TOTAL_PROGRESSION_COINS_EXACT as hn, convertEarningsToWallet as ht, equipActiveFrame as i, getSavedDeviceAccounts as in, adminUnbanDevice as it, adminEndPartyRoom as j, OFFICIAL_ECONOMY_DEFAULTS as jt, adminDeleteGiftCategory as k, walletSettingsToEconomyConfig as kt, PARTY_BACKGROUND_PRESETS as l, ACHIEVEMENT_BADGE_DEFINITIONS as ln, calculateLevelProgression as lt, adminReviewAgencyApplication as m, SUPER_VIP_TIER_DEFINITIONS as mn, adminUpdateWithdrawalStatus as mt, BlockedUsersModal as n, getLinkedAuthProviders as nn, adminSetUserBlockStatus as nt, subscribeUserLevelProgression as o, saveUserSettingsToFirestore as on, subscribeAllUsersForAdmin as ot, resolveVerificationStatus as p, LEVEL_TIER_CONFIGS as pn, adminAdjustBalance as pt, subscribeAppSettings as q, setStagedLiveStream as qt, equipAchievementBadges as r, linkGoogleAccount as rn, adminSetUserSuspension as rt, AchievementBadgeEmblem as s, submitAccountDeletionRequest as sn, subscribeBannedDevicesForAdmin as st, SecureAccountPasswordCard as t, profileService as tn, adminSendSystemCoinsToAgency as tt, resolvePartyBackgroundImageUrl as u, ALL_100_LEVELS as un, DEFAULT_COIN_PACKAGES as ut, subscribeAllAgenciesForAdmin as v, getLevelDefinition as vn, requestWithdrawal as vt, VipTierBadge as w, subscribeUserEarnings as wt, LevelEmblemBadge as x, detectGiftAnimationFormat as xn, subscribeCoinPackages as xt, subscribeAllAgencyApplications as y, FullScreenGiftOverlay as yn, saveCoinSellerAgency as yt, adminUploadGiftAsset as z, runFinancialQaAssertions as zt };
+export { subscribeGiftCategories as $, stopMediaStream as $t, adminDeleteAppAnnouncement as A, subscribeUserWallet as At, adminToggleAppAnnouncement as B, getDayKey as Bt, SuperVipTierBadge as C, getLevelDefinition as Cn, saveCoinSellerAgency as Ct, getRuntimeClientVersion as D, isSvgaAssetUrl as Dn, subscribeFailedGiftTransactions as Dt, getDisplayVersionLabel as E, detectGiftAnimationFormat as En, subscribeCoinSellerAgencies as Et, adminEndPartyRoom as F, OFFICIAL_DEFAULT_COIN_PACKAGES as Ft, fetchUserTransactionHistory as G, validateEconomySettings as Gt, adminUpdateReportStatus as H, normalizeEconomyConfig as Ht, adminSaveAppBanner as I, OFFICIAL_ECONOMY_DEFAULTS as It, subscribeAllAgencyHostRequestsForAdmin as J, acquireRealMicrophone as Jt, subscribeActiveLiveStreamsForAdmin as K, liveAndRoomService as Kt, adminSaveAppSettings as L, calculateCoinPurchasePricePkr as Lt, adminDeleteGiftCatalogItem as M, subscribeWalletSettings as Mt, adminDeleteGiftCategory as N, updateWalletSettings as Nt, updateAdminBackendVersionConfig as O, subscribeTransactions as Ot, adminEndLiveStream as P, walletSettingsToEconomyConfig as Pt, subscribeGiftCatalogOverrides as Q, setStagedLiveStream as Qt, adminSaveGiftCatalogItem as R, calculateGiftSplit as Rt, AvatarWithFrame as S, formatCoinsCompact as Sn, requestWithdrawal as St, fetchAdminBackendVersionConfig as T, ALL_500_GIFTS as Tn, subscribeCoinPackages as Tt, adminUploadGiftAsset as U, roundPkr as Ut, adminUpdateAgencyHostMembership as V, getMonthKey as Vt, fetchBackendLiveOverview as W, runFinancialQaAssertions as Wt, subscribeAllAppBannersForAdmin as X, isNativeAndroidApp as Xt, subscribeAllAnnouncementsForAdmin as Y, createAudioAnalyser as Yt, subscribeAppSettings as Z, openNativeAppSettings as Zt, subscribeActiveAgencies as _, LEVELS_51_TO_100_EXACT_TOTAL as _n, adminAdjustBalance as _t, fetchAuthoritativeProgression as a, uploadUserImage as an, adminSendSystemCoinsToAgency as at, LevelBadge as b, TOTAL_PROGRESSION_COINS_EXACT as bn, deleteCoinSellerAgency as bt, DEFAULT_PARTY_BACKGROUND_ID as c, linkGoogleAccount as cn, adminUnbanDevice as ct, resolvePartyRoomBackground as d, saveUserSettingsToFirestore as dn, subscribeBannedDevicesForAdmin as dt, createReelDocument as en, subscribeReportsForAdmin as et, VerifiedTick as f, submitAccountDeletionRequest as fn, VIP_FRAME_DEFINITIONS as ft, buildWhatsAppUrl as g, LEVELS_1_TO_50_EXACT_TOTAL as gn, DEFAULT_WALLET_SETTINGS as gt, adminSetAgencyStatus as h, ALL_100_LEVELS as hn, DEFAULT_PAYOUT_METHODS as ht, equipActiveFrame as i, uploadReelVideoAndThumbnail as in, adminEditUserProfileAndProgression as it, adminDeleteAppBanner as j, subscribeUserWithdrawalRequests as jt, DEFAULT_APP_SETTINGS as k, subscribeUserEarnings as kt, PARTY_BACKGROUND_PRESETS as l, getSavedDeviceAccounts as ln, subscribeAdminAuditLogs as lt, adminReviewAgencyApplication as m, ACHIEVEMENT_BADGE_DEFINITIONS as mn, DEFAULT_COIN_PACKAGES as mt, BlockedUsersModal as n, uploadMediaDataUrlWithProgress as nn, adminAdjustUserCoins as nt, subscribeUserLevelProgression as o, profileService as on, adminSetUserBlockStatus as ot, resolveVerificationStatus as p, subscribeUserSettings as pn, calculateLevelProgression as pt, subscribeActivePartyRoomsForAdmin as q, acquireRealDeviceCamera as qt, equipAchievementBadges as r, uploadPartyBackgroundImage as rn, adminBanDevice as rt, AchievementBadgeEmblem as s, getLinkedAuthProviders as sn, adminSetUserSuspension as st, SecureAccountPasswordCard as t, generateReelId as tn, verifySuperAdminBackendAccess as tt, resolvePartyBackgroundImageUrl as u, loadUserSettingsFromFirestore as un, subscribeAllUsersForAdmin as ut, subscribeAllAgenciesForAdmin as v, LEVEL_TIER_CONFIGS as vn, adminUpdateWithdrawalStatus as vt, VipTierBadge as w, FullScreenGiftOverlay as wn, subscribeAllWithdrawalRequests as wt, LevelEmblemBadge as x, evaluateAchievementBadges as xn, lookupActiveHostAgencyContract as xt, subscribeAllAgencyApplications as y, SUPER_VIP_TIER_DEFINITIONS as yn, convertEarningsToWallet as yt, adminSaveGiftCategory as z, calculateWithdrawalWaterfall as zt };

@@ -1,16 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AlertTriangle,
+  CheckCircle2,
   Coins,
   Headphones,
+  History,
   Image,
   Megaphone,
   Pause,
   Play,
   Plus,
+  RefreshCw,
   Save,
   Send,
   Settings,
+  ShieldCheck,
   Sliders,
+  Smartphone,
   Trash2,
 } from 'lucide-react';
 import {
@@ -31,6 +37,18 @@ import {
 } from '../../services/financialService';
 import { subscribeCoinPackages } from '../../services/walletService';
 import { NotificationCategory, WalletRechargePackage } from '../../types';
+import {
+  CENTRAL_RELEASE_CONFIG,
+  ReleaseHistoryEntry,
+  VersionPolicySnapshot,
+} from '../../shared/versionConfig';
+import {
+  fetchAdminBackendVersionConfig,
+  getDisplayVersionLabel,
+  getRuntimeClientVersion,
+  RuntimeClientVersionInfo,
+  updateAdminBackendVersionConfig,
+} from '../../services/versionService';
 
 interface AdminSettingsSectionProps {
   settings: AppSettingsConfig;
@@ -40,7 +58,13 @@ interface AdminSettingsSectionProps {
   onError: (msg: string) => void;
 }
 
-type SettingsSubTab = 'announcements' | 'banners' | 'coin_packages' | 'app_config' | 'support';
+type SettingsSubTab =
+  | 'announcements'
+  | 'banners'
+  | 'coin_packages'
+  | 'versions'
+  | 'app_config'
+  | 'support';
 
 const BANNER_GRADIENTS = [
   { label: 'Lenzo Royal Violet', value: 'from-[#8B20FF] via-[#D946EF] to-[#FFC84A]' },
@@ -108,11 +132,22 @@ export const AdminSettingsSection: React.FC<AdminSettingsSectionProps> = ({
   });
   const [savingPkg, setSavingPkg] = useState(false);
 
-  // Global app config & support form
+  // Global app config, version policy & support form
   const [cfgDraft, setCfgDraft] = useState<Omit<AppSettingsConfig, 'updatedAt' | 'updatedBy'>>({
     maintenanceMode: settings.maintenanceMode,
     maintenanceMessage: settings.maintenanceMessage,
     minAppVersion: settings.minAppVersion,
+    latestAndroidVersionName: settings.latestAndroidVersionName,
+    latestAndroidVersionCode: settings.latestAndroidVersionCode,
+    minSupportedAndroidVersionName: settings.minSupportedAndroidVersionName,
+    minSupportedAndroidVersionCode: settings.minSupportedAndroidVersionCode,
+    latestWebVersion: settings.latestWebVersion,
+    minSupportedWebVersion: settings.minSupportedWebVersion,
+    releaseChannel: settings.releaseChannel,
+    apiCompatibilityVersion: settings.apiCompatibilityVersion,
+    updateMessage: settings.updateMessage,
+    mandatoryUpdateMessage: settings.mandatoryUpdateMessage,
+    playStoreUrl: settings.playStoreUrl,
     welcomeMessage: settings.welcomeMessage,
     supportEmail: settings.supportEmail,
     supportWhatsapp: settings.supportWhatsapp,
@@ -129,11 +164,33 @@ export const AdminSettingsSection: React.FC<AdminSettingsSectionProps> = ({
   });
   const [savingSettings, setSavingSettings] = useState(false);
 
+  // Version Management state (Super Admin only)
+  const [runtimeClientVersion, setRuntimeClientVersion] = useState<RuntimeClientVersionInfo | null>(null);
+  const [backendVersionPolicy, setBackendVersionPolicy] = useState<VersionPolicySnapshot | null>(null);
+  const [releaseHistory, setReleaseHistory] = useState<ReleaseHistoryEntry[]>(
+    CENTRAL_RELEASE_CONFIG.releaseHistory
+  );
+  const [loadingBackendVersion, setLoadingBackendVersion] = useState(false);
+  const [backendVersionError, setBackendVersionError] = useState<string | null>(null);
+  const [confirmMinVersionChange, setConfirmMinVersionChange] = useState(false);
+  const [savingVersionPolicy, setSavingVersionPolicy] = useState(false);
+
   useEffect(() => {
     setCfgDraft({
       maintenanceMode: settings.maintenanceMode,
       maintenanceMessage: settings.maintenanceMessage,
       minAppVersion: settings.minAppVersion,
+      latestAndroidVersionName: settings.latestAndroidVersionName,
+      latestAndroidVersionCode: settings.latestAndroidVersionCode,
+      minSupportedAndroidVersionName: settings.minSupportedAndroidVersionName,
+      minSupportedAndroidVersionCode: settings.minSupportedAndroidVersionCode,
+      latestWebVersion: settings.latestWebVersion,
+      minSupportedWebVersion: settings.minSupportedWebVersion,
+      releaseChannel: settings.releaseChannel,
+      apiCompatibilityVersion: settings.apiCompatibilityVersion,
+      updateMessage: settings.updateMessage,
+      mandatoryUpdateMessage: settings.mandatoryUpdateMessage,
+      playStoreUrl: settings.playStoreUrl,
       welcomeMessage: settings.welcomeMessage,
       supportEmail: settings.supportEmail,
       supportWhatsapp: settings.supportWhatsapp,
@@ -148,7 +205,33 @@ export const AdminSettingsSection: React.FC<AdminSettingsSectionProps> = ({
       agencyApplicationsEnabled: settings.agencyApplicationsEnabled,
       registrationsEnabled: settings.registrationsEnabled,
     });
+    setConfirmMinVersionChange(false);
   }, [settings]);
+
+  const loadBackendVersionPolicy = async () => {
+    setLoadingBackendVersion(true);
+    setBackendVersionError(null);
+    const res = await fetchAdminBackendVersionConfig();
+    setLoadingBackendVersion(false);
+    if (res.ok && res.policy) {
+      setBackendVersionPolicy(res.policy);
+      if (res.releaseHistory && res.releaseHistory.length > 0) {
+        setReleaseHistory(res.releaseHistory);
+      }
+    } else {
+      setBackendVersionError(res.error || 'Backend version API temporarily unavailable.');
+    }
+  };
+
+  useEffect(() => {
+    void getRuntimeClientVersion().then(setRuntimeClientVersion).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (subTab === 'versions') {
+      void loadBackendVersionPolicy();
+    }
+  }, [subTab]);
 
   useEffect(() => {
     const unsub = subscribeCoinPackages((list) => setPackages(list));
@@ -272,6 +355,77 @@ export const AdminSettingsSection: React.FC<AdminSettingsSectionProps> = ({
     }
   };
 
+  const isMinVersionModified =
+    cfgDraft.minSupportedAndroidVersionCode !==
+      (backendVersionPolicy?.minSupportedVersionCode ?? settings.minSupportedAndroidVersionCode) ||
+    cfgDraft.minSupportedAndroidVersionName.trim() !==
+      (backendVersionPolicy?.minSupportedVersionName ?? settings.minSupportedAndroidVersionName).trim() ||
+    cfgDraft.minSupportedWebVersion.trim() !==
+      (backendVersionPolicy?.minSupportedWebVersion ?? settings.minSupportedWebVersion).trim();
+
+  const handleSaveVersionPolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const latestCode = Math.floor(Number(cfgDraft.latestAndroidVersionCode));
+    const minCode = Math.floor(Number(cfgDraft.minSupportedAndroidVersionCode));
+    if (!Number.isInteger(latestCode) || latestCode < 1 || !Number.isInteger(minCode) || minCode < 1) {
+      onError('Android versionCode values must be valid positive integers.');
+      return;
+    }
+    if (minCode > latestCode) {
+      onError('Minimum supported Android versionCode cannot exceed the latest Android versionCode.');
+      return;
+    }
+    if (isMinVersionModified && !confirmMinVersionChange) {
+      onError(
+        'Warning: Please check the confirmation box acknowledging that changing minimum supported versions may require older users to update.'
+      );
+      return;
+    }
+
+    setSavingVersionPolicy(true);
+    try {
+      const normalizedDraft = {
+        ...cfgDraft,
+        minAppVersion: cfgDraft.minSupportedAndroidVersionName.trim() || cfgDraft.minAppVersion,
+        latestAndroidVersionCode: latestCode,
+        minSupportedAndroidVersionCode: minCode,
+      };
+      const [fsRes, apiRes] = await Promise.all([
+        adminSaveAppSettings(normalizedDraft),
+        updateAdminBackendVersionConfig({
+          latestVersionName: normalizedDraft.latestAndroidVersionName.trim(),
+          latestVersionCode: latestCode,
+          minSupportedVersionName: normalizedDraft.minSupportedAndroidVersionName.trim(),
+          minSupportedVersionCode: minCode,
+          latestWebVersion: normalizedDraft.latestWebVersion.trim(),
+          minSupportedWebVersion: normalizedDraft.minSupportedWebVersion.trim(),
+          releaseChannel: normalizedDraft.releaseChannel.trim(),
+          apiCompatibilityVersion: normalizedDraft.apiCompatibilityVersion.trim(),
+          updateMessage: normalizedDraft.updateMessage.trim(),
+          mandatoryUpdateMessage: normalizedDraft.mandatoryUpdateMessage.trim(),
+          playStoreUrl: normalizedDraft.playStoreUrl.trim(),
+        }),
+      ]);
+
+      if (fsRes.success && apiRes.ok) {
+        if (apiRes.policy) setBackendVersionPolicy(apiRes.policy);
+        setConfirmMinVersionChange(false);
+        onNotify(
+          `Production version policy synced across Firestore & Backend API (Android v${normalizedDraft.latestAndroidVersionName} [${latestCode}] · Min ${minCode}).`
+        );
+      } else if (fsRes.success && !apiRes.ok) {
+        setConfirmMinVersionChange(false);
+        onNotify(
+          `Saved to Firestore (/app_settings/global). Backend API sync note: ${apiRes.error || 'Unavailable'}`
+        );
+      } else {
+        onError(fsRes.error || apiRes.error || 'Failed to update version policy.');
+      }
+    } finally {
+      setSavingVersionPolicy(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Sub-navigation */}
@@ -281,6 +435,7 @@ export const AdminSettingsSection: React.FC<AdminSettingsSectionProps> = ({
             { id: 'announcements', label: `Announcements (${announcements.length})`, icon: Megaphone },
             { id: 'banners', label: `Events & Banners (${banners.length})`, icon: Image },
             { id: 'coin_packages', label: `Coin Packages (${packages.length})`, icon: Coins },
+            { id: 'versions', label: 'Versions & Releases', icon: Smartphone },
             { id: 'app_config', label: 'App Configuration', icon: Sliders },
             { id: 'support', label: 'Support & Contact', icon: Headphones },
           ] as Array<{ id: SettingsSubTab; label: string; icon: React.ComponentType<{ className?: string }> }>
@@ -790,6 +945,347 @@ export const AdminSettingsSection: React.FC<AdminSettingsSectionProps> = ({
                 </table>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* 3b. VERSIONS & RELEASES (SUPER ADMIN ONLY) */}
+      {subTab === 'versions' && (
+        <div className="space-y-5">
+          {/* Live Status Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="p-4 rounded-xl bg-[#130E24] border border-[#261E40]">
+              <div className="text-[11px] uppercase tracking-wider text-[#988DB9] font-semibold">
+                Current Android Release
+              </div>
+              <div className="text-lg font-black text-white font-mono mt-1">
+                v{CENTRAL_RELEASE_CONFIG.versionName}
+              </div>
+              <div className="text-[11px] text-[#FFC84A] font-mono mt-0.5">
+                versionCode: {CENTRAL_RELEASE_CONFIG.versionCode}
+              </div>
+              <div className="text-[10px] text-[#8E83B0] mt-1 font-mono">
+                {CENTRAL_RELEASE_CONFIG.appId}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#130E24] border border-[#261E40]">
+              <div className="text-[11px] uppercase tracking-wider text-[#988DB9] font-semibold">
+                Backend Supported Range
+              </div>
+              <div className="text-lg font-black text-emerald-400 font-mono mt-1">
+                v{backendVersionPolicy?.latestVersionName || settings.latestAndroidVersionName}
+              </div>
+              <div className="text-[11px] text-[#D6CFE9] font-mono mt-0.5">
+                Min Code: {backendVersionPolicy?.minSupportedVersionCode ?? settings.minSupportedAndroidVersionCode} (v
+                {backendVersionPolicy?.minSupportedVersionName || settings.minSupportedAndroidVersionName})
+              </div>
+              <div className="text-[10px] text-[#8E83B0] mt-1">
+                Forward-compatible builds always allowed
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#130E24] border border-[#261E40]">
+              <div className="text-[11px] uppercase tracking-wider text-[#988DB9] font-semibold">
+                Web &amp; API Compatibility
+              </div>
+              <div className="text-lg font-black text-sky-300 font-mono mt-1">
+                Web v{backendVersionPolicy?.latestWebVersion || settings.latestWebVersion}
+              </div>
+              <div className="text-[11px] text-[#D6CFE9] font-mono mt-0.5">
+                Min Web: v{backendVersionPolicy?.minSupportedWebVersion || settings.minSupportedWebVersion}
+              </div>
+              <div className="text-[10px] text-[#8E83B0] mt-1 font-mono">
+                API v{backendVersionPolicy?.apiCompatibilityVersion || settings.apiCompatibilityVersion} · Room Schema v
+                {CENTRAL_RELEASE_CONFIG.roomSchemaVersion}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-[#130E24] border border-[#261E40]">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-[11px] uppercase tracking-wider text-[#988DB9] font-semibold">
+                  Backend Sync Status
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadBackendVersionPolicy()}
+                  disabled={loadingBackendVersion}
+                  className="p-1 rounded bg-white/5 hover:bg-white/15 text-[#FFC84A]"
+                  title="Refresh live backend policy"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingBackendVersion ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
+              <div className="mt-1.5 flex items-center gap-1.5 text-xs font-bold">
+                {backendVersionError ? (
+                  <span className="text-amber-300 flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    Firestore Fallback
+                  </span>
+                ) : (
+                  <span className="text-emerald-400 flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    Live API Synced
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] text-[#B4A9D1] mt-1 truncate">
+                This device: {getDisplayVersionLabel(runtimeClientVersion)}
+              </div>
+              {backendVersionError && (
+                <div className="text-[10px] text-amber-300/90 mt-0.5 truncate">{backendVersionError}</div>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Super Admin Production Version Policy Form */}
+            <form
+              onSubmit={handleSaveVersionPolicy}
+              className="lg:col-span-7 p-5 rounded-xl bg-[#130E24] border border-[#261E40] space-y-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-[#FFC84A]" />
+                    <span>Super Admin Version Policy Control</span>
+                  </h3>
+                  <p className="text-xs text-[#988DB9] mt-0.5">
+                    Updates both <code className="font-mono text-[#FFC84A]">/app_settings/global</code> and live{' '}
+                    <code className="font-mono text-[#FFC84A]">/api/version</code>. Android compares numeric{' '}
+                    <code className="font-mono">versionCode</code>; Web compares semver independently.
+                  </p>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-[10px] font-bold uppercase text-purple-200 shrink-0">
+                  Super Admin Only
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#A59BC4] mb-1">
+                    Latest Android versionName
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={cfgDraft.latestAndroidVersionName}
+                    onChange={(e) => setCfgDraft({ ...cfgDraft, latestAndroidVersionName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs font-mono text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#A59BC4] mb-1">
+                    Latest Android versionCode
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={cfgDraft.latestAndroidVersionCode}
+                    onChange={(e) =>
+                      setCfgDraft({
+                        ...cfgDraft,
+                        latestAndroidVersionCode: Math.max(1, Math.floor(Number(e.target.value || 1))),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs font-mono text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-amber-300 mb-1">
+                    Min Supported Android versionName
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={cfgDraft.minSupportedAndroidVersionName}
+                    onChange={(e) =>
+                      setCfgDraft({
+                        ...cfgDraft,
+                        minSupportedAndroidVersionName: e.target.value,
+                        minAppVersion: e.target.value,
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-amber-500/40 text-xs font-mono text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-amber-300 mb-1">
+                    Min Supported Android versionCode
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={cfgDraft.minSupportedAndroidVersionCode}
+                    onChange={(e) =>
+                      setCfgDraft({
+                        ...cfgDraft,
+                        minSupportedAndroidVersionCode: Math.max(1, Math.floor(Number(e.target.value || 1))),
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-amber-500/40 text-xs font-mono text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#A59BC4] mb-1">Latest Web Version</label>
+                  <input
+                    type="text"
+                    required
+                    value={cfgDraft.latestWebVersion}
+                    onChange={(e) => setCfgDraft({ ...cfgDraft, latestWebVersion: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs font-mono text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-amber-300 mb-1">
+                    Min Supported Web Version
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={cfgDraft.minSupportedWebVersion}
+                    onChange={(e) => setCfgDraft({ ...cfgDraft, minSupportedWebVersion: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-amber-500/40 text-xs font-mono text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#A59BC4] mb-1">Release Channel</label>
+                  <select
+                    value={cfgDraft.releaseChannel}
+                    onChange={(e) => setCfgDraft({ ...cfgDraft, releaseChannel: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs text-white"
+                  >
+                    <option value="production">production</option>
+                    <option value="beta">beta</option>
+                    <option value="internal">internal</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-[#A59BC4] mb-1">
+                    API Compatibility Version
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={cfgDraft.apiCompatibilityVersion}
+                    onChange={(e) => setCfgDraft({ ...cfgDraft, apiCompatibilityVersion: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs font-mono text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#A59BC4] mb-1">
+                  Optional Update Banner Message
+                </label>
+                <input
+                  type="text"
+                  maxLength={260}
+                  value={cfgDraft.updateMessage}
+                  onChange={(e) => setCfgDraft({ ...cfgDraft, updateMessage: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#A59BC4] mb-1">
+                  Mandatory Update Modal Message
+                </label>
+                <input
+                  type="text"
+                  maxLength={260}
+                  value={cfgDraft.mandatoryUpdateMessage}
+                  onChange={(e) => setCfgDraft({ ...cfgDraft, mandatoryUpdateMessage: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-[#A59BC4] mb-1">
+                  Google Play Store Update URL
+                </label>
+                <input
+                  type="url"
+                  value={cfgDraft.playStoreUrl}
+                  onChange={(e) => setCfgDraft({ ...cfgDraft, playStoreUrl: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs font-mono text-white"
+                />
+              </div>
+
+              {/* Mandatory Warning Before Changing Minimum Supported Version */}
+              {isMinVersionModified && (
+                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/40 space-y-2">
+                  <div className="flex items-start gap-2 text-xs text-amber-200 font-semibold">
+                    <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <span>
+                      Warning: You are modifying minimum supported app versions. Users running older Play Store builds
+                      below versionCode {cfgDraft.minSupportedAndroidVersionCode} will be shown a mandatory update
+                      screen until they update. Ensure the new release is live on Google Play before raising this floor.
+                    </span>
+                  </div>
+                  <label className="inline-flex items-center gap-2 text-xs text-white cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={confirmMinVersionChange}
+                      onChange={(e) => setConfirmMinVersionChange(e.target.checked)}
+                    />
+                    <span>I confirm this minimum version change is intentional for production users.</span>
+                  </label>
+                </div>
+              )}
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="submit"
+                  disabled={savingVersionPolicy || (isMinVersionModified && !confirmMinVersionChange)}
+                  className="px-5 py-2.5 rounded-lg bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-xs font-bold flex items-center gap-1.5 disabled:opacity-45"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{savingVersionPolicy ? 'Syncing Policy...' : 'Save Production Version Policy'}</span>
+                </button>
+              </div>
+            </form>
+
+            {/* Permanent Release History */}
+            <div className="lg:col-span-5 rounded-xl bg-[#130E24] border border-[#261E40] overflow-hidden self-start">
+              <div className="px-4 py-3 border-b border-[#241C3C] flex items-center justify-between">
+                <span className="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
+                  <History className="w-3.5 h-3.5 text-[#FFC84A]" />
+                  <span>Release History ({releaseHistory.length})</span>
+                </span>
+                <span className="text-[10px] font-mono text-[#8E83B0]">release-version.json</span>
+              </div>
+              <div className="divide-y divide-[#211A36] max-h-[520px] overflow-y-auto">
+                {[...releaseHistory].reverse().map((rel, idx) => (
+                  <div key={`${rel.versionCode}_${idx}`} className="p-3.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white font-mono">
+                        v{rel.versionName}{' '}
+                        <span className="text-[#FFC84A]">({rel.versionCode})</span>
+                      </span>
+                      <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/5 text-[#B4A9D1]">
+                        {rel.releaseChannel}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#B4A9D1]">
+                      {Array.isArray(rel.changes) && rel.changes.length > 0
+                        ? rel.changes.join(' · ')
+                        : `Release v${rel.versionName}`}
+                    </div>
+                    <div className="text-[10px] font-mono text-[#8E83B0] flex flex-wrap gap-x-3 gap-y-0.5">
+                      <span>
+                        From v{rel.previousVersionName} ({rel.previousVersionCode})
+                      </span>
+                      <span>API v{rel.apiCompatibilityVersion}</span>
+                      <span>{rel.buildStatus}</span>
+                      <span>{rel.releaseDate || ''}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       )}

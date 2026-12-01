@@ -1,8 +1,9 @@
 import { a as __toESM } from "./rolldown-runtime-DQp2zzRu.js";
 import { B as ShieldCheck, Ct as LogOut, Dn as Check, Dt as Link2, Gn as ArrowRightLeft, Ht as Globe, In as Bell, Kn as ArrowLeft, Ln as BellRing, R as Shield, S as Trash2, St as Mail, W as Send, Yn as require_react, _t as MessageCircle, b as TriangleAlert, d as Vibrate, dt as Moon, i as X, l as Volume2, m as UserX, nn as ExternalLink, pn as Copy, s as Wallet, wn as ChevronRight, wt as Lock, yt as Megaphone } from "./vendor-icons-BXssHoVP.js";
-import { a as getPushPermissionState, b as DEFAULT_NOTIFICATION_PREFERENCES, f as registerDeviceForPushNotifications, h as sendSelfTestPushNotification, v as unregisterDevicePushNotifications } from "./pushNotificationService-Z7T_M7qf.js";
-import { an as loadUserSettingsFromFirestore, cn as subscribeUserSettings, in as getSavedDeviceAccounts, n as BlockedUsersModal, nn as getLinkedAuthProviders, on as saveUserSettingsToFirestore, rn as linkGoogleAccount, sn as submitAccountDeletionRequest, t as SecureAccountPasswordCard } from "./index-k-_FvCru.js";
-import { r as auth, t as FIREBASE_RUNTIME_INFO } from "./firebase-BQ3ES5hd.js";
+import { a as getPushPermissionState, b as DEFAULT_NOTIFICATION_PREFERENCES, f as registerDeviceForPushNotifications, h as sendSelfTestPushNotification, v as unregisterDevicePushNotifications } from "./pushNotificationService-yFkEdO2f.js";
+import { D as getRuntimeClientVersion, E as getDisplayVersionLabel, cn as linkGoogleAccount, dn as saveUserSettingsToFirestore, fn as submitAccountDeletionRequest, ln as getSavedDeviceAccounts, n as BlockedUsersModal, pn as subscribeUserSettings, sn as getLinkedAuthProviders, t as SecureAccountPasswordCard, un as loadUserSettingsFromFirestore } from "./index-Byujsvrw.js";
+import { r as auth, t as FIREBASE_RUNTIME_INFO } from "./firebase-Bpdf8-0e.js";
+import { l as CENTRAL_RELEASE_CONFIG } from "./apiConfig-CLSqpEud.js";
 import { r as require_jsx_runtime } from "./vendor-motion-CEJgnENi.js";
 // src/components/screens/SettingsScreen.tsx
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
@@ -32,9 +33,11 @@ var SettingsScreen = ({ currentUser, onNavigate, onLogout, onOpenWallet, onOpenA
 	const [isModeratorsModalOpen, setIsModeratorsModalOpen] = (0, import_react.useState)(false);
 	const [removingModId, setRemovingModId] = (0, import_react.useState)(null);
 	const [toastMessage, setToastMessage] = (0, import_react.useState)(null);
+	const [runtimeVersion, setRuntimeVersion] = (0, import_react.useState)(null);
 	const savedAccountsCount = getSavedDeviceAccounts().length;
 	(0, import_react.useEffect)(() => {
 		getPushPermissionState().then(setPushPermission);
+		getRuntimeClientVersion().then(setRuntimeVersion).catch(() => {});
 	}, []);
 	(0, import_react.useEffect)(() => {
 		const uid = auth.currentUser?.uid || currentUser.id;
@@ -1012,7 +1015,7 @@ var SettingsScreen = ({ currentUser, onNavigate, onLogout, onOpenWallet, onOpenA
 							]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							onClick: () => showToast(`Lenzo Party Live v1.1.0 (Build 16843295 · ${FIREBASE_RUNTIME_INFO.projectId} · com.lenzoparty.app)`),
+							onClick: () => showToast(`Lenzo Party Live ${getDisplayVersionLabel(runtimeVersion)} · API v${runtimeVersion?.apiCompatibilityVersion || CENTRAL_RELEASE_CONFIG.apiCompatibilityVersion} · ${FIREBASE_RUNTIME_INFO.projectId} · ${CENTRAL_RELEASE_CONFIG.appId}`),
 							className: "flex items-center justify-between p-4 rounded-2xl bg-[#160C25] hover:bg-[#211333] border border-white/[0.08] transition-all cursor-pointer group",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "flex items-center gap-3",
@@ -1028,7 +1031,7 @@ var SettingsScreen = ({ currentUser, onNavigate, onLogout, onOpenWallet, onOpenA
 								className: "flex items-center gap-1.5",
 								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 									className: "text-xs text-[#B9AECF]",
-									children: "v1.1.0 (Build 16843295)"
+									children: getDisplayVersionLabel(runtimeVersion)
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, { className: "w-4 h-4 text-[#B9AECF]" })]
 							})]
 						}),

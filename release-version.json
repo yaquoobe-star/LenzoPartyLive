@@ -1,0 +1,88 @@
+{
+  "appId": "com.lenzoparty.app",
+  "appName": "Lenzo Party Live",
+  "versionName": "1.1.2",
+  "versionCode": 16843297,
+  "minSupportedVersion": "1.1.0",
+  "minSupportedVersionCode": 16843293,
+  "latestSupportedVersion": "1.1.2",
+  "latestSupportedVersionCode": 16843297,
+  "webVersion": "1.1.2",
+  "minSupportedWebVersion": "1.0.0",
+  "latestSupportedWebVersion": "1.1.2",
+  "releaseChannel": "production",
+  "releaseDate": "2026-12-01",
+  "apiCompatibilityVersion": "2",
+  "roomSchemaVersion": 2,
+  "playStoreUrl": "https://play.google.com/store/apps/details?id=com.lenzoparty.app",
+  "updateMessage": "A new version of Lenzo Party is available. Please update for the latest features.",
+  "mandatoryUpdateMessage": "Your app version is no longer supported. Please update Lenzo Party to continue.",
+  "lastPreparedReleaseId": "release-1.1.2-prod-readiness",
+  "releaseHistory": [
+    {
+      "releaseId": "release-1.0.9-16843293",
+      "previousVersionName": "1.0.8",
+      "previousVersionCode": 16843292,
+      "versionName": "1.0.9",
+      "versionCode": 16843293,
+      "releaseDate": "2026-11-28",
+      "releaseChannel": "production",
+      "apiCompatibilityVersion": "1",
+      "changes": [
+        "Previously uploaded Google Play release (versionCode 16843293)."
+      ],
+      "buildStatus": "published_on_play_store",
+      "backendCompatibilityStatus": "supported_legacy"
+    },
+    {
+      "releaseId": "release-1.1.0-16843295",
+      "previousVersionName": "1.0.9",
+      "previousVersionCode": 16843293,
+      "versionName": "1.1.0",
+      "versionCode": 16843295,
+      "releaseDate": "2026-11-30",
+      "releaseChannel": "production",
+      "apiCompatibilityVersion": "1",
+      "changes": [
+        "Party room voice speed & host controls fix",
+        "Wallet deduction, gift combo clamping, spend-only level & VIP decoupling",
+        "Android versionCode bumped past 16843293 to 16843295"
+      ],
+      "buildStatus": "prepared_source",
+      "backendCompatibilityStatus": "compatible"
+    },
+    {
+      "releaseId": "release-1.1.1-16843296",
+      "previousVersionName": "1.1.0",
+      "previousVersionCode": 16843295,
+      "versionName": "1.1.1",
+      "versionCode": 16843296,
+      "releaseDate": "2026-12-01",
+      "releaseChannel": "production",
+      "apiCompatibilityVersion": "2",
+      "changes": [
+        "Centralized release-version.json single source of truth for Android Gradle, Web, CI, and Express backend",
+        "Platform-separated backend /api/version compatibility API with forward compatibility",
+        "Authoritative party room seat validation, stale seat reconciliation, and backward-compatible room schema v2 migration",
+        "Super Admin version management panel with minimum-version safety warning"
+      ],
+      "buildStatus": "prepared_ready_for_build",
+      "backendCompatibilityStatus": "verified_compatible"
+    },
+    {
+      "releaseId": "release-1.1.2-prod-readiness",
+      "previousVersionName": "1.1.1",
+      "previousVersionCode": 16843296,
+      "versionName": "1.1.2",
+      "versionCode": 16843297,
+      "releaseDate": "2026-12-01",
+      "releaseChannel": "production",
+      "apiCompatibilityVersion": "2",
+      "changes": [
+        "Network GET dedup/retry & 401 Firebase token refresh, WebSocket online/visibility recovery, authoritative PK gift pricing & bounded tx dedup, Cloudflare R2 storage support with fallback, Android HTTPS network_security_config, privacy-safe production logger"
+      ],
+      "buildStatus": "prepared_ready_for_build",
+      "backendCompatibilityStatus": "verified_compatible"
+    }
+  ]
+}

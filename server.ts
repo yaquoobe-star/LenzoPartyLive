@@ -33,10 +33,12 @@ import {
   getVipTierDefinition,
 } from './src/shared/progressionEngine';
 import {
+  INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
   OFFICIAL_ECONOMY_DEFAULTS,
   OFFICIAL_GIFT_CATALOG,
   PlatformEconomyConfig,
   calculateCoinPurchasePricePkr,
+  calculateComboPurchasePlan,
   calculateGiftSplit,
   calculateWithdrawalWaterfall,
   normalizeEconomyConfig,
@@ -51,6 +53,48 @@ import {
   RECENTLY_CLOSED_TTL_MS,
   RoomLifecycleStatus,
 } from './src/shared/roomLifecycleConfig';
+import {
+  CENTRAL_RELEASE_CONFIG,
+  ClientPlatform,
+  VERSION_MESSAGES,
+  VersionPolicySnapshot,
+  compareSemver,
+  evaluateVersionCompatibility,
+  getDefaultVersionPolicy,
+} from './src/shared/versionConfig';
+import {
+  CURRENT_ROOM_SCHEMA_VERSION,
+  SEAT_ORPHAN_EXPIRY_MS,
+} from './src/shared/roomSchemaMigration';
+import {
+  getR2ConfigStatus,
+  uploadBufferToR2,
+  uploadFileToR2,
+} from './src/server/r2Storage';
+const BUILTIN_GIFT_PRICE_MAP = new Map<string, number>([
+  ['gift_enchanted_butterfly', 800],
+  ['gift_party_dancer', 1500],
+  ['gift_heart_of_love', 3000],
+  ['gift_neon_supercar', 5000],
+  ['gift_royal_proposal', 10000],
+  ['gift_thunder_lion', 15000],
+  ['gift_emerald_cobra', 24000],
+]);
+
+function resolveAuthoritativeServerGiftCoins(gift: any): number | null {
+  const giftId = typeof gift?.id === 'string' ? gift.id.trim() : '';
+  if (giftId && OFFICIAL_GIFT_CATALOG[giftId]?.coins) {
+    return Math.floor(OFFICIAL_GIFT_CATALOG[giftId].coins);
+  }
+  if (giftId && BUILTIN_GIFT_PRICE_MAP.has(giftId)) {
+    return BUILTIN_GIFT_PRICE_MAP.get(giftId)!;
+  }
+  const fallback = Math.floor(Number(gift?.coins ?? 0));
+  if (!Number.isFinite(fallback) || fallback <= 0 || fallback > 10_000_000) {
+    return null;
+  }
+  return fallback;
+}
 
 const { RtcTokenBuilder, RtcRole } = (agoraTokenPkg as any).default || agoraTokenPkg;
 const _require = createRequire(import.meta.url);
@@ -121,7 +165,10 @@ app.use((req, res, next) => {
   }
   res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With, X-Platform, Range');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization, X-Requested-With, X-Platform, X-App-Version, X-App-Version-Code, X-Api-Compatibility-Version, Range'
+  );
   res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length');
   res.setHeader('Access-Control-Allow-Credentials', 'true');
   res.setHeader('Permissions-Policy', 'camera=*, microphone=*, autoplay=*, display-capture=*');
@@ -351,6 +398,16 @@ const activeSessions = new Map<string, PKMatchSession>();
 const pendingInvitations = new Map<string, PKMatchInvitation>();
 const matchHistories = new Map<string, PKMatchHistoryItem[]>();
 const processedTransactions = new Set<string>();
+const MAX_PROCESSED_TRANSACTIONS = 10_000;
+
+function recordProcessedTransaction(txId: string): void {
+  if (!txId) return;
+  processedTransactions.add(txId);
+  if (processedTransactions.size > MAX_PROCESSED_TRANSACTIONS) {
+    const oldest = processedTransactions.values().next().value;
+    if (oldest) processedTransactions.delete(oldest);
+  }
+}
 
 // Shared Helpers: Input Sanitization & Rate Limiting
 function sanitizeText(raw: unknown, maxLen = 300): string {
@@ -3155,19 +3212,288 @@ app.get('/api/ping', (_req: Request, res: Response) => {
   });
 });
 
+// ============================================================================
+// 0a. CENTRALIZED BACKEND VERSION POLICY & PLATFORM-AWARE COMPATIBILITY API
+// ============================================================================
+const VERSION_POLICY_STORE_PATH = path.join(__dirname, '.lenzo_version_policy.json');
+
+interface RuntimeVersionPolicyOverride {
+  latestVersionName?: string;
+  latestVersionCode?: number;
+  minSupportedVersionName?: string;
+  minSupportedVersionCode?: number;
+  latestWebVersion?: string;
+  minSupportedWebVersion?: string;
+  releaseChannel?: string;
+  apiCompatibilityVersion?: string;
+  playStoreUrl?: string;
+  updateMessage?: string;
+  mandatoryUpdateMessage?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+let runtimeVersionPolicyOverride: RuntimeVersionPolicyOverride | null = null;
+try {
+  if (fs.existsSync(VERSION_POLICY_STORE_PATH)) {
+    const parsed = JSON.parse(fs.readFileSync(VERSION_POLICY_STORE_PATH, 'utf8'));
+    if (parsed && typeof parsed === 'object') {
+      runtimeVersionPolicyOverride = parsed as RuntimeVersionPolicyOverride;
+    }
+  }
+} catch (err) {
+  console.warn('[VersionPolicy] Could not read persisted version policy store:', err);
+}
+
+function resolveAuthoritativeVersionPolicy(): VersionPolicySnapshot {
+  const base = getDefaultVersionPolicy();
+  const envLatestCode = Number(process.env.ANDROID_LATEST_VERSION_CODE || '');
+  const envMinCode = Number(process.env.ANDROID_MIN_SUPPORTED_VERSION_CODE || '');
+
+  const envApplied: VersionPolicySnapshot = {
+    ...base,
+    latestVersionName:
+      (process.env.ANDROID_LATEST_VERSION_NAME || '').trim() || base.latestVersionName,
+    latestVersionCode:
+      Number.isInteger(envLatestCode) && envLatestCode > 0 ? envLatestCode : base.latestVersionCode,
+    minSupportedVersionName:
+      (process.env.ANDROID_MIN_SUPPORTED_VERSION_NAME || '').trim() || base.minSupportedVersionName,
+    minSupportedVersionCode:
+      Number.isInteger(envMinCode) && envMinCode > 0 ? envMinCode : base.minSupportedVersionCode,
+    latestWebVersion:
+      (process.env.WEB_LATEST_VERSION || '').trim() || base.latestWebVersion,
+    minSupportedWebVersion:
+      (process.env.WEB_MIN_SUPPORTED_VERSION || '').trim() || base.minSupportedWebVersion,
+    releaseChannel:
+      (process.env.APP_RELEASE_CHANNEL || '').trim() || base.releaseChannel,
+    apiCompatibilityVersion:
+      (process.env.API_COMPATIBILITY_VERSION || '').trim() || base.apiCompatibilityVersion,
+    roomSchemaVersion: CURRENT_ROOM_SCHEMA_VERSION,
+    source:
+      process.env.ANDROID_LATEST_VERSION_CODE ||
+      process.env.ANDROID_MIN_SUPPORTED_VERSION_CODE ||
+      process.env.WEB_LATEST_VERSION
+        ? 'env'
+        : 'release_file',
+  };
+
+  if (runtimeVersionPolicyOverride) {
+    const ov = runtimeVersionPolicyOverride;
+    const latestCode =
+      typeof ov.latestVersionCode === 'number' && Number.isInteger(ov.latestVersionCode) && ov.latestVersionCode > 0
+        ? Math.max(envApplied.latestVersionCode, ov.latestVersionCode)
+        : envApplied.latestVersionCode;
+    const minCode =
+      typeof ov.minSupportedVersionCode === 'number' &&
+      Number.isInteger(ov.minSupportedVersionCode) &&
+      ov.minSupportedVersionCode > 0
+        ? Math.min(latestCode, ov.minSupportedVersionCode)
+        : Math.min(latestCode, envApplied.minSupportedVersionCode);
+
+    return {
+      ...envApplied,
+      latestVersionName: (ov.latestVersionName || '').trim() || envApplied.latestVersionName,
+      latestVersionCode: latestCode,
+      minSupportedVersionName:
+        (ov.minSupportedVersionName || '').trim() || envApplied.minSupportedVersionName,
+      minSupportedVersionCode: minCode,
+      latestWebVersion: (ov.latestWebVersion || '').trim() || envApplied.latestWebVersion,
+      minSupportedWebVersion:
+        (ov.minSupportedWebVersion || '').trim() || envApplied.minSupportedWebVersion,
+      releaseChannel: (ov.releaseChannel || '').trim() || envApplied.releaseChannel,
+      apiCompatibilityVersion:
+        (ov.apiCompatibilityVersion || '').trim() || envApplied.apiCompatibilityVersion,
+      playStoreUrl: (ov.playStoreUrl || '').trim() || envApplied.playStoreUrl,
+      updateMessage: (ov.updateMessage || '').trim() || envApplied.updateMessage,
+      mandatoryUpdateMessage:
+        (ov.mandatoryUpdateMessage || '').trim() || envApplied.mandatoryUpdateMessage,
+      updatedAt: ov.updatedAt || envApplied.updatedAt,
+      updatedBy: ov.updatedBy || envApplied.updatedBy,
+      source: 'runtime_override',
+    };
+  }
+
+  return envApplied;
+}
+
+function handleVersionCheckRequest(req: Request, res: Response) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  const rawPlatform = String(
+    req.query.platform || req.headers['x-platform'] || 'web'
+  )
+    .trim()
+    .toLowerCase();
+  const platform: ClientPlatform = rawPlatform === 'android' ? 'android' : 'web';
+
+  const clientVersionName = String(
+    req.query.versionName ||
+      req.query.version ||
+      req.headers['x-app-version'] ||
+      ''
+  ).trim();
+
+  const rawVersionCode =
+    req.query.versionCode ??
+    req.headers['x-app-version-code'] ??
+    null;
+
+  const policy = resolveAuthoritativeVersionPolicy();
+  const evaluation = evaluateVersionCompatibility({
+    platform,
+    clientVersionName: clientVersionName || undefined,
+    clientVersionCode: rawVersionCode !== null ? String(rawVersionCode) : undefined,
+    policy,
+  });
+
+  return res.json({
+    ok: true,
+    ...evaluation,
+    policySource: policy.source || 'release_file',
+    updatedAt: policy.updatedAt || CENTRAL_RELEASE_CONFIG.releaseDate,
+    updatedBy: policy.updatedBy || 'system',
+    androidPackageName: ANDROID_PACKAGE_NAME,
+    releaseHistory: CENTRAL_RELEASE_CONFIG.releaseHistory,
+    serverTime: Date.now(),
+  });
+}
+
+app.get('/api/version', handleVersionCheckRequest);
+app.get('/api/app-version', handleVersionCheckRequest);
+
+app.get('/api/admin/version-config', (req: AuthenticatedRequest, res: Response) => {
+  if (!isVerifiedAdmin(req)) {
+    return res.status(403).json({ error: 'Only authorized Super Admin accounts can view admin version configuration.' });
+  }
+  const policy = resolveAuthoritativeVersionPolicy();
+  return res.json({
+    ok: true,
+    policy,
+    centralReleaseConfig: {
+      appId: CENTRAL_RELEASE_CONFIG.appId,
+      versionName: CENTRAL_RELEASE_CONFIG.versionName,
+      versionCode: CENTRAL_RELEASE_CONFIG.versionCode,
+      webVersion: CENTRAL_RELEASE_CONFIG.webVersion,
+      releaseChannel: CENTRAL_RELEASE_CONFIG.releaseChannel,
+      releaseDate: CENTRAL_RELEASE_CONFIG.releaseDate,
+      apiCompatibilityVersion: CENTRAL_RELEASE_CONFIG.apiCompatibilityVersion,
+      roomSchemaVersion: CENTRAL_RELEASE_CONFIG.roomSchemaVersion,
+    },
+    releaseHistory: CENTRAL_RELEASE_CONFIG.releaseHistory,
+    serverTime: Date.now(),
+  });
+});
+
+app.post('/api/admin/version-config', (req: AuthenticatedRequest, res: Response) => {
+  if (!isVerifiedAdmin(req)) {
+    return res.status(403).json({ error: 'Only authorized Super Admin accounts can modify production version requirements.' });
+  }
+  const body = (req.body || {}) as Record<string, unknown>;
+  const current = resolveAuthoritativeVersionPolicy();
+
+  const latestVersionName = String(body.latestVersionName ?? current.latestVersionName).trim().slice(0, 32);
+  const minSupportedVersionName = String(body.minSupportedVersionName ?? current.minSupportedVersionName).trim().slice(0, 32);
+  const latestWebVersion = String(body.latestWebVersion ?? current.latestWebVersion).trim().slice(0, 32);
+  const minSupportedWebVersion = String(body.minSupportedWebVersion ?? current.minSupportedWebVersion).trim().slice(0, 32);
+  const releaseChannel = String(body.releaseChannel ?? current.releaseChannel).trim().slice(0, 32) || 'production';
+  const apiCompatibilityVersion = String(body.apiCompatibilityVersion ?? current.apiCompatibilityVersion).trim().slice(0, 16) || '2';
+  const updateMessage = String(body.updateMessage ?? current.updateMessage).trim().slice(0, 240) || VERSION_MESSAGES.UPDATE_AVAILABLE;
+  const mandatoryUpdateMessage = String(body.mandatoryUpdateMessage ?? current.mandatoryUpdateMessage).trim().slice(0, 240) || VERSION_MESSAGES.MANDATORY_UPDATE;
+  const playStoreUrl = String(body.playStoreUrl ?? current.playStoreUrl).trim().slice(0, 240);
+
+  const latestVersionCode = Math.floor(Number(body.latestVersionCode ?? current.latestVersionCode));
+  const minSupportedVersionCode = Math.floor(Number(body.minSupportedVersionCode ?? current.minSupportedVersionCode));
+
+  if (!Number.isInteger(latestVersionCode) || latestVersionCode < 1) {
+    return res.status(400).json({ error: 'latestVersionCode must be a positive integer.' });
+  }
+  if (!Number.isInteger(minSupportedVersionCode) || minSupportedVersionCode < 1) {
+    return res.status(400).json({ error: 'minSupportedVersionCode must be a positive integer.' });
+  }
+  if (minSupportedVersionCode > latestVersionCode) {
+    return res.status(400).json({
+      error: `minSupportedVersionCode (${minSupportedVersionCode}) cannot be greater than latestVersionCode (${latestVersionCode}).`,
+    });
+  }
+  if (compareSemver(latestVersionName, '0.0.1') === null || compareSemver(minSupportedVersionName, '0.0.1') === null) {
+    return res.status(400).json({ error: 'Android versionName fields must use valid semantic version format (e.g. 1.1.1).' });
+  }
+  if (compareSemver(latestWebVersion, '0.0.1') === null || compareSemver(minSupportedWebVersion, '0.0.1') === null) {
+    return res.status(400).json({ error: 'Web version fields must use valid semantic version format (e.g. 1.1.1).' });
+  }
+  if (compareSemver(minSupportedWebVersion, latestWebVersion) === 1) {
+    return res.status(400).json({
+      error: `minSupportedWebVersion (${minSupportedWebVersion}) cannot exceed latestWebVersion (${latestWebVersion}).`,
+    });
+  }
+  if (playStoreUrl && !/^https:\/\//i.test(playStoreUrl)) {
+    return res.status(400).json({ error: 'playStoreUrl must be an HTTPS URL.' });
+  }
+
+  const nowIso = new Date().toISOString();
+  const actorEmail = req.firebaseUser?.email || 'super-admin';
+
+  runtimeVersionPolicyOverride = {
+    latestVersionName,
+    latestVersionCode,
+    minSupportedVersionName,
+    minSupportedVersionCode,
+    latestWebVersion,
+    minSupportedWebVersion,
+    releaseChannel,
+    apiCompatibilityVersion,
+    playStoreUrl: playStoreUrl || current.playStoreUrl,
+    updateMessage,
+    mandatoryUpdateMessage,
+    updatedAt: nowIso,
+    updatedBy: actorEmail,
+  };
+
+  try {
+    fs.writeFileSync(
+      VERSION_POLICY_STORE_PATH,
+      `${JSON.stringify(runtimeVersionPolicyOverride, null, 2)}\n`,
+      'utf8'
+    );
+  } catch (err) {
+    console.warn('[VersionPolicy] Could not persist version policy store to disk:', err);
+  }
+
+  const nextPolicy = resolveAuthoritativeVersionPolicy();
+  return res.json({
+    ok: true,
+    policy: nextPolicy,
+    serverTime: Date.now(),
+  });
+});
+
 app.get('/api/health', (_req: Request, res: Response) => {
   const emailOtpCfg = getEmailOtpConfig();
+  const versionPolicy = resolveAuthoritativeVersionPolicy();
+  res.setHeader('Cache-Control', 'no-store');
   res.json({
     status: 'ok',
     service: 'lenzo-party-live-backend',
     nodeVersion: process.version,
     environment: process.env.NODE_ENV || (process.env.RAILWAY_ENVIRONMENT ? 'production' : 'development'),
+    version: {
+      androidVersionName: versionPolicy.latestVersionName,
+      androidVersionCode: versionPolicy.latestVersionCode,
+      minSupportedAndroidVersionCode: versionPolicy.minSupportedVersionCode,
+      webVersion: versionPolicy.latestWebVersion,
+      minSupportedWebVersion: versionPolicy.minSupportedWebVersion,
+      releaseChannel: versionPolicy.releaseChannel,
+      apiCompatibilityVersion: versionPolicy.apiCompatibilityVersion,
+      roomSchemaVersion: versionPolicy.roomSchemaVersion,
+    },
     firebaseProjectId: FIREBASE_PROJECT_ID,
     firestoreDatabaseId: FIRESTORE_DATABASE_ID,
     androidPackageName: ANDROID_PACKAGE_NAME,
     firebaseAndroidAppId: FIREBASE_ANDROID_APP_ID,
     firebaseWebAppId: FIREBASE_WEB_APP_ID,
     agoraConfigured: Boolean(process.env.AGORA_APP_ID && process.env.AGORA_APP_CERTIFICATE),
+    storage: {
+      cloudflareR2: getR2ConfigStatus(),
+    },
     emailOtp: {
       configured: emailOtpCfg.configured,
       provider: emailOtpCfg.provider,
@@ -3187,6 +3513,116 @@ app.get('/api/health', (_req: Request, res: Response) => {
     activePartyRooms: partyRoomsMap.size,
     uptimeSeconds: Math.floor(process.uptime()),
     timestamp: Date.now(),
+  });
+});
+
+// Privacy-safe client crash & diagnostic log ingestion (strictly rate-limited, bounded ring buffer, redacts secrets/PII)
+interface SanitizedClientLogRecord {
+  id: string;
+  receivedAt: string;
+  level: 'info' | 'warn' | 'error' | 'crash';
+  category: string;
+  message: string;
+  appVersion: string;
+  versionCode: number;
+  platform: string;
+  uid: string | null;
+  context?: Record<string, string | number | boolean | null>;
+}
+
+const recentClientLogs: SanitizedClientLogRecord[] = [];
+const MAX_STORED_CLIENT_LOGS = 200;
+const clientLogIpBuckets = new Map<string, number[]>();
+const CLIENT_LOG_REDACT_KEY_RE = /(pass|secret|token|auth|cookie|private|access_key|api_key|otp|pin)/i;
+const CLIENT_LOG_BEARER_RE = /\bBearer\s+[A-Za-z0-9._~+/=-]{10,}\b/gi;
+const CLIENT_LOG_JWT_RE = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
+
+function sanitizeClientLogValue(raw: unknown, maxLen = 280): string {
+  return sanitizeText(String(raw ?? ''), maxLen)
+    .replace(CLIENT_LOG_BEARER_RE, 'Bearer [REDACTED]')
+    .replace(CLIENT_LOG_JWT_RE, '[REDACTED_JWT]');
+}
+
+app.post('/api/client-logs', (req: AuthenticatedRequest, res: Response) => {
+  const clientIp = String(req.headers['x-forwarded-for'] || req.ip || 'unknown')
+    .split(',')[0]
+    .trim();
+  const now = Date.now();
+  const bucket = (clientLogIpBuckets.get(clientIp) || []).filter((ts) => now - ts < 60_000);
+  if (bucket.length >= 20) {
+    return res.status(429).json({ ok: false, error: 'Rate limit exceeded.' });
+  }
+  bucket.push(now);
+  clientLogIpBuckets.set(clientIp, bucket);
+  if (clientLogIpBuckets.size > 1000) {
+    const oldestIp = clientLogIpBuckets.keys().next().value;
+    if (oldestIp) clientLogIpBuckets.delete(oldestIp);
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const allowedLevels = new Set(['info', 'warn', 'error', 'crash']);
+  const rawLevel = String(body.level || 'error').toLowerCase();
+  const level = (allowedLevels.has(rawLevel) ? rawLevel : 'error') as SanitizedClientLogRecord['level'];
+  const category = sanitizeClientLogValue(body.category || 'system', 32) || 'system';
+  const message = sanitizeClientLogValue(body.message || '', 300);
+  if (!message) {
+    return res.status(400).json({ ok: false, error: 'Log message required.' });
+  }
+
+  const cleanContext: Record<string, string | number | boolean | null> = {};
+  if (body.context && typeof body.context === 'object') {
+    let entries = 0;
+    for (const [k, v] of Object.entries(body.context)) {
+      if (entries >= 12) break;
+      const safeKey = sanitizeText(k, 40);
+      if (!safeKey) continue;
+      if (CLIENT_LOG_REDACT_KEY_RE.test(safeKey)) {
+        cleanContext[safeKey] = '[REDACTED]';
+      } else if (v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) {
+        cleanContext[safeKey] = v;
+      } else {
+        cleanContext[safeKey] = sanitizeClientLogValue(v, 160);
+      }
+      entries += 1;
+    }
+  }
+
+  const record: SanitizedClientLogRecord = {
+    id: `clog_${now}_${Math.random().toString(36).slice(2, 7)}`,
+    receivedAt: new Date(now).toISOString(),
+    level,
+    category,
+    message,
+    appVersion: sanitizeClientLogValue(body.appVersion || 'unknown', 24),
+    versionCode: Number.isFinite(Number(body.versionCode)) ? Math.floor(Number(body.versionCode)) : 0,
+    platform: sanitizeClientLogValue(body.platform || 'web', 16),
+    uid: req.firebaseUser?.uid || null,
+    context: Object.keys(cleanContext).length > 0 ? cleanContext : undefined,
+  };
+
+  recentClientLogs.unshift(record);
+  if (recentClientLogs.length > MAX_STORED_CLIENT_LOGS) {
+    recentClientLogs.length = MAX_STORED_CLIENT_LOGS;
+  }
+
+  if (level === 'crash' || level === 'error') {
+    console.error(
+      `[ClientLog:${record.level}:${record.category}] v${record.appVersion}(${record.versionCode}) ${record.platform}: ${record.message}`
+    );
+  }
+
+  return res.status(202).json({ ok: true, id: record.id });
+});
+
+app.get('/api/admin/client-logs', (req: AuthenticatedRequest, res: Response) => {
+  if (!isVerifiedAdmin(req)) {
+    return res.status(403).json({ error: 'Authorized administrator access required.' });
+  }
+  const limit = Math.max(1, Math.min(200, Number(req.query.limit || 50)));
+  return res.json({
+    ok: true,
+    total: recentClientLogs.length,
+    logs: recentClientLogs.slice(0, limit),
   });
 });
 
@@ -3486,17 +3922,35 @@ app.get('/api/pk/session/:id', (req: Request, res: Response) => {
   });
 });
 
-// 6. Send Gift during PK Match
-app.post('/api/pk/gift', (req: Request, res: Response) => {
-  const { matchId, sender, recipientId, gift, quantity, txId } = req.body;
+// 6. Send Gift during PK Match (authoritative catalog pricing, bounded tx dedup, anti-spoofing)
+app.post('/api/pk/gift', (req: AuthenticatedRequest, res: Response) => {
+  const { matchId, sender, recipientId, gift, quantity, txId } = req.body || {};
 
   if (!matchId || !sender || !recipientId || !gift) {
     return res.status(400).json({ error: 'Invalid gift request parameters.' });
   }
 
+  // Prevent impersonating another sender when Firebase authentication is present
+  if (req.firebaseUser?.uid && sender.id && sender.id !== req.firebaseUser.uid) {
+    return res.status(403).json({ error: 'Sender identity mismatch.' });
+  }
+
+  const safeQuantity = Math.max(1, Math.min(999, Math.floor(Number(quantity || 1))));
+  const authoritativeUnitCoins = resolveAuthoritativeServerGiftCoins(gift);
+  if (!authoritativeUnitCoins) {
+    return res.status(400).json({ error: 'Invalid or unsupported gift price.' });
+  }
+
   // Deduplication check
-  if (txId && processedTransactions.has(txId)) {
-    return res.status(200).json({ success: true, message: 'Transaction already processed.' });
+  if (typeof txId === 'string' && txId && processedTransactions.has(txId)) {
+    const existingSession = activeSessions.get(matchId);
+    return res.status(200).json({
+      success: true,
+      duplicate: true,
+      message: 'Transaction already processed.',
+      host1Score: existingSession?.host1.score ?? 0,
+      host2Score: existingSession?.host2.score ?? 0,
+    });
   }
 
   const session = activeSessions.get(matchId);
@@ -3508,47 +3962,54 @@ app.post('/api/pk/gift', (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Match has already ended.' });
   }
 
-  const cost = gift.coins * (quantity || 1);
-  if (sender.coins < cost) {
+  // Authoritative coin cost (never altered by PK score multipliers)
+  const cost = authoritativeUnitCoins * safeQuantity;
+  if (typeof sender.coins === 'number' && Number.isFinite(sender.coins) && sender.coins < cost) {
     return res.status(400).json({ error: 'Insufficient coin balance.' });
   }
 
-  if (txId) {
-    processedTransactions.add(txId);
+  if (typeof txId === 'string' && txId) {
+    recordProcessedTransaction(txId);
   }
 
-  const pointsToAdd = cost * (session.scoringRules.pointsPerCoin || 1);
+  const basePointsPerCoin = Math.max(1, Math.min(10, Number(session.scoringRules?.pointsPerCoin || 1)));
+  const pointsToAdd = cost * basePointsPerCoin;
 
   // Apply score to target host
   if (session.host1.user.id === recipientId) {
     session.host1.score += pointsToAdd;
-    session.host1.giftsReceivedCount += (quantity || 1);
+    session.host1.giftsReceivedCount += safeQuantity;
     session.host1.giftsCoinValue += cost;
   } else if (session.host2.user.id === recipientId) {
     session.host2.score += pointsToAdd;
-    session.host2.giftsReceivedCount += (quantity || 1);
+    session.host2.giftsReceivedCount += safeQuantity;
     session.host2.giftsCoinValue += cost;
   } else {
     return res.status(400).json({ error: 'Recipient is not a participant in this match.' });
   }
 
+  const safeSender = {
+    ...sender,
+    id: req.firebaseUser?.uid || sender.id,
+  };
+
   // Update MVP if highest single contributor
   if (!session.mvp || pointsToAdd > session.mvp.amount) {
     session.mvp = {
-      user: sender,
+      user: safeSender,
       amount: pointsToAdd,
-      recipientId
+      recipientId,
     };
   }
 
   const giftEvent: PKGiftEvent = {
     id: `gift_ev_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
-    gift,
-    sender,
+    gift: { ...gift, coins: authoritativeUnitCoins },
+    sender: safeSender,
     recipientId,
-    quantity: quantity || 1,
+    quantity: safeQuantity,
     points: pointsToAdd,
-    timestamp: Date.now()
+    timestamp: Date.now(),
   };
 
   session.recentGifts.unshift(giftEvent);
@@ -3561,14 +4022,16 @@ app.post('/api/pk/gift', (req: Request, res: Response) => {
     giftEvent,
     host1Score: session.host1.score,
     host2Score: session.host2.score,
-    mvp: session.mvp
+    mvp: session.mvp,
   });
 
   res.json({
     success: true,
     giftEvent,
+    authoritativeUnitCoins,
+    totalCoins: cost,
     host1Score: session.host1.score,
-    host2Score: session.host2.score
+    host2Score: session.host2.score,
   });
 });
 
@@ -4133,17 +4596,90 @@ app.get('/api/rooms/:roomId/participants', (req: Request, res: Response) => {
 });
 
 app.get('/api/rooms/:roomId/seats', (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store');
   const room = partyRoomsMap.get(req.params.roomId);
   if (!room) {
     return res.status(404).json({ error: 'Room not found.', seats: [], mutedSeatIndices: [], pendingRequests: [] });
   }
+  const safeSeats = deduplicateServerSeats(room.seats, room.maxSeats, room.host?.id);
+  room.seats = safeSeats;
   res.json({
-    seats: room.seats,
+    roomSchemaVersion: CURRENT_ROOM_SCHEMA_VERSION,
+    serverTime: Date.now(),
+    seats: safeSeats,
     mutedSeatIndices: Array.from(room.mutedSeatIndices),
     pendingRequests: Array.from(room.pendingRequests.values()),
     isLocked: room.isLocked,
     allowJoin: room.allowJoin,
     maxSeats: room.maxSeats,
+  });
+});
+
+// Authoritative room & seat validation snapshot (never cached) used on room entry, app update & reconnect
+app.get('/api/rooms/:roomId/authoritative-state', (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const room = partyRoomsMap.get(req.params.roomId);
+  const now = Date.now();
+  if (!room || room.status === 'closed') {
+    return res.json({
+      existsOnServer: false,
+      roomSchemaVersion: CURRENT_ROOM_SCHEMA_VERSION,
+      serverTime: now,
+      seats: [],
+      connectedParticipantIds: [],
+      lastSeenByUserId: {},
+      hostPresent: false,
+      status: 'not_hydrated',
+    });
+  }
+
+  // Deduplicate and prune only genuinely expired non-host seats with no live WS or recent heartbeat
+  const safeMax = resolveSafeServerMaxSeats(room.maxSeats, room.seats, 8);
+  const deduped = deduplicateServerSeats(room.seats, safeMax, room.host?.id);
+  const lastSeenByUserId: Record<string, number> = {};
+  const connectedParticipantIds: string[] = [];
+
+  for (const [uid, participant] of room.participants.entries()) {
+    lastSeenByUserId[uid] = participant.lastSeen;
+    if (now - participant.lastSeen <= SEAT_ORPHAN_EXPIRY_MS || hasOtherSocketInRoom(uid, room.id)) {
+      connectedParticipantIds.push(uid);
+    }
+  }
+
+  const connectedSet = new Set(connectedParticipantIds);
+  const validatedSeats = deduped.map((occupant, idx) => {
+    if (!occupant || !occupant.id) return null;
+    const uid = String(occupant.id);
+    if (idx === 0 && room.host?.id && uid === room.host.id) {
+      return room.hostExplicitlyLeft ? null : occupant;
+    }
+    if (connectedSet.has(uid) || hasOtherSocketInRoom(uid, room.id) || room.disconnectedUsers.has(uid)) {
+      return occupant;
+    }
+    const joinedAt = room.seatJoinedAt?.get(uid) || room.startTime || now;
+    if (now - joinedAt < SEAT_ORPHAN_EXPIRY_MS) {
+      return occupant;
+    }
+    return null;
+  });
+
+  room.seats = validatedSeats;
+
+  return res.json({
+    existsOnServer: true,
+    roomId: room.id,
+    roomSchemaVersion: CURRENT_ROOM_SCHEMA_VERSION,
+    serverTime: now,
+    status: room.status,
+    hostId: room.host?.id || '',
+    hostPresent: room.hostPresent,
+    hostExplicitlyLeft: room.hostExplicitlyLeft,
+    maxSeats: safeMax,
+    seats: validatedSeats,
+    mutedSeatIndices: Array.from(room.mutedSeatIndices),
+    connectedParticipantIds,
+    lastSeenByUserId,
+    numericParticipants: room.participants.size,
   });
 });
 
@@ -5639,7 +6175,7 @@ app.get('/api/users/resolve/:identifier', (req: Request, res: Response) => {
 // --- MEDIA UPLOAD FALLBACK (FOR PROFILE AVATAR & COVER PHOTO WHEN STORAGE IS UNAVAILABLE) ---
 const uploadedMediaStore = new Map<string, { mimeType: string; buffer: Buffer; ownerId: string; createdAt: number }>();
 
-app.post('/api/media/upload', (req: AuthenticatedRequest, res: Response) => {
+app.post('/api/media/upload', async (req: AuthenticatedRequest, res: Response) => {
   const { dataUrl, folder } = req.body || {};
   if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
     return res.status(400).json({ error: 'Valid base64 image dataUrl required.' });
@@ -5649,11 +6185,34 @@ app.post('/api/media/upload', (req: AuthenticatedRequest, res: Response) => {
     return res.status(400).json({ error: 'Unsupported image format. Use PNG, JPG, or WEBP.' });
   }
   const mimeType = match[1].toLowerCase();
+  const ext = mimeType.includes('png') ? 'png' : mimeType.includes('webp') ? 'webp' : mimeType.includes('gif') ? 'gif' : 'jpg';
   const buffer = Buffer.from(match[2], 'base64');
   if (buffer.length > 5 * 1024 * 1024) {
     return res.status(413).json({ error: 'Image must be 5MB or smaller.' });
   }
-  const mediaId = `med_${folder === 'covers' ? 'cov' : 'avt'}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const safeFolder = folder === 'covers' ? 'covers' : folder === 'rooms' ? 'rooms' : 'avatars';
+  const mediaId = `med_${safeFolder === 'covers' ? 'cov' : 'avt'}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+  // Prefer Cloudflare R2 permanent object storage when configured; fall back safely if unset/unreachable
+  try {
+    const r2Uploaded = await uploadBufferToR2({
+      objectKey: `media/${safeFolder}/${mediaId}.${ext}`,
+      body: buffer,
+      contentType: mimeType,
+    });
+    if (r2Uploaded) {
+      return res.json({
+        success: true,
+        url: r2Uploaded.url,
+        mediaId,
+        storageProvider: 'cloudflare_r2',
+        storageKey: r2Uploaded.key,
+      });
+    }
+  } catch (r2Err) {
+    console.warn('[Media Upload] Cloudflare R2 upload unavailable, falling back to server media store:', r2Err instanceof Error ? r2Err.message : r2Err);
+  }
+
   uploadedMediaStore.set(mediaId, {
     mimeType,
     buffer,
@@ -5665,7 +6224,7 @@ app.post('/api/media/upload', (req: AuthenticatedRequest, res: Response) => {
     const oldestKey = uploadedMediaStore.keys().next().value;
     if (oldestKey) uploadedMediaStore.delete(oldestKey);
   }
-  res.json({ success: true, url: `/api/media/${mediaId}`, mediaId });
+  return res.json({ success: true, url: `/api/media/${mediaId}`, mediaId, storageProvider: 'server_memory' });
 });
 
 app.get('/api/media/:mediaId', (req: Request, res: Response) => {
@@ -5972,13 +6531,32 @@ app.post('/api/reels/upload/complete/:uploadId', async (req: AuthenticatedReques
 
     const relativeUrl = `/api/reels/media/${session.reelId}/${fileName}`;
     const publicBase = resolvePublicBaseUrl(req);
-    const videoUrl = publicBase ? `${publicBase}${relativeUrl}` : relativeUrl;
+    let videoUrl = publicBase ? `${publicBase}${relativeUrl}` : relativeUrl;
+    let videoStoragePath = `server_media:${session.reelId}/${fileName}`;
+    let storageProvider: 'cloudflare_r2' | 'server_disk' = 'server_disk';
+
+    // Offload finalized Reel video to Cloudflare R2 when configured (preserving server_disk fallback)
+    try {
+      const r2Result = await uploadFileToR2({
+        objectKey: `reels/${session.reelId}/${fileName}`,
+        filePath: finalVideoPath,
+        contentType: session.mimeType,
+      });
+      if (r2Result) {
+        videoUrl = r2Result.url;
+        videoStoragePath = `cloudflare_r2:${r2Result.key}`;
+        storageProvider = 'cloudflare_r2';
+      }
+    } catch (r2Err) {
+      console.warn('[Reels Storage] Cloudflare R2 video offload unavailable, keeping persistent disk URL:', r2Err instanceof Error ? r2Err.message : r2Err);
+    }
 
     return res.json({
       success: true,
       videoUrl,
       relativeUrl,
-      videoStoragePath: `server_media:${session.reelId}/${fileName}`,
+      videoStoragePath,
+      storageProvider,
       sizeBytes: stat.size,
       mimeType: session.mimeType,
     });
@@ -6053,12 +6631,32 @@ app.post(
       await fs.promises.writeFile(thumbPath, imgBuffer);
       const relativeUrl = `/api/reels/media/${reelId}/${fileName}`;
       const publicBase = resolvePublicBaseUrl(req);
-      const thumbnailUrl = publicBase ? `${publicBase}${relativeUrl}` : relativeUrl;
+      let thumbnailUrl = publicBase ? `${publicBase}${relativeUrl}` : relativeUrl;
+      let thumbnailStoragePath = `server_media:${reelId}/${fileName}`;
+      let storageProvider: 'cloudflare_r2' | 'server_disk' = 'server_disk';
+
+      try {
+        const thumbMime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : 'image/jpeg';
+        const r2Thumb = await uploadBufferToR2({
+          objectKey: `reels/${reelId}/${fileName}`,
+          body: imgBuffer,
+          contentType: thumbMime,
+        });
+        if (r2Thumb) {
+          thumbnailUrl = r2Thumb.url;
+          thumbnailStoragePath = `cloudflare_r2:${r2Thumb.key}`;
+          storageProvider = 'cloudflare_r2';
+        }
+      } catch (r2Err) {
+        console.warn('[Reels Storage] Cloudflare R2 thumbnail offload unavailable, keeping disk URL:', r2Err instanceof Error ? r2Err.message : r2Err);
+      }
+
       return res.json({
         success: true,
         thumbnailUrl,
         relativeUrl,
-        thumbnailStoragePath: `server_media:${reelId}/${fileName}`,
+        thumbnailStoragePath,
+        storageProvider,
       });
     } catch (err) {
       console.error('[Reels Storage] Thumbnail save failed:', err);
@@ -8130,7 +8728,7 @@ app.get('/api/progression/user/:userId', (req: AuthenticatedRequest, res: Respon
   });
 });
 
-// 3. Atomic Qualifying Coin Spend -> Automatic Multi-Level, VIP, Super VIP & Achievement Progression
+// 3. Atomic Qualifying Coin Spend -> Verified Real Gift Spend Level Progression (Strictly Decoupled from VIP)
 app.post('/api/progression/spend', (req: AuthenticatedRequest, res: Response) => {
   const bodyUserId = sanitizeText(req.body?.userId, 128);
   const userId = req.firebaseUser?.uid || bodyUserId;
@@ -8141,12 +8739,26 @@ app.post('/api/progression/spend', (req: AuthenticatedRequest, res: Response) =>
   if (!userId) {
     return res.status(400).json({ error: 'userId is required.' });
   }
+  if (!transactionId || transactionId.length < 6) {
+    return res.status(400).json({ error: 'Valid confirmed gift transactionId is required for level progression.' });
+  }
   if (!Number.isFinite(coinsSpent) || coinsSpent <= 0 || coinsSpent > TOTAL_PROGRESSION_COINS_EXACT) {
     return res.status(400).json({ error: 'coinsSpent must be a positive integer.' });
   }
+  // Reject non-qualifying credit sources explicitly
+  const lowerCheck = reason.toLowerCase();
+  if (
+    lowerCheck.includes('admin_credit') ||
+    lowerCheck.includes('agency_credit') ||
+    lowerCheck.includes('free_coin') ||
+    lowerCheck.includes('bonus_credit') ||
+    lowerCheck.includes('refund')
+  ) {
+    return res.status(400).json({ error: 'Credit/refund events cannot increase User Level.' });
+  }
 
   // Idempotency guard: duplicate transactionId returns cached response without double-counting
-  if (transactionId && progressionProcessedTxIds.has(transactionId)) {
+  if (progressionProcessedTxIds.has(transactionId)) {
     const cached = progressionProcessedTxIds.get(transactionId)!;
     return res.status(200).json({
       ...cached.response,
@@ -9538,28 +10150,38 @@ app.post('/api/finance/quote-gift', (req: AuthenticatedRequest, res: Response) =
 
   const senderId = req.firebaseUser.uid;
   const receiverId = sanitizeText(req.body?.receiverId, 128);
+  const receiverIdsRaw: string[] = Array.isArray(req.body?.receiverIds)
+    ? req.body.receiverIds.map((r: any) => sanitizeText(String(r || ''), 128)).filter(Boolean)
+    : [];
+  const recipientCount = Math.max(
+    1,
+    Math.min(32, receiverIdsRaw.length || Math.floor(Number(req.body?.recipientCount ?? 1)))
+  );
   const giftId = sanitizeText(req.body?.giftId, 64);
-  const quantity = Math.floor(Number(req.body?.quantity ?? 1));
+  const requestedQuantity = Math.floor(Number(req.body?.quantity ?? 1));
   const rawIdemKey = sanitizeText(req.body?.idempotencyKey, 128);
   const idempotencyKey =
     rawIdemKey || `gift_${senderId.slice(0, 8)}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
 
-  if (!receiverId) {
+  if (!receiverId && receiverIdsRaw.length === 0) {
     return res.status(400).json({ error: 'Receiver ID is required.' });
   }
-  if (!Number.isFinite(quantity) || quantity < 1 || quantity > 9999) {
-    return res.status(400).json({ error: 'Gift quantity must be between 1 and 9,999.' });
+  if (!Number.isFinite(requestedQuantity) || requestedQuantity < 1 || requestedQuantity > 999) {
+    return res.status(400).json({ error: 'Gift quantity must be between 1 and 999.' });
   }
 
   const idemCacheKey = `gift:${idempotencyKey}`;
   if (processedFinanceIdempotencyKeys.has(idemCacheKey)) {
+    const existing = processedFinanceIdempotencyKeys.get(idemCacheKey)!;
     return res.status(409).json({
       error: 'Duplicate gift transaction idempotency key rejected.',
       duplicate: true,
       idempotencyKey,
+      quote: existing.payload,
     });
   }
 
+  // Authoritative gift price resolution: official catalog ALWAYS wins over client-supplied price
   const catalogGift = OFFICIAL_GIFT_CATALOG[giftId];
   const unitPriceCoins = catalogGift
     ? catalogGift.coins
@@ -9569,16 +10191,54 @@ app.post('/api/finance/quote-gift', (req: AuthenticatedRequest, res: Response) =
     return res.status(400).json({ error: 'Unknown or invalid gift price.' });
   }
 
-  const grossCoins = unitPriceCoins * quantity;
+  // Optional combo clamping when live availableCoins is provided by the settlement caller
+  const hasAvailableCoins =
+    req.body?.availableCoins !== undefined &&
+    req.body?.availableCoins !== null &&
+    Number.isFinite(Number(req.body?.availableCoins));
+
+  const plan = hasAvailableCoins
+    ? calculateComboPurchasePlan({
+        availableCoins: Math.max(0, Math.floor(Number(req.body.availableCoins))),
+        unitPriceCoins,
+        requestedQuantity,
+        recipientCount,
+      })
+    : calculateComboPurchasePlan({
+        availableCoins: unitPriceCoins * requestedQuantity * recipientCount,
+        unitPriceCoins,
+        requestedQuantity,
+        recipientCount,
+      });
+
+  if (!plan.allowed || plan.actualGiftsSent <= 0 || plan.totalDeduction <= 0) {
+    return res.status(400).json({
+      success: false,
+      error: plan.stopReason || INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+      errorCode: 'INSUFFICIENT_COINS',
+      plan,
+    });
+  }
+
+  const grossCoins = plan.totalDeduction;
   const split = calculateGiftSplit(grossCoins, serverEconomyConfig);
   const receipt = {
     idempotencyKey,
     senderId,
-    receiverId,
+    receiverId: receiverId || receiverIdsRaw[0],
+    receiverIds: receiverIdsRaw.length > 0 ? receiverIdsRaw : [receiverId],
+    recipientCount,
     giftId: catalogGift ? catalogGift.id : giftId,
     giftName: catalogGift ? catalogGift.name : sanitizeText(req.body?.giftName || 'Gift', 64),
-    quantity,
+    requestedQuantity,
+    actualRoundsSent: plan.actualRoundsSent,
+    quantity: plan.actualGiftsSent,
     unitPriceCoins,
+    totalDeduction: plan.totalDeduction,
+    remainingBalance: plan.remainingBalance,
+    wasClamped: plan.wasClamped,
+    comboStopped: plan.comboStopped,
+    stopReason: plan.stopReason || null,
     ...split,
     issuedAt: Date.now(),
   };
@@ -9588,7 +10248,134 @@ app.post('/api/finance/quote-gift', (req: AuthenticatedRequest, res: Response) =
   return res.json({
     success: true,
     quote: receipt,
+    plan,
     signature,
+  });
+});
+
+app.get('/api/finance/tx-status/:idempotencyKey', (req: AuthenticatedRequest, res: Response) => {
+  if (!req.firebaseUser?.uid) {
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+  const key = sanitizeText(req.params.idempotencyKey, 128);
+  const entry = processedFinanceIdempotencyKeys.get(`gift:${key}`);
+  if (!entry) {
+    return res.json({ found: false, idempotencyKey: key });
+  }
+  if (entry.payload?.senderId && entry.payload.senderId !== req.firebaseUser.uid && !isVerifiedAdmin(req)) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+  return res.json({
+    found: true,
+    idempotencyKey: key,
+    quote: entry.payload,
+  });
+});
+
+// Super Admin ONLY: One-time controlled reset of backend progression store (NEVER auto-runs on boot)
+const ECONOMY_RESET_LOCK_PATH = path.resolve(__dirname, '.lenzo_economy_reset_v1.lock.json');
+
+app.get('/api/admin/economy/reset-status', (req: AuthenticatedRequest, res: Response) => {
+  if (!isVerifiedAdmin(req)) {
+    return res.status(403).json({ error: 'Forbidden: Super Admin authorization required.' });
+  }
+  let lockData: any = null;
+  try {
+    if (fs.existsSync(ECONOMY_RESET_LOCK_PATH)) {
+      lockData = JSON.parse(fs.readFileSync(ECONOMY_RESET_LOCK_PATH, 'utf8'));
+    }
+  } catch {
+    lockData = null;
+  }
+  return res.json({
+    success: true,
+    alreadyExecuted: Boolean(lockData?.completed),
+    lockData,
+    trackedProgressionUsers: userProgressionStore.size,
+  });
+});
+
+app.post('/api/admin/economy/reset-progression-store', (req: AuthenticatedRequest, res: Response) => {
+  if (!isVerifiedAdmin(req)) {
+    return res.status(403).json({ error: 'Forbidden: Super Admin authorization required.' });
+  }
+  const confirmationPhrase = sanitizeText(req.body?.confirmationPhrase, 80);
+  const backupId = sanitizeText(req.body?.backupId, 128);
+  const reason = sanitizeText(req.body?.reason || 'Initial Lenzo Party Economy Reset v1', 300);
+
+  if (confirmationPhrase !== 'RESET LENZO ECONOMY V1') {
+    return res.status(400).json({ error: 'Invalid Super Admin confirmation phrase.' });
+  }
+  if (!backupId) {
+    return res.status(400).json({ error: 'A completed pre-reset backupId is required before running the reset.' });
+  }
+  if (fs.existsSync(ECONOMY_RESET_LOCK_PATH)) {
+    return res.status(409).json({
+      error: 'One-time economy reset v1 has already been executed and is permanently locked.',
+      alreadyExecuted: true,
+    });
+  }
+
+  const nowIso = new Date().toISOString();
+  const backupPath = path.resolve(__dirname, `.lenzo_progression_backup_${Date.now()}.json`);
+  const affectedUsers = userProgressionStore.size;
+  let totalCoinsReset = 0;
+
+  try {
+    const backupSnapshot = {
+      backupId,
+      createdAt: nowIso,
+      adminEmail: req.firebaseUser?.email || 'super_admin',
+      users: Array.from(userProgressionStore.values()),
+      unlockHistory: progressionUnlockHistory.slice(0, 500),
+    };
+    fs.writeFileSync(backupPath, JSON.stringify(backupSnapshot, null, 2), 'utf8');
+  } catch {
+    // Continue even on ephemeral storage — client also downloaded full Firestore JSON backup
+  }
+
+  for (const rec of userProgressionStore.values()) {
+    totalCoinsReset += rec.totalQualifyingCoinsSpent || 0;
+    rec.totalQualifyingCoinsSpent = 0;
+    rec.activeFrameType = 'none';
+    rec.equippedVipFrame = 0;
+    rec.equippedSuperVipFrame = 0;
+    rec.metrics.totalQualifyingCoinsSpent = 0;
+    rec.updatedAt = nowIso;
+  }
+  progressionUnlockHistory.length = 0;
+  progressionProcessedTxIds.clear();
+  persistProgressionStoreToDisk();
+
+  appendAuditLog({
+    actorId: req.firebaseUser?.uid || 'admin',
+    actorEmail: req.firebaseUser?.email,
+    targetUserId: 'ALL_USERS',
+    action: 'admin_user_adjusted',
+    summary: `Super Admin one-time progression store reset executed (${affectedUsers} records, ${totalCoinsReset.toLocaleString()} coins cleared)`,
+    details: { migrationId: 'one_time_economy_reset_v1', backupId, reason, affectedUsers, totalCoinsReset },
+  });
+
+  const lockRecord = {
+    migrationId: 'initial_economy_reset_v1',
+    completed: true,
+    backupId,
+    executedByUid: req.firebaseUser?.uid || 'admin',
+    executedByEmail: req.firebaseUser?.email || 'super_admin',
+    reason,
+    affectedProgressionUsers: affectedUsers,
+    totalProgressionCoinsCleared: totalCoinsReset,
+    executedAt: nowIso,
+  };
+  try {
+    fs.writeFileSync(ECONOMY_RESET_LOCK_PATH, JSON.stringify(lockRecord, null, 2), 'utf8');
+  } catch {
+    // non-fatal
+  }
+
+  return res.json({
+    success: true,
+    lockRecord,
   });
 });
 
@@ -10162,6 +10949,7 @@ async function startServer() {
           service: 'lenzo-party-live-backend',
           frontend: 'https://lenzoparty.com',
           health: '/api/health',
+          version: '/api/version',
         });
       });
     }

@@ -1049,6 +1049,16 @@ export function calculateProgressionState(
     equippedVipFrame?: number;
     equippedSuperVipFrame?: number;
     equippedAchievementBadges?: string[];
+    /**
+     * Strict VIP separation: VIP tiers are NOT auto-unlocked by sending gifts or leveling up.
+     * Pass explicitly Admin-granted VIP / Super VIP tiers here; defaults to [] (VIP disabled).
+     */
+    grantedVipTiers?: number[];
+    grantedSuperVipTiers?: number[];
+    /**
+     * Explicit opt-in only if Admin configures level-linked VIP unlocking (default: false).
+     */
+    autoUnlockVipByLevel?: boolean;
   }
 ): ComputedProgressionState {
   const safeCoins = Math.max(0, Math.floor(Number.isFinite(totalQualifyingCoinsSpent) ? totalQualifyingCoinsSpent : 0));
@@ -1083,14 +1093,23 @@ export function calculateProgressionState(
     ? 100
     : Math.min(100, Math.max(0, Math.floor((coinsInCurrentLevel / Math.max(1, coinsForCurrentLevel)) * 100)));
 
-  const unlockedVipTiers = getUnlockedVipTiersForLevel(currentLevel);
+  // VIP is strictly separate from User Level unless explicitly opted in or Admin-granted
+  const unlockedVipTiers = options?.autoUnlockVipByLevel
+    ? getUnlockedVipTiersForLevel(currentLevel)
+    : Array.isArray(options?.grantedVipTiers)
+      ? Array.from(new Set(options.grantedVipTiers.filter((t) => Number.isFinite(t) && t >= 1 && t <= 12))).sort((a, b) => a - b)
+      : [];
   const highestUnlockedVipTier = unlockedVipTiers.length > 0 ? unlockedVipTiers[unlockedVipTiers.length - 1] : 0;
 
-  const unlockedSuperVipTiers = getUnlockedSuperVipTiersForLevel(currentLevel);
+  const unlockedSuperVipTiers = options?.autoUnlockVipByLevel
+    ? getUnlockedSuperVipTiersForLevel(currentLevel)
+    : Array.isArray(options?.grantedSuperVipTiers)
+      ? Array.from(new Set(options.grantedSuperVipTiers.filter((t) => Number.isFinite(t) && t >= 1 && t <= 6))).sort((a, b) => a - b)
+      : [];
   const highestUnlockedSuperVipTier =
     unlockedSuperVipTiers.length > 0 ? unlockedSuperVipTiers[unlockedSuperVipTiers.length - 1] : 0;
 
-  // Validate mutually exclusive active frame against actually unlocked tiers
+  // Validate mutually exclusive active frame against actually granted/unlocked VIP tiers
   let activeFrameType: ActiveFrameType = options?.activeFrameType || 'none';
   let equippedVipFrame = options?.equippedVipFrame ?? 0;
   let equippedSuperVipFrame = options?.equippedSuperVipFrame ?? 0;
@@ -1111,7 +1130,6 @@ export function calculateProgressionState(
       activeFrameType = equippedSuperVipFrame > 0 ? 'super_vip' : 'none';
     }
   } else {
-    // Backwards compatibility: if a user had an unlocked VIP frame equipped before activeFrameType existed
     if (equippedSuperVipFrame > 0) {
       activeFrameType = 'super_vip';
     } else if (equippedVipFrame > 0) {
@@ -1145,12 +1163,17 @@ export function calculateProgressionState(
 }
 
 /**
- * Computes exact crossed levels & milestone unlocks when coins advance from oldCoins -> newCoins.
- * Guarantees multi-level jumps award EVERY crossed VIP & Super VIP milestone exactly once.
+ * Computes exact crossed levels when coins advance from oldCoins -> newCoins.
+ * VIP remains decoupled from level-ups unless autoUnlockVipByLevel is explicitly enabled.
  */
-export function detectMilestoneUnlocks(oldTotalCoins: number, newTotalCoins: number): MilestoneUnlockDiff {
-  const before = calculateProgressionState(oldTotalCoins);
-  const after = calculateProgressionState(newTotalCoins);
+export function detectMilestoneUnlocks(
+  oldTotalCoins: number,
+  newTotalCoins: number,
+  options?: { autoUnlockVipByLevel?: boolean }
+): MilestoneUnlockDiff {
+  const autoVip = Boolean(options?.autoUnlockVipByLevel);
+  const before = calculateProgressionState(oldTotalCoins, { autoUnlockVipByLevel: autoVip });
+  const after = calculateProgressionState(newTotalCoins, { autoUnlockVipByLevel: autoVip });
 
   const crossedLevels: number[] = [];
   for (let lvl = before.currentLevel + 1; lvl <= after.currentLevel; lvl++) {
@@ -1158,10 +1181,10 @@ export function detectMilestoneUnlocks(oldTotalCoins: number, newTotalCoins: num
   }
 
   const oldVipSet = new Set(before.unlockedVipTiers);
-  const newlyUnlockedVipTiers = after.unlockedVipTiers.filter((t) => !oldVipSet.has(t));
+  const newlyUnlockedVipTiers = autoVip ? after.unlockedVipTiers.filter((t) => !oldVipSet.has(t)) : [];
 
   const oldSuperVipSet = new Set(before.unlockedSuperVipTiers);
-  const newlyUnlockedSuperVipTiers = after.unlockedSuperVipTiers.filter((t) => !oldSuperVipSet.has(t));
+  const newlyUnlockedSuperVipTiers = autoVip ? after.unlockedSuperVipTiers.filter((t) => !oldSuperVipSet.has(t)) : [];
 
   return {
     oldLevel: before.currentLevel,

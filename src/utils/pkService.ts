@@ -19,10 +19,35 @@ class PKService {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private isConnecting: boolean = false;
   private reconnectAttempts: number = 0;
-  private readonly maxReconnectAttempts: number = 5;
+  private readonly maxReconnectAttempts: number = 10;
+  private hasConnectedOnce: boolean = false;
 
   constructor() {
     this.initWebSocket();
+    this.installNetworkRecoveryListeners();
+  }
+
+  private installNetworkRecoveryListeners() {
+    if (typeof window === 'undefined') return;
+    const recover = () => {
+      if (this.socket && this.socket.readyState === WebSocket.OPEN) return;
+      if (this.reconnectTimer) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+      this.reconnectAttempts = 0;
+      if (!this.isConnecting) {
+        this.initWebSocket();
+      }
+    };
+    window.addEventListener('online', recover);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          recover();
+        }
+      });
+    }
   }
 
   public setCurrentUser(userId: string) {
@@ -71,6 +96,8 @@ class PKService {
       this.socket = new WebSocket(wsUrl);
 
       this.socket.onopen = () => {
+        const wasReconnect = this.hasConnectedOnce;
+        this.hasConnectedOnce = true;
         this.isConnecting = false;
         this.reconnectAttempts = 0;
         if (this.currentUserId) {
@@ -78,6 +105,9 @@ class PKService {
         }
         if (this.currentMatchId) {
           this.socket?.send(JSON.stringify({ type: 'subscribe_match', matchId: this.currentMatchId }));
+        }
+        if (wasReconnect && this.currentMatchId) {
+          this.notify('pk:reconnected', { matchId: this.currentMatchId, reconnectedAt: Date.now() });
         }
       };
 
@@ -109,12 +139,16 @@ class PKService {
 
   private scheduleReconnect() {
     if (this.reconnectTimer || this.reconnectAttempts >= this.maxReconnectAttempts) return;
-    const delayMs = Math.min(60000, 3000 * Math.pow(2, this.reconnectAttempts));
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return;
+    }
+    const baseDelay = Math.min(45000, 2000 * Math.pow(1.8, this.reconnectAttempts));
+    const jitter = Math.round(Math.random() * 600);
     this.reconnectAttempts += 1;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       this.initWebSocket();
-    }, delayMs);
+    }, baseDelay + jitter);
   }
 
   // --- REST API Calls with graceful fallbacks ---

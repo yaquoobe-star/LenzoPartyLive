@@ -1,4 +1,4 @@
-import { initializeApp, getApps, getApp } from 'firebase/app';
+import { initializeApp, getApps, getApp, onLog } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import {
   getFirestore,
@@ -7,6 +7,7 @@ import {
   doc,
   getDocFromServer,
   enableNetwork,
+  setLogLevel as setFirestoreLogLevel,
   type Firestore,
 } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
@@ -33,7 +34,6 @@ function createFirestoreInstance(): Firestore {
       app,
       {
         experimentalAutoDetectLongPolling: true,
-        experimentalLongPollingOptions: { timeoutSeconds: 15 },
         localCache: memoryLocalCache(),
         ignoreUndefinedProperties: true,
       },
@@ -45,6 +45,32 @@ function createFirestoreInstance(): Firestore {
 }
 
 export const db = createFirestoreInstance();
+
+// Filter benign Cloud Firestore server idle-stream teardown notices (Code 1 CANCELLED: Disconnecting idle stream)
+// while still surfacing all genuine Firestore errors (permission-denied, quota, failed-precondition, etc.).
+if (typeof window !== 'undefined') {
+  try {
+    setFirestoreLogLevel('silent');
+    onLog(
+      ({ level, message, args, type }) => {
+        if (type !== '@firebase/firestore') return;
+        const combined = `${message} ${args.map((a) => (typeof a === 'string' ? a : '')).join(' ')}`;
+        if (
+          combined.includes('Disconnecting idle stream') ||
+          combined.includes('Timed out waiting for new targets')
+        ) {
+          return;
+        }
+        if (level === 'error') {
+          console.error(`[${new Date().toISOString()}] ${type}:`, ...args);
+        }
+      },
+      { level: 'error' }
+    );
+  } catch {
+    // Keep default logger if environment restricts onLog
+  }
+}
 
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
@@ -192,7 +218,9 @@ async function testConnection() {
   }
 }
 
-void testConnection();
+if (typeof window !== 'undefined') {
+  void testConnection();
+}
 
 // Standardized Firestore Error Handling per Firebase Integration Skill
 export enum OperationType {

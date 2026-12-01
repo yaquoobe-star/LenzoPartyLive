@@ -1,4 +1,5 @@
 import React from 'react';
+import { productionLogger } from '../../utils/productionLogger';
 
 interface AppErrorBoundaryState {
   hasError: boolean;
@@ -36,7 +37,7 @@ export class AppErrorBoundary extends React.Component<
     };
   }
 
-  componentDidCatch(error: unknown) {
+  componentDidCatch(error: unknown, errorInfo?: React.ErrorInfo) {
     if (isDynamicImportOrChunkError(error) && typeof window !== 'undefined') {
       try {
         const key = 'lenzo_chunk_reload_at';
@@ -51,7 +52,10 @@ export class AppErrorBoundary extends React.Component<
         // ignore storage errors
       }
     }
-    console.error('[AppErrorBoundary]', error);
+    productionLogger.crash('crash', error instanceof Error ? `${error.name}: ${error.message}` : String(error || 'Render crash'), {
+      componentStack: errorInfo?.componentStack ? errorInfo.componentStack.slice(0, 180) : undefined,
+      isChunkError: isDynamicImportOrChunkError(error),
+    });
   }
 
   private handleReload = () => {

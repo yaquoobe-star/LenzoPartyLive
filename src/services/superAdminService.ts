@@ -26,6 +26,7 @@ import {
   primeGiftMediaCacheFromBlob,
 } from '../utils/giftMediaCache';
 import { GiftAnimationFormat, GiftItem } from '../types';
+import { CENTRAL_RELEASE_CONFIG, VERSION_MESSAGES } from '../shared/versionConfig';
 
 export interface AdminActivePartyRoom {
   id: string;
@@ -171,6 +172,17 @@ export interface AppSettingsConfig {
   maintenanceMode: boolean;
   maintenanceMessage: string;
   minAppVersion: string;
+  latestAndroidVersionName: string;
+  latestAndroidVersionCode: number;
+  minSupportedAndroidVersionName: string;
+  minSupportedAndroidVersionCode: number;
+  latestWebVersion: string;
+  minSupportedWebVersion: string;
+  releaseChannel: string;
+  apiCompatibilityVersion: string;
+  updateMessage: string;
+  mandatoryUpdateMessage: string;
+  playStoreUrl: string;
   welcomeMessage: string;
   supportEmail: string;
   supportWhatsapp: string;
@@ -231,7 +243,18 @@ export interface UserActivityHistory {
 export const DEFAULT_APP_SETTINGS: AppSettingsConfig = {
   maintenanceMode: false,
   maintenanceMessage: 'LenzoPartyLive is undergoing scheduled maintenance. Please check back shortly.',
-  minAppVersion: '1.0.0',
+  minAppVersion: CENTRAL_RELEASE_CONFIG.minSupportedVersion,
+  latestAndroidVersionName: CENTRAL_RELEASE_CONFIG.versionName,
+  latestAndroidVersionCode: CENTRAL_RELEASE_CONFIG.versionCode,
+  minSupportedAndroidVersionName: CENTRAL_RELEASE_CONFIG.minSupportedVersion,
+  minSupportedAndroidVersionCode: CENTRAL_RELEASE_CONFIG.minSupportedVersionCode,
+  latestWebVersion: CENTRAL_RELEASE_CONFIG.webVersion,
+  minSupportedWebVersion: CENTRAL_RELEASE_CONFIG.minSupportedWebVersion,
+  releaseChannel: CENTRAL_RELEASE_CONFIG.releaseChannel,
+  apiCompatibilityVersion: CENTRAL_RELEASE_CONFIG.apiCompatibilityVersion,
+  updateMessage: VERSION_MESSAGES.UPDATE_AVAILABLE,
+  mandatoryUpdateMessage: VERSION_MESSAGES.MANDATORY_UPDATE,
+  playStoreUrl: CENTRAL_RELEASE_CONFIG.playStoreUrl,
   welcomeMessage: 'Welcome to LenzoPartyLive! Enjoy live voice party rooms, solo streams & VIP rewards.',
   supportEmail: 'lenzopartyofficial@gmail.com',
   supportWhatsapp: '',
@@ -1458,7 +1481,38 @@ export function subscribeAppSettings(
         ...DEFAULT_APP_SETTINGS,
         maintenanceMode: Boolean(data.maintenanceMode),
         maintenanceMessage: String(data.maintenanceMessage || DEFAULT_APP_SETTINGS.maintenanceMessage),
-        minAppVersion: String(data.minAppVersion || DEFAULT_APP_SETTINGS.minAppVersion),
+        minAppVersion: String(
+          data.minSupportedAndroidVersionName || data.minAppVersion || DEFAULT_APP_SETTINGS.minAppVersion
+        ),
+        latestAndroidVersionName: String(
+          data.latestAndroidVersionName || DEFAULT_APP_SETTINGS.latestAndroidVersionName
+        ),
+        latestAndroidVersionCode:
+          typeof data.latestAndroidVersionCode === 'number' && data.latestAndroidVersionCode > 0
+            ? Math.floor(data.latestAndroidVersionCode)
+            : DEFAULT_APP_SETTINGS.latestAndroidVersionCode,
+        minSupportedAndroidVersionName: String(
+          data.minSupportedAndroidVersionName ||
+            data.minAppVersion ||
+            DEFAULT_APP_SETTINGS.minSupportedAndroidVersionName
+        ),
+        minSupportedAndroidVersionCode:
+          typeof data.minSupportedAndroidVersionCode === 'number' && data.minSupportedAndroidVersionCode > 0
+            ? Math.floor(data.minSupportedAndroidVersionCode)
+            : DEFAULT_APP_SETTINGS.minSupportedAndroidVersionCode,
+        latestWebVersion: String(data.latestWebVersion || DEFAULT_APP_SETTINGS.latestWebVersion),
+        minSupportedWebVersion: String(
+          data.minSupportedWebVersion || DEFAULT_APP_SETTINGS.minSupportedWebVersion
+        ),
+        releaseChannel: String(data.releaseChannel || DEFAULT_APP_SETTINGS.releaseChannel),
+        apiCompatibilityVersion: String(
+          data.apiCompatibilityVersion || DEFAULT_APP_SETTINGS.apiCompatibilityVersion
+        ),
+        updateMessage: String(data.updateMessage || DEFAULT_APP_SETTINGS.updateMessage),
+        mandatoryUpdateMessage: String(
+          data.mandatoryUpdateMessage || DEFAULT_APP_SETTINGS.mandatoryUpdateMessage
+        ),
+        playStoreUrl: String(data.playStoreUrl || DEFAULT_APP_SETTINGS.playStoreUrl),
         welcomeMessage: String(data.welcomeMessage || DEFAULT_APP_SETTINGS.welcomeMessage),
         supportEmail: String(data.supportEmail || DEFAULT_APP_SETTINGS.supportEmail),
         supportWhatsapp: String(data.supportWhatsapp || ''),
@@ -1489,10 +1543,51 @@ export async function adminSaveAppSettings(
   try {
     const admin = assertVerifiedSuperAdmin();
     const nowIso = new Date().toISOString();
+    const cleanMinAndroidName =
+      (settings.minSupportedAndroidVersionName || settings.minAppVersion || '').trim().slice(0, 32) ||
+      CENTRAL_RELEASE_CONFIG.minSupportedVersion;
+    const cleanLatestAndroidName =
+      (settings.latestAndroidVersionName || '').trim().slice(0, 32) ||
+      CENTRAL_RELEASE_CONFIG.versionName;
+    const cleanLatestAndroidCode = Math.max(
+      1,
+      Math.floor(Number(settings.latestAndroidVersionCode || CENTRAL_RELEASE_CONFIG.versionCode))
+    );
+    const cleanMinAndroidCode = Math.min(
+      cleanLatestAndroidCode,
+      Math.max(
+        1,
+        Math.floor(Number(settings.minSupportedAndroidVersionCode || CENTRAL_RELEASE_CONFIG.minSupportedVersionCode))
+      )
+    );
+    const cleanLatestWeb =
+      (settings.latestWebVersion || '').trim().slice(0, 32) || CENTRAL_RELEASE_CONFIG.webVersion;
+    const cleanMinWeb =
+      (settings.minSupportedWebVersion || '').trim().slice(0, 32) ||
+      CENTRAL_RELEASE_CONFIG.minSupportedWebVersion;
+    const cleanChannel =
+      (settings.releaseChannel || '').trim().slice(0, 32) || CENTRAL_RELEASE_CONFIG.releaseChannel;
+    const cleanApiCompat =
+      (settings.apiCompatibilityVersion || '').trim().slice(0, 32) ||
+      CENTRAL_RELEASE_CONFIG.apiCompatibilityVersion;
+
     await setDoc(doc(db, 'app_settings', 'global'), {
       maintenanceMode: Boolean(settings.maintenanceMode),
       maintenanceMessage: settings.maintenanceMessage.trim().slice(0, 300),
-      minAppVersion: settings.minAppVersion.trim().slice(0, 32) || '1.0.0',
+      minAppVersion: cleanMinAndroidName,
+      latestAndroidVersionName: cleanLatestAndroidName,
+      latestAndroidVersionCode: cleanLatestAndroidCode,
+      minSupportedAndroidVersionName: cleanMinAndroidName,
+      minSupportedAndroidVersionCode: cleanMinAndroidCode,
+      latestWebVersion: cleanLatestWeb,
+      minSupportedWebVersion: cleanMinWeb,
+      releaseChannel: cleanChannel,
+      apiCompatibilityVersion: cleanApiCompat,
+      updateMessage: (settings.updateMessage || VERSION_MESSAGES.UPDATE_AVAILABLE).trim().slice(0, 260),
+      mandatoryUpdateMessage: (settings.mandatoryUpdateMessage || VERSION_MESSAGES.MANDATORY_UPDATE)
+        .trim()
+        .slice(0, 260),
+      playStoreUrl: (settings.playStoreUrl || CENTRAL_RELEASE_CONFIG.playStoreUrl).trim().slice(0, 260),
       welcomeMessage: settings.welcomeMessage.trim().slice(0, 240),
       supportEmail: settings.supportEmail.trim().slice(0, 120),
       supportWhatsapp: settings.supportWhatsapp.trim().slice(0, 40),
@@ -1515,9 +1610,9 @@ export async function adminSaveAppSettings(
       adminEmail: admin.email,
       action: 'app_settings_updated',
       targetUid: 'global',
-      targetLabel: 'App Settings',
-      summary: `Updated global app settings (Maintenance: ${settings.maintenanceMode ? 'ON' : 'OFF'}, Min v${settings.minAppVersion})`,
-      reason: 'App configuration saved',
+      targetLabel: 'App Settings & Version Policy',
+      summary: `Updated global settings (Maintenance: ${settings.maintenanceMode ? 'ON' : 'OFF'}, Android v${cleanLatestAndroidName} [${cleanLatestAndroidCode}] / Min v${cleanMinAndroidName} [${cleanMinAndroidCode}], Web v${cleanLatestWeb} / Min v${cleanMinWeb})`,
+      reason: 'App configuration & version policy saved',
     });
 
     return { success: true };

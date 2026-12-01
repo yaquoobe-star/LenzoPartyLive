@@ -1,4 +1,4 @@
-import { I as initializeFirestore, M as doc, N as enableNetwork, P as getFirestore, U as getAuth, _ as memoryLocalCache, a as initializeAppCheck, at as getApp, c as getStorage, i as ReCaptchaV3Provider, m as getDocFromServer, n as isSupported, ot as getApps, r as ReCaptchaEnterpriseProvider, st as initializeApp, t as getAnalytics } from "./vendor-firebase-NxrWGyf7.js";
+import { F as getFirestore, G as getAuth, L as initializeFirestore, N as doc, P as enableNetwork, a as initializeAppCheck, c as getStorage, ct as getApps, i as ReCaptchaV3Provider, lt as initializeApp, m as getDocFromServer, n as isSupported, r as ReCaptchaEnterpriseProvider, st as getApp, t as getAnalytics, ut as onLog, v as memoryLocalCache, z as setLogLevel } from "./vendor-firebase-52HFyML4.js";
 var firebase_applet_config_default = {
 	projectId: "confident-drake-3bcxw",
 	appId: "1:238539539886:web:0832836cf24ff0781df43f",
@@ -18,7 +18,6 @@ function createFirestoreInstance() {
 	try {
 		return initializeFirestore(app, {
 			experimentalAutoDetectLongPolling: true,
-			experimentalLongPollingOptions: { timeoutSeconds: 15 },
 			localCache: memoryLocalCache(),
 			ignoreUndefinedProperties: true
 		}, databaseId);
@@ -27,6 +26,15 @@ function createFirestoreInstance() {
 	}
 }
 var db = createFirestoreInstance();
+if (typeof window !== "undefined") try {
+	setLogLevel("silent");
+	onLog(({ level, message, args, type }) => {
+		if (type !== "@firebase/firestore") return;
+		const combined = `${message} ${args.map((a) => typeof a === "string" ? a : "").join(" ")}`;
+		if (combined.includes("Disconnecting idle stream") || combined.includes("Timed out waiting for new targets")) return;
+		if (level === "error") console.error(`[${(/* @__PURE__ */ new Date()).toISOString()}] ${type}:`, ...args);
+	}, { level: "error" });
+} catch {}
 if (typeof window !== "undefined") window.addEventListener("online", () => {
 	enableNetwork(db).catch(() => {});
 });

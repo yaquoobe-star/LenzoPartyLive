@@ -119,6 +119,7 @@ import {
   dismissFirestoreSeatInvite,
   editFirestoreRoomMessage,
   evictFirestoreRoomParticipant,
+  fetchAuthoritativeFirestorePartyRoom,
   FirestoreRoomHeartEvent,
   FirestoreRoomParticipantDoc,
   joinFirestoreRoomParticipant,
@@ -140,6 +141,11 @@ import {
   vacateFirestoreSeat,
 } from '../../services/firestoreRealtimeService';
 import { EMPTY_ROOM_CLEANUP_MS, PARTY_EMPTY_ROOM_CLEANUP_MS } from '../../shared/roomLifecycleConfig';
+import {
+  migratePartyRoomSchema,
+  reconcileAuthoritativeRoomSeats,
+  RoomSeatPresenceSignal,
+} from '../../shared/roomSchemaMigration';
 import {
   ROOM_KICK_OPTIONS,
   assignHostModerator,
@@ -1066,6 +1072,165 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       isRoomHost,
       seatsRef.current.some((s) => s?.id === currentUser.id)
     );
+
+    // Authoritative Room & Seat State Validation on entry and network reconnection:
+    // 1. Fetch fresh room doc + participant presence directly from Firestore server (bypassing stale local cache)
+    // 2. Cross-validate against backend GET /api/rooms/:roomId/authoritative-state
+    // 3. Migrate legacy room schema v1 -> v2 safely while preserving active users & seat IDs
+    // 4. Prune ONLY genuinely expired/orphaned seats (never active speakers or users on brief network hiccups)
+    // 5. Restore reconnecting user's valid seat if permitted by room rules
+    let lastKnownOwnSeatIndex: number | null = (() => {
+      const idx = seatsRef.current.findIndex((s) => s?.id === currentUser.id);
+      return idx >= 0 ? idx : null;
+    })();
+
+    const validateAuthoritativeRoomState = async (isReconnect = false) => {
+      if (!active || hasExplicitlyLeftRef.current) return;
+      try {
+        const [fsAuth, backendAuth] = await Promise.all([
+          fetchAuthoritativeFirestorePartyRoom(room.id),
+          liveAndRoomService.fetchAuthoritativeRoomState(room.id),
+        ]);
+        if (!active || hasExplicitlyLeftRef.current) return;
+        if (!fsAuth.exists || !fsAuth.roomData) return;
+
+        const migrated = migratePartyRoomSchema({
+          ...roomRef.current,
+          ...fsAuth.roomData,
+          id: room.id,
+        });
+
+        const presenceMap = new Map<string, RoomSeatPresenceSignal>();
+        fsAuth.participants.forEach((p, uid) => {
+          presenceMap.set(uid, {
+            userId: uid,
+            lastSeen: p.lastSeen,
+            joinedAt: p.joinedAt,
+            isSpeaker: p.isSpeaker,
+          });
+        });
+
+        const backendConnectedSet =
+          backendAuth && backendAuth.existsOnServer
+            ? new Set<string>(backendAuth.connectedParticipantIds)
+            : null;
+        if (backendAuth && backendAuth.existsOnServer) {
+          Object.entries(backendAuth.lastSeenByUserId).forEach(([uid, ts]) => {
+            const existing = presenceMap.get(uid);
+            if (!existing || ts > existing.lastSeen) {
+              presenceMap.set(uid, {
+                userId: uid,
+                lastSeen: ts,
+                connected: backendConnectedSet?.has(uid) ?? false,
+              });
+            }
+          });
+        }
+
+        const activeAudioIds = new Set<string>();
+        const nowMs = backendAuth?.serverTime || Date.now();
+        lastRemoteAudioActiveRef.current.forEach((lastTs, uid) => {
+          if (nowMs - lastTs < 75_000) activeAudioIds.add(uid);
+        });
+
+        const currentOwnIdx = seatsRef.current.findIndex((s) => s?.id === currentUser.id);
+        if (currentOwnIdx >= 0) {
+          lastKnownOwnSeatIndex = currentOwnIdx;
+        }
+
+        const reconciled = reconcileAuthoritativeRoomSeats({
+          authoritativeSeats: migrated.room.seats,
+          maxSeats: migrated.room.maxSeats,
+          hostId: migrated.room.host?.id || room.host.id,
+          existingSeatMeta: migrated.room.seatMeta,
+          mutedSeatIndices: migrated.room.mutedSeatIndices,
+          participantPresence: presenceMap,
+          backendConnectedUserIds: backendConnectedSet,
+          backendAuthoritativeSeats: backendAuth?.existsOnServer ? backendAuth.seats : null,
+          activeAudioUserIds: activeAudioIds,
+          currentUserId: currentUser.id,
+          currentUserProfile: currentUser,
+          preferredReconnectSeatIndex: isReconnect ? lastKnownOwnSeatIndex : null,
+          allowReconnectRestore:
+            isReconnect &&
+            !selfLeftSeatRef.current &&
+            !kickedByHostRef.current &&
+            (!migrated.room.isLocked || isRoomHost),
+          hostExplicitlyLeft: Boolean(backendAuth?.hostExplicitlyLeft || migrated.room.hostPresent === false),
+          roomUpdatedAt: migrated.room.updatedAt || migrated.room.hostLastSeen || 0,
+          serverNowMs: nowMs,
+          hasAuthoritativePresenceSnapshot: fsAuth.fetchedFromServer || fsAuth.participants.size > 0,
+        });
+
+        hasFsRoomDocRef.current = true;
+        const safeMax = resolveSafeMaxSeats(migrated.room.maxSeats, reconciled.seats, maxSeatsRef.current);
+        if (safeMax !== maxSeatsRef.current) {
+          setMaxSeats(safeMax);
+          maxSeatsRef.current = safeMax;
+        }
+
+        const nextSig = reconciled.seats.map((s, idx) => `${idx}:${s?.id || ''}`).join('|');
+        const prevSig = seatsRef.current.map((s, idx) => `${idx}:${s?.id || ''}`).join('|');
+        lastFsSeatsSignatureRef.current = nextSig;
+
+        if (nextSig !== prevSig) {
+          setSeats(reconciled.seats);
+          seatsRef.current = reconciled.seats;
+          const nextParticipants = reconcileParticipantsWithSeats(
+            participantsListRef.current,
+            reconciled.seats
+          );
+          setParticipantsList(nextParticipants);
+          participantsListRef.current = nextParticipants;
+          setParticipantTotal(nextParticipants.length);
+          participantTotalRef.current = nextParticipants.length;
+          onUpdateRoom?.({
+            ...roomRef.current,
+            ...migrated.room,
+            maxSeats: safeMax as PartySeatCount,
+            seats: reconciled.seats,
+            seatMeta: reconciled.seatMeta,
+            roomSchemaVersion: reconciled.roomSchemaVersion,
+            numericParticipants: nextParticipants.length,
+            participantCount: String(nextParticipants.length),
+          });
+        }
+
+        // Persist atomic stale-seat cleanup safely when Host or Moderator reconciles orphaned seats
+        if ((isRoomHost || isCurrentUserModerator) && reconciled.removedStaleSeats.length > 0) {
+          for (const stale of reconciled.removedStaleSeats) {
+            if (stale.userId && stale.userId !== room.host.id && stale.userId !== currentUser.id) {
+              void vacateFirestoreSeat(room.id, stale.userId, stale.seatIndex, safeMax).catch(() => {});
+              void liveAndRoomService.leaveOwnSeat(room.id, stale.userId).catch(() => {});
+            }
+          }
+        }
+
+        // If reconnection restored current user's valid seat cleanly, persist atomically
+        if (reconciled.restoredCurrentUserSeatIndex !== null) {
+          const restoredIdx = reconciled.restoredCurrentUserSeatIndex;
+          lastSelfSeatedAtRef.current = Date.now();
+          void takeFirestoreSeatDirect(room.id, restoredIdx, currentUser, safeMax).catch(() => {});
+          void joinFirestoreRoomParticipant(room.id, currentUser, isRoomHost, true);
+        }
+      } catch {
+        // Non-fatal: real-time listeners continue uninterrupted
+      }
+    };
+
+    void validateAuthoritativeRoomState(false);
+
+    const handleNetworkOnlineReconnect = () => {
+      if (!active || hasExplicitlyLeftRef.current) return;
+      void joinFirestoreRoomParticipant(
+        room.id,
+        currentUser,
+        isRoomHost,
+        seatsRef.current.some((s) => s?.id === currentUser.id)
+      );
+      void validateAuthoritativeRoomState(true);
+    };
+    window.addEventListener('online', handleNetworkOnlineReconnect);
 
     const applyServerRoomState = (nextRoom: PartyRoom, allowSeatClear = false, excludeUserId?: string) => {
       const effectiveLevel = isRoomHost
@@ -2108,6 +2273,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           return;
         }
         fireDualHeartbeat(true);
+        void validateAuthoritativeRoomState(true);
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -2725,6 +2891,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       window.removeEventListener('beforeunload', cleanupOnUnexpectedExit);
       window.removeEventListener('pagehide', handlePageHide);
       window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('online', handleNetworkOnlineReconnect);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       if (backgroundCloseTimer) {
         clearTimeout(backgroundCloseTimer);

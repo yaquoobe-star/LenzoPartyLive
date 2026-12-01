@@ -35,9 +35,18 @@ export interface VipFrameDefinition extends VipTierDefinition {
   perks: string[];
 }
 
+export interface LevelHistoryEntry {
+  fromLevel: number;
+  toLevel: number;
+  coinsSpent: number;
+  totalCoinsAfter: number;
+  transactionId: string;
+  timestamp: string;
+}
+
 export interface UserLevelProgression {
   userId: string;
-  currentLevel: number; // 1..100
+  currentLevel: number; // 0..100
   currentTier: LevelTierId;
   currentTierName: string;
   totalQualifyingCoinsSpent: number;
@@ -47,15 +56,17 @@ export interface UserLevelProgression {
   percentage: number;
   isMaxLevel: boolean;
   isMaxMastery: boolean;
-  highestUnlockedVipTier: number; // 0..12
+  highestUnlockedVipTier: number; // 0..12 (explicit Admin-granted VIP only)
   unlockedVipTiers: number[];
-  highestUnlockedSuperVipTier: number; // 0..6
+  highestUnlockedSuperVipTier: number; // 0..6 (explicit Admin-granted Super VIP only)
   unlockedSuperVipTiers: number[];
   activeFrameType: ActiveFrameType;
   equippedVipFrame: number; // 0..12
   equippedSuperVipFrame: number; // 0..6
   earnedAchievements: EarnedAchievementRecord[];
   equippedAchievementBadges: string[]; // max 3
+  levelUpTimestamps?: Record<string, string>;
+  levelHistory?: LevelHistoryEntry[];
   updatedAt?: string;
 }
 

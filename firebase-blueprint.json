@@ -327,6 +327,10 @@
         "seatCoinsReceived": {
           "type": "object",
           "description": "Per-user map of total gift coins received while seated in this party room"
+        },
+        "roomSchemaVersion": {
+          "type": "number",
+          "description": "Backward-compatible party room document schema version (v1 legacy auto-migrates to v2)"
         }
       },
       "required": ["title", "category", "maxSeats"]
@@ -1353,6 +1357,113 @@
         "updatedBy": { "type": "string", "maxLength": 120 }
       },
       "required": ["id", "name", "enabled", "sortOrder"]
+    },
+    "FailedGiftTransaction": {
+      "title": "FailedGiftTransaction",
+      "description": "Immutable audit record of rejected or failed gift/combo attempts with zero Coin deduction",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "maxLength": 128 },
+        "senderId": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 80 },
+        "receiverId": { "type": "string", "maxLength": 128 },
+        "recipientCount": { "type": "number" },
+        "giftId": { "type": "string", "maxLength": 80 },
+        "giftName": { "type": "string", "maxLength": 80 },
+        "unitPriceCoins": { "type": "number" },
+        "requestedQuantity": { "type": "number" },
+        "availableBalance": { "type": "number" },
+        "requiredCoins": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 300 },
+        "errorCode": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["rejected", "failed"] },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "createdAtMillis": { "type": "number" }
+      },
+      "required": ["id", "senderId", "giftId", "reason", "errorCode", "status"]
+    },
+    "SystemMigration": {
+      "title": "SystemMigration",
+      "description": "Immutable one-time Super Admin migration lock and completion report",
+      "type": "object",
+      "properties": {
+        "migrationId": { "type": "string", "maxLength": 128 },
+        "completed": { "type": "boolean" },
+        "backupId": { "type": "string", "maxLength": 128 },
+        "executedByUid": { "type": "string", "maxLength": 128 },
+        "executedByEmail": { "type": "string", "maxLength": 120 },
+        "affectedUsersCount": { "type": "number" },
+        "totalWalletCoinsReset": { "type": "number" },
+        "preservedHostDiamondsTotal": { "type": "number" },
+        "executedAt": { "type": "string", "maxLength": 64 },
+        "executedAtMillis": { "type": "number" }
+      },
+      "required": ["migrationId", "completed", "backupId", "executedByUid"]
+    },
+    "MigrationBackup": {
+      "title": "MigrationBackup",
+      "description": "Pre-reset database backup snapshot audit metadata created by Super Admin",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "migrationId": { "type": "string", "maxLength": 128 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdByEmail": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "createdAtMillis": { "type": "number" }
+      },
+      "required": ["id", "migrationId", "createdByUid"]
+    },
+    "ProcessedProgressionTx": {
+      "title": "ProcessedProgressionTx",
+      "description": "Immutable per-user processed gift transaction ID marker preventing duplicate level progression credits",
+      "type": "object",
+      "properties": {
+        "transactionId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "coinsSpent": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 200 },
+        "processedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["transactionId", "userId", "coinsSpent"]
+    },
+    "AppSettingsConfig": {
+      "title": "AppSettingsConfig",
+      "description": "Global platform configuration, feature flags, official support details, and Android/Web version compatibility policy",
+      "type": "object",
+      "properties": {
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 300 },
+        "minAppVersion": { "type": "string", "maxLength": 32 },
+        "latestAndroidVersionName": { "type": "string", "maxLength": 32 },
+        "latestAndroidVersionCode": { "type": "number" },
+        "minSupportedAndroidVersionName": { "type": "string", "maxLength": 32 },
+        "minSupportedAndroidVersionCode": { "type": "number" },
+        "latestWebVersion": { "type": "string", "maxLength": 32 },
+        "minSupportedWebVersion": { "type": "string", "maxLength": 32 },
+        "releaseChannel": { "type": "string", "maxLength": 32 },
+        "apiCompatibilityVersion": { "type": "string", "maxLength": 32 },
+        "updateMessage": { "type": "string", "maxLength": 260 },
+        "mandatoryUpdateMessage": { "type": "string", "maxLength": 260 },
+        "playStoreUrl": { "type": "string", "maxLength": 260 },
+        "welcomeMessage": { "type": "string", "maxLength": 240 },
+        "supportEmail": { "type": "string", "maxLength": 120 },
+        "supportWhatsapp": { "type": "string", "maxLength": 40 },
+        "supportTelegram": { "type": "string", "maxLength": 200 },
+        "websiteUrl": { "type": "string", "maxLength": 200 },
+        "privacyPolicyUrl": { "type": "string", "maxLength": 240 },
+        "termsUrl": { "type": "string", "maxLength": 240 },
+        "giftingEnabled": { "type": "boolean" },
+        "partyRoomsEnabled": { "type": "boolean" },
+        "liveStreamsEnabled": { "type": "boolean" },
+        "reelsEnabled": { "type": "boolean" },
+        "agencyApplicationsEnabled": { "type": "boolean" },
+        "registrationsEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["maintenanceMode", "supportEmail"]
     }
   },
   "firestore": {
@@ -1635,6 +1746,22 @@
     "/public_profiles/{uid}": {
       "schema": "PublicProfile",
       "description": "PII-free public user discovery directory for Chat search by name, username, or Lenzo ID"
+    },
+    "/user_levels/{uid}/processed_txs/{txId}": {
+      "schema": "ProcessedProgressionTx",
+      "description": "Immutable idempotency ledger ensuring each verified gift transaction credits User Level at most once"
+    },
+    "/failed_gift_transactions/{txId}": {
+      "schema": "FailedGiftTransaction",
+      "description": "Immutable audit log of rejected or failed gift and combo attempts with zero Coin deduction"
+    },
+    "/system_migrations/{migrationId}": {
+      "schema": "SystemMigration",
+      "description": "Immutable one-time migration lock and execution report preventing duplicate economy resets"
+    },
+    "/migration_backups/{backupId}": {
+      "schema": "MigrationBackup",
+      "description": "Audit registry of pre-reset Super Admin JSON backup exports"
     }
   }
 }

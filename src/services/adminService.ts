@@ -383,21 +383,34 @@ export async function adminAdjustUserCoins(params: {
       }
 
       const txId = makeAuditId('admc');
-      tx.set(doc(db, 'wallet_transactions', txId), {
+      const nowMillis = Date.now();
+      const txPayload = {
+        id: txId,
         userId: targetUid,
         category: 'admin_adjustment',
+        balanceType: 'wallet',
         amount: deltaApplied,
+        previousBalance: currentBalance,
         balanceAfter: nextBalance,
+        creditSource: 'admin_credit',
+        actorId: admin.uid || admin.email,
+        status: 'completed',
         description:
           params.reason?.trim() ||
           `Admin ${params.mode === 'add' ? 'System Coin Credit' : params.mode === 'deduct' ? 'Coin Deduction' : 'Balance Set'} by ${admin.email}`,
+        timestamp: new Date(nowMillis).toLocaleString(),
+        timestampMillis: nowMillis,
         metadata: {
           adminEmail: admin.email,
           mode: params.mode,
           previousBalance: currentBalance,
+          balanceAfter: nextBalance,
+          creditSource: 'admin_credit',
         },
         createdAt: serverTimestamp(),
-      });
+      };
+      tx.set(doc(db, 'wallet_transactions', txId), txPayload);
+      tx.set(doc(db, 'users', targetUid, 'coin_transactions', txId), txPayload);
     });
 
     await writeAdminAuditLog({

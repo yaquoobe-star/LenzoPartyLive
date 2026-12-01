@@ -18,6 +18,10 @@ import {
   TrendingUp,
   Wallet,
   AlertTriangle,
+  Gift,
+  Lock,
+  XCircle,
+  RotateCcw,
 } from 'lucide-react';
 import {
   OFFICIAL_ECONOMY_DEFAULTS,
@@ -36,6 +40,7 @@ import {
   AgencyCommissionRecord,
   AgencyFinancialRecord,
   CoinPurchaseRecord,
+  FailedGiftTransactionRecord,
   FinancialAuditLog,
   GiftTransactionRecord,
   PlatformBeansLedgerEntry,
@@ -71,7 +76,17 @@ import {
   adminUpdateWithdrawalStatus,
   subscribeAllWithdrawalRequests,
   subscribeCoinPackages,
+  subscribeFailedGiftTransactions,
 } from '../../services/walletService';
+import {
+  ECONOMY_RESET_CONFIRMATION_PHRASE,
+  EconomyResetDryRunReport,
+  EconomyResetLockRecord,
+  auditEconomyResetDryRun,
+  executeOneTimeSuperAdminEconomyReset,
+  exportEconomyBackupSnapshot,
+  getEconomyResetLockStatus,
+} from '../../services/economyResetService';
 import { AdminUserRecord, subscribeAllUsersForAdmin } from '../../services/adminService';
 import { DualAgencyRecord, subscribeAllAgenciesForAdmin } from '../../services/agencyService';
 
@@ -87,7 +102,8 @@ type FinanceSubTab =
   | 'hosts'
   | 'withdrawals'
   | 'agencies'
-  | 'ledger';
+  | 'ledger'
+  | 'economy_audit';
 
 const WITHDRAWAL_STATUS_OPTIONS: WithdrawalStatus[] = [
   'pending',
@@ -174,6 +190,22 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
   const [reconReport, setReconReport] = useState<ReconciliationReport | null>(null);
   const [runningRecon, setRunningRecon] = useState(false);
 
+  // Gifts Audit, Failed Requests & Super Admin One-Time Economy Reset State
+  const [failedGiftTxs, setFailedGiftTxs] = useState<FailedGiftTransactionRecord[]>([]);
+  const [userAuditSearch, setUserAuditSearch] = useState('');
+  const [resetLockStatus, setResetLockStatus] = useState<{
+    alreadyExecuted: boolean;
+    lockRecord: EconomyResetLockRecord | null;
+  }>({ alreadyExecuted: false, lockRecord: null });
+  const [dryRunReport, setDryRunReport] = useState<EconomyResetDryRunReport | null>(null);
+  const [runningDryRun, setRunningDryRun] = useState(false);
+  const [exportingBackup, setExportingBackup] = useState(false);
+  const [verifiedBackupId, setVerifiedBackupId] = useState('');
+  const [backupFileInfo, setBackupFileInfo] = useState('');
+  const [resetPhraseInput, setResetPhraseInput] = useState('');
+  const [resetReasonInput, setResetReasonInput] = useState('Initial Lenzo Party Economy Reset v1');
+  const [executingReset, setExecutingReset] = useState(false);
+
   useEffect(() => {
     const unsubs = [
       subscribePlatformFinancialSettings((cfg) => {
@@ -194,6 +226,7 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
       subscribePlatformRevenue(setRevenue),
       subscribePlatformBeansLedger(setBeansLedger),
       subscribeGiftTransactions(setGiftTxs),
+      subscribeFailedGiftTransactions(setFailedGiftTxs),
       subscribeCoinPurchases(setCoinPurchases),
       subscribeCoinPackages(setPackages),
       subscribeAllHostEarnings(setHostEarnings),
@@ -204,6 +237,7 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
       subscribeAllUsersForAdmin(setUsers),
       subscribeAllAgenciesForAdmin(setDualAgencies),
     ];
+    void getEconomyResetLockStatus().then(setResetLockStatus);
     return () => unsubs.forEach((u) => u());
   }, []);
 
@@ -479,8 +513,117 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
     [dualAgencies]
   );
 
+  const handleRunDryRunAudit = async () => {
+    setRunningDryRun(true);
+    try {
+      const report = await auditEconomyResetDryRun();
+      setDryRunReport(report);
+      setResetLockStatus({
+        alreadyExecuted: report.alreadyExecuted,
+        lockRecord: report.existingLockRecord || null,
+      });
+      onNotify(
+        `Dry-run audit complete: ${report.totalUsersScanned} users scanned (${report.usersWithNonZeroCoins} with Coins, ${report.usersWithNonZeroLevel} with Level > 0, ${report.usersWithActiveVip} with VIP).`
+      );
+    } catch (err: any) {
+      onError(err?.message || 'Dry-run audit failed.');
+    } finally {
+      setRunningDryRun(false);
+    }
+  };
+
+  const handleExportEconomyBackup = async () => {
+    setExportingBackup(true);
+    const res = await exportEconomyBackupSnapshot();
+    setExportingBackup(false);
+    if (res.success && res.backupId) {
+      setVerifiedBackupId(res.backupId);
+      setBackupFileInfo(
+        `${res.fileName || res.backupId} (${res.recordCounts?.users || 0} users, ${res.recordCounts?.wallets || 0} wallets, ${res.recordCounts?.earnings || 0} earnings)`
+      );
+      onNotify(`Pre-reset JSON backup created and downloaded (ID: ${res.backupId}).`);
+    } else {
+      onError(res.error || 'Backup export failed.');
+    }
+  };
+
+  const handleExecuteOneTimeReset = async () => {
+    if (resetLockStatus.alreadyExecuted) {
+      onError('One-time economy reset has already been completed and is permanently locked.');
+      return;
+    }
+    if (!verifiedBackupId) {
+      onError('Step 2 required: Export and download a full database backup before executing reset.');
+      return;
+    }
+    if (resetPhraseInput.trim() !== ECONOMY_RESET_CONFIRMATION_PHRASE) {
+      onError(`Type exact confirmation phrase: ${ECONOMY_RESET_CONFIRMATION_PHRASE}`);
+      return;
+    }
+    setExecutingReset(true);
+    const res = await executeOneTimeSuperAdminEconomyReset({
+      confirmationPhrase: resetPhraseInput.trim(),
+      backupId: verifiedBackupId,
+      reason: resetReasonInput.trim() || 'Initial Lenzo Party Economy Reset v1',
+    });
+    setExecutingReset(false);
+    if (res.success && res.report) {
+      setResetLockStatus({ alreadyExecuted: true, lockRecord: res.report });
+      setResetPhraseInput('');
+      onNotify(
+        `One-time Economy Reset completed and permanently locked! ${res.report.affectedUsersCount} users reset to Level 0 / VIP Disabled / 0 Coins. Host Diamonds & Withdrawals preserved.`
+      );
+    } else {
+      onError(res.error || 'One-time economy reset failed.');
+    }
+  };
+
+  const giftAuditStats = useMemo(() => {
+    const totalCoinsSpent = giftTxs.reduce((s, g) => s + Number(g.coinAmount || 0), 0);
+    const totalGiftsDelivered = giftTxs.reduce((s, g) => s + Number(g.quantity || 0), 0);
+    const comboTxCount = giftTxs.filter(
+      (g) => Boolean(g.isCombo) || Number(g.comboCount || 0) > 1 || Number(g.actualRoundsDelivered || 0) > 1
+    ).length;
+    const clampedComboCount = giftTxs.filter(
+      (g) =>
+        Boolean(g.comboStopped) ||
+        (typeof g.requestedQuantity === 'number' &&
+          typeof g.actualRoundsDelivered === 'number' &&
+          g.actualRoundsDelivered < g.requestedQuantity)
+    ).length;
+    const totalCirculatingCoins = users.reduce((s, u) => s + Math.max(0, Number(u.coins || 0)), 0);
+    const usersLevelGt0 = users.filter((u) => Number(u.level || 0) > 0).length;
+    const usersVipActive = users.filter((u) => Boolean(u.isVIP) || Number(u.vipLevel || 0) > 0).length;
+    return {
+      totalCoinsSpent,
+      totalGiftsDelivered,
+      comboTxCount,
+      clampedComboCount,
+      failedGiftCount: failedGiftTxs.length,
+      totalCirculatingCoins,
+      usersLevelGt0,
+      usersVipActive,
+    };
+  }, [giftTxs, failedGiftTxs, users]);
+
+  const filteredAuditUsers = useMemo(() => {
+    const q = userAuditSearch.trim().toLowerCase();
+    return users
+      .filter((u) => {
+        if (!q) return true;
+        return (
+          u.uid.toLowerCase().includes(q) ||
+          (u.fullName || '').toLowerCase().includes(q) ||
+          (u.username || '').toLowerCase().includes(q) ||
+          (u.displayId || '').toLowerCase().includes(q)
+        );
+      })
+      .slice(0, 60);
+  }, [users, userAuditSearch]);
+
   const subTabs: Array<{ id: FinanceSubTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'overview', label: 'Analytics', icon: BarChart3 },
+    { id: 'economy_audit', label: `Gifts & Reset (${failedGiftTxs.length})`, icon: Gift },
     { id: 'economy', label: 'Economy Settings', icon: Sliders },
     { id: 'packages', label: 'Coin Packages', icon: Coins },
     { id: 'hosts', label: 'Host Earnings', icon: Gem },
@@ -1670,6 +1813,395 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* ================================================================= */}
+      {/* 8. GIFTS/COMBO AUDIT, FAILED REQUESTS & ONE-TIME ECONOMY RESET    */}
+      {/* ================================================================= */}
+      {subTab === 'economy_audit' && (
+        <div className="space-y-4">
+          {/* Live Gift, Combo & Wallet Enforcement KPIs */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            <div className="p-3 rounded-2xl bg-[#160B2B] border border-amber-400/25">
+              <span className="text-[10px] text-[#A59AB8] block">Gift Coins Deducted</span>
+              <span className="text-base font-black text-[#FFC84A] font-mono">
+                {giftAuditStats.totalCoinsSpent.toLocaleString()}
+              </span>
+              <span className="text-[10px] text-[#B9AECF] block">
+                {giftAuditStats.totalGiftsDelivered.toLocaleString()} Gifts Sent
+              </span>
+            </div>
+            <div className="p-3 rounded-2xl bg-[#160B2B] border border-purple-400/30">
+              <span className="text-[10px] text-[#A59AB8] block">Combo Transactions</span>
+              <span className="text-base font-black text-purple-300 font-mono">
+                {giftAuditStats.comboTxCount.toLocaleString()}
+              </span>
+              <span className="text-[10px] text-amber-300 block">
+                {giftAuditStats.clampedComboCount} Auto-Stopped
+              </span>
+            </div>
+            <div className="p-3 rounded-2xl bg-[#160B2B] border border-rose-400/35">
+              <span className="text-[10px] text-[#A59AB8] block">Rejected / Failed Gifts</span>
+              <span className="text-base font-black text-rose-300 font-mono">
+                {giftAuditStats.failedGiftCount.toLocaleString()}
+              </span>
+              <span className="text-[10px] text-rose-200/80 block">Zero Coins Deducted</span>
+            </div>
+            <div className="p-3 rounded-2xl bg-[#160B2B] border border-emerald-400/30">
+              <span className="text-[10px] text-[#A59AB8] block">Circulating User Coins</span>
+              <span className="text-base font-black text-emerald-300 font-mono">
+                {giftAuditStats.totalCirculatingCoins.toLocaleString()}
+              </span>
+              <span className="text-[10px] text-[#B9AECF] block">{users.length} Registered Users</span>
+            </div>
+            <div className="p-3 rounded-2xl bg-[#160B2B] border border-cyan-400/30">
+              <span className="text-[10px] text-[#A59AB8] block">Users Level &gt; 0</span>
+              <span className="text-base font-black text-cyan-300 font-mono">
+                {giftAuditStats.usersLevelGt0.toLocaleString()}
+              </span>
+              <span className="text-[10px] text-[#B9AECF] block">Spend-Backed Only</span>
+            </div>
+            <div className="p-3 rounded-2xl bg-[#160B2B] border border-white/15">
+              <span className="text-[10px] text-[#A59AB8] block">Active VIP Accounts</span>
+              <span className="text-base font-black text-white font-mono">
+                {giftAuditStats.usersVipActive.toLocaleString()}
+              </span>
+              <span className="text-[10px] text-emerald-300 block">Decoupled from Level</span>
+            </div>
+          </div>
+
+          {/* SUPER ADMIN ONE-TIME INITIAL ECONOMY RESET & BACKUP CONTROL */}
+          <div className="p-4 rounded-2xl bg-[#160B2B] border border-rose-400/40 space-y-3">
+            <div className="flex items-start justify-between flex-wrap gap-2">
+              <div>
+                <h4 className="text-xs font-black uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
+                  {resetLockStatus.alreadyExecuted ? (
+                    <Lock className="w-4 h-4 text-emerald-400" />
+                  ) : (
+                    <RotateCcw className="w-4 h-4 text-rose-400" />
+                  )}
+                  Super Admin Controlled One-Time Economy Reset (v1)
+                </h4>
+                <p className="text-[11px] text-[#B9AECF] mt-0.5">
+                  Resets existing users&apos; Coins, Level, and VIP status to 0 / Disabled ONCE. Permanently preserves all accounts, Firebase UIDs, Permanent User IDs, profiles, reels, followers, agencies, gift assets, Host Diamond earnings, and withdrawal records. Never auto-runs on boot or login.
+                </p>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
+                  resetLockStatus.alreadyExecuted
+                    ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
+                    : 'bg-amber-500/20 border border-amber-400/40 text-amber-200'
+                }`}
+              >
+                {resetLockStatus.alreadyExecuted ? 'COMPLETED & PERMANENTLY LOCKED' : 'READY — SUPER ADMIN AUTH REQUIRED'}
+              </span>
+            </div>
+
+            {resetLockStatus.alreadyExecuted && resetLockStatus.lockRecord ? (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/30 space-y-2 text-xs">
+                <div className="font-black text-emerald-300 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4" />
+                  One-Time Reset Report (Locked Permanently — Cannot Run Again)
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
+                  <div>Users Reset: <strong className="text-white">{resetLockStatus.lockRecord.affectedUsersCount}</strong></div>
+                  <div>Wallet Coins Reset: <strong className="text-[#FFC84A]">{resetLockStatus.lockRecord.totalWalletCoinsReset.toLocaleString()}</strong></div>
+                  <div>Qualifying Spend Reset: <strong className="text-purple-300">{resetLockStatus.lockRecord.totalQualifyingSpendReset.toLocaleString()}</strong></div>
+                  <div>Host 💎 Preserved: <strong className="text-cyan-300">{resetLockStatus.lockRecord.preservedHostDiamondsTotal.toLocaleString()}</strong></div>
+                </div>
+                <div className="text-[10px] font-mono text-[#B9AECF]">
+                  Backup ID: {resetLockStatus.lockRecord.backupId} · Executed By: {resetLockStatus.lockRecord.executedByEmail} · At: {resetLockStatus.lockRecord.executedAt}
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Step 1 & Step 2 Buttons */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={runningDryRun}
+                    onClick={handleRunDryRunAudit}
+                    className="px-3.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-black flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${runningDryRun ? 'animate-spin' : ''}`} />
+                    {runningDryRun ? 'Auditing...' : 'Step 1: Run Dry-Run Audit & Field Report'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exportingBackup}
+                    onClick={handleExportEconomyBackup}
+                    className="px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-black flex items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {exportingBackup ? 'Exporting Backup...' : 'Step 2: Export & Download Full JSON Backup'}
+                  </button>
+                  {verifiedBackupId && (
+                    <span className="text-[10px] font-mono text-emerald-300">
+                      ✓ Backup Verified: {backupFileInfo}
+                    </span>
+                  )}
+                </div>
+
+                {/* Dry-Run Audit Report */}
+                {dryRunReport && (
+                  <div className="p-3 rounded-xl bg-[#0F071E] border border-cyan-400/25 space-y-2.5 text-xs">
+                    <div className="font-black text-cyan-300 text-[11px] uppercase">
+                      Pre-Reset Dry-Run Audit Report (Read-Only — Zero Changes Applied)
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
+                      <div>Users Scanned: <strong className="text-white">{dryRunReport.totalUsersScanned}</strong></div>
+                      <div>Users w/ Coins: <strong className="text-[#FFC84A]">{dryRunReport.usersWithNonZeroCoins}</strong> ({dryRunReport.totalWalletCoinsToReset.toLocaleString()} 🪙)</div>
+                      <div>Users w/ Level &gt; 0: <strong className="text-purple-300">{dryRunReport.usersWithNonZeroLevel}</strong></div>
+                      <div>Users w/ VIP: <strong className="text-rose-300">{dryRunReport.usersWithActiveVip}</strong></div>
+                      <div>Preserved Host 💎: <strong className="text-cyan-300">{dryRunReport.preservedHostDiamondsTotal.toLocaleString()}</strong></div>
+                      <div>Preserved Withdrawals: <strong className="text-emerald-300">{dryRunReport.preservedWithdrawalRequestsCount}</strong></div>
+                      <div>Profile Coins: <strong className="text-amber-200">{dryRunReport.totalProfileCoinsToReset.toLocaleString()}</strong></div>
+                      <div>Qualifying Spend: <strong className="text-purple-200">{dryRunReport.totalQualifyingSpendToReset.toLocaleString()}</strong></div>
+                    </div>
+                    <div className="space-y-1.5 pt-2 border-t border-white/10">
+                      {dryRunReport.fieldAudit.map((fa) => (
+                        <div key={fa.collection} className="text-[10px] font-mono bg-white/[0.03] p-2 rounded-lg">
+                          <div className="font-bold text-white">{fa.collection}</div>
+                          <div className="text-rose-300">Reset: {fa.fieldsReset.join(', ')}</div>
+                          <div className="text-emerald-300">Preserved: {fa.fieldsPreserved.join(', ')}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Step 3: Confirmation & Execution */}
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-400/30 space-y-2">
+                  <div className="text-[11px] font-black text-rose-200">
+                    Step 3: Super Admin Explicit Authorization (Type exact phrase:{' '}
+                    <span className="font-mono text-[#FFC84A]">{ECONOMY_RESET_CONFIRMATION_PHRASE}</span>)
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <input
+                      type="text"
+                      value={resetPhraseInput}
+                      onChange={(e) => setResetPhraseInput(e.target.value)}
+                      placeholder={ECONOMY_RESET_CONFIRMATION_PHRASE}
+                      className="bg-[#0F071E] border border-rose-400/40 rounded-xl px-3 py-2 text-white font-mono"
+                    />
+                    <input
+                      type="text"
+                      value={resetReasonInput}
+                      onChange={(e) => setResetReasonInput(e.target.value)}
+                      placeholder="Audit reason..."
+                      className="bg-[#0F071E] border border-white/15 rounded-xl px-3 py-2 text-white"
+                    />
+                    <button
+                      type="button"
+                      disabled={
+                        executingReset ||
+                        !verifiedBackupId ||
+                        resetPhraseInput.trim() !== ECONOMY_RESET_CONFIRMATION_PHRASE
+                      }
+                      onClick={handleExecuteOneTimeReset}
+                      className="px-4 py-2 rounded-xl bg-rose-500 text-white font-black text-xs disabled:opacity-40"
+                    >
+                      {executingReset ? 'Executing Reset...' : 'Execute One-Time Economy Reset'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Completed Gift/Combo Transactions + Failed/Rejected Gift Attempts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="p-4 rounded-2xl bg-[#160B2B] border border-white/10 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-black uppercase tracking-wider text-[#FFC84A]">
+                  Verified Gift &amp; Combo Transactions ({giftTxs.length})
+                </h4>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadCsvReport(
+                      `lenzo-gifts-combo-audit-${todayKey}.csv`,
+                      ['TX_ID', 'Date', 'Sender', 'Receiver', 'Gift', 'Requested', 'Delivered', 'Coins_Deducted', 'Prev_Bal', 'Rem_Bal', 'Is_Combo', 'Combo_Stopped'],
+                      giftTxs.map((g) => [
+                        g.id,
+                        g.createdAt,
+                        g.senderName,
+                        g.receiverName,
+                        g.giftName,
+                        g.requestedQuantity ?? g.quantity,
+                        g.quantity,
+                        g.coinAmount,
+                        g.previousBalance ?? '',
+                        g.remainingBalance ?? '',
+                        g.isCombo ? 'YES' : 'NO',
+                        g.comboStopped ? 'YES' : 'NO',
+                      ])
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-black flex items-center gap-1"
+                >
+                  <Download className="w-3 h-3" /> CSV
+                </button>
+              </div>
+              <div className="space-y-1.5 max-h-80 overflow-y-auto pr-1">
+                {giftTxs.length === 0 ? (
+                  <p className="text-xs text-[#A59AB8] py-4 text-center">No completed gift transactions yet.</p>
+                ) : (
+                  giftTxs.slice(0, 30).map((g) => (
+                    <div
+                      key={g.id}
+                      className="p-2.5 rounded-xl bg-white/[0.03] border border-white/5 text-[11px] space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-white truncate">
+                          {g.senderName} → {g.receiverName} ({g.quantity}× {g.giftName})
+                        </span>
+                        <span className="font-mono font-black text-[#FFC84A] shrink-0">
+                          -{g.coinAmount.toLocaleString()} 🪙
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-[#A59AB8] font-mono flex flex-wrap items-center gap-2">
+                        {typeof g.previousBalance === 'number' && typeof g.remainingBalance === 'number' && (
+                          <span>Bal: {g.previousBalance.toLocaleString()} → {g.remainingBalance.toLocaleString()}</span>
+                        )}
+                        {g.isCombo && (
+                          <span className="px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 font-bold">
+                            COMBO{g.comboCount ? ` ×${g.comboCount}` : ''}
+                          </span>
+                        )}
+                        {g.comboStopped && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 font-bold">
+                            AUTO-STOPPED
+                          </span>
+                        )}
+                        <span>Host: +{g.hostDiamondsAmount.toLocaleString()} 💎</span>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-[#160B2B] border border-rose-400/25 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h4 className="text-xs font-black uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
+                  <XCircle className="w-3.5 h-3.5" /> Failed / Rejected Gift Requests ({failedGiftTxs.length})
+                </h4>
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadCsvReport(
+                      `lenzo-failed-gifts-${todayKey}.csv`,
+                      ['ID', 'Date', 'Sender', 'Gift', 'Unit_Price', 'Req_Qty', 'Available_Coins', 'Required_Coins', 'Code', 'Reason'],
+                      failedGiftTxs.map((f) => [
+                        f.id,
+                        f.createdAt,
+                        f.senderName,
+                        f.giftName,
+                        f.unitPriceCoins,
+                        f.requestedQuantity,
+                        f.availableBalance,
+                        f.requiredCoins,
+                        f.errorCode,
+                        f.reason,
+                      ])
+                    )
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-black flex items-center gap-1"
+                >
+                  <Download className="w-3 h-3" /> CSV
+                </button>
+              </div>
+              <div className="space-y-1.5 max-h-80 overflow-y-auto pr-1">
+                {failedGiftTxs.length === 0 ? (
+                  <p className="text-xs text-[#A59AB8] py-4 text-center">No rejected or failed gift attempts logged.</p>
+                ) : (
+                  failedGiftTxs.slice(0, 30).map((f) => (
+                    <div
+                      key={f.id}
+                      className="p-2.5 rounded-xl bg-rose-500/[0.06] border border-rose-400/20 text-[11px] space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-white truncate">
+                          {f.senderName} · {f.requestedQuantity}× {f.giftName}
+                        </span>
+                        <span className="text-[10px] font-mono font-black text-rose-300 uppercase shrink-0">
+                          {f.errorCode}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-rose-200">{f.reason}</div>
+                      <div className="text-[10px] font-mono text-[#A59AB8]">
+                        Avail: {f.availableBalance.toLocaleString()} 🪙 vs Req: {f.requiredCoins.toLocaleString()} 🪙 · {f.createdAt.slice(0, 19).replace('T', ' ')}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Registered Users Balance, Level & VIP Audit Table */}
+          <div className="p-4 rounded-2xl bg-[#160B2B] border border-white/10 space-y-3">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h4 className="text-xs font-black uppercase tracking-wider text-white">
+                User Coin Balances, Levels &amp; VIP Audit ({users.length})
+              </h4>
+              <div className="relative min-w-[220px]">
+                <Search className="w-3.5 h-3.5 text-[#A59AB8] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={userAuditSearch}
+                  onChange={(e) => setUserAuditSearch(e.target.value)}
+                  placeholder="Search user name, ID, UID..."
+                  className="w-full bg-[#0F071E] border border-white/15 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white"
+                />
+              </div>
+            </div>
+            <div className="overflow-x-auto rounded-xl border border-white/10">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-white/[0.06] text-[10px] uppercase tracking-wider text-[#C5B9DE]">
+                  <tr>
+                    <th className="py-2 px-3">User / Permanent ID</th>
+                    <th className="py-2 px-3">Gifting Coins</th>
+                    <th className="py-2 px-3">User Level</th>
+                    <th className="py-2 px-3">VIP Status</th>
+                    <th className="py-2 px-3">Preserved 💎</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {filteredAuditUsers.map((u) => (
+                    <tr key={u.uid} className="hover:bg-white/[0.03]">
+                      <td className="py-2 px-3">
+                        <div className="font-bold text-white">{u.fullName || 'User'}</div>
+                        <div className="text-[10px] font-mono text-[#A59AB8]">
+                          ID: {u.displayId || u.uid.slice(0, 8)} · {u.username || ''}
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 font-mono font-bold text-[#FFC84A]">
+                        {Math.max(0, Number(u.coins || 0)).toLocaleString()}
+                      </td>
+                      <td className="py-2 px-3 font-mono font-bold text-cyan-300">
+                        Lv.{Math.max(0, Number(u.level || 0))}
+                      </td>
+                      <td className="py-2 px-3 font-mono text-[11px]">
+                        {u.isVIP || (u.vipLevel || 0) > 0 ? (
+                          <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
+                            VIP {u.vipLevel || 1}
+                          </span>
+                        ) : (
+                          <span className="text-[#A59AB8]">Disabled (0)</span>
+                        )}
+                      </td>
+                      <td className="py-2 px-3 font-mono text-emerald-300">
+                        💎 {Math.max(0, Number(u.diamonds || 0)).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

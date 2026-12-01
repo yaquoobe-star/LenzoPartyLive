@@ -92,10 +92,14 @@ export interface FinancialTransaction {
   category: FinancialTransactionCategory;
   balanceType: 'wallet' | 'earnings' | 'beans';
   amount: number; // positive or negative
+  previousBalance?: number;
+  balanceAfter?: number;
+  creditSource?: 'admin_credit' | 'agency_credit' | 'verified_purchase' | 'diamond_conversion' | 'gift_debit' | 'refund' | 'store_debit' | 'system';
+  actorId?: string;
   paidCoins?: number;
   bonusCoins?: number;
   pkrAmount?: number;
-  status: 'completed' | 'pending' | 'rejected' | 'processing' | 'reversed';
+  status: 'completed' | 'pending' | 'rejected' | 'processing' | 'reversed' | 'failed';
   description: string;
   timestamp: string;
   timestampMillis: number;
@@ -202,15 +206,28 @@ export interface GiftTransactionRecord {
   id: string;
   idempotencyKey: string;
   senderId: string;
+  senderDisplayId?: string;
   senderName: string;
   receiverId: string;
+  receiverDisplayId?: string;
+  receiverIds?: string[];
+  receiverDisplayIds?: string[];
   receiverName: string;
+  recipientCount?: number;
   giftId: string;
   giftName: string;
   giftIcon?: string;
-  quantity: number;
+  requestedQuantity?: number;
+  quantity: number;               // Actual total gifts delivered across all recipients
+  actualRoundsDelivered?: number; // Rounds delivered per recipient
   unitPriceCoins: number;
-  coinAmount: number;
+  coinAmount: number;             // Actual coins deducted
+  previousBalance?: number;
+  remainingBalance?: number;
+  isCombo?: boolean;
+  comboCount?: number;
+  comboGroupId?: string;
+  comboStopped?: boolean;
   appSharePercent: number;
   hostSharePercent: number;
   appBeansAmount: number;
@@ -222,6 +239,47 @@ export interface GiftTransactionRecord {
   status: 'completed';
   createdAt: string;
   createdAtMillis: number;
+}
+
+export interface FailedGiftTransactionRecord {
+  id: string;
+  idempotencyKey?: string;
+  senderId: string;
+  senderDisplayId?: string;
+  senderName: string;
+  receiverId: string;
+  receiverIds?: string[];
+  receiverName?: string;
+  recipientCount: number;
+  giftId: string;
+  giftName: string;
+  unitPriceCoins: number;
+  requestedQuantity: number;
+  availableBalance: number;
+  requiredCoins: number;
+  isCombo?: boolean;
+  comboGroupId?: string;
+  context?: string;
+  roomId?: string;
+  reason: string;
+  errorCode: string;
+  status: 'rejected' | 'failed';
+  createdAt: string;
+  createdAtMillis: number;
+}
+
+export interface SendGiftSettlementResult {
+  success: boolean;
+  actualRoundsSent: number;
+  actualGiftsSent: number;
+  actualCoinsDeducted: number;
+  previousBalance: number;
+  remainingBalance: number;
+  comboStopped: boolean;
+  stopReason?: string;
+  transactionId?: string;
+  duplicate?: boolean;
+  error?: string;
 }
 
 export interface CoinPurchaseRecord {
@@ -292,7 +350,9 @@ export interface FinancialAuditLog {
     | 'agency_commission_update'
     | 'agency_commission_payout'
     | 'balance_reconciliation'
-    | 'balance_adjustment';
+    | 'balance_adjustment'
+    | 'economy_reset_backup'
+    | 'economy_one_time_reset';
   targetId: string;
   targetLabel: string;
   previousValue?: Record<string, any> | null;

@@ -38,6 +38,10 @@ import {
   isSeatLockedByHostLevel,
   sanitizeUserLevel,
 } from '../utils/partySeatRules';
+import {
+  CURRENT_ROOM_SCHEMA_VERSION,
+  migratePartyRoomSchema,
+} from '../shared/roomSchemaMigration';
 
 /**
  * 1. REAL POSTS / VIDEOS FIRESTORE SERVICE
@@ -354,7 +358,7 @@ function normalizeFirestorePartyRoom(id: string, data: any): PartyRoom {
         ? 'empty'
         : 'active';
 
-  return {
+  const baseNormalized: PartyRoom = {
     id,
     displayId: String(data?.displayId || id.replace(/[^0-9]/g, '').slice(-5) || '10001'),
     title: String(data?.title || 'Party Voice Room'),
@@ -370,6 +374,7 @@ function normalizeFirestorePartyRoom(id: string, data: any): PartyRoom {
     ...(data?.password ? { password: String(data.password) } : {}),
     announcement: String(data?.announcement || 'Welcome to my party voice room!'),
     seats,
+    seatMeta: data?.seatMeta && typeof data.seatMeta === 'object' ? data.seatMeta : undefined,
     mutedSeatIndices: Array.isArray(data?.mutedSeatIndices) ? data.mutedSeatIndices : [],
     seatRequests: Array.isArray(data?.seatRequests) ? data.seatRequests : [],
     isLocked: Boolean(data?.isLocked),
@@ -394,7 +399,10 @@ function normalizeFirestorePartyRoom(id: string, data: any): PartyRoom {
       data?.seatDesign === 'crystal' || data?.seatDesign === 'cyber'
         ? data.seatDesign
         : 'throne',
+    roomSchemaVersion:
+      typeof data?.roomSchemaVersion === 'number' ? data.roomSchemaVersion : 1,
   };
+  return migratePartyRoomSchema(baseNormalized).room;
 }
 
 function normalizeFirestoreLiveStream(id: string, data: any): LiveStream {
@@ -584,6 +592,7 @@ export async function createFirestorePartyRoom(room: PartyRoom | Omit<PartyRoom,
       isOwnerPresent: true,
       emptySince: null,
       closesAt: null,
+      roomSchemaVersion: CURRENT_ROOM_SCHEMA_VERSION,
     });
 
     if (room.roomType === 'private' && room.password && room.password.trim()) {

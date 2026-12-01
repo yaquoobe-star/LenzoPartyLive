@@ -1674,6 +1674,32 @@ var Logger = class {
 		this._logHandler(this, LogLevel.ERROR, ...args);
 	}
 };
+function setUserLogHandler(logCallback, options) {
+	for (const instance of instances) {
+		let customLogLevel = null;
+		if (options && options.level) customLogLevel = levelStringToEnum[options.level];
+		if (logCallback === null) instance.userLogHandler = null;
+		else instance.userLogHandler = (instance, level, ...args) => {
+			const message = args.map((arg) => {
+				if (arg == null) return null;
+				else if (typeof arg === "string") return arg;
+				else if (typeof arg === "number" || typeof arg === "boolean") return arg.toString();
+				else if (arg instanceof Error) return arg.message;
+				else try {
+					return JSON.stringify(arg);
+				} catch (ignored) {
+					return null;
+				}
+			}).filter((arg) => arg).join(" ");
+			if (level >= (customLogLevel ?? instance.logLevel)) logCallback({
+				level: LogLevel[level].toLowerCase(),
+				message,
+				args,
+				type: instance.name
+			});
+		};
+	}
+}
 // node_modules/idb/build/wrap-idb-value.js
 var instanceOfAny = (object, constructors) => constructors.some((c) => object instanceof c);
 var idbProxyableTypes;
@@ -2313,6 +2339,17 @@ function registerVersion(libraryKeyOrName, version, variant) {
 		library,
 		version
 	}), "VERSION"));
+}
+/**
+* Sets log handler for all Firebase SDKs.
+* @param logCallback - An optional custom log handler that executes user code whenever
+* the Firebase SDK makes a logging call.
+*
+* @public
+*/
+function onLog(logCallback, options) {
+	if (logCallback !== null && typeof logCallback !== "function") throw ERROR_FACTORY$3.create("invalid-log-argument");
+	setUserLogHandler(logCallback, options);
 }
 /**
 * @license
@@ -19504,6 +19541,21 @@ function __PRIVATE_setSDKVersion(e) {
 var ve = new Logger("@firebase/firestore");
 function __PRIVATE_getLogLevel() {
 	return ve.logLevel;
+}
+/**
+* Sets the verbosity of Cloud Firestore logs (debug, error, or silent).
+*
+* @param logLevel - The verbosity you set for activity and error logging. Can
+*   be any of the following values:
+*
+*   <ul>
+*     <li>`debug` for the most verbose logging level, primarily for
+*     debugging.</li>
+*     <li>`error` to log errors only.</li>
+*     <li><code>`silent` to turn off logging.</li>
+*   </ul>
+*/ function setLogLevel(e) {
+	ve.setLogLevel(e);
 }
 function __PRIVATE_logDebug(e, ...t) {
 	if (ve.logLevel <= LogLevel.DEBUG) {
@@ -37890,6 +37942,16 @@ function getDocs(e) {
 	const t = ua(e.firestore, fa), n = ha(t), r = new pa(t);
 	return __PRIVATE_validateHasExplicitOrderByForLimitToLast(e._query), __PRIVATE_firestoreClientGetDocumentsViaSnapshotListener(n, e._query).then(((n) => new QuerySnapshot(t, r, e, n)));
 }
+/**
+* Executes the query and returns the results as a `QuerySnapshot` from the
+* server. Returns an error if the network is not available.
+*
+* @returns A `Promise` that resolves with the results of the query.
+*/ function getDocsFromServer(e) {
+	e = ua(e, Query);
+	const t = ua(e.firestore, fa), n = ha(t), r = new pa(t);
+	return __PRIVATE_firestoreClientGetDocumentsViaSnapshotListener(n, e._query, { source: "server" }).then(((n) => new QuerySnapshot(t, r, e, n)));
+}
 function setDoc(e, t, n) {
 	e = ua(e, ta);
 	const r = ua(e.firestore, fa), s = __PRIVATE_applyFirestoreDataConverter(e.converter, t, n);
@@ -43602,4 +43664,4 @@ function registerAnalytics() {
 	}
 }
 registerAnalytics();
-export { signInWithCredential as $, collection as A, browserLocalPersistence as B, startAfter as C, Timestamp as D, writeBatch as E, increment as F, linkWithCredential as G, createUserWithEmailAndPassword as H, initializeFirestore as I, reauthenticateWithCredential as J, linkWithPopup as K, serverTimestamp as L, doc as M, enableNetwork as N, arrayRemove as O, getFirestore as P, setPersistence as Q, EmailAuthProvider as R, setDoc as S, where as T, getAuth as U, browserSessionPersistence as V, getRedirectResult as W, sendEmailVerification as X, reauthenticateWithPopup as Y, sendPasswordResetEmail as Z, memoryLocalCache as _, initializeAppCheck as a, getApp as at, query as b, getStorage as c, addDoc as d, signInWithEmailAndPassword as et, deleteDoc as f, limit as g, getDocs as h, ReCaptchaV3Provider as i, updateProfile as it, deleteField as j, arrayUnion as k, ref as l, getDocFromServer as m, isSupported as n, signInWithRedirect as nt, deleteObject as o, getApps as ot, getDoc as p, onAuthStateChanged as q, ReCaptchaEnterpriseProvider as r, signOut as rt, getDownloadURL as s, initializeApp as st, getAnalytics as t, signInWithPopup as tt, uploadBytesResumable as u, onSnapshot as v, updateDoc as w, runTransaction as x, orderBy as y, GoogleAuthProvider as z };
+export { sendPasswordResetEmail as $, arrayUnion as A, EmailAuthProvider as B, setDoc as C, writeBatch as D, where as E, getFirestore as F, getAuth as G, browserLocalPersistence as H, increment as I, linkWithPopup as J, getRedirectResult as K, initializeFirestore as L, deleteField as M, doc as N, Timestamp as O, enableNetwork as P, sendEmailVerification as Q, serverTimestamp as R, runTransaction as S, updateDoc as T, browserSessionPersistence as U, GoogleAuthProvider as V, createUserWithEmailAndPassword as W, reauthenticateWithCredential as X, onAuthStateChanged as Y, reauthenticateWithPopup as Z, limit as _, initializeAppCheck as a, signOut as at, orderBy as b, getStorage as c, getApps as ct, addDoc as d, setPersistence as et, deleteDoc as f, getDocsFromServer as g, getDocs as h, ReCaptchaV3Provider as i, signInWithRedirect as it, collection as j, arrayRemove as k, ref as l, initializeApp as lt, getDocFromServer as m, isSupported as n, signInWithEmailAndPassword as nt, deleteObject as o, updateProfile as ot, getDoc as p, linkWithCredential as q, ReCaptchaEnterpriseProvider as r, signInWithPopup as rt, getDownloadURL as s, getApp as st, getAnalytics as t, signInWithCredential as tt, uploadBytesResumable as u, onLog as ut, memoryLocalCache as v, startAfter as w, query as x, onSnapshot as y, setLogLevel as z };

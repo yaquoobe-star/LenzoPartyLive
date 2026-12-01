@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
-import { Mic, MicOff, Maximize2, X, Radio } from 'lucide-react';
+import { Mic, MicOff, Maximize2, X, Radio, Download, RefreshCw, AlertTriangle } from 'lucide-react';
 import { 
   ScreenType, 
   UserProfile, 
@@ -83,12 +83,15 @@ import {
 import { liveAndRoomService } from './services/liveAndRoomService';
 import { EMPTY_ROOM_CLEANUP_MS, PARTY_EMPTY_ROOM_CLEANUP_MS } from './shared/roomLifecycleConfig';
 import {
+  processBatchGiftTransaction,
   processGiftTransaction,
   subscribeUserWallet,
   subscribeUserEarnings,
   subscribeWalletSettings,
   DEFAULT_WALLET_SETTINGS,
 } from './services/walletService';
+import { INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE } from './shared/financialEngine';
+import type { SendGiftSettlementResult } from './types';
 import {
   BlockedUserRecord,
   blockUser,
@@ -114,6 +117,10 @@ import {
   mergeEffectiveGiftCatalog,
   subscribeGiftCatalogOverrides,
 } from './services/superAdminService';
+import {
+  BackendVersionCheckResult,
+  checkBackendVersionCompatibility,
+} from './services/versionService';
 
 // Common Components
 import { BottomNav } from './components/common/BottomNav';
@@ -555,6 +562,16 @@ export default function App() {
 
   const [myModerators, setMyModerators] = useState<HostModeratorRecord[]>([]);
   const [activeDeviceBan, setActiveDeviceBan] = useState<BannedDeviceRecord | null>(null);
+  const [versionCheckResult, setVersionCheckResult] = useState<BackendVersionCheckResult | null>(null);
+  const [isRecheckingVersion, setIsRecheckingVersion] = useState(false);
+  const [dismissedOptionalVersionKey, setDismissedOptionalVersionKey] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem('lenzo_dismissed_update_version') || '';
+    } catch {
+      return '';
+    }
+  });
+  const lastVersionCheckAtRef = useRef<number>(0);
   const currentDeviceId = getOrCreateDeviceId();
   const [authenticatedUid, setAuthenticatedUid] = useState<string | null>(auth.currentUser?.uid || null);
   const [authenticatedEmail, setAuthenticatedEmail] = useState<string>(
@@ -603,6 +620,41 @@ export default function App() {
     window.addEventListener('popstate', evaluateAdminRoute);
     return () => window.removeEventListener('popstate', evaluateAdminRoute);
   }, [currentScreen, isAuthorizedAdmin, isAdminProgressionOpen]);
+
+  // Platform-aware version compatibility check (Android versionCode / Web semver separately).
+  // Never blocks forward-compatible builds or temporarily unreachable backend states.
+  const runVersionCompatibilityCheck = useCallback(async (force = false) => {
+    const now = Date.now();
+    if (!force && now - lastVersionCheckAtRef.current < 30_000) return;
+    lastVersionCheckAtRef.current = now;
+    if (force) setIsRecheckingVersion(true);
+    try {
+      const result = await checkBackendVersionCompatibility();
+      setVersionCheckResult(result);
+    } catch {
+      // Transient backend unavailability must never cause an unhandled rejection
+    } finally {
+      if (force) setIsRecheckingVersion(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void runVersionCompatibilityCheck(true);
+    const onResume = () => {
+      if (document.visibilityState === 'visible') {
+        void runVersionCompatibilityCheck(false);
+      }
+    };
+    const onOnline = () => {
+      void runVersionCompatibilityCheck(false);
+    };
+    document.addEventListener('visibilitychange', onResume);
+    window.addEventListener('online', onOnline);
+    return () => {
+      document.removeEventListener('visibilitychange', onResume);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [runVersionCompatibilityCheck]);
 
   // Subscribe to current user's blocked list, users who blocked current user, active party room kicks & lifetime moderators
   useEffect(() => {
@@ -1440,42 +1492,46 @@ export default function App() {
     };
 
     const loadRealtimeBackendState = async () => {
-      const [streams, rooms, rankings] = await Promise.all([
-        liveAndRoomService.fetchActiveStreams(),
-        liveAndRoomService.fetchActiveRooms(),
-        liveAndRoomService.fetchTopBroadcasters(),
-      ]);
-      if (!active) return;
+      try {
+        const [streams, rooms, rankings] = await Promise.all([
+          liveAndRoomService.fetchActiveStreams(),
+          liveAndRoomService.fetchActiveRooms(),
+          liveAndRoomService.fetchTopBroadcasters(),
+        ]);
+        if (!active) return;
 
-      backendLiveIdsRef.current = new Set(streams.map((s) => s.id));
-      backendRoomIdsRef.current = new Set(rooms.map((r) => r.id));
+        backendLiveIdsRef.current = new Set(streams.map((s) => s.id));
+        backendRoomIdsRef.current = new Set(rooms.map((r) => r.id));
 
-      setLiveStreams((prev) => {
-        const mergedMap = new Map<string, LiveStream>();
-        prev.forEach((s) => {
-          if (!endedLiveIdsRef.current.has(s.id)) mergedMap.set(s.id, s);
+        setLiveStreams((prev) => {
+          const mergedMap = new Map<string, LiveStream>();
+          prev.forEach((s) => {
+            if (!endedLiveIdsRef.current.has(s.id)) mergedMap.set(s.id, s);
+          });
+          streams.forEach((s) => {
+            if (!endedLiveIdsRef.current.has(s.id)) mergedMap.set(s.id, s);
+          });
+          return dedupeLiveStreamsByHost(Array.from(mergedMap.values()));
         });
-        streams.forEach((s) => {
-          if (!endedLiveIdsRef.current.has(s.id)) mergedMap.set(s.id, s);
-        });
-        return dedupeLiveStreamsByHost(Array.from(mergedMap.values()));
-      });
 
-      setPartyRooms((prev) => {
-        const mergedMap = new Map<string, PartyRoom>();
-        prev.forEach((r) => {
-          if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
+        setPartyRooms((prev) => {
+          const mergedMap = new Map<string, PartyRoom>();
+          prev.forEach((r) => {
+            if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
+          });
+          rooms.forEach((r) => {
+            if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
+          });
+          return dedupePartyRoomsByHost(Array.from(mergedMap.values()));
         });
-        rooms.forEach((r) => {
-          if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
-        });
-        return dedupePartyRoomsByHost(Array.from(mergedMap.values()));
-      });
 
-      setTopBroadcasters(rankings.broadcasters);
+        setTopBroadcasters(rankings.broadcasters);
+      } catch {
+        // Recover gracefully on next WebSocket sync or manual refresh
+      }
     };
 
-    loadRealtimeBackendState();
+    void loadRealtimeBackendState();
 
     const unsubRealtime = liveAndRoomService.addEventListener((event, payload) => {
       if (event === 'live:directory_updated' && payload) {
@@ -1492,14 +1548,14 @@ export default function App() {
           }
           liveAndRoomService.fetchTopBroadcasters().then((res) => {
             if (active) setTopBroadcasters(res.broadcasters);
-          });
+          }).catch(() => {});
         } else if (payload.stream) {
           endedLiveIdsRef.current.delete(payload.stream.id);
           upsertStream(payload.stream as LiveStream);
           if (payload.action === 'started') {
             liveAndRoomService.fetchTopBroadcasters().then((res) => {
               if (active) setTopBroadcasters(res.broadcasters);
-            });
+            }).catch(() => {});
           }
         }
       } else if (event === 'live:ended' && payload?.streamId) {
@@ -1515,7 +1571,7 @@ export default function App() {
         }
         liveAndRoomService.fetchTopBroadcasters().then((res) => {
           if (active) setTopBroadcasters(res.broadcasters);
-        });
+        }).catch(() => {});
       } else if (
         (event === 'live:empty_countdown_started' || event === 'live:reactivated' || event === 'live:host_left') &&
         payload?.stream
@@ -2540,8 +2596,16 @@ export default function App() {
   };
 
   const handleGalleryFileSelected = (file: File) => {
-    const url = URL.createObjectURL(file);
-    setStagedVideoData({ url, file });
+    setStagedVideoData((prev) => {
+      if (prev?.url && prev.url.startsWith('blob:')) {
+        try {
+          URL.revokeObjectURL(prev.url);
+        } catch {
+          // ignore
+        }
+      }
+      return { url: URL.createObjectURL(file), file };
+    });
     setCurrentScreen('upload_video');
   };
 
@@ -2585,11 +2649,17 @@ export default function App() {
           crewName: updated.crewName || '',
           crewBadge: updated.crewBadge || '',
         };
-        if (updated.avatar && updated.avatar.trim() && updated.avatar.length <= 180000) {
-          payload.profileImage = updated.avatar.trim();
+        const safeAvatar = updated.avatar?.trim() || '';
+        const isPersistableMediaUrl = (u: string) =>
+          u.length > 0 &&
+          u.length <= 180000 &&
+          !/^(blob:|file:|javascript:|vbscript:)/i.test(u);
+        if (isPersistableMediaUrl(safeAvatar)) {
+          payload.profileImage = safeAvatar;
         }
-        if (typeof updated.coverImage === 'string' && updated.coverImage.length <= 180000) {
-          payload.coverImage = updated.coverImage.trim();
+        const safeCover = typeof updated.coverImage === 'string' ? updated.coverImage.trim() : '';
+        if (safeCover === '' || isPersistableMediaUrl(safeCover)) {
+          payload.coverImage = safeCover;
         }
         await updateDoc(userRef, payload);
       } catch (err) {
@@ -2628,7 +2698,7 @@ export default function App() {
     return list;
   }, [activeAudioRoom, isAudioRoomMinimized, currentScreen]);
 
-  // Handler: Send Gift (Supports single, 1-by-1 multi-select, Send-to-All seated, and rapid-tap Combo mode)
+  // Handler: Send Gift (Strict atomic wallet settlement FIRST; zero free gifts; exact combo clamping; VIP decoupled)
   const handleSendGift = async (
     gift: GiftItem,
     quantity: number,
@@ -2638,7 +2708,7 @@ export default function App() {
       comboCount?: number;
       comboGroupId?: string;
     }
-  ) => {
+  ): Promise<SendGiftSettlementResult> => {
     const rawRecipients = Array.isArray(recipientOrList) ? recipientOrList : [recipientOrList];
     const dedupedRecipients: UserProfile[] = [];
     const seenIds = new Set<string>();
@@ -2647,7 +2717,22 @@ export default function App() {
       seenIds.add(r.id);
       dedupedRecipients.push(r);
     }
-    if (dedupedRecipients.length === 0) return;
+    const requestedQuantity = Math.max(1, Math.floor(Number(quantity) || 1));
+    const currentKnownBalance = Math.max(0, Math.floor(Number(currentUser.coins) || 0));
+
+    if (dedupedRecipients.length === 0) {
+      return {
+        success: false,
+        actualRoundsSent: 0,
+        actualGiftsSent: 0,
+        actualCoinsDeducted: 0,
+        previousBalance: currentKnownBalance,
+        remainingBalance: currentKnownBalance,
+        comboStopped: true,
+        stopReason: 'Please select at least one recipient.',
+        error: 'Please select at least one recipient.',
+      };
+    }
 
     const allowedRecipients = dedupedRecipients.filter(
       (r) => r.id === currentUser.id || !isBlockedRelationship(r.id)
@@ -2655,24 +2740,24 @@ export default function App() {
     if (allowedRecipients.length === 0) {
       const firstBlocked = dedupedRecipients[0];
       setIsGiftShopOpen(false);
-      showAppToast(
-        isBlockedByMe(firstBlocked.id)
-          ? `Unblock ${firstBlocked.name} to send gifts.`
-          : 'You cannot send gifts to this user.'
-      );
-      return;
+      const blockedMsg = isBlockedByMe(firstBlocked.id)
+        ? `Unblock ${firstBlocked.name} to send gifts.`
+        : 'You cannot send gifts to this user.';
+      showAppToast(blockedMsg);
+      return {
+        success: false,
+        actualRoundsSent: 0,
+        actualGiftsSent: 0,
+        actualCoinsDeducted: 0,
+        previousBalance: currentKnownBalance,
+        remainingBalance: currentKnownBalance,
+        comboStopped: true,
+        stopReason: blockedMsg,
+        error: blockedMsg,
+      };
     }
 
     const recipientCount = allowedRecipients.length;
-    const perRecipientCost = gift.coins * quantity;
-    const totalCost = perRecipientCost * recipientCount;
-    const availableBalance = Math.min(currentUser.coins, liveCoinsGuardRef.current);
-    if (availableBalance < totalCost) {
-      showAppToast(`Insufficient Coins (${availableBalance.toLocaleString()}). Buy coins from an Active Agency.`);
-      return;
-    }
-    liveCoinsGuardRef.current = Math.max(0, availableBalance - totalCost);
-
     const primaryRecipient = allowedRecipients[0];
     const isSendToAll = Boolean(options?.isSendToAll && recipientCount > 1);
     const recipientDisplayLabel =
@@ -2681,11 +2766,11 @@ export default function App() {
         : recipientCount > 1
           ? `${primaryRecipient.name} +${recipientCount - 1} more`
           : primaryRecipient.name;
-    const combinedQuantity = quantity * recipientCount;
     const comboCount = typeof options?.comboCount === 'number' && options.comboCount > 0 ? options.comboCount : undefined;
     const comboGroupId = options?.comboGroupId || undefined;
+    const isComboSend = Boolean(comboCount || comboGroupId || requestedQuantity > 1);
 
-    // Shared idempotency eventId so sender's local animation, direct WS relay, HTTP record & Firestore never double-play
+    // Unique idempotency key for this gift / combo step
     const giftEventId = `gift_${currentUser.id.slice(0, 8)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const senderSnapshot = currentUser;
     const inActiveLive = Boolean(activeLiveStream && !isLiveStreamMinimized && currentScreen === 'live_active');
@@ -2696,20 +2781,63 @@ export default function App() {
     const targetRoomHostId = inActivePartyRoom && activeAudioRoom ? activeAudioRoom.host.id : undefined;
     const targetStreamHostId = inActiveLive && activeLiveStream ? activeLiveStream.host.id : undefined;
 
-    // 1. 0ms Optimistic Coin Deduction for Sender (rolled back cleanly for any failed settlement)
+    // 1. MANDATORY FIRST STEP: Authoritative Atomic Wallet Deduction & Multi-Recipient / Combo Clamping
+    //    No animation, no room broadcast, no PK score, and no level gain may happen until this succeeds.
+    const settlement = await processBatchGiftTransaction(
+      senderSnapshot,
+      allowedRecipients,
+      gift,
+      requestedQuantity,
+      walletSettingsRef.current,
+      {
+        context: targetRoomId ? 'party_room' : targetStreamId ? 'live_stream' : 'direct',
+        roomId: targetRoomId || targetStreamId || '',
+        idempotencyKey: giftEventId,
+        isCombo: isComboSend,
+        comboCount,
+        comboGroupId,
+      }
+    );
+
+    // Always synchronize local wallet balance to the authoritative Firestore balance returned by settlement
+    const authoritativeRemainingCoins = Math.max(0, Math.floor(Number(settlement.remainingBalance) || 0));
+    const selfNetDiamonds = Math.max(0, Math.floor(Number(settlement.selfNetDiamonds) || 0));
     setCurrentUser((prev) => {
       const next = {
         ...prev,
-        coins: Math.max(0, prev.coins - totalCost),
+        coins: authoritativeRemainingCoins,
+        ...(selfNetDiamonds > 0 ? { diamonds: (prev.diamonds || 0) + selfNetDiamonds } : {}),
       };
       liveCoinsGuardRef.current = next.coins;
       saveStoredUserProfile(next);
       return next;
     });
 
-    // 2. 0ms INSTANT Full-Screen Gift Animation for Sender (merges live if comboGroupId matches!)
+    // Hard stop if wallet deduction failed or 0 gifts were deliverable
+    if (!settlement.success || settlement.actualGiftsSent <= 0 || settlement.actualCoinsDeducted <= 0) {
+      showAppToast(settlement.error || settlement.stopReason || INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
+      return settlement;
+    }
+
+    const confirmedRounds = settlement.actualRoundsSent;
+    const confirmedTotalGifts = settlement.actualGiftsSent;
+    const confirmedCoinsDeducted = settlement.actualCoinsDeducted;
+    const confirmedTxId = settlement.transactionId || giftEventId;
+
+    // Notify user immediately if combo was clamped or remaining balance cannot afford another gift
+    if (settlement.comboStopped) {
+      if (confirmedRounds < requestedQuantity) {
+        showAppToast(
+          `Delivered ${confirmedRounds}/${requestedQuantity}× (${confirmedCoinsDeducted.toLocaleString()} Coins) — ${INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE}`
+        );
+      } else if (isComboSend) {
+        showAppToast(INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
+      }
+    }
+
+    // 2. Full-Screen Gift Animation (Triggered ONLY AFTER confirmed atomic Coin deduction)
     setActiveGiftCelebration({
-      id: giftEventId,
+      id: confirmedTxId,
       gift,
       sender: senderSnapshot.name,
       senderId: senderSnapshot.id,
@@ -2720,7 +2848,7 @@ export default function App() {
       ...(isSendToAll ? { isSendToAll: true } : {}),
       ...(comboCount ? { comboCount } : {}),
       ...(comboGroupId ? { comboGroupId } : {}),
-      quantity: combinedQuantity,
+      quantity: confirmedTotalGifts,
       timestamp: Date.now(),
       ...(targetRoomId
         ? { roomId: targetRoomId, screenScope: 'party_room' as const }
@@ -2731,7 +2859,7 @@ export default function App() {
             : { screenScope: 'global' as const }),
     });
 
-    // 3. 0ms INSTANT Real-Time Broadcast to Host, Seated Guests, and Audience Viewers in THIS room/stream
+    // 3. Real-Time Broadcast to Host, Seated Guests, and Audience Viewers (Confirmed Quantity Only)
     const displayRecipientProfile: UserProfile =
       recipientCount > 1
         ? { ...primaryRecipient, name: recipientDisplayLabel }
@@ -2743,20 +2871,20 @@ export default function App() {
         senderSnapshot,
         displayRecipientProfile,
         gift,
-        combinedQuantity,
-        giftEventId
+        confirmedTotalGifts,
+        confirmedTxId
       );
       void sendFirestoreLiveGiftEvent(
         targetStreamId,
         senderSnapshot,
         displayRecipientProfile,
         gift,
-        combinedQuantity,
-        giftEventId,
+        confirmedTotalGifts,
+        confirmedTxId,
         senderSnapshot.id === targetStreamHostId
       );
       liveAndRoomService
-        .recordLiveGift(targetStreamId, senderSnapshot, displayRecipientProfile, gift, combinedQuantity, giftEventId)
+        .recordLiveGift(targetStreamId, senderSnapshot, displayRecipientProfile, gift, confirmedTotalGifts, confirmedTxId)
         .then(() => liveAndRoomService.fetchTopBroadcasters())
         .then(({ broadcasters }) => setTopBroadcasters(broadcasters))
         .catch(() => {});
@@ -2766,16 +2894,16 @@ export default function App() {
         senderSnapshot,
         displayRecipientProfile,
         gift,
-        combinedQuantity,
-        giftEventId
+        confirmedTotalGifts,
+        confirmedTxId
       );
       void sendFirestoreRoomGiftEvent(
         targetRoomId,
         senderSnapshot,
         primaryRecipient,
         gift,
-        combinedQuantity,
-        giftEventId,
+        confirmedTotalGifts,
+        confirmedTxId,
         senderSnapshot.id === targetRoomHostId,
         {
           allRecipientIds: allowedRecipients.map((r) => r.id),
@@ -2784,18 +2912,18 @@ export default function App() {
           isSendToAll,
           comboCount,
           comboGroupId,
-          perRecipientQuantity: quantity,
+          perRecipientQuantity: confirmedRounds,
         }
       );
       liveAndRoomService
-        .recordRoomGift(targetRoomId, senderSnapshot, displayRecipientProfile, gift, combinedQuantity, giftEventId)
+        .recordRoomGift(targetRoomId, senderSnapshot, displayRecipientProfile, gift, confirmedTotalGifts, confirmedTxId)
         .catch(() => {});
     }
 
-    // 4. Instant PK Battle Score Update (if active)
+    // 4. PK Battle Score Update (Confirmed Delivered Quantity Only)
     if (activePKSession) {
       pkService
-        .sendPKGift(activePKSession.id, senderSnapshot, primaryRecipient.id, gift, combinedQuantity)
+        .sendPKGift(activePKSession.id, senderSnapshot, primaryRecipient.id, gift, confirmedTotalGifts)
         .then((res) => {
           if (res?.host1Score !== undefined && res?.host2Score !== undefined) {
             setActivePKSession((prev) => {
@@ -2813,80 +2941,11 @@ export default function App() {
         });
     }
 
-    // 5. Parallel Atomic Financial Settlement for EVERY selected recipient
-    //    (Deducts 100% Coins per recipient, credits 60% Diamonds to each recipient, 40% App share)
-    let successfulCount = 0;
-    let refundCoins = 0;
-    let selfNetDiamonds = 0;
-    let firstErrorMsg = '';
-
-    await Promise.all(
-      allowedRecipients.map(async (recipient, idx) => {
-        try {
-          const result = await processGiftTransaction(
-            senderSnapshot,
-            recipient,
-            gift,
-            quantity,
-            walletSettingsRef.current,
-            {
-              context: targetRoomId ? 'party_room' : targetStreamId ? 'live_stream' : 'direct',
-              roomId: targetRoomId || targetStreamId || '',
-              idempotencyKey: recipientCount === 1 ? giftEventId : `${giftEventId}_r${idx}`,
-            }
-          );
-          if (!result.success) {
-            refundCoins += perRecipientCost;
-            if (!firstErrorMsg) firstErrorMsg = result.error || 'Gift failed. Please check your Coin balance.';
-            return;
-          }
-          successfulCount++;
-          if (recipient.id === senderSnapshot.id) {
-            selfNetDiamonds += result.netEarnings;
-          }
-        } catch (e: any) {
-          refundCoins += perRecipientCost;
-          if (!firstErrorMsg) firstErrorMsg = e?.message || 'Gift failed. Please try again.';
-        }
-      })
-    );
-
-    if (refundCoins > 0) {
-      setCurrentUser((prev) => {
-        const restored = { ...prev, coins: prev.coins + refundCoins };
-        liveCoinsGuardRef.current = restored.coins;
-        saveStoredUserProfile(restored);
-        return restored;
-      });
-      if (successfulCount === 0 && firstErrorMsg) {
-        showAppToast(firstErrorMsg);
-        return;
-      }
-    }
-
-    if (selfNetDiamonds > 0) {
-      setCurrentUser((prev) => {
-        const next = {
-          ...prev,
-          diamonds: (prev.diamonds || 0) + selfNetDiamonds,
-        };
-        saveStoredUserProfile(next);
-        return next;
-      });
-    }
-
-    // 6. Non-blocking Authoritative 100-Level, 12-VIP, 6-Super-VIP & Achievement Progression Update
-    const levelProgressionValue =
-      (typeof gift.levelValue === 'number' && Number.isFinite(gift.levelValue) && gift.levelValue >= 0
-        ? Math.floor(gift.levelValue)
-        : gift.coins) *
-      quantity *
-      successfulCount;
-    if (successfulCount > 0 && levelProgressionValue > 0) {
-      const txId = `gift_prog_${senderSnapshot.id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      void addQualifyingGiftingCoins(senderSnapshot.id, levelProgressionValue, {
-        transactionId: txId,
-        reason: `gift:${gift.name}x${quantity * successfulCount}`,
+    // 5. Authoritative Level Progression Update (Strictly based on confirmed actualCoinsDeducted; VIP decoupled)
+    if (confirmedCoinsDeducted > 0) {
+      void addQualifyingGiftingCoins(senderSnapshot.id, confirmedCoinsDeducted, {
+        transactionId: confirmedTxId,
+        reason: `gift:${gift.name}x${confirmedTotalGifts}`,
         userSnapshot: {
           name: senderSnapshot.name,
           avatar: senderSnapshot.avatar,
@@ -2905,21 +2964,13 @@ export default function App() {
         .then((levelRes) => {
           const prog = levelRes.progression;
           setCurrentUser((prev) => {
+            // Update ONLY level/spend/achievements — NEVER auto-grant or mutate VIP status from gifting
             const next = {
               ...prev,
               level: prog.currentLevel,
               totalQualifyingCoinsSpent: prog.totalQualifyingCoinsSpent,
-              vipLevel: prog.highestUnlockedVipTier,
-              isVIP: prog.highestUnlockedVipTier > 0,
-              superVipLevel: prog.highestUnlockedSuperVipTier,
-              isSuperVIP: prog.highestUnlockedSuperVipTier > 0,
-              activeFrameType: prog.activeFrameType,
-              equippedVipFrame: prog.equippedVipFrame,
-              equippedSuperVipFrame: prog.equippedSuperVipFrame,
-              unlockedVipTiers: prog.unlockedVipTiers,
-              unlockedSuperVipTiers: prog.unlockedSuperVipTiers,
               earnedAchievements: prog.earnedAchievements,
-              giftsSentCount: (prev.giftsSentCount || 0) + successfulCount,
+              giftsSentCount: (prev.giftsSentCount || 0) + confirmedTotalGifts,
             };
             saveStoredUserProfile(next);
             return next;
@@ -2930,9 +2981,9 @@ export default function App() {
             setLevelUpData({
               oldLevel: event.oldLevel,
               newLevel: event.newLevel,
-              coinsSpent: perRecipientCost * successfulCount,
-              unlockedVipFrames: event.unlockedVipFrames,
-              unlockedSuperVipFrames: event.unlockedSuperVipFrames,
+              coinsSpent: confirmedCoinsDeducted,
+              unlockedVipFrames: [],
+              unlockedSuperVipFrames: [],
               newlyEarnedAchievements: event.newlyEarnedAchievements,
             });
             void sendPushNotification({
@@ -2951,6 +3002,8 @@ export default function App() {
           console.warn('Level progression update error:', levelErr);
         });
     }
+
+    return settlement;
   };
 
 
@@ -4148,6 +4201,130 @@ export default function App() {
             setShowSecurePasswordModal(false);
           }}
         />
+      )}
+
+      {/* Optional Non-Blocking App Update Banner (for older supported versions only) */}
+      {(() => {
+        const evalRes = versionCheckResult?.evaluation;
+        if (!evalRes || evalRes.status !== 'update_available') return null;
+        const versionKey =
+          evalRes.platform === 'android'
+            ? `android:${evalRes.latestVersionCode}`
+            : `web:${evalRes.latestWebVersion}`;
+        if (dismissedOptionalVersionKey === versionKey) return null;
+        return (
+          <div className="fixed bottom-[76px] sm:bottom-5 left-1/2 -translate-x-1/2 z-[140] w-[92vw] max-w-md px-3.5 py-2.5 rounded-2xl bg-[#160b29]/95 border border-amber-400/45 shadow-[0_12px_36px_rgba(0,0,0,0.75)] backdrop-blur-md flex items-center justify-between gap-2.5">
+            <div className="min-w-0 flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
+                <Download className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-white truncate">
+                  Update Available (v
+                  {evalRes.platform === 'android' ? evalRes.latestVersionName : evalRes.latestWebVersion})
+                </div>
+                <div className="text-[11px] text-[#C5B9DE] truncate">{evalRes.message}</div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {evalRes.platform === 'android' ? (
+                <a
+                  href={evalRes.playStoreUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-[11px] font-bold"
+                >
+                  Update
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="px-2.5 py-1.5 rounded-lg bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-[11px] font-bold"
+                >
+                  Refresh
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label="Dismiss update notice"
+                onClick={() => {
+                  setDismissedOptionalVersionKey(versionKey);
+                  try {
+                    sessionStorage.setItem('lenzo_dismissed_update_version', versionKey);
+                  } catch {
+                    // ignore storage errors
+                  }
+                }}
+                className="p-1 rounded-lg text-[#B9AECF] hover:text-white hover:bg-white/10"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Mandatory App Update Modal (ONLY when below minSupportedVersionCode / minSupportedWebVersion) */}
+      {versionCheckResult?.evaluation.status === 'mandatory_update' && (
+        <div className="fixed inset-0 z-[220] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-3xl bg-[#160C25] border border-amber-400/40 p-6 text-center space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
+            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center mx-auto">
+              <AlertTriangle className="w-6 h-6" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="text-lg font-black text-white">Update Required</h2>
+              <p className="text-xs text-[#C5B9DE] leading-relaxed">
+                {versionCheckResult.evaluation.message}
+              </p>
+            </div>
+            <div className="rounded-xl bg-[#0B0716] border border-white/10 p-3 text-[11px] font-mono text-[#B4A9D1] space-y-1">
+              <div>
+                Installed: v{versionCheckResult.evaluation.clientVersionName}
+                {versionCheckResult.evaluation.clientVersionCode
+                  ? ` (Build ${versionCheckResult.evaluation.clientVersionCode})`
+                  : ''}
+              </div>
+              <div className="text-[#FFC84A]">
+                Required: v
+                {versionCheckResult.evaluation.platform === 'android'
+                  ? `${versionCheckResult.evaluation.minSupportedVersionName} (Build ${versionCheckResult.evaluation.minSupportedVersionCode}+)`
+                  : `${versionCheckResult.evaluation.minSupportedWebVersion}+`}
+              </div>
+            </div>
+            <div className="flex flex-col gap-2 pt-1">
+              {versionCheckResult.evaluation.platform === 'android' ? (
+                <a
+                  href={versionCheckResult.evaluation.playStoreUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full py-2.5 rounded-xl bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-xs font-black flex items-center justify-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Update on Google Play</span>
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="w-full py-2.5 rounded-xl bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-xs font-black flex items-center justify-center gap-1.5"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                  <span>Reload Latest Web App</span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={isRecheckingVersion}
+                onClick={() => void runVersionCompatibilityCheck(true)}
+                className="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRecheckingVersion ? 'animate-spin' : ''}`} />
+                <span>{isRecheckingVersion ? 'Checking...' : 'Retry Compatibility Check'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Global Toast Feedback Banner */}

@@ -1,13 +1,13 @@
 import { a as __toESM } from "./rolldown-runtime-DQp2zzRu.js";
 import { $ as PowerOff, A as Sparkles, At as Layers, B as ShieldCheck, Bt as Headphones, Dn as Check, Et as LoaderCircle, Ft as IdCard, G as Search, Jn as Activity, Jt as Flag, K as Save, Kn as ArrowLeft, Kt as FolderPlus, L as ShoppingBag, Lt as History, M as Smartphone, Nn as Building2, O as Star, P as SlidersVertical, Pt as Image, Q as Radio, Qt as FileClock, R as Shield, S as Trash2, Sn as CircleAlert, T as Tag, Tt as LockOpen, U as Settings, Un as ArrowUpRight, Ut as Gift, V as ShieldAlert, Vn as Award, W as Send, Wt as Gem, X as RefreshCw, Yn as require_react, Yt as Film, Zt as FileSpreadsheet, _ as Upload, _t as MessageCircle, a as Wifi, b as TriangleAlert, bn as CircleCheck, c as VolumeX, en as Eye, et as Plus, f as Users, ft as Minus, g as UserCheck, gn as Clock, h as UserPlus, hn as Coins, i as X, jt as Landmark, kn as ChartColumn, kt as LayoutDashboard, l as Volume2, ln as Database, m as UserX, mt as Mic, ot as PenLine, q as RotateCcw, rt as Phone, s as Wallet, sn as Download, st as Pause, tn as EyeOff, tt as Play, un as Crown, v as Tv, vn as CircleX, vt as Menu, wt as Lock, x as TrendingUp, yn as CirclePause, yt as Megaphone, zn as Ban } from "./vendor-icons-BXssHoVP.js";
-import { A as collection, F as increment, L as serverTimestamp, M as doc, S as setDoc, b as query, f as deleteDoc, g as limit, h as getDocs, p as getDoc, q as onAuthStateChanged, v as onSnapshot, x as runTransaction, y as orderBy } from "./vendor-firebase-NxrWGyf7.js";
-import { i as db, r as auth } from "./firebase-BQ3ES5hd.js";
-import { a as isAuthorizedAdminEmail, r as getFirebaseUserEmail, s as isVerifiedAdminSession } from "./adminAuth--yisCyj_.js";
-import { $ as adminBanDevice, $t as uploadReelVideoAndThumbnail, A as adminEndLiveStream, At as OFFICIAL_DEFAULT_COIN_PACKAGES, B as fetchBackendLiveOverview, Bt as validateEconomySettings, C as SuperVipTierBadge, D as adminDeleteAppBanner, E as adminDeleteAppAnnouncement, F as adminSaveGiftCategory, Ft as getDayKey, G as subscribeAllAnnouncementsForAdmin, H as subscribeActiveLiveStreamsForAdmin, I as adminToggleAppAnnouncement, It as getMonthKey, J as subscribeGiftCatalogOverrides, K as subscribeAllAppBannersForAdmin, L as adminUpdateAgencyHostMembership, Lt as normalizeEconomyConfig, M as adminSaveAppBanner, Mt as calculateCoinPurchasePricePkr, N as adminSaveAppSettings, Nt as calculateGiftSplit, O as adminDeleteGiftCatalogItem, P as adminSaveGiftCatalogItem, Pt as calculateWithdrawalWaterfall, Q as adminAdjustUserCoins, R as adminUpdateReportStatus, Rt as roundPkr, Sn as isSvgaAssetUrl, T as DEFAULT_APP_SETTINGS, U as subscribeActivePartyRoomsForAdmin, V as fetchUserTransactionHistory, Vt as liveAndRoomService, W as subscribeAllAgencyHostRequestsForAdmin, X as subscribeReportsForAdmin, Y as subscribeGiftCategories, Z as verifySuperAdminBackendAccess, Zt as uploadMediaDataUrlWithProgress, at as subscribeAdminAuditLogs, b as LevelBadge, bn as ALL_500_GIFTS, bt as subscribeAllWithdrawalRequests, et as adminEditUserProfileAndProgression, f as VerifiedTick, g as buildWhatsAppUrl, h as adminSetAgencyStatus, it as adminUnbanDevice, j as adminEndPartyRoom, jt as OFFICIAL_ECONOMY_DEFAULTS, k as adminDeleteGiftCategory, m as adminReviewAgencyApplication, mt as adminUpdateWithdrawalStatus, nt as adminSetUserBlockStatus, ot as subscribeAllUsersForAdmin, q as subscribeAppSettings, rt as adminSetUserSuspension, st as subscribeBannedDevicesForAdmin, tt as adminSendSystemCoinsToAgency, un as ALL_100_LEVELS, v as subscribeAllAgenciesForAdmin, w as VipTierBadge, x as LevelEmblemBadge, xn as detectGiftAnimationFormat, xt as subscribeCoinPackages, y as subscribeAllAgencyApplications, yn as FullScreenGiftOverlay, z as adminUploadGiftAsset, zt as runFinancialQaAssertions } from "./index-k-_FvCru.js";
-import { r as apiUrl } from "./apiConfig-BU6vxDui.js";
-import { m as sendPushNotification, p as sendAdminGlobalPushBroadcast } from "./pushNotificationService-Z7T_M7qf.js";
+import { C as setDoc, D as writeBatch, I as increment, N as doc, R as serverTimestamp, S as runTransaction, Y as onAuthStateChanged, _ as limit, b as orderBy, f as deleteDoc, h as getDocs, j as collection, p as getDoc, x as query, y as onSnapshot } from "./vendor-firebase-52HFyML4.js";
+import { i as db, r as auth } from "./firebase-Bpdf8-0e.js";
+import { a as isAuthorizedAdminEmail, r as getFirebaseUserEmail, s as isVerifiedAdminSession } from "./adminAuth-D9WlsKCQ.js";
+import { $ as subscribeGiftCategories, A as adminDeleteAppAnnouncement, B as adminToggleAppAnnouncement, Bt as getDayKey, C as SuperVipTierBadge, D as getRuntimeClientVersion, Dn as isSvgaAssetUrl, Dt as subscribeFailedGiftTransactions, E as getDisplayVersionLabel, En as detectGiftAnimationFormat, F as adminEndPartyRoom, Ft as OFFICIAL_DEFAULT_COIN_PACKAGES, G as fetchUserTransactionHistory, Gt as validateEconomySettings, H as adminUpdateReportStatus, Ht as normalizeEconomyConfig, I as adminSaveAppBanner, It as OFFICIAL_ECONOMY_DEFAULTS, J as subscribeAllAgencyHostRequestsForAdmin, K as subscribeActiveLiveStreamsForAdmin, Kt as liveAndRoomService, L as adminSaveAppSettings, Lt as calculateCoinPurchasePricePkr, M as adminDeleteGiftCatalogItem, N as adminDeleteGiftCategory, O as updateAdminBackendVersionConfig, P as adminEndLiveStream, Q as subscribeGiftCatalogOverrides, R as adminSaveGiftCatalogItem, Rt as calculateGiftSplit, T as fetchAdminBackendVersionConfig, Tn as ALL_500_GIFTS, Tt as subscribeCoinPackages, U as adminUploadGiftAsset, Ut as roundPkr, V as adminUpdateAgencyHostMembership, Vt as getMonthKey, W as fetchBackendLiveOverview, Wt as runFinancialQaAssertions, X as subscribeAllAppBannersForAdmin, Y as subscribeAllAnnouncementsForAdmin, Z as subscribeAppSettings, at as adminSendSystemCoinsToAgency, b as LevelBadge, ct as adminUnbanDevice, dt as subscribeBannedDevicesForAdmin, et as subscribeReportsForAdmin, f as VerifiedTick, g as buildWhatsAppUrl, h as adminSetAgencyStatus, hn as ALL_100_LEVELS, in as uploadReelVideoAndThumbnail, it as adminEditUserProfileAndProgression, j as adminDeleteAppBanner, k as DEFAULT_APP_SETTINGS, lt as subscribeAdminAuditLogs, m as adminReviewAgencyApplication, nn as uploadMediaDataUrlWithProgress, nt as adminAdjustUserCoins, ot as adminSetUserBlockStatus, q as subscribeActivePartyRoomsForAdmin, rt as adminBanDevice, st as adminSetUserSuspension, tt as verifySuperAdminBackendAccess, ut as subscribeAllUsersForAdmin, v as subscribeAllAgenciesForAdmin, vt as adminUpdateWithdrawalStatus, w as VipTierBadge, wn as FullScreenGiftOverlay, wt as subscribeAllWithdrawalRequests, x as LevelEmblemBadge, y as subscribeAllAgencyApplications, z as adminSaveGiftCategory, zt as calculateWithdrawalWaterfall } from "./index-Byujsvrw.js";
+import { l as CENTRAL_RELEASE_CONFIG, n as apiFetch, r as apiUrl } from "./apiConfig-CLSqpEud.js";
+import { m as sendPushNotification, p as sendAdminGlobalPushBroadcast } from "./pushNotificationService-yFkEdO2f.js";
 import { r as require_jsx_runtime } from "./vendor-motion-CEJgnENi.js";
-import { f as STORE_ANIMATION_PRESET_OPTIONS, i as adminSeedDefaultStoreCatalog, n as adminDeleteStoreProduct, r as adminSaveStoreProduct, s as subscribeStoreProducts, t as StoreAssetPreview, u as DEFAULT_STORE_CATEGORIES } from "./StoreAssetPreview-ChsHKAzm.js";
+import { f as STORE_ANIMATION_PRESET_OPTIONS, i as adminSeedDefaultStoreCatalog, n as adminDeleteStoreProduct, r as adminSaveStoreProduct, s as subscribeStoreProducts, t as StoreAssetPreview, u as DEFAULT_STORE_CATEGORIES } from "./StoreAssetPreview-CkQ9kPRV.js";
 // src/services/financialService.ts
 var import_react = /* @__PURE__ */ __toESM(require_react(), 1);
 function makeId(prefix) {
@@ -2841,6 +2841,547 @@ var AdminLiveRoomsSection = ({ activeRooms, activeStreams, reports, onRefreshBac
 		]
 	});
 };
+// src/services/economyResetService.ts
+var ECONOMY_RESET_MIGRATION_ID = "initial_economy_reset_v1";
+var ECONOMY_RESET_CONFIRMATION_PHRASE = "RESET LENZO ECONOMY V1";
+var RESET_FIELD_AUDIT = [
+	{
+		collection: "users/{uid}",
+		fieldsReset: [
+			"coins -> 0",
+			"level -> 0",
+			"totalQualifyingCoinsSpent -> 0",
+			"vipLevel -> 0",
+			"isVIP -> false",
+			"superVipLevel -> 0",
+			"isSuperVIP -> false",
+			"activeFrameType -> \"none\"",
+			"equippedVipFrame -> 0",
+			"equippedSuperVipFrame -> 0",
+			"unlockedVipTiers -> []",
+			"unlockedSuperVipTiers -> []"
+		],
+		fieldsPreserved: [
+			"uid",
+			"displayId (Permanent User ID)",
+			"fullName",
+			"username",
+			"email",
+			"profileImage",
+			"coverImage",
+			"bio",
+			"diamonds",
+			"followersCount",
+			"followingCount",
+			"agencyId / agencyStatus",
+			"createdAt / accountStatus"
+		]
+	},
+	{
+		collection: "wallets/{uid}",
+		fieldsReset: [
+			"walletPurchasedCoins -> 0",
+			"bonusCoinsBalance -> 0",
+			"totalCoinsPurchased -> 0",
+			"totalBonusCoinsReceived -> 0",
+			"totalCoinsSpent -> 0",
+			"totalRefundedCoins -> 0"
+		],
+		fieldsPreserved: ["userId"]
+	},
+	{
+		collection: "user_levels/{uid}",
+		fieldsReset: [
+			"currentLevel -> 0",
+			"currentTier -> \"bronze\"",
+			"totalQualifyingCoinsSpent -> 0",
+			"vipLevel -> 0",
+			"superVipLevel -> 0",
+			"isVIP -> false",
+			"isSuperVIP -> false",
+			"activeFrameType -> \"none\"",
+			"equippedVipFrame -> 0",
+			"equippedSuperVipFrame -> 0",
+			"unlockedVipTiers -> []",
+			"unlockedSuperVipTiers -> []",
+			"levelUpTimestamps -> {}",
+			"levelHistory -> []"
+		],
+		fieldsPreserved: [
+			"userId",
+			"earnedAchievements",
+			"equippedAchievementBadges"
+		]
+	},
+	{
+		collection: "public_profiles/{uid}",
+		fieldsReset: ["level -> 0", "vipLevel -> 0"],
+		fieldsPreserved: [
+			"uid",
+			"displayId",
+			"name",
+			"username",
+			"avatar"
+		]
+	},
+	{
+		collection: "earnings/{uid} & withdrawal_requests & posts/reels & agencies & gift_catalog",
+		fieldsReset: ["NONE (100% Untouched)"],
+		fieldsPreserved: [
+			"Host Diamond earnings balances",
+			"Withdrawal request records & history",
+			"Uploaded videos/reels & social follows",
+			"Approved Agencies & Gift catalog/assets"
+		]
+	}
+];
+function assertSuperAdminAuth() {
+	if (!isVerifiedAdminSession() || !auth.currentUser) throw new Error("Forbidden: Verified Super Admin authorization is required.");
+	return {
+		uid: auth.currentUser.uid,
+		email: auth.currentUser.email || "super_admin"
+	};
+}
+/**
+* Checks whether the one-time initial economy reset has already been completed.
+*/
+async function getEconomyResetLockStatus() {
+	try {
+		const snap = await getDoc(doc(db, "system_migrations", ECONOMY_RESET_MIGRATION_ID));
+		if (snap.exists()) {
+			const data = snap.data();
+			return {
+				alreadyExecuted: Boolean(data.completed),
+				lockRecord: data
+			};
+		}
+		return {
+			alreadyExecuted: false,
+			lockRecord: null
+		};
+	} catch {
+		return {
+			alreadyExecuted: false,
+			lockRecord: null
+		};
+	}
+}
+/**
+* STEP 1 (READ-ONLY): Audits all user, wallet, level, VIP, Diamond, and withdrawal records
+* and generates a complete pre-reset dry-run report WITHOUT modifying any document.
+*/
+async function auditEconomyResetDryRun() {
+	assertSuperAdminAuth();
+	const [lockStatus, usersSnap, walletsSnap, levelsSnap, earningsSnap, withdrawalsSnap] = await Promise.all([
+		getEconomyResetLockStatus(),
+		getDocs(collection(db, "users")),
+		getDocs(collection(db, "wallets")),
+		getDocs(collection(db, "user_levels")),
+		getDocs(collection(db, "earnings")),
+		getDocs(collection(db, "withdrawal_requests"))
+	]);
+	const walletByUid = /* @__PURE__ */ new Map();
+	let totalWalletCoinsToReset = 0;
+	let totalBonusCoinsToReset = 0;
+	walletsSnap.forEach((d) => {
+		const data = d.data();
+		walletByUid.set(d.id, data);
+		totalWalletCoinsToReset += Math.max(0, Math.floor(Number(data.walletPurchasedCoins || 0)));
+		totalBonusCoinsToReset += Math.max(0, Math.floor(Number(data.bonusCoinsBalance || 0)));
+	});
+	const levelByUid = /* @__PURE__ */ new Map();
+	levelsSnap.forEach((d) => {
+		levelByUid.set(d.id, d.data());
+	});
+	const earningsByUid = /* @__PURE__ */ new Map();
+	let preservedHostDiamondsTotal = 0;
+	earningsSnap.forEach((d) => {
+		const avail = Math.max(0, Math.floor(Number(d.data()?.availableEarningsCoins || 0)));
+		earningsByUid.set(d.id, avail);
+		preservedHostDiamondsTotal += avail;
+	});
+	let usersWithNonZeroCoins = 0;
+	let usersWithNonZeroLevel = 0;
+	let usersWithActiveVip = 0;
+	let totalProfileCoinsToReset = 0;
+	let totalQualifyingSpendToReset = 0;
+	const affectedUserSamples = [];
+	usersSnap.forEach((d) => {
+		const u = d.data();
+		const w = walletByUid.get(d.id);
+		const l = levelByUid.get(d.id);
+		const profileCoins = Math.max(0, Math.floor(Number(u.coins || 0)));
+		const walletCoins = Math.max(0, Math.floor(Number(w?.walletPurchasedCoins || 0)));
+		const level = Math.max(0, Math.floor(Number(l?.currentLevel ?? u.level ?? 0)));
+		const vipLevel = Math.max(0, Math.floor(Number(l?.vipLevel ?? u.vipLevel ?? 0)));
+		const superVipLevel = Math.max(0, Math.floor(Number(l?.superVipLevel ?? u.superVipLevel ?? 0)));
+		const isVIP = Boolean(u.isVIP || l?.isVIP || vipLevel > 0 || superVipLevel > 0);
+		const qualifying = Math.max(0, Math.floor(Number(l?.totalQualifyingCoinsSpent ?? u.totalQualifyingCoinsSpent ?? 0)));
+		const diamondsPreserved = Math.max(earningsByUid.get(d.id) ?? 0, Math.max(0, Math.floor(Number(u.diamonds || 0))));
+		totalProfileCoinsToReset += profileCoins;
+		totalQualifyingSpendToReset += qualifying;
+		if (profileCoins > 0 || walletCoins > 0) usersWithNonZeroCoins++;
+		if (level > 0 || qualifying > 0) usersWithNonZeroLevel++;
+		if (isVIP) usersWithActiveVip++;
+		if (affectedUserSamples.length < 30 && (profileCoins > 0 || walletCoins > 0 || level > 0 || isVIP)) affectedUserSamples.push({
+			uid: d.id,
+			displayId: String(u.displayId || d.id.slice(0, 6).toUpperCase()),
+			fullName: String(u.fullName || u.name || "User"),
+			profileCoins,
+			walletCoins,
+			level,
+			vipLevel,
+			isVIP,
+			diamondsPreserved
+		});
+	});
+	return {
+		generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+		migrationId: ECONOMY_RESET_MIGRATION_ID,
+		alreadyExecuted: lockStatus.alreadyExecuted,
+		existingLockRecord: lockStatus.lockRecord,
+		totalUsersScanned: usersSnap.size,
+		usersWithNonZeroCoins,
+		usersWithNonZeroLevel,
+		usersWithActiveVip,
+		totalProfileCoinsToReset,
+		totalWalletCoinsToReset,
+		totalBonusCoinsToReset,
+		totalQualifyingSpendToReset,
+		preservedHostDiamondsTotal,
+		preservedWithdrawalRequestsCount: withdrawalsSnap.size,
+		fieldAudit: RESET_FIELD_AUDIT,
+		affectedUserSamples
+	};
+}
+/**
+* STEP 2: Creates a complete pre-reset database backup snapshot JSON, stores metadata in
+* `migration_backups/{backupId}`, logs an audit entry, and triggers a local JSON file download.
+*/
+async function exportEconomyBackupSnapshot() {
+	try {
+		const admin = assertSuperAdminAuth();
+		const nowMillis = Date.now();
+		const nowIso = new Date(nowMillis).toISOString();
+		const backupId = `backup_economy_v1_${nowMillis}`;
+		const [usersSnap, walletsSnap, levelsSnap, earningsSnap, withdrawalsSnap] = await Promise.all([
+			getDocs(collection(db, "users")),
+			getDocs(collection(db, "wallets")),
+			getDocs(collection(db, "user_levels")),
+			getDocs(collection(db, "earnings")),
+			getDocs(collection(db, "withdrawal_requests"))
+		]);
+		const snapshot = {
+			backupId,
+			migrationId: ECONOMY_RESET_MIGRATION_ID,
+			exportedAt: nowIso,
+			exportedByUid: admin.uid,
+			exportedByEmail: admin.email,
+			counts: {
+				users: usersSnap.size,
+				wallets: walletsSnap.size,
+				userLevels: levelsSnap.size,
+				earnings: earningsSnap.size,
+				withdrawals: withdrawalsSnap.size
+			},
+			users: usersSnap.docs.map((d) => ({
+				id: d.id,
+				...d.data()
+			})),
+			wallets: walletsSnap.docs.map((d) => ({
+				id: d.id,
+				...d.data()
+			})),
+			user_levels: levelsSnap.docs.map((d) => ({
+				id: d.id,
+				...d.data()
+			})),
+			earnings: earningsSnap.docs.map((d) => ({
+				id: d.id,
+				...d.data()
+			})),
+			withdrawal_requests: withdrawalsSnap.docs.map((d) => ({
+				id: d.id,
+				...d.data()
+			}))
+		};
+		await setDoc(doc(db, "migration_backups", backupId), {
+			id: backupId,
+			migrationId: ECONOMY_RESET_MIGRATION_ID,
+			createdByUid: admin.uid,
+			createdByEmail: admin.email,
+			counts: snapshot.counts,
+			createdAt: nowIso,
+			createdAtMillis: nowMillis
+		});
+		await setDoc(doc(db, "financial_audit_logs", `faudit_${backupId}`), {
+			id: `faudit_${backupId}`,
+			adminUid: admin.uid,
+			adminEmail: admin.email,
+			action: "economy_reset_backup",
+			targetId: backupId,
+			targetLabel: `Pre-Reset Database Backup (${usersSnap.size} users)`,
+			newValue: snapshot.counts,
+			reason: "Mandatory pre-reset full backup export before one-time economy reset",
+			createdAt: nowIso,
+			createdAtMillis: nowMillis
+		});
+		const fileName = `lenzo_economy_backup_${nowIso.slice(0, 19).replace(/[:T]/g, "-")}.json`;
+		if (typeof window !== "undefined" && typeof document !== "undefined") {
+			const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json;charset=utf-8" });
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement("a");
+			a.href = url;
+			a.download = fileName;
+			document.body.appendChild(a);
+			a.click();
+			document.body.removeChild(a);
+			setTimeout(() => URL.revokeObjectURL(url), 1500);
+		}
+		return {
+			success: true,
+			backupId,
+			fileName,
+			recordCounts: snapshot.counts
+		};
+	} catch (err) {
+		return {
+			success: false,
+			error: err?.message || "Failed to generate pre-reset database backup."
+		};
+	}
+}
+/**
+* Helper to commit Firestore batch writes in safe chunks of <= 350 operations.
+*/
+async function commitInChunks(operations) {
+	const CHUNK_SIZE = 350;
+	for (let i = 0; i < operations.length; i += CHUNK_SIZE) {
+		const batch = writeBatch(db);
+		const slice = operations.slice(i, i + CHUNK_SIZE);
+		for (const op of slice) op(batch);
+		await batch.commit();
+	}
+}
+/**
+* STEP 3 (ONE-TIME CONTROLLED EXECUTION — SUPER ADMIN ONLY):
+* Never auto-runs on app start, login, refresh, deploy, or server restart.
+* Requires:
+*  1. Verified Super Admin Firebase session
+*  2. Exact confirmation phrase: "RESET LENZO ECONOMY V1"
+*  3. Completed backupId verified in `migration_backups/{backupId}`
+*  4. Permanent lock doc `system_migrations/initial_economy_reset_v1` must NOT already exist
+*
+* Strictly resets ONLY Coin balances, User Level, and VIP status/frames to 0/disabled.
+* Preserves ALL user accounts, Firebase UIDs, permanent User IDs, profiles, videos/reels,
+* followers, agencies, gift assets, Diamond earnings, and withdrawal records.
+*/
+async function executeOneTimeSuperAdminEconomyReset(params) {
+	try {
+		const admin = assertSuperAdminAuth();
+		if ((params.confirmationPhrase || "").trim() !== "RESET LENZO ECONOMY V1") return {
+			success: false,
+			error: `Confirmation phrase mismatch. Type exact phrase: ${ECONOMY_RESET_CONFIRMATION_PHRASE}`
+		};
+		const cleanBackupId = (params.backupId || "").trim();
+		if (!cleanBackupId) return {
+			success: false,
+			error: "You must create and download a full database backup before executing the reset."
+		};
+		const [lockSnap, backupSnap] = await Promise.all([getDoc(doc(db, "system_migrations", ECONOMY_RESET_MIGRATION_ID)), getDoc(doc(db, "migration_backups", cleanBackupId))]);
+		if (lockSnap.exists() && lockSnap.data()?.completed === true) return {
+			success: false,
+			error: "This one-time economy reset has ALREADY been executed and is permanently locked."
+		};
+		if (!backupSnap.exists()) return {
+			success: false,
+			error: "Verified backup record not found. Please export a fresh backup first."
+		};
+		const dryRun = await auditEconomyResetDryRun();
+		const [usersSnap, walletsSnap, levelsSnap, publicProfilesSnap] = await Promise.all([
+			getDocs(collection(db, "users")),
+			getDocs(collection(db, "wallets")),
+			getDocs(collection(db, "user_levels")),
+			getDocs(collection(db, "public_profiles"))
+		]);
+		const ops = [];
+		usersSnap.forEach((d) => {
+			ops.push((batch) => {
+				batch.set(doc(db, "users", d.id), {
+					coins: 0,
+					level: 0,
+					totalQualifyingCoinsSpent: 0,
+					vipLevel: 0,
+					isVIP: false,
+					superVipLevel: 0,
+					isSuperVIP: false,
+					activeFrameType: "none",
+					equippedVipFrame: 0,
+					equippedSuperVipFrame: 0,
+					unlockedVipTiers: [],
+					unlockedSuperVipTiers: []
+				}, { merge: true });
+			});
+		});
+		const walletIds = /* @__PURE__ */ new Set();
+		walletsSnap.forEach((d) => {
+			walletIds.add(d.id);
+			ops.push((batch) => {
+				batch.set(doc(db, "wallets", d.id), {
+					userId: d.id,
+					walletPurchasedCoins: 0,
+					bonusCoinsBalance: 0,
+					totalCoinsPurchased: 0,
+					totalBonusCoinsReceived: 0,
+					totalCoinsSpent: 0,
+					totalRefundedCoins: 0,
+					updatedAt: serverTimestamp()
+				}, { merge: true });
+			});
+		});
+		usersSnap.forEach((d) => {
+			if (!walletIds.has(d.id)) ops.push((batch) => {
+				batch.set(doc(db, "wallets", d.id), {
+					userId: d.id,
+					walletPurchasedCoins: 0,
+					bonusCoinsBalance: 0,
+					totalCoinsPurchased: 0,
+					totalBonusCoinsReceived: 0,
+					totalCoinsSpent: 0,
+					totalRefundedCoins: 0,
+					updatedAt: serverTimestamp()
+				}, { merge: true });
+			});
+		});
+		const levelIds = /* @__PURE__ */ new Set();
+		levelsSnap.forEach((d) => {
+			levelIds.add(d.id);
+			ops.push((batch) => {
+				batch.set(doc(db, "user_levels", d.id), {
+					userId: d.id,
+					currentLevel: 0,
+					currentTier: "bronze",
+					totalQualifyingCoinsSpent: 0,
+					vipLevel: 0,
+					superVipLevel: 0,
+					isVIP: false,
+					isSuperVIP: false,
+					activeFrameType: "none",
+					equippedVipFrame: 0,
+					equippedSuperVipFrame: 0,
+					unlockedVipTiers: [],
+					unlockedSuperVipTiers: [],
+					levelUpTimestamps: {},
+					levelHistory: [],
+					updatedAt: serverTimestamp()
+				}, { merge: true });
+			});
+		});
+		usersSnap.forEach((d) => {
+			if (!levelIds.has(d.id)) ops.push((batch) => {
+				batch.set(doc(db, "user_levels", d.id), {
+					userId: d.id,
+					currentLevel: 0,
+					currentTier: "bronze",
+					totalQualifyingCoinsSpent: 0,
+					vipLevel: 0,
+					superVipLevel: 0,
+					isVIP: false,
+					isSuperVIP: false,
+					activeFrameType: "none",
+					equippedVipFrame: 0,
+					equippedSuperVipFrame: 0,
+					unlockedVipTiers: [],
+					unlockedSuperVipTiers: [],
+					levelUpTimestamps: {},
+					levelHistory: [],
+					updatedAt: serverTimestamp()
+				}, { merge: true });
+			});
+		});
+		publicProfilesSnap.forEach((d) => {
+			ops.push((batch) => {
+				batch.set(doc(db, "public_profiles", d.id), {
+					level: 0,
+					vipLevel: 0
+				}, { merge: true });
+			});
+		});
+		await commitInChunks(ops);
+		try {
+			const token = await auth.currentUser?.getIdToken();
+			await apiFetch("/api/admin/economy/reset-progression-store", {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					...token ? { Authorization: `Bearer ${token}` } : {}
+				},
+				body: JSON.stringify({
+					confirmationPhrase: ECONOMY_RESET_CONFIRMATION_PHRASE,
+					backupId: cleanBackupId,
+					reason: params.reason?.trim() || "Super Admin Initial Economy Reset v1"
+				})
+			});
+		} catch {}
+		const nowMillis = Date.now();
+		const nowIso = new Date(nowMillis).toISOString();
+		const report = {
+			migrationId: ECONOMY_RESET_MIGRATION_ID,
+			completed: true,
+			backupId: cleanBackupId,
+			executedByUid: admin.uid,
+			executedByEmail: admin.email,
+			reason: params.reason?.trim() || "Initial Lenzo Party Economy Reset v1",
+			affectedUsersCount: usersSnap.size,
+			walletsResetCount: Math.max(walletsSnap.size, usersSnap.size),
+			levelsResetCount: Math.max(levelsSnap.size, usersSnap.size),
+			publicProfilesResetCount: publicProfilesSnap.size,
+			totalWalletCoinsReset: dryRun.totalWalletCoinsToReset + dryRun.totalBonusCoinsToReset,
+			totalProfileCoinsReset: dryRun.totalProfileCoinsToReset,
+			totalQualifyingSpendReset: dryRun.totalQualifyingSpendToReset,
+			preservedHostDiamondsTotal: dryRun.preservedHostDiamondsTotal,
+			preservedWithdrawalsCount: dryRun.preservedWithdrawalRequestsCount,
+			executedAt: nowIso,
+			executedAtMillis: nowMillis
+		};
+		await setDoc(doc(db, "system_migrations", ECONOMY_RESET_MIGRATION_ID), report);
+		await setDoc(doc(db, "financial_audit_logs", `faudit_reset_${nowMillis}`), {
+			id: `faudit_reset_${nowMillis}`,
+			adminUid: admin.uid,
+			adminEmail: admin.email,
+			action: "economy_one_time_reset",
+			targetId: ECONOMY_RESET_MIGRATION_ID,
+			targetLabel: `One-Time Economy Reset (${report.affectedUsersCount} users)`,
+			previousValue: {
+				totalWalletCoins: dryRun.totalWalletCoinsToReset,
+				totalBonusCoins: dryRun.totalBonusCoinsToReset,
+				totalProfileCoins: dryRun.totalProfileCoinsToReset,
+				totalQualifyingSpend: dryRun.totalQualifyingSpendToReset,
+				usersWithActiveVip: dryRun.usersWithActiveVip
+			},
+			newValue: {
+				coins: 0,
+				level: 0,
+				vipLevel: 0,
+				isVIP: false,
+				preservedHostDiamondsTotal: report.preservedHostDiamondsTotal,
+				preservedWithdrawalsCount: report.preservedWithdrawalsCount
+			},
+			reason: report.reason,
+			createdAt: nowIso,
+			createdAtMillis: nowMillis
+		});
+		return {
+			success: true,
+			report
+		};
+	} catch (err) {
+		return {
+			success: false,
+			error: err?.message || "One-time economy reset failed."
+		};
+	}
+}
 // src/components/screens/AdminFinanceTab.tsx
 var WITHDRAWAL_STATUS_OPTIONS = [
 	"pending",
@@ -2912,6 +3453,20 @@ var AdminFinanceTab = ({ onNotify, onError }) => {
 	const [qaResults, setQaResults] = (0, import_react.useState)(null);
 	const [reconReport, setReconReport] = (0, import_react.useState)(null);
 	const [runningRecon, setRunningRecon] = (0, import_react.useState)(false);
+	const [failedGiftTxs, setFailedGiftTxs] = (0, import_react.useState)([]);
+	const [userAuditSearch, setUserAuditSearch] = (0, import_react.useState)("");
+	const [resetLockStatus, setResetLockStatus] = (0, import_react.useState)({
+		alreadyExecuted: false,
+		lockRecord: null
+	});
+	const [dryRunReport, setDryRunReport] = (0, import_react.useState)(null);
+	const [runningDryRun, setRunningDryRun] = (0, import_react.useState)(false);
+	const [exportingBackup, setExportingBackup] = (0, import_react.useState)(false);
+	const [verifiedBackupId, setVerifiedBackupId] = (0, import_react.useState)("");
+	const [backupFileInfo, setBackupFileInfo] = (0, import_react.useState)("");
+	const [resetPhraseInput, setResetPhraseInput] = (0, import_react.useState)("");
+	const [resetReasonInput, setResetReasonInput] = (0, import_react.useState)("Initial Lenzo Party Economy Reset v1");
+	const [executingReset, setExecutingReset] = (0, import_react.useState)(false);
 	(0, import_react.useEffect)(() => {
 		const unsubs = [
 			subscribePlatformFinancialSettings((cfg) => {
@@ -2932,6 +3487,7 @@ var AdminFinanceTab = ({ onNotify, onError }) => {
 			subscribePlatformRevenue(setRevenue),
 			subscribePlatformBeansLedger(setBeansLedger),
 			subscribeGiftTransactions(setGiftTxs),
+			subscribeFailedGiftTransactions(setFailedGiftTxs),
 			subscribeCoinPurchases(setCoinPurchases),
 			subscribeCoinPackages(setPackages),
 			subscribeAllHostEarnings(setHostEarnings),
@@ -2942,6 +3498,7 @@ var AdminFinanceTab = ({ onNotify, onError }) => {
 			subscribeAllUsersForAdmin(setUsers),
 			subscribeAllAgenciesForAdmin(setDualAgencies)
 		];
+		getEconomyResetLockStatus().then(setResetLockStatus);
 		return () => unsubs.forEach((u) => u());
 	}, []);
 	const userMap = (0, import_react.useMemo)(() => {
@@ -3179,11 +3736,101 @@ var AdminFinanceTab = ({ onNotify, onError }) => {
 		wdSearch
 	]);
 	const hostAgencies = (0, import_react.useMemo)(() => dualAgencies.filter((a) => a.agencyType === "host_agency"), [dualAgencies]);
+	const handleRunDryRunAudit = async () => {
+		setRunningDryRun(true);
+		try {
+			const report = await auditEconomyResetDryRun();
+			setDryRunReport(report);
+			setResetLockStatus({
+				alreadyExecuted: report.alreadyExecuted,
+				lockRecord: report.existingLockRecord || null
+			});
+			onNotify(`Dry-run audit complete: ${report.totalUsersScanned} users scanned (${report.usersWithNonZeroCoins} with Coins, ${report.usersWithNonZeroLevel} with Level > 0, ${report.usersWithActiveVip} with VIP).`);
+		} catch (err) {
+			onError(err?.message || "Dry-run audit failed.");
+		} finally {
+			setRunningDryRun(false);
+		}
+	};
+	const handleExportEconomyBackup = async () => {
+		setExportingBackup(true);
+		const res = await exportEconomyBackupSnapshot();
+		setExportingBackup(false);
+		if (res.success && res.backupId) {
+			setVerifiedBackupId(res.backupId);
+			setBackupFileInfo(`${res.fileName || res.backupId} (${res.recordCounts?.users || 0} users, ${res.recordCounts?.wallets || 0} wallets, ${res.recordCounts?.earnings || 0} earnings)`);
+			onNotify(`Pre-reset JSON backup created and downloaded (ID: ${res.backupId}).`);
+		} else onError(res.error || "Backup export failed.");
+	};
+	const handleExecuteOneTimeReset = async () => {
+		if (resetLockStatus.alreadyExecuted) {
+			onError("One-time economy reset has already been completed and is permanently locked.");
+			return;
+		}
+		if (!verifiedBackupId) {
+			onError("Step 2 required: Export and download a full database backup before executing reset.");
+			return;
+		}
+		if (resetPhraseInput.trim() !== "RESET LENZO ECONOMY V1") {
+			onError(`Type exact confirmation phrase: ${ECONOMY_RESET_CONFIRMATION_PHRASE}`);
+			return;
+		}
+		setExecutingReset(true);
+		const res = await executeOneTimeSuperAdminEconomyReset({
+			confirmationPhrase: resetPhraseInput.trim(),
+			backupId: verifiedBackupId,
+			reason: resetReasonInput.trim() || "Initial Lenzo Party Economy Reset v1"
+		});
+		setExecutingReset(false);
+		if (res.success && res.report) {
+			setResetLockStatus({
+				alreadyExecuted: true,
+				lockRecord: res.report
+			});
+			setResetPhraseInput("");
+			onNotify(`One-time Economy Reset completed and permanently locked! ${res.report.affectedUsersCount} users reset to Level 0 / VIP Disabled / 0 Coins. Host Diamonds & Withdrawals preserved.`);
+		} else onError(res.error || "One-time economy reset failed.");
+	};
+	const giftAuditStats = (0, import_react.useMemo)(() => {
+		const totalCoinsSpent = giftTxs.reduce((s, g) => s + Number(g.coinAmount || 0), 0);
+		const totalGiftsDelivered = giftTxs.reduce((s, g) => s + Number(g.quantity || 0), 0);
+		const comboTxCount = giftTxs.filter((g) => Boolean(g.isCombo) || Number(g.comboCount || 0) > 1 || Number(g.actualRoundsDelivered || 0) > 1).length;
+		const clampedComboCount = giftTxs.filter((g) => Boolean(g.comboStopped) || typeof g.requestedQuantity === "number" && typeof g.actualRoundsDelivered === "number" && g.actualRoundsDelivered < g.requestedQuantity).length;
+		const totalCirculatingCoins = users.reduce((s, u) => s + Math.max(0, Number(u.coins || 0)), 0);
+		const usersLevelGt0 = users.filter((u) => Number(u.level || 0) > 0).length;
+		const usersVipActive = users.filter((u) => Boolean(u.isVIP) || Number(u.vipLevel || 0) > 0).length;
+		return {
+			totalCoinsSpent,
+			totalGiftsDelivered,
+			comboTxCount,
+			clampedComboCount,
+			failedGiftCount: failedGiftTxs.length,
+			totalCirculatingCoins,
+			usersLevelGt0,
+			usersVipActive
+		};
+	}, [
+		giftTxs,
+		failedGiftTxs,
+		users
+	]);
+	const filteredAuditUsers = (0, import_react.useMemo)(() => {
+		const q = userAuditSearch.trim().toLowerCase();
+		return users.filter((u) => {
+			if (!q) return true;
+			return u.uid.toLowerCase().includes(q) || (u.fullName || "").toLowerCase().includes(q) || (u.username || "").toLowerCase().includes(q) || (u.displayId || "").toLowerCase().includes(q);
+		}).slice(0, 60);
+	}, [users, userAuditSearch]);
 	const subTabs = [
 		{
 			id: "overview",
 			label: "Analytics",
 			icon: ChartColumn
+		},
+		{
+			id: "economy_audit",
+			label: `Gifts & Reset (${failedGiftTxs.length})`,
+			icon: Gift
 		},
 		{
 			id: "economy",
@@ -4731,6 +5378,594 @@ var AdminFinanceTab = ({ onNotify, onError }) => {
 								})
 							]
 						}, log.id))]
+					})
+				]
+			}),
+			subTab === "economy_audit" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "space-y-4",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-3 rounded-2xl bg-[#160B2B] border border-amber-400/25",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] text-[#A59AB8] block",
+										children: "Gift Coins Deducted"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-base font-black text-[#FFC84A] font-mono",
+										children: giftAuditStats.totalCoinsSpent.toLocaleString()
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-[10px] text-[#B9AECF] block",
+										children: [giftAuditStats.totalGiftsDelivered.toLocaleString(), " Gifts Sent"]
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-3 rounded-2xl bg-[#160B2B] border border-purple-400/30",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] text-[#A59AB8] block",
+										children: "Combo Transactions"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-base font-black text-purple-300 font-mono",
+										children: giftAuditStats.comboTxCount.toLocaleString()
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-[10px] text-amber-300 block",
+										children: [giftAuditStats.clampedComboCount, " Auto-Stopped"]
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-3 rounded-2xl bg-[#160B2B] border border-rose-400/35",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] text-[#A59AB8] block",
+										children: "Rejected / Failed Gifts"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-base font-black text-rose-300 font-mono",
+										children: giftAuditStats.failedGiftCount.toLocaleString()
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] text-rose-200/80 block",
+										children: "Zero Coins Deducted"
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-3 rounded-2xl bg-[#160B2B] border border-emerald-400/30",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] text-[#A59AB8] block",
+										children: "Circulating User Coins"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-base font-black text-emerald-300 font-mono",
+										children: giftAuditStats.totalCirculatingCoins.toLocaleString()
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-[10px] text-[#B9AECF] block",
+										children: [users.length, " Registered Users"]
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-3 rounded-2xl bg-[#160B2B] border border-cyan-400/30",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] text-[#A59AB8] block",
+										children: "Users Level > 0"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-base font-black text-cyan-300 font-mono",
+										children: giftAuditStats.usersLevelGt0.toLocaleString()
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] text-[#B9AECF] block",
+										children: "Spend-Backed Only"
+									})
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-3 rounded-2xl bg-[#160B2B] border border-white/15",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] text-[#A59AB8] block",
+										children: "Active VIP Accounts"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-base font-black text-white font-mono",
+										children: giftAuditStats.usersVipActive.toLocaleString()
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] text-emerald-300 block",
+										children: "Decoupled from Level"
+									})
+								]
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "p-4 rounded-2xl bg-[#160B2B] border border-rose-400/40 space-y-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-start justify-between flex-wrap gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h4", {
+								className: "text-xs font-black uppercase tracking-wider text-rose-300 flex items-center gap-1.5",
+								children: [resetLockStatus.alreadyExecuted ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lock, { className: "w-4 h-4 text-emerald-400" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, { className: "w-4 h-4 text-rose-400" }), "Super Admin Controlled One-Time Economy Reset (v1)"]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-[11px] text-[#B9AECF] mt-0.5",
+								children: "Resets existing users' Coins, Level, and VIP status to 0 / Disabled ONCE. Permanently preserves all accounts, Firebase UIDs, Permanent User IDs, profiles, reels, followers, agencies, gift assets, Host Diamond earnings, and withdrawal records. Never auto-runs on boot or login."
+							})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: `px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${resetLockStatus.alreadyExecuted ? "bg-emerald-500/20 border border-emerald-400/40 text-emerald-300" : "bg-amber-500/20 border border-amber-400/40 text-amber-200"}`,
+								children: resetLockStatus.alreadyExecuted ? "COMPLETED & PERMANENTLY LOCKED" : "READY — SUPER ADMIN AUTH REQUIRED"
+							})]
+						}), resetLockStatus.alreadyExecuted && resetLockStatus.lockRecord ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/30 space-y-2 text-xs",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "font-black text-emerald-300 flex items-center gap-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-4 h-4" }), "One-Time Reset Report (Locked Permanently — Cannot Run Again)"]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: ["Users Reset: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+											className: "text-white",
+											children: resetLockStatus.lockRecord.affectedUsersCount
+										})] }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: ["Wallet Coins Reset: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+											className: "text-[#FFC84A]",
+											children: resetLockStatus.lockRecord.totalWalletCoinsReset.toLocaleString()
+										})] }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: ["Qualifying Spend Reset: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+											className: "text-purple-300",
+											children: resetLockStatus.lockRecord.totalQualifyingSpendReset.toLocaleString()
+										})] }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: ["Host 💎 Preserved: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+											className: "text-cyan-300",
+											children: resetLockStatus.lockRecord.preservedHostDiamondsTotal.toLocaleString()
+										})] })
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "text-[10px] font-mono text-[#B9AECF]",
+									children: [
+										"Backup ID: ",
+										resetLockStatus.lockRecord.backupId,
+										" · Executed By: ",
+										resetLockStatus.lockRecord.executedByEmail,
+										" · At: ",
+										resetLockStatus.lockRecord.executedAt
+									]
+								})
+							]
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-3",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex flex-wrap items-center gap-2",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											disabled: runningDryRun,
+											onClick: handleRunDryRunAudit,
+											className: "px-3.5 py-2 rounded-xl bg-cyan-500/20 border border-cyan-400/40 text-cyan-200 text-xs font-black flex items-center gap-1.5 disabled:opacity-50",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: `w-3.5 h-3.5 ${runningDryRun ? "animate-spin" : ""}` }), runningDryRun ? "Auditing..." : "Step 1: Run Dry-Run Audit & Field Report"]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											disabled: exportingBackup,
+											onClick: handleExportEconomyBackup,
+											className: "px-3.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-black flex items-center gap-1.5 disabled:opacity-50",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3.5 h-3.5" }), exportingBackup ? "Exporting Backup..." : "Step 2: Export & Download Full JSON Backup"]
+										}),
+										verifiedBackupId && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-[10px] font-mono text-emerald-300",
+											children: ["✓ Backup Verified: ", backupFileInfo]
+										})
+									]
+								}),
+								dryRunReport && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-3 rounded-xl bg-[#0F071E] border border-cyan-400/25 space-y-2.5 text-xs",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "font-black text-cyan-300 text-[11px] uppercase",
+											children: "Pre-Reset Dry-Run Audit Report (Read-Only — Zero Changes Applied)"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: ["Users Scanned: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+													className: "text-white",
+													children: dryRunReport.totalUsersScanned
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+													"Users w/ Coins: ",
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+														className: "text-[#FFC84A]",
+														children: dryRunReport.usersWithNonZeroCoins
+													}),
+													" (",
+													dryRunReport.totalWalletCoinsToReset.toLocaleString(),
+													" 🪙)"
+												] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: ["Users w/ Level > 0: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+													className: "text-purple-300",
+													children: dryRunReport.usersWithNonZeroLevel
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: ["Users w/ VIP: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+													className: "text-rose-300",
+													children: dryRunReport.usersWithActiveVip
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: ["Preserved Host 💎: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+													className: "text-cyan-300",
+													children: dryRunReport.preservedHostDiamondsTotal.toLocaleString()
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: ["Preserved Withdrawals: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+													className: "text-emerald-300",
+													children: dryRunReport.preservedWithdrawalRequestsCount
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: ["Profile Coins: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+													className: "text-amber-200",
+													children: dryRunReport.totalProfileCoinsToReset.toLocaleString()
+												})] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: ["Qualifying Spend: ", /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+													className: "text-purple-200",
+													children: dryRunReport.totalQualifyingSpendToReset.toLocaleString()
+												})] })
+											]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "space-y-1.5 pt-2 border-t border-white/10",
+											children: dryRunReport.fieldAudit.map((fa) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "text-[10px] font-mono bg-white/[0.03] p-2 rounded-lg",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "font-bold text-white",
+														children: fa.collection
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "text-rose-300",
+														children: ["Reset: ", fa.fieldsReset.join(", ")]
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "text-emerald-300",
+														children: ["Preserved: ", fa.fieldsPreserved.join(", ")]
+													})
+												]
+											}, fa.collection))
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-3 rounded-xl bg-rose-500/10 border border-rose-400/30 space-y-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "text-[11px] font-black text-rose-200",
+										children: [
+											"Step 3: Super Admin Explicit Authorization (Type exact phrase:",
+											" ",
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "font-mono text-[#FFC84A]",
+												children: "RESET LENZO ECONOMY V1"
+											}),
+											")"
+										]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: resetPhraseInput,
+												onChange: (e) => setResetPhraseInput(e.target.value),
+												placeholder: "RESET LENZO ECONOMY V1",
+												className: "bg-[#0F071E] border border-rose-400/40 rounded-xl px-3 py-2 text-white font-mono"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												type: "text",
+												value: resetReasonInput,
+												onChange: (e) => setResetReasonInput(e.target.value),
+												placeholder: "Audit reason...",
+												className: "bg-[#0F071E] border border-white/15 rounded-xl px-3 py-2 text-white"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+												type: "button",
+												disabled: executingReset || !verifiedBackupId || resetPhraseInput.trim() !== "RESET LENZO ECONOMY V1",
+												onClick: handleExecuteOneTimeReset,
+												className: "px-4 py-2 rounded-xl bg-rose-500 text-white font-black text-xs disabled:opacity-40",
+												children: executingReset ? "Executing Reset..." : "Execute One-Time Economy Reset"
+											})
+										]
+									})]
+								})
+							]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-1 lg:grid-cols-2 gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-4 rounded-2xl bg-[#160B2B] border border-white/10 space-y-2.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h4", {
+									className: "text-xs font-black uppercase tracking-wider text-[#FFC84A]",
+									children: [
+										"Verified Gift & Combo Transactions (",
+										giftTxs.length,
+										")"
+									]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => downloadCsvReport(`lenzo-gifts-combo-audit-${todayKey}.csv`, [
+										"TX_ID",
+										"Date",
+										"Sender",
+										"Receiver",
+										"Gift",
+										"Requested",
+										"Delivered",
+										"Coins_Deducted",
+										"Prev_Bal",
+										"Rem_Bal",
+										"Is_Combo",
+										"Combo_Stopped"
+									], giftTxs.map((g) => [
+										g.id,
+										g.createdAt,
+										g.senderName,
+										g.receiverName,
+										g.giftName,
+										g.requestedQuantity ?? g.quantity,
+										g.quantity,
+										g.coinAmount,
+										g.previousBalance ?? "",
+										g.remainingBalance ?? "",
+										g.isCombo ? "YES" : "NO",
+										g.comboStopped ? "YES" : "NO"
+									])),
+									className: "px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10px] font-black flex items-center gap-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3 h-3" }), " CSV"]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "space-y-1.5 max-h-80 overflow-y-auto pr-1",
+								children: giftTxs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-[#A59AB8] py-4 text-center",
+									children: "No completed gift transactions yet."
+								}) : giftTxs.slice(0, 30).map((g) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-2.5 rounded-xl bg-white/[0.03] border border-white/5 text-[11px] space-y-0.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "font-bold text-white truncate",
+											children: [
+												g.senderName,
+												" → ",
+												g.receiverName,
+												" (",
+												g.quantity,
+												"× ",
+												g.giftName,
+												")"
+											]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "font-mono font-black text-[#FFC84A] shrink-0",
+											children: [
+												"-",
+												g.coinAmount.toLocaleString(),
+												" 🪙"
+											]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "text-[10px] text-[#A59AB8] font-mono flex flex-wrap items-center gap-2",
+										children: [
+											typeof g.previousBalance === "number" && typeof g.remainingBalance === "number" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+												"Bal: ",
+												g.previousBalance.toLocaleString(),
+												" → ",
+												g.remainingBalance.toLocaleString()
+											] }),
+											g.isCombo && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 font-bold",
+												children: ["COMBO", g.comboCount ? ` ×${g.comboCount}` : ""]
+											}),
+											g.comboStopped && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "px-1.5 py-0.5 rounded bg-amber-500/25 text-amber-200 font-bold",
+												children: "AUTO-STOPPED"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+												"Host: +",
+												g.hostDiamondsAmount.toLocaleString(),
+												" 💎"
+											] })
+										]
+									})]
+								}, g.id))
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-4 rounded-2xl bg-[#160B2B] border border-rose-400/25 space-y-2.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center justify-between gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h4", {
+									className: "text-xs font-black uppercase tracking-wider text-rose-300 flex items-center gap-1.5",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleX, { className: "w-3.5 h-3.5" }),
+										" Failed / Rejected Gift Requests (",
+										failedGiftTxs.length,
+										")"
+									]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => downloadCsvReport(`lenzo-failed-gifts-${todayKey}.csv`, [
+										"ID",
+										"Date",
+										"Sender",
+										"Gift",
+										"Unit_Price",
+										"Req_Qty",
+										"Available_Coins",
+										"Required_Coins",
+										"Code",
+										"Reason"
+									], failedGiftTxs.map((f) => [
+										f.id,
+										f.createdAt,
+										f.senderName,
+										f.giftName,
+										f.unitPriceCoins,
+										f.requestedQuantity,
+										f.availableBalance,
+										f.requiredCoins,
+										f.errorCode,
+										f.reason
+									])),
+									className: "px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-black flex items-center gap-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, { className: "w-3 h-3" }), " CSV"]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "space-y-1.5 max-h-80 overflow-y-auto pr-1",
+								children: failedGiftTxs.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-[#A59AB8] py-4 text-center",
+									children: "No rejected or failed gift attempts logged."
+								}) : failedGiftTxs.slice(0, 30).map((f) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "p-2.5 rounded-xl bg-rose-500/[0.06] border border-rose-400/20 text-[11px] space-y-0.5",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "flex items-center justify-between gap-2",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "font-bold text-white truncate",
+												children: [
+													f.senderName,
+													" · ",
+													f.requestedQuantity,
+													"× ",
+													f.giftName
+												]
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[10px] font-mono font-black text-rose-300 uppercase shrink-0",
+												children: f.errorCode
+											})]
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "text-[10px] text-rose-200",
+											children: f.reason
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "text-[10px] font-mono text-[#A59AB8]",
+											children: [
+												"Avail: ",
+												f.availableBalance.toLocaleString(),
+												" 🪙 vs Req: ",
+												f.requiredCoins.toLocaleString(),
+												" 🪙 · ",
+												f.createdAt.slice(0, 19).replace("T", " ")
+											]
+										})
+									]
+								}, f.id))
+							})]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "p-4 rounded-2xl bg-[#160B2B] border border-white/10 space-y-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between flex-wrap gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h4", {
+								className: "text-xs font-black uppercase tracking-wider text-white",
+								children: [
+									"User Coin Balances, Levels & VIP Audit (",
+									users.length,
+									")"
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "relative min-w-[220px]",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Search, { className: "w-3.5 h-3.5 text-[#A59AB8] absolute left-3 top-1/2 -translate-y-1/2" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "text",
+									value: userAuditSearch,
+									onChange: (e) => setUserAuditSearch(e.target.value),
+									placeholder: "Search user name, ID, UID...",
+									className: "w-full bg-[#0F071E] border border-white/15 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white"
+								})]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "overflow-x-auto rounded-xl border border-white/10",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", {
+								className: "w-full text-left text-xs",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", {
+									className: "bg-white/[0.06] text-[10px] uppercase tracking-wider text-[#C5B9DE]",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+											className: "py-2 px-3",
+											children: "User / Permanent ID"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+											className: "py-2 px-3",
+											children: "Gifting Coins"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+											className: "py-2 px-3",
+											children: "User Level"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+											className: "py-2 px-3",
+											children: "VIP Status"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+											className: "py-2 px-3",
+											children: "Preserved 💎"
+										})
+									] })
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", {
+									className: "divide-y divide-white/[0.06]",
+									children: filteredAuditUsers.map((u) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
+										className: "hover:bg-white/[0.03]",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("td", {
+												className: "py-2 px-3",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+													className: "font-bold text-white",
+													children: u.fullName || "User"
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "text-[10px] font-mono text-[#A59AB8]",
+													children: [
+														"ID: ",
+														u.displayId || u.uid.slice(0, 8),
+														" · ",
+														u.username || ""
+													]
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+												className: "py-2 px-3 font-mono font-bold text-[#FFC84A]",
+												children: Math.max(0, Number(u.coins || 0)).toLocaleString()
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("td", {
+												className: "py-2 px-3 font-mono font-bold text-cyan-300",
+												children: ["Lv.", Math.max(0, Number(u.level || 0))]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+												className: "py-2 px-3 font-mono text-[11px]",
+												children: u.isVIP || (u.vipLevel || 0) > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold",
+													children: ["VIP ", u.vipLevel || 1]
+												}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[#A59AB8]",
+													children: "Disabled (0)"
+												})
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("td", {
+												className: "py-2 px-3 font-mono text-emerald-300",
+												children: ["💎 ", Math.max(0, Number(u.diamonds || 0)).toLocaleString()]
+											})
+										]
+									}, u.uid))
+								})]
+							})
+						})]
 					})
 				]
 			})
@@ -7767,6 +9002,17 @@ var AdminSettingsSection = ({ settings, announcements, banners, onNotify, onErro
 		maintenanceMode: settings.maintenanceMode,
 		maintenanceMessage: settings.maintenanceMessage,
 		minAppVersion: settings.minAppVersion,
+		latestAndroidVersionName: settings.latestAndroidVersionName,
+		latestAndroidVersionCode: settings.latestAndroidVersionCode,
+		minSupportedAndroidVersionName: settings.minSupportedAndroidVersionName,
+		minSupportedAndroidVersionCode: settings.minSupportedAndroidVersionCode,
+		latestWebVersion: settings.latestWebVersion,
+		minSupportedWebVersion: settings.minSupportedWebVersion,
+		releaseChannel: settings.releaseChannel,
+		apiCompatibilityVersion: settings.apiCompatibilityVersion,
+		updateMessage: settings.updateMessage,
+		mandatoryUpdateMessage: settings.mandatoryUpdateMessage,
+		playStoreUrl: settings.playStoreUrl,
 		welcomeMessage: settings.welcomeMessage,
 		supportEmail: settings.supportEmail,
 		supportWhatsapp: settings.supportWhatsapp,
@@ -7782,11 +9028,29 @@ var AdminSettingsSection = ({ settings, announcements, banners, onNotify, onErro
 		registrationsEnabled: settings.registrationsEnabled
 	});
 	const [savingSettings, setSavingSettings] = (0, import_react.useState)(false);
+	const [runtimeClientVersion, setRuntimeClientVersion] = (0, import_react.useState)(null);
+	const [backendVersionPolicy, setBackendVersionPolicy] = (0, import_react.useState)(null);
+	const [releaseHistory, setReleaseHistory] = (0, import_react.useState)(CENTRAL_RELEASE_CONFIG.releaseHistory);
+	const [loadingBackendVersion, setLoadingBackendVersion] = (0, import_react.useState)(false);
+	const [backendVersionError, setBackendVersionError] = (0, import_react.useState)(null);
+	const [confirmMinVersionChange, setConfirmMinVersionChange] = (0, import_react.useState)(false);
+	const [savingVersionPolicy, setSavingVersionPolicy] = (0, import_react.useState)(false);
 	(0, import_react.useEffect)(() => {
 		setCfgDraft({
 			maintenanceMode: settings.maintenanceMode,
 			maintenanceMessage: settings.maintenanceMessage,
 			minAppVersion: settings.minAppVersion,
+			latestAndroidVersionName: settings.latestAndroidVersionName,
+			latestAndroidVersionCode: settings.latestAndroidVersionCode,
+			minSupportedAndroidVersionName: settings.minSupportedAndroidVersionName,
+			minSupportedAndroidVersionCode: settings.minSupportedAndroidVersionCode,
+			latestWebVersion: settings.latestWebVersion,
+			minSupportedWebVersion: settings.minSupportedWebVersion,
+			releaseChannel: settings.releaseChannel,
+			apiCompatibilityVersion: settings.apiCompatibilityVersion,
+			updateMessage: settings.updateMessage,
+			mandatoryUpdateMessage: settings.mandatoryUpdateMessage,
+			playStoreUrl: settings.playStoreUrl,
 			welcomeMessage: settings.welcomeMessage,
 			supportEmail: settings.supportEmail,
 			supportWhatsapp: settings.supportWhatsapp,
@@ -7801,7 +9065,24 @@ var AdminSettingsSection = ({ settings, announcements, banners, onNotify, onErro
 			agencyApplicationsEnabled: settings.agencyApplicationsEnabled,
 			registrationsEnabled: settings.registrationsEnabled
 		});
+		setConfirmMinVersionChange(false);
 	}, [settings]);
+	const loadBackendVersionPolicy = async () => {
+		setLoadingBackendVersion(true);
+		setBackendVersionError(null);
+		const res = await fetchAdminBackendVersionConfig();
+		setLoadingBackendVersion(false);
+		if (res.ok && res.policy) {
+			setBackendVersionPolicy(res.policy);
+			if (res.releaseHistory && res.releaseHistory.length > 0) setReleaseHistory(res.releaseHistory);
+		} else setBackendVersionError(res.error || "Backend version API temporarily unavailable.");
+	};
+	(0, import_react.useEffect)(() => {
+		getRuntimeClientVersion().then(setRuntimeClientVersion).catch(() => {});
+	}, []);
+	(0, import_react.useEffect)(() => {
+		if (subTab === "versions") loadBackendVersionPolicy();
+	}, [subTab]);
 	(0, import_react.useEffect)(() => {
 		const unsub = subscribeCoinPackages((list) => setPackages(list));
 		return () => unsub();
@@ -7907,6 +9188,56 @@ var AdminSettingsSection = ({ settings, announcements, banners, onNotify, onErro
 		if (res.success) onNotify("App settings & support information saved to Firestore.");
 		else onError(res.error || "Failed to save app settings.");
 	};
+	const isMinVersionModified = cfgDraft.minSupportedAndroidVersionCode !== (backendVersionPolicy?.minSupportedVersionCode ?? settings.minSupportedAndroidVersionCode) || cfgDraft.minSupportedAndroidVersionName.trim() !== (backendVersionPolicy?.minSupportedVersionName ?? settings.minSupportedAndroidVersionName).trim() || cfgDraft.minSupportedWebVersion.trim() !== (backendVersionPolicy?.minSupportedWebVersion ?? settings.minSupportedWebVersion).trim();
+	const handleSaveVersionPolicy = async (e) => {
+		e.preventDefault();
+		const latestCode = Math.floor(Number(cfgDraft.latestAndroidVersionCode));
+		const minCode = Math.floor(Number(cfgDraft.minSupportedAndroidVersionCode));
+		if (!Number.isInteger(latestCode) || latestCode < 1 || !Number.isInteger(minCode) || minCode < 1) {
+			onError("Android versionCode values must be valid positive integers.");
+			return;
+		}
+		if (minCode > latestCode) {
+			onError("Minimum supported Android versionCode cannot exceed the latest Android versionCode.");
+			return;
+		}
+		if (isMinVersionModified && !confirmMinVersionChange) {
+			onError("Warning: Please check the confirmation box acknowledging that changing minimum supported versions may require older users to update.");
+			return;
+		}
+		setSavingVersionPolicy(true);
+		try {
+			const normalizedDraft = {
+				...cfgDraft,
+				minAppVersion: cfgDraft.minSupportedAndroidVersionName.trim() || cfgDraft.minAppVersion,
+				latestAndroidVersionCode: latestCode,
+				minSupportedAndroidVersionCode: minCode
+			};
+			const [fsRes, apiRes] = await Promise.all([adminSaveAppSettings(normalizedDraft), updateAdminBackendVersionConfig({
+				latestVersionName: normalizedDraft.latestAndroidVersionName.trim(),
+				latestVersionCode: latestCode,
+				minSupportedVersionName: normalizedDraft.minSupportedAndroidVersionName.trim(),
+				minSupportedVersionCode: minCode,
+				latestWebVersion: normalizedDraft.latestWebVersion.trim(),
+				minSupportedWebVersion: normalizedDraft.minSupportedWebVersion.trim(),
+				releaseChannel: normalizedDraft.releaseChannel.trim(),
+				apiCompatibilityVersion: normalizedDraft.apiCompatibilityVersion.trim(),
+				updateMessage: normalizedDraft.updateMessage.trim(),
+				mandatoryUpdateMessage: normalizedDraft.mandatoryUpdateMessage.trim(),
+				playStoreUrl: normalizedDraft.playStoreUrl.trim()
+			})]);
+			if (fsRes.success && apiRes.ok) {
+				if (apiRes.policy) setBackendVersionPolicy(apiRes.policy);
+				setConfirmMinVersionChange(false);
+				onNotify(`Production version policy synced across Firestore & Backend API (Android v${normalizedDraft.latestAndroidVersionName} [${latestCode}] · Min ${minCode}).`);
+			} else if (fsRes.success && !apiRes.ok) {
+				setConfirmMinVersionChange(false);
+				onNotify(`Saved to Firestore (/app_settings/global). Backend API sync note: ${apiRes.error || "Unavailable"}`);
+			} else onError(fsRes.error || apiRes.error || "Failed to update version policy.");
+		} finally {
+			setSavingVersionPolicy(false);
+		}
+	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-5",
 		children: [
@@ -7927,6 +9258,11 @@ var AdminSettingsSection = ({ settings, announcements, banners, onNotify, onErro
 						id: "coin_packages",
 						label: `Coin Packages (${packages.length})`,
 						icon: Coins
+					},
+					{
+						id: "versions",
+						label: "Versions & Releases",
+						icon: Smartphone
 					},
 					{
 						id: "app_config",
@@ -8528,6 +9864,418 @@ var AdminSettingsSection = ({ settings, announcements, banners, onNotify, onErro
 								}, p.id))
 							})]
 						})
+					})]
+				})]
+			}),
+			subTab === "versions" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "space-y-5",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-4 rounded-xl bg-[#130E24] border border-[#261E40]",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "text-[11px] uppercase tracking-wider text-[#988DB9] font-semibold",
+									children: "Current Android Release"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "text-lg font-black text-white font-mono mt-1",
+									children: ["v", CENTRAL_RELEASE_CONFIG.versionName]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "text-[11px] text-[#FFC84A] font-mono mt-0.5",
+									children: ["versionCode: ", CENTRAL_RELEASE_CONFIG.versionCode]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "text-[10px] text-[#8E83B0] mt-1 font-mono",
+									children: CENTRAL_RELEASE_CONFIG.appId
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-4 rounded-xl bg-[#130E24] border border-[#261E40]",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "text-[11px] uppercase tracking-wider text-[#988DB9] font-semibold",
+									children: "Backend Supported Range"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "text-lg font-black text-emerald-400 font-mono mt-1",
+									children: ["v", backendVersionPolicy?.latestVersionName || settings.latestAndroidVersionName]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "text-[11px] text-[#D6CFE9] font-mono mt-0.5",
+									children: [
+										"Min Code: ",
+										backendVersionPolicy?.minSupportedVersionCode ?? settings.minSupportedAndroidVersionCode,
+										" (v",
+										backendVersionPolicy?.minSupportedVersionName || settings.minSupportedAndroidVersionName,
+										")"
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "text-[10px] text-[#8E83B0] mt-1",
+									children: "Forward-compatible builds always allowed"
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-4 rounded-xl bg-[#130E24] border border-[#261E40]",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "text-[11px] uppercase tracking-wider text-[#988DB9] font-semibold",
+									children: "Web & API Compatibility"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "text-lg font-black text-sky-300 font-mono mt-1",
+									children: ["Web v", backendVersionPolicy?.latestWebVersion || settings.latestWebVersion]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "text-[11px] text-[#D6CFE9] font-mono mt-0.5",
+									children: ["Min Web: v", backendVersionPolicy?.minSupportedWebVersion || settings.minSupportedWebVersion]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "text-[10px] text-[#8E83B0] mt-1 font-mono",
+									children: [
+										"API v",
+										backendVersionPolicy?.apiCompatibilityVersion || settings.apiCompatibilityVersion,
+										" · Room Schema v",
+										CENTRAL_RELEASE_CONFIG.roomSchemaVersion
+									]
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "p-4 rounded-xl bg-[#130E24] border border-[#261E40]",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "text-[11px] uppercase tracking-wider text-[#988DB9] font-semibold",
+										children: "Backend Sync Status"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => void loadBackendVersionPolicy(),
+										disabled: loadingBackendVersion,
+										className: "p-1 rounded bg-white/5 hover:bg-white/15 text-[#FFC84A]",
+										title: "Refresh live backend policy",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: `w-3.5 h-3.5 ${loadingBackendVersion ? "animate-spin" : ""}` })
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "mt-1.5 flex items-center gap-1.5 text-xs font-bold",
+									children: backendVersionError ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-amber-300 flex items-center gap-1",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-3.5 h-3.5 shrink-0" }), "Firestore Fallback"]
+									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-emerald-400 flex items-center gap-1",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-3.5 h-3.5 shrink-0" }), "Live API Synced"]
+									})
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "text-[11px] text-[#B4A9D1] mt-1 truncate",
+									children: ["This device: ", getDisplayVersionLabel(runtimeClientVersion)]
+								}),
+								backendVersionError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "text-[10px] text-amber-300/90 mt-0.5 truncate",
+									children: backendVersionError
+								})
+							]
+						})
+					]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid grid-cols-1 lg:grid-cols-12 gap-5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+						onSubmit: handleSaveVersionPolicy,
+						className: "lg:col-span-7 p-5 rounded-xl bg-[#130E24] border border-[#261E40] space-y-4",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-start justify-between gap-3",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h3", {
+									className: "text-sm font-bold text-white flex items-center gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShieldCheck, { className: "w-4 h-4 text-[#FFC84A]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Super Admin Version Policy Control" })]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									className: "text-xs text-[#988DB9] mt-0.5",
+									children: [
+										"Updates both ",
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
+											className: "font-mono text-[#FFC84A]",
+											children: "/app_settings/global"
+										}),
+										" and live",
+										" ",
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
+											className: "font-mono text-[#FFC84A]",
+											children: "/api/version"
+										}),
+										". Android compares numeric",
+										" ",
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("code", {
+											className: "font-mono",
+											children: "versionCode"
+										}),
+										"; Web compares semver independently."
+									]
+								})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "px-2 py-0.5 rounded bg-purple-500/20 border border-purple-400/30 text-[10px] font-bold uppercase text-purple-200 shrink-0",
+									children: "Super Admin Only"
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-1 sm:grid-cols-2 gap-3.5",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-[11px] font-semibold text-[#A59BC4] mb-1",
+										children: "Latest Android versionName"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "text",
+										required: true,
+										value: cfgDraft.latestAndroidVersionName,
+										onChange: (e) => setCfgDraft({
+											...cfgDraft,
+											latestAndroidVersionName: e.target.value
+										}),
+										className: "w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs font-mono text-white"
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-[11px] font-semibold text-[#A59BC4] mb-1",
+										children: "Latest Android versionCode"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "number",
+										required: true,
+										min: 1,
+										value: cfgDraft.latestAndroidVersionCode,
+										onChange: (e) => setCfgDraft({
+											...cfgDraft,
+											latestAndroidVersionCode: Math.max(1, Math.floor(Number(e.target.value || 1)))
+										}),
+										className: "w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs font-mono text-white"
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-[11px] font-semibold text-amber-300 mb-1",
+										children: "Min Supported Android versionName"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "text",
+										required: true,
+										value: cfgDraft.minSupportedAndroidVersionName,
+										onChange: (e) => setCfgDraft({
+											...cfgDraft,
+											minSupportedAndroidVersionName: e.target.value,
+											minAppVersion: e.target.value
+										}),
+										className: "w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-amber-500/40 text-xs font-mono text-white"
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-[11px] font-semibold text-amber-300 mb-1",
+										children: "Min Supported Android versionCode"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "number",
+										required: true,
+										min: 1,
+										value: cfgDraft.minSupportedAndroidVersionCode,
+										onChange: (e) => setCfgDraft({
+											...cfgDraft,
+											minSupportedAndroidVersionCode: Math.max(1, Math.floor(Number(e.target.value || 1)))
+										}),
+										className: "w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-amber-500/40 text-xs font-mono text-white"
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-[11px] font-semibold text-[#A59BC4] mb-1",
+										children: "Latest Web Version"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "text",
+										required: true,
+										value: cfgDraft.latestWebVersion,
+										onChange: (e) => setCfgDraft({
+											...cfgDraft,
+											latestWebVersion: e.target.value
+										}),
+										className: "w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs font-mono text-white"
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-[11px] font-semibold text-amber-300 mb-1",
+										children: "Min Supported Web Version"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "text",
+										required: true,
+										value: cfgDraft.minSupportedWebVersion,
+										onChange: (e) => setCfgDraft({
+											...cfgDraft,
+											minSupportedWebVersion: e.target.value
+										}),
+										className: "w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-amber-500/40 text-xs font-mono text-white"
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-[11px] font-semibold text-[#A59BC4] mb-1",
+										children: "Release Channel"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+										value: cfgDraft.releaseChannel,
+										onChange: (e) => setCfgDraft({
+											...cfgDraft,
+											releaseChannel: e.target.value
+										}),
+										className: "w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs text-white",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+												value: "production",
+												children: "production"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+												value: "beta",
+												children: "beta"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+												value: "internal",
+												children: "internal"
+											})
+										]
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-[11px] font-semibold text-[#A59BC4] mb-1",
+										children: "API Compatibility Version"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "text",
+										required: true,
+										value: cfgDraft.apiCompatibilityVersion,
+										onChange: (e) => setCfgDraft({
+											...cfgDraft,
+											apiCompatibilityVersion: e.target.value
+										}),
+										className: "w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs font-mono text-white"
+									})] })
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "block text-[11px] font-semibold text-[#A59BC4] mb-1",
+								children: "Optional Update Banner Message"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "text",
+								maxLength: 260,
+								value: cfgDraft.updateMessage,
+								onChange: (e) => setCfgDraft({
+									...cfgDraft,
+									updateMessage: e.target.value
+								}),
+								className: "w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs text-white"
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "block text-[11px] font-semibold text-[#A59BC4] mb-1",
+								children: "Mandatory Update Modal Message"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "text",
+								maxLength: 260,
+								value: cfgDraft.mandatoryUpdateMessage,
+								onChange: (e) => setCfgDraft({
+									...cfgDraft,
+									mandatoryUpdateMessage: e.target.value
+								}),
+								className: "w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs text-white"
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "block text-[11px] font-semibold text-[#A59BC4] mb-1",
+								children: "Google Play Store Update URL"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "url",
+								value: cfgDraft.playStoreUrl,
+								onChange: (e) => setCfgDraft({
+									...cfgDraft,
+									playStoreUrl: e.target.value
+								}),
+								className: "w-full px-3 py-2 rounded-lg bg-[#0B0716] border border-[#2B2248] text-xs font-mono text-white"
+							})] }),
+							isMinVersionModified && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/40 space-y-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-start gap-2 text-xs text-amber-200 font-semibold",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, { className: "w-4 h-4 text-amber-400 shrink-0 mt-0.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+										"Warning: You are modifying minimum supported app versions. Users running older Play Store builds below versionCode ",
+										cfgDraft.minSupportedAndroidVersionCode,
+										" will be shown a mandatory update screen until they update. Ensure the new release is live on Google Play before raising this floor."
+									] })]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+									className: "inline-flex items-center gap-2 text-xs text-white cursor-pointer",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "checkbox",
+										checked: confirmMinVersionChange,
+										onChange: (e) => setConfirmMinVersionChange(e.target.checked)
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "I confirm this minimum version change is intentional for production users." })]
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex justify-end pt-1",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "submit",
+									disabled: savingVersionPolicy || isMinVersionModified && !confirmMinVersionChange,
+									className: "px-5 py-2.5 rounded-lg bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-xs font-bold flex items-center gap-1.5 disabled:opacity-45",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Save, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: savingVersionPolicy ? "Syncing Policy..." : "Save Production Version Policy" })]
+								})
+							})
+						]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "lg:col-span-5 rounded-xl bg-[#130E24] border border-[#261E40] overflow-hidden self-start",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "px-4 py-3 border-b border-[#241C3C] flex items-center justify-between",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(History, { className: "w-3.5 h-3.5 text-[#FFC84A]" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+									"Release History (",
+									releaseHistory.length,
+									")"
+								] })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[10px] font-mono text-[#8E83B0]",
+								children: "release-version.json"
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "divide-y divide-[#211A36] max-h-[520px] overflow-y-auto",
+							children: [...releaseHistory].reverse().map((rel, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "p-3.5 space-y-1",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-xs font-bold text-white font-mono",
+											children: [
+												"v",
+												rel.versionName,
+												" ",
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "text-[#FFC84A]",
+													children: [
+														"(",
+														rel.versionCode,
+														")"
+													]
+												})
+											]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/5 text-[#B4A9D1]",
+											children: rel.releaseChannel
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "text-[11px] text-[#B4A9D1]",
+										children: Array.isArray(rel.changes) && rel.changes.length > 0 ? rel.changes.join(" · ") : `Release v${rel.versionName}`
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "text-[10px] font-mono text-[#8E83B0] flex flex-wrap gap-x-3 gap-y-0.5",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+												"From v",
+												rel.previousVersionName,
+												" (",
+												rel.previousVersionCode,
+												")"
+											] }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["API v", rel.apiCompatibilityVersion] }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: rel.buildStatus }),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: rel.releaseDate || "" })
+										]
+									})
+								]
+							}, `${rel.versionCode}_${idx}`))
+						})]
 					})]
 				})]
 			}),

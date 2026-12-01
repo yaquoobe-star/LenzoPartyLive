@@ -41,43 +41,47 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 }
 
 /**
- * Normalizes any remote progression payload through our exact local 0–100 Coin Chart engine
- * so stale backend deployments or cached snapshots can never revert the exact CSV thresholds.
+ * Normalizes any remote progression payload through our exact local 0–100 Coin Chart engine.
+ * Respects Firestore as source of truth (including Super Admin resets to 0) and keeps VIP decoupled.
  */
 function normalizeProgressionPayload(
   raw: Partial<UserLevelProgression> | null | undefined,
   userId: string,
-  minCoinsFloor: number = 0
+  authoritativeFirestoreCoins: number | null = null,
+  grantedVip?: { unlockedVipTiers?: number[]; unlockedSuperVipTiers?: number[] }
 ): UserLevelProgression {
-  const totalCoins = Math.max(
-    minCoinsFloor,
+  const remoteCoins =
     typeof raw?.totalQualifyingCoinsSpent === 'number' && Number.isFinite(raw.totalQualifyingCoinsSpent)
-      ? Math.floor(raw.totalQualifyingCoinsSpent)
-      : 0
-  );
+      ? Math.max(0, Math.floor(raw.totalQualifyingCoinsSpent))
+      : 0;
+  const totalCoins =
+    authoritativeFirestoreCoins !== null && Number.isFinite(authoritativeFirestoreCoins)
+      ? Math.max(0, Math.floor(authoritativeFirestoreCoins))
+      : remoteCoins;
   const equippedVipFrame = typeof raw?.equippedVipFrame === 'number' ? raw.equippedVipFrame : 0;
   const equippedSuperVipFrame = typeof raw?.equippedSuperVipFrame === 'number' ? raw.equippedSuperVipFrame : 0;
   const activeFrameType: ActiveFrameType =
     raw?.activeFrameType === 'vip' || raw?.activeFrameType === 'super_vip' || raw?.activeFrameType === 'none'
       ? raw.activeFrameType
-      : equippedSuperVipFrame > 0
-      ? 'super_vip'
-      : equippedVipFrame > 0
-      ? 'vip'
       : 'none';
 
   return calculateLevelProgression(totalCoins, userId, equippedVipFrame, {
     activeFrameType,
     equippedSuperVipFrame,
+    grantedVipTiers: grantedVip?.unlockedVipTiers ?? (Array.isArray(raw?.unlockedVipTiers) ? raw.unlockedVipTiers : []),
+    grantedSuperVipTiers:
+      grantedVip?.unlockedSuperVipTiers ?? (Array.isArray(raw?.unlockedSuperVipTiers) ? raw.unlockedSuperVipTiers : []),
     earnedAchievements: Array.isArray(raw?.earnedAchievements) ? raw.earnedAchievements : [],
     equippedAchievementBadges: Array.isArray(raw?.equippedAchievementBadges)
       ? raw.equippedAchievementBadges.slice(0, MAX_EQUIPPED_ACHIEVEMENT_BADGES)
       : [],
+    levelUpTimestamps: raw?.levelUpTimestamps,
+    levelHistory: Array.isArray(raw?.levelHistory) ? raw.levelHistory : [],
   });
 }
 
 /**
- * 1. SUBSCRIBE TO USER LEVEL PROGRESSION (Realtime Firestore Primary + Non-Destructive Sync)
+ * 1. SUBSCRIBE TO USER LEVEL PROGRESSION (Realtime Firestore Primary — Reset-Safe & VIP-Decoupled)
  */
 export function subscribeUserLevelProgression(
   userId: string,
@@ -93,20 +97,22 @@ export function subscribeUserLevelProgression(
     (snap) => {
       if (snap.exists()) {
         const data = snap.data();
-        const totalCoins = typeof data.totalQualifyingCoinsSpent === 'number'
-          ? Math.max(0, Math.floor(data.totalQualifyingCoinsSpent))
-          : latestFirestoreCoins;
-        latestFirestoreCoins = Math.max(latestFirestoreCoins, totalCoins);
+        // Always trust live Firestore document value directly (allows Super Admin reset to 0 to sync immediately)
+        const totalCoins =
+          typeof data.totalQualifyingCoinsSpent === 'number' && Number.isFinite(data.totalQualifyingCoinsSpent)
+            ? Math.max(0, Math.floor(data.totalQualifyingCoinsSpent))
+            : 0;
+        latestFirestoreCoins = totalCoins;
 
+        const grantedVipTiers: number[] = Array.isArray(data.unlockedVipTiers) ? data.unlockedVipTiers : [];
+        const grantedSuperVipTiers: number[] = Array.isArray(data.unlockedSuperVipTiers)
+          ? data.unlockedSuperVipTiers
+          : [];
         const equippedVipFrame = typeof data.equippedVipFrame === 'number' ? data.equippedVipFrame : 0;
         const equippedSuperVipFrame = typeof data.equippedSuperVipFrame === 'number' ? data.equippedSuperVipFrame : 0;
         const activeFrameType: ActiveFrameType =
           data.activeFrameType === 'vip' || data.activeFrameType === 'super_vip' || data.activeFrameType === 'none'
             ? data.activeFrameType
-            : equippedSuperVipFrame > 0
-            ? 'super_vip'
-            : equippedVipFrame > 0
-            ? 'vip'
             : 'none';
         const earnedAchievements: EarnedAchievementRecord[] = Array.isArray(data.earnedAchievements)
           ? data.earnedAchievements
@@ -114,26 +120,28 @@ export function subscribeUserLevelProgression(
         const equippedAchievementBadges: string[] = Array.isArray(data.equippedAchievementBadges)
           ? data.equippedAchievementBadges.slice(0, MAX_EQUIPPED_ACHIEVEMENT_BADGES)
           : [];
+        const levelUpTimestamps: Record<string, string> =
+          data.levelUpTimestamps && typeof data.levelUpTimestamps === 'object' ? data.levelUpTimestamps : {};
+        const levelHistory = Array.isArray(data.levelHistory) ? data.levelHistory : [];
 
         const prog = calculateLevelProgression(totalCoins, userId, equippedVipFrame, {
           activeFrameType,
           equippedSuperVipFrame,
+          grantedVipTiers,
+          grantedSuperVipTiers,
           earnedAchievements,
           equippedAchievementBadges,
+          levelUpTimestamps,
+          levelHistory,
         });
 
-        // Auto-sync Firestore level/tier if user's stored level is outdated under the exact 0–100 chart
-        if (
-          data.currentLevel !== prog.currentLevel ||
-          data.currentTier !== prog.currentTier
-        ) {
+        // Auto-sync ONLY level/tier fields if outdated under the exact 0–100 chart (NEVER overwrite VIP status!)
+        if (data.currentLevel !== prog.currentLevel || data.currentTier !== prog.currentTier) {
           setDoc(
             docRef,
             {
               currentLevel: prog.currentLevel,
               currentTier: prog.currentTier,
-              unlockedVipTiers: prog.unlockedVipTiers,
-              unlockedSuperVipTiers: prog.unlockedSuperVipTiers,
               updatedAt: serverTimestamp(),
             },
             { merge: true }
@@ -143,10 +151,6 @@ export function subscribeUserLevelProgression(
             {
               level: prog.currentLevel,
               totalQualifyingCoinsSpent: prog.totalQualifyingCoinsSpent,
-              vipLevel: prog.highestUnlockedVipTier,
-              isVIP: prog.highestUnlockedVipTier > 0,
-              superVipLevel: prog.highestUnlockedSuperVipTier,
-              isSuperVIP: prog.highestUnlockedSuperVipTier > 0,
             },
             { merge: true }
           ).catch(() => {});
@@ -154,21 +158,30 @@ export function subscribeUserLevelProgression(
 
         onUpdate(prog);
       } else {
-        const initialProg = calculateLevelProgression(latestFirestoreCoins, userId, 0);
+        const initialProg = calculateLevelProgression(0, userId, 0, {
+          grantedVipTiers: [],
+          grantedSuperVipTiers: [],
+        });
         setDoc(
           docRef,
           {
             userId,
-            currentLevel: initialProg.currentLevel,
+            currentLevel: 0,
             currentTier: initialProg.currentTier,
-            totalQualifyingCoinsSpent: latestFirestoreCoins,
-            activeFrameType: initialProg.activeFrameType,
-            equippedVipFrame: initialProg.equippedVipFrame,
-            equippedSuperVipFrame: initialProg.equippedSuperVipFrame,
-            unlockedVipTiers: initialProg.unlockedVipTiers,
-            unlockedSuperVipTiers: initialProg.unlockedSuperVipTiers,
+            totalQualifyingCoinsSpent: 0,
+            vipLevel: 0,
+            superVipLevel: 0,
+            isVIP: false,
+            isSuperVIP: false,
+            activeFrameType: 'none',
+            equippedVipFrame: 0,
+            equippedSuperVipFrame: 0,
+            unlockedVipTiers: [],
+            unlockedSuperVipTiers: [],
             earnedAchievements: [],
             equippedAchievementBadges: [],
+            levelUpTimestamps: {},
+            levelHistory: [],
             updatedAt: serverTimestamp(),
           },
           { merge: true }
@@ -185,7 +198,7 @@ export function subscribeUserLevelProgression(
 
 /**
  * Fetch authoritative progression, evaluated achievements, and unlock history from backend,
- * strictly normalized through the exact 0–100 CSV coin chart and merged with Firestore coins.
+ * strictly respecting live Firestore state (so resets to 0 are never overwritten by stale cache).
  */
 export async function fetchAuthoritativeProgression(userId: string): Promise<{
   progression: UserLevelProgression;
@@ -193,11 +206,22 @@ export async function fetchAuthoritativeProgression(userId: string): Promise<{
   unlockHistory: ProgressionUnlockHistoryEntry[];
 } | null> {
   try {
-    let firestoreCoins = 0;
+    let firestoreCoins: number | null = null;
+    let grantedVip: { unlockedVipTiers?: number[]; unlockedSuperVipTiers?: number[] } = {
+      unlockedVipTiers: [],
+      unlockedSuperVipTiers: [],
+    };
     try {
       const snap = await getDoc(doc(db, 'user_levels', userId));
-      if (snap.exists() && typeof snap.data().totalQualifyingCoinsSpent === 'number') {
-        firestoreCoins = Math.max(0, Math.floor(snap.data().totalQualifyingCoinsSpent));
+      if (snap.exists()) {
+        const d = snap.data();
+        if (typeof d.totalQualifyingCoinsSpent === 'number') {
+          firestoreCoins = Math.max(0, Math.floor(d.totalQualifyingCoinsSpent));
+        }
+        grantedVip = {
+          unlockedVipTiers: Array.isArray(d.unlockedVipTiers) ? d.unlockedVipTiers : [],
+          unlockedSuperVipTiers: Array.isArray(d.unlockedSuperVipTiers) ? d.unlockedSuperVipTiers : [],
+        };
       }
     } catch {
       // ignore read failure
@@ -211,7 +235,7 @@ export async function fetchAuthoritativeProgression(userId: string): Promise<{
       const data = await res.json();
       return {
         ...data,
-        progression: normalizeProgressionPayload(data.progression, userId, firestoreCoins),
+        progression: normalizeProgressionPayload(data.progression, userId, firestoreCoins, grantedVip),
       };
     }
   } catch {
@@ -221,10 +245,11 @@ export async function fetchAuthoritativeProgression(userId: string): Promise<{
 }
 
 /**
- * 2. RECORD QUALIFYING SPENT COINS & REAL-TIME LEVEL UP
- * Executes atomic Firestore transaction first so every real coin spend immediately upgrades
- * the user's Level (0–100), Tier, VIP/Super VIP unlocks, and remaining coins required in real time,
- * then mirrors to Express backend for global rankings & audit trail.
+ * 2. RECORD QUALIFYING SPENT COINS & REAL-TIME LEVEL UP (Strictly From Verified Gift Coin Deductions)
+ * - Deduplicates by confirmed gift transactionId inside `user_levels/{userId}/processed_txs/{txId}`
+ *   so repeated taps, retries, or replays can NEVER double-count level progression.
+ * - Persists complete permanent level history & level-up timestamps.
+ * - STRICT VIP SEPARATION: NEVER automatically grants or activates VIP status or VIP frames.
  */
 export async function addQualifyingGiftingCoins(
   userId: string,
@@ -245,117 +270,199 @@ export async function addQualifyingGiftingCoins(
   duplicate?: boolean;
 }> {
   const safeSpend = Math.max(0, Math.floor(Number.isFinite(coinsSpent) ? coinsSpent : 0));
-  const txId = options?.transactionId || `tx_prog_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const rawTxId = (options?.transactionId || '').trim();
+  // Reject non-qualifying credit/refund reasons defensively
+  const reasonLower = (options?.reason || 'gift_sent').toLowerCase();
+  if (
+    safeSpend <= 0 ||
+    !rawTxId ||
+    reasonLower.includes('admin_credit') ||
+    reasonLower.includes('agency_credit') ||
+    reasonLower.includes('free_coin') ||
+    reasonLower.includes('refund')
+  ) {
+    return {
+      progression: calculateLevelProgression(0, userId, 0),
+      duplicate: false,
+    };
+  }
 
+  const txId = rawTxId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
   const docRef = doc(db, 'user_levels', userId);
   const userRef = doc(db, 'users', userId);
-  let resultProgression: UserLevelProgression = calculateLevelProgression(safeSpend, userId, 0);
+  const publicProfileRef = doc(db, 'public_profiles', userId);
+  const processedTxRef = doc(db, 'user_levels', userId, 'processed_txs', txId);
+
+  let resultProgression: UserLevelProgression = calculateLevelProgression(0, userId, 0);
   let levelUpEvent: LevelUpEvent | undefined;
+  let wasDuplicate = false;
 
-  if (safeSpend > 0) {
-    try {
-      await runTransaction(db, async (tx) => {
-        const [snap, userSnap] = await Promise.all([tx.get(docRef), tx.get(userRef)]);
-        const data = snap.exists() ? snap.data() : {};
-        const userData = userSnap.exists() ? userSnap.data() : {};
+  try {
+    await runTransaction(db, async (tx) => {
+      const [processedSnap, snap, userSnap] = await Promise.all([
+        tx.get(processedTxRef),
+        tx.get(docRef),
+        tx.get(userRef),
+      ]);
 
-        const storedLevelCoins =
-          typeof data.totalQualifyingCoinsSpent === 'number' ? data.totalQualifyingCoinsSpent : 0;
-        const storedUserCoins =
-          typeof userData.totalQualifyingCoinsSpent === 'number' ? userData.totalQualifyingCoinsSpent : 0;
-        const currentCoins = Math.max(0, Math.floor(Math.max(storedLevelCoins, storedUserCoins)));
+      const data = snap.exists() ? snap.data() : {};
+      const userData = userSnap.exists() ? userSnap.data() : {};
 
-        const equippedVip = typeof data.equippedVipFrame === 'number'
-          ? data.equippedVipFrame
-          : typeof userData.equippedVipFrame === 'number'
-          ? userData.equippedVipFrame
-          : 0;
-        const equippedSuperVip = typeof data.equippedSuperVipFrame === 'number'
-          ? data.equippedSuperVipFrame
-          : typeof userData.equippedSuperVipFrame === 'number'
-          ? userData.equippedSuperVipFrame
-          : 0;
-        const activeFrameType: ActiveFrameType =
-          data.activeFrameType === 'vip' || data.activeFrameType === 'super_vip' || data.activeFrameType === 'none'
-            ? data.activeFrameType
-            : userData.activeFrameType === 'vip' || userData.activeFrameType === 'super_vip'
-            ? userData.activeFrameType
-            : 'none';
-        const earnedAchievements: EarnedAchievementRecord[] = Array.isArray(data.earnedAchievements)
-          ? data.earnedAchievements
-          : [];
-        const equippedAchievementBadges: string[] = Array.isArray(data.equippedAchievementBadges)
-          ? data.equippedAchievementBadges
-          : [];
+      const grantedVipTiers: number[] = Array.isArray(data.unlockedVipTiers)
+        ? data.unlockedVipTiers
+        : Array.isArray(userData.unlockedVipTiers)
+        ? userData.unlockedVipTiers
+        : [];
+      const grantedSuperVipTiers: number[] = Array.isArray(data.unlockedSuperVipTiers)
+        ? data.unlockedSuperVipTiers
+        : Array.isArray(userData.unlockedSuperVipTiers)
+        ? userData.unlockedSuperVipTiers
+        : [];
 
-        const newTotalCoins = currentCoins + safeSpend;
-        const diff = detectMilestoneUnlocks(currentCoins, newTotalCoins);
+      const equippedVip = typeof data.equippedVipFrame === 'number'
+        ? data.equippedVipFrame
+        : typeof userData.equippedVipFrame === 'number'
+        ? userData.equippedVipFrame
+        : 0;
+      const equippedSuperVip = typeof data.equippedSuperVipFrame === 'number'
+        ? data.equippedSuperVipFrame
+        : typeof userData.equippedSuperVipFrame === 'number'
+        ? userData.equippedSuperVipFrame
+        : 0;
+      const activeFrameType: ActiveFrameType =
+        data.activeFrameType === 'vip' || data.activeFrameType === 'super_vip' || data.activeFrameType === 'none'
+          ? data.activeFrameType
+          : userData.activeFrameType === 'vip' || userData.activeFrameType === 'super_vip'
+          ? userData.activeFrameType
+          : 'none';
+      const earnedAchievements: EarnedAchievementRecord[] = Array.isArray(data.earnedAchievements)
+        ? data.earnedAchievements
+        : [];
+      const equippedAchievementBadges: string[] = Array.isArray(data.equippedAchievementBadges)
+        ? data.equippedAchievementBadges
+        : [];
+      const existingTimestamps: Record<string, string> =
+        data.levelUpTimestamps && typeof data.levelUpTimestamps === 'object' ? { ...data.levelUpTimestamps } : {};
+      const existingHistory = Array.isArray(data.levelHistory) ? [...data.levelHistory] : [];
 
-        const newProg = calculateLevelProgression(newTotalCoins, userId, equippedVip, {
+      // Authoritative stored qualifying coins from user_levels (if exists) else users profile
+      const currentCoins = snap.exists()
+        ? Math.max(0, Math.floor(Number(data.totalQualifyingCoinsSpent || 0)))
+        : Math.max(0, Math.floor(Number(userData.totalQualifyingCoinsSpent || 0)));
+
+      // Strict idempotency guard: never double-count the same confirmed gift transactionId
+      if (processedSnap.exists()) {
+        wasDuplicate = true;
+        resultProgression = calculateLevelProgression(currentCoins, userId, equippedVip, {
           activeFrameType,
           equippedSuperVipFrame: equippedSuperVip,
+          grantedVipTiers,
+          grantedSuperVipTiers,
           earnedAchievements,
           equippedAchievementBadges,
+          levelUpTimestamps: existingTimestamps,
+          levelHistory: existingHistory,
         });
-        resultProgression = newProg;
+        return;
+      }
 
-        if (diff.leveledUp) {
-          const latestVip = diff.newlyUnlockedVipTiers[diff.newlyUnlockedVipTiers.length - 1];
-          const latestSuperVip = diff.newlyUnlockedSuperVipFrames[diff.newlyUnlockedSuperVipFrames.length - 1];
-          levelUpEvent = {
-            oldLevel: diff.oldLevel,
-            newLevel: diff.newLevel,
-            oldTier: diff.oldTierId,
-            newTier: diff.newTierId,
-            tierChanged: diff.tierChanged,
-            coinsSpent: safeSpend,
-            badge: getLevelDefinition(diff.newLevel),
-            unlockedVipFrame: latestVip ? getVipFrameDefinition(latestVip) : undefined,
-            unlockedVipFrames: diff.newlyUnlockedVipFrames,
-            unlockedSuperVipFrame: latestSuperVip,
-            unlockedSuperVipFrames: diff.newlyUnlockedSuperVipFrames,
-          };
+      const nowIso = new Date().toISOString();
+      const newTotalCoins = currentCoins + safeSpend;
+      const diff = detectMilestoneUnlocks(currentCoins, newTotalCoins, { autoUnlockVipByLevel: false });
+
+      if (diff.leveledUp) {
+        for (const lvl of diff.crossedLevels) {
+          existingTimestamps[`level_${lvl}`] = nowIso;
         }
+        existingHistory.unshift({
+          fromLevel: diff.oldLevel,
+          toLevel: diff.newLevel,
+          coinsSpent: safeSpend,
+          totalCoinsAfter: newTotalCoins,
+          transactionId: txId,
+          timestamp: nowIso,
+        });
+        if (existingHistory.length > 100) {
+          existingHistory.length = 100;
+        }
+      }
 
-        tx.set(
-          docRef,
-          {
-            userId,
-            currentLevel: newProg.currentLevel,
-            currentTier: newProg.currentTier,
-            totalQualifyingCoinsSpent: newTotalCoins,
-            activeFrameType: newProg.activeFrameType,
-            equippedVipFrame: newProg.equippedVipFrame,
-            equippedSuperVipFrame: newProg.equippedSuperVipFrame,
-            unlockedVipTiers: newProg.unlockedVipTiers,
-            unlockedSuperVipTiers: newProg.unlockedSuperVipTiers,
-            earnedAchievements,
-            equippedAchievementBadges,
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
-
-        tx.set(
-          userRef,
-          {
-            level: newProg.currentLevel,
-            totalQualifyingCoinsSpent: newTotalCoins,
-            vipLevel: newProg.highestUnlockedVipTier,
-            isVIP: newProg.highestUnlockedVipTier > 0,
-            superVipLevel: newProg.highestUnlockedSuperVipTier,
-            isSuperVIP: newProg.highestUnlockedSuperVipTier > 0,
-            activeFrameType: newProg.activeFrameType,
-            equippedVipFrame: newProg.equippedVipFrame,
-            equippedSuperVipFrame: newProg.equippedSuperVipFrame,
-          },
-          { merge: true }
-        );
+      const newProg = calculateLevelProgression(newTotalCoins, userId, equippedVip, {
+        activeFrameType,
+        equippedSuperVipFrame: equippedSuperVip,
+        grantedVipTiers,
+        grantedSuperVipTiers,
+        earnedAchievements,
+        equippedAchievementBadges,
+        levelUpTimestamps: existingTimestamps,
+        levelHistory: existingHistory,
       });
-    } catch (err) {
-      console.warn('Level progression Firestore tx error:', err);
-    }
+      resultProgression = newProg;
 
+      if (diff.leveledUp) {
+        levelUpEvent = {
+          oldLevel: diff.oldLevel,
+          newLevel: diff.newLevel,
+          oldTier: diff.oldTierId,
+          newTier: diff.newTierId,
+          tierChanged: diff.tierChanged,
+          coinsSpent: safeSpend,
+          badge: getLevelDefinition(diff.newLevel),
+        };
+      }
+
+      // Mark transactionId permanently processed inside the same atomic tx
+      tx.set(processedTxRef, {
+        transactionId: txId,
+        userId,
+        coinsSpent: safeSpend,
+        oldLevel: diff.oldLevel,
+        newLevel: diff.newLevel,
+        totalCoinsAfter: newTotalCoins,
+        createdAt: nowIso,
+      });
+
+      // Update user_levels WITHOUT modifying explicitly granted VIP tiers
+      tx.set(
+        docRef,
+        {
+          userId,
+          currentLevel: newProg.currentLevel,
+          currentTier: newProg.currentTier,
+          totalQualifyingCoinsSpent: newTotalCoins,
+          earnedAchievements,
+          equippedAchievementBadges,
+          levelUpTimestamps: existingTimestamps,
+          levelHistory: existingHistory,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+
+      // Update users/{uid} level & qualifying coins ONLY — NEVER auto-grant VIP / Super VIP!
+      tx.set(
+        userRef,
+        {
+          level: newProg.currentLevel,
+          totalQualifyingCoinsSpent: newTotalCoins,
+        },
+        { merge: true }
+      );
+
+      // Keep public profile level in sync
+      tx.set(
+        publicProfileRef,
+        {
+          level: newProg.currentLevel,
+        },
+        { merge: true }
+      );
+    });
+  } catch (err) {
+    console.warn('Level progression Firestore tx error:', err);
+  }
+
+  if (!wasDuplicate) {
     // Non-blocking mirror to Express backend for global rankings & admin audit logs
     getAuthHeaders()
       .then((headers) =>
@@ -374,7 +481,11 @@ export async function addQualifyingGiftingCoins(
       .catch(() => {});
   }
 
-  return { progression: resultProgression, levelUpEvent };
+  return {
+    progression: resultProgression,
+    levelUpEvent,
+    duplicate: wasDuplicate,
+  };
 }
 
 /**

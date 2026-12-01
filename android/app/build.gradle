@@ -1,5 +1,18 @@
 apply plugin: 'com.android.application'
 
+import groovy.json.JsonSlurper
+
+def releaseVersionFile = file('../../release-version.json')
+if (!releaseVersionFile.exists()) {
+    throw new GradleException("Missing centralized release-version.json at ${releaseVersionFile.absolutePath}")
+}
+def releaseVersionCfg = new JsonSlurper().parseText(releaseVersionFile.getText('UTF-8'))
+def resolvedVersionCode = (releaseVersionCfg.versionCode as Integer)
+def resolvedVersionName = (releaseVersionCfg.versionName as String)?.trim()
+if (resolvedVersionCode == null || resolvedVersionCode <= 0 || !resolvedVersionName) {
+    throw new GradleException("Invalid versionCode or versionName in release-version.json: code=${resolvedVersionCode}, name=${resolvedVersionName}")
+}
+
 android {
     namespace = "com.lenzoparty.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +20,8 @@ android {
         applicationId "com.lenzoparty.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 16843295
-        versionName "1.1.0"
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

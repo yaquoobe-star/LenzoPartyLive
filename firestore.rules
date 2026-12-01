@@ -165,7 +165,13 @@ service cloud.firestore {
       return (!('isAdmin' in data) || data.isAdmin == false)
         && (!('isVerified' in data) || data.isVerified == false)
         && (!('verificationTier' in data) || data.verificationTier == 'none')
-        && (!('verifiedTag' in data) || data.verifiedTag == '');
+        && (!('verifiedTag' in data) || data.verifiedTag == '')
+        && (!('vipLevel' in data) || data.vipLevel == 0)
+        && (!('isVIP' in data) || data.isVIP == false)
+        && (!('superVipLevel' in data) || data.superVipLevel == 0)
+        && (!('isSuperVIP' in data) || data.isSuperVIP == false)
+        && (!('unlockedVipTiers' in data) || (data.unlockedVipTiers is list && data.unlockedVipTiers.size() == 0))
+        && (!('unlockedSuperVipTiers' in data) || (data.unlockedSuperVipTiers is list && data.unlockedSuperVipTiers.size() == 0));
     }
 
     function isValidOwnerCoinUpdate(uid, beforeData, afterData) {
@@ -238,7 +244,13 @@ service cloud.firestore {
                           'suspendReason',
                           'suspendedAt',
                           'suspendedBy',
-                          'isDeviceBanned'
+                          'isDeviceBanned',
+                          'vipLevel',
+                          'isVIP',
+                          'superVipLevel',
+                          'isSuperVIP',
+                          'unlockedVipTiers',
+                          'unlockedSuperVipTiers'
                         ])
                       )
                       || (
@@ -452,11 +464,13 @@ service cloud.firestore {
                     && incoming().host.id == request.auth.uid
                     && (!('seatTheme' in incoming()) || incoming().seatTheme in ['default', 'gold', 'green'])
                     && (!('seatDesign' in incoming()) || incoming().seatDesign in ['throne', 'crystal', 'cyber'])
+                    && (!('roomSchemaVersion' in incoming()) || (incoming().roomSchemaVersion is number && incoming().roomSchemaVersion >= 1 && incoming().roomSchemaVersion <= 10))
                     && isValidPartyRoomSeatConfig(incoming(), request.auth.uid);
       allow update: if isSignedIn()
                     && isValidId(roomId)
                     && (!('seatTheme' in incoming()) || incoming().seatTheme in ['default', 'gold', 'green'])
                     && (!('seatDesign' in incoming()) || incoming().seatDesign in ['throne', 'crystal', 'cyber'])
+                    && (!('roomSchemaVersion' in incoming()) || (incoming().roomSchemaVersion is number && incoming().roomSchemaVersion >= 1 && incoming().roomSchemaVersion <= 10))
                     && (!('seatInvites' in incoming()) || (incoming().seatInvites is list && incoming().seatInvites.size() <= 20))
                     && (!('seatCoinsReceived' in incoming()) || (incoming().seatCoinsReceived is map && incoming().seatCoinsReceived.size() <= 100))
                     && (!('seatMeta' in incoming()) || (incoming().seatMeta is map && incoming().seatMeta.size() <= 16))
@@ -1086,11 +1100,50 @@ service cloud.firestore {
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isValidId(uid)
                     && isValidUserLevel(incoming())
-                    && (isAdmin() || (isOwner(uid) && incoming().userId == request.auth.uid));
+                    && (
+                      isAdmin()
+                      || (
+                        isOwner(uid)
+                        && incoming().userId == request.auth.uid
+                        && (!('vipLevel' in incoming()) || incoming().vipLevel == 0)
+                        && (!('isVIP' in incoming()) || incoming().isVIP == false)
+                        && (!('superVipLevel' in incoming()) || incoming().superVipLevel == 0)
+                        && (!('isSuperVIP' in incoming()) || incoming().isSuperVIP == false)
+                        && (!('unlockedVipTiers' in incoming()) || (incoming().unlockedVipTiers is list && incoming().unlockedVipTiers.size() == 0))
+                        && (!('unlockedSuperVipTiers' in incoming()) || (incoming().unlockedSuperVipTiers is list && incoming().unlockedSuperVipTiers.size() == 0))
+                      )
+                    );
       allow update: if isValidId(uid)
                     && isValidUserLevel(incoming())
-                    && (isAdmin() || (isOwner(uid) && incoming().userId == existing().userId));
+                    && (
+                      isAdmin()
+                      || (
+                        isOwner(uid)
+                        && incoming().userId == existing().userId
+                        && !incoming().diff(existing()).affectedKeys().hasAny([
+                          'vipLevel',
+                          'isVIP',
+                          'superVipLevel',
+                          'isSuperVIP',
+                          'unlockedVipTiers',
+                          'unlockedSuperVipTiers'
+                        ])
+                      )
+                    );
       allow delete: if false;
+
+      // Immutable per-user processed gift transaction ID ledger (prevents duplicate level credits)
+      match /processed_txs/{txId} {
+        allow get: if (isOwner(uid) || isAdmin()) && isValidId(txId);
+        allow list: if isAdmin();
+        allow create: if (isOwner(uid) || isAdmin())
+                      && isValidId(txId)
+                      && incoming().userId == uid
+                      && incoming().transactionId == txId
+                      && incoming().coinsSpent is number
+                      && incoming().coinsSpent > 0;
+        allow update, delete: if false;
+      }
     }
 
     match /level_configurations/{docId} {
@@ -2255,6 +2308,17 @@ service cloud.firestore {
         && data.supportEmail is string && data.supportEmail.size() <= 120
         && (!('maintenanceMessage' in data) || (data.maintenanceMessage is string && data.maintenanceMessage.size() <= 300))
         && (!('minAppVersion' in data) || (data.minAppVersion is string && data.minAppVersion.size() <= 32))
+        && (!('latestAndroidVersionName' in data) || (data.latestAndroidVersionName is string && data.latestAndroidVersionName.size() <= 32))
+        && (!('latestAndroidVersionCode' in data) || (data.latestAndroidVersionCode is number && data.latestAndroidVersionCode >= 1))
+        && (!('minSupportedAndroidVersionName' in data) || (data.minSupportedAndroidVersionName is string && data.minSupportedAndroidVersionName.size() <= 32))
+        && (!('minSupportedAndroidVersionCode' in data) || (data.minSupportedAndroidVersionCode is number && data.minSupportedAndroidVersionCode >= 1))
+        && (!('latestWebVersion' in data) || (data.latestWebVersion is string && data.latestWebVersion.size() <= 32))
+        && (!('minSupportedWebVersion' in data) || (data.minSupportedWebVersion is string && data.minSupportedWebVersion.size() <= 32))
+        && (!('releaseChannel' in data) || (data.releaseChannel is string && data.releaseChannel.size() <= 32))
+        && (!('apiCompatibilityVersion' in data) || (data.apiCompatibilityVersion is string && data.apiCompatibilityVersion.size() <= 32))
+        && (!('updateMessage' in data) || (data.updateMessage is string && data.updateMessage.size() <= 260))
+        && (!('mandatoryUpdateMessage' in data) || (data.mandatoryUpdateMessage is string && data.mandatoryUpdateMessage.size() <= 260))
+        && (!('playStoreUrl' in data) || (data.playStoreUrl is string && data.playStoreUrl.size() <= 260))
         && (!('welcomeMessage' in data) || (data.welcomeMessage is string && data.welcomeMessage.size() <= 240))
         && (!('supportWhatsapp' in data) || (data.supportWhatsapp is string && data.supportWhatsapp.size() <= 40))
         && (!('supportTelegram' in data) || (data.supportTelegram is string && data.supportTelegram.size() <= 200))
@@ -2273,6 +2337,43 @@ service cloud.firestore {
       allow get, list: if isSignedIn();
       allow create, update: if isAdmin() && isValidId(docId) && isValidAppSettings(incoming());
       allow delete: if false;
+    }
+
+    // ========================================================
+    // 28. FAILED GIFT AUDIT LOGS & ONE-TIME ECONOMY MIGRATION LOCK
+    // ========================================================
+    match /failed_gift_transactions/{txId} {
+      allow get, list: if isAdmin();
+      allow create: if isSignedIn()
+                    && isValidId(txId)
+                    && incoming().id == txId
+                    && incoming().senderId == request.auth.uid
+                    && incoming().status in ['rejected', 'failed']
+                    && incoming().reason is string && incoming().reason.size() > 0 && incoming().reason.size() <= 300
+                    && incoming().errorCode is string && incoming().errorCode.size() > 0 && incoming().errorCode.size() <= 64;
+      allow update, delete: if false;
+    }
+
+    // Immutable one-time migration lock: once created with completed == true, it can NEVER be updated or deleted
+    match /system_migrations/{migrationId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+                    && isValidId(migrationId)
+                    && incoming().migrationId == migrationId
+                    && incoming().completed == true
+                    && incoming().backupId is string && incoming().backupId.size() > 0 && incoming().backupId.size() <= 128
+                    && incoming().executedByUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /migration_backups/{backupId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+                    && isValidId(backupId)
+                    && incoming().id == backupId
+                    && incoming().migrationId is string && incoming().migrationId.size() > 0 && incoming().migrationId.size() <= 128
+                    && incoming().createdByUid == request.auth.uid;
+      allow update, delete: if false;
     }
   }
 }

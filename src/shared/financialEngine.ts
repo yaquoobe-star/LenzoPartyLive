@@ -443,6 +443,146 @@ export function calculateWithdrawalWaterfall(
   };
 }
 
+export interface ComboPurchasePlanInput {
+  availableCoins: number;
+  unitPriceCoins: number;
+  requestedQuantity: number;
+  recipientCount?: number;
+}
+
+export interface ComboPurchasePlan {
+  allowed: boolean;
+  unitPriceCoins: number;
+  recipientCount: number;
+  costPerRound: number;
+  requestedRounds: number;
+  maxAffordableRounds: number;
+  actualRoundsSent: number;
+  actualGiftsSent: number;
+  totalDeduction: number;
+  previousBalance: number;
+  remainingBalance: number;
+  wasClamped: boolean;
+  comboStopped: boolean;
+  stopReason?: string;
+}
+
+export const INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE = 'Insufficient Coins — Combo Stopped';
+
+/**
+ * Validates that a wallet balance deduction can never produce a negative balance.
+ */
+export function validateNoNegativeBalance(
+  previousBalance: number,
+  deduction: number
+): { valid: boolean; remainingBalance: number; error?: string } {
+  const safePrev = Number.isFinite(previousBalance) ? Math.floor(previousBalance) : -1;
+  const safeDeduct = Number.isFinite(deduction) ? Math.floor(deduction) : -1;
+  if (safePrev < 0) {
+    return { valid: false, remainingBalance: 0, error: 'Wallet balance cannot be negative.' };
+  }
+  if (safeDeduct <= 0) {
+    return { valid: false, remainingBalance: safePrev, error: 'Deduction must be a positive integer.' };
+  }
+  if (safeDeduct > safePrev) {
+    return {
+      valid: false,
+      remainingBalance: safePrev,
+      error: INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+    };
+  }
+  return { valid: true, remainingBalance: safePrev - safeDeduct };
+}
+
+/**
+ * Authoritative deterministic Combo & Multi-Recipient Gifting Plan Calculator.
+ * Enforces exact per-gift clamping formula:
+ * - Single recipient:
+ *   maxAffordableQty = Math.floor(availableCoins / unitPriceCoins)
+ *   actualGiftsSent = Math.min(requestedQuantity, maxAffordableQty)
+ *   totalDeduction = actualGiftsSent * unitPriceCoins
+ *   remainingBalance = previousBalance - totalDeduction
+ * - Multi-recipient ("Select All" / multi-select):
+ *   costPerRound = unitPriceCoins * recipientCount
+ *   maxAffordableRounds = Math.floor(availableCoins / costPerRound)
+ *   actualRoundsSent = Math.min(requestedQuantity, maxAffordableRounds)
+ *   actualGiftsSent = actualRoundsSent * recipientCount
+ *   totalDeduction = actualRoundsSent * costPerRound
+ *   remainingBalance = previousBalance - totalDeduction
+ */
+export function calculateComboPurchasePlan(input: ComboPurchasePlanInput): ComboPurchasePlan {
+  const previousBalance = Math.max(0, Math.floor(Number.isFinite(input.availableCoins) ? input.availableCoins : 0));
+  const unitPriceCoins = Math.floor(Number.isFinite(input.unitPriceCoins) ? input.unitPriceCoins : 0);
+  const requestedRounds = Math.max(1, Math.min(999, Math.floor(Number.isFinite(input.requestedQuantity) ? input.requestedQuantity : 1)));
+  const recipientCount = Math.max(1, Math.min(32, Math.floor(Number.isFinite(input.recipientCount ?? 1) ? (input.recipientCount ?? 1) : 1)));
+
+  if (unitPriceCoins <= 0) {
+    return {
+      allowed: false,
+      unitPriceCoins: 0,
+      recipientCount,
+      costPerRound: 0,
+      requestedRounds,
+      maxAffordableRounds: 0,
+      actualRoundsSent: 0,
+      actualGiftsSent: 0,
+      totalDeduction: 0,
+      previousBalance,
+      remainingBalance: previousBalance,
+      wasClamped: false,
+      comboStopped: true,
+      stopReason: 'Invalid gift price.',
+    };
+  }
+
+  const costPerRound = unitPriceCoins * recipientCount;
+  const maxAffordableRounds = Math.floor(previousBalance / costPerRound);
+  const actualRoundsSent = Math.min(requestedRounds, maxAffordableRounds);
+  const actualGiftsSent = actualRoundsSent * recipientCount;
+  const totalDeduction = actualRoundsSent * costPerRound;
+  const remainingBalance = previousBalance - totalDeduction;
+
+  if (actualRoundsSent <= 0 || totalDeduction <= 0 || remainingBalance < 0) {
+    return {
+      allowed: false,
+      unitPriceCoins,
+      recipientCount,
+      costPerRound,
+      requestedRounds,
+      maxAffordableRounds: 0,
+      actualRoundsSent: 0,
+      actualGiftsSent: 0,
+      totalDeduction: 0,
+      previousBalance,
+      remainingBalance: previousBalance,
+      wasClamped: false,
+      comboStopped: true,
+      stopReason: INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+    };
+  }
+
+  const wasClamped = actualRoundsSent < requestedRounds;
+  const canAffordNextRound = remainingBalance >= costPerRound;
+  const comboStopped = wasClamped || !canAffordNextRound;
+
+  return {
+    allowed: true,
+    unitPriceCoins,
+    recipientCount,
+    costPerRound,
+    requestedRounds,
+    maxAffordableRounds,
+    actualRoundsSent,
+    actualGiftsSent,
+    totalDeduction,
+    previousBalance,
+    remainingBalance,
+    wasClamped,
+    comboStopped,
+    stopReason: comboStopped ? INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE : undefined,
+  };
+}
+
 export interface QaAssertionResult {
   testId: string;
   name: string;
@@ -452,7 +592,7 @@ export interface QaAssertionResult {
 }
 
 /**
- * Production QA Test Suite (Tests A, B, C, D, E)
+ * Production QA Test Suite (Tests A, B, C, D, E + Wallet & Combo Clamping F1-F5)
  * Verifies exact math & guardrails required by the Lenzo Party Financial Specification.
  */
 export function runFinancialQaAssertions(): { allPassed: boolean; results: QaAssertionResult[] } {
@@ -562,6 +702,66 @@ export function runFinancialQaAssertions(): { allPassed: boolean; results: QaAss
     passed: !invalidSplit.valid && negativeGiftRejected && zeroWithdrawRejected,
     expected: 'All invalid financial inputs rejected',
     actual: `invalidSplit=${!invalidSplit.valid}, negativeGiftRejected=${negativeGiftRejected}, zeroWithdrawRejected=${zeroWithdrawRejected}`,
+  });
+
+  // TEST F1: Combo Clamping (500 Coins, 100-Coin gift, x10 -> 5 sent, 500 deducted, 0 remaining, stopped)
+  const testF1 = calculateComboPurchasePlan({ availableCoins: 500, unitPriceCoins: 100, requestedQuantity: 10 });
+  results.push({
+    testId: 'TEST_F1',
+    name: 'Combo Clamping (500 Coins, 100-Coin gift x10 -> 5 sent, 0 rem)',
+    passed:
+      testF1.allowed &&
+      testF1.actualGiftsSent === 5 &&
+      testF1.totalDeduction === 500 &&
+      testF1.remainingBalance === 0 &&
+      testF1.comboStopped,
+    expected: '5 sent, 500 deducted, 0 remaining, comboStopped=true',
+    actual: `${testF1.actualGiftsSent} sent, ${testF1.totalDeduction} deducted, ${testF1.remainingBalance} remaining, comboStopped=${testF1.comboStopped}`,
+  });
+
+  // TEST F2: Combo Clamping (450 Coins, 100-Coin gift, x10 -> 4 sent, 400 deducted, 50 remaining, stopped)
+  const testF2 = calculateComboPurchasePlan({ availableCoins: 450, unitPriceCoins: 100, requestedQuantity: 10 });
+  results.push({
+    testId: 'TEST_F2',
+    name: 'Combo Clamping (450 Coins, 100-Coin gift x10 -> 4 sent, 50 rem)',
+    passed:
+      testF2.allowed &&
+      testF2.actualGiftsSent === 4 &&
+      testF2.totalDeduction === 400 &&
+      testF2.remainingBalance === 50 &&
+      testF2.comboStopped,
+    expected: '4 sent, 400 deducted, 50 remaining, comboStopped=true',
+    actual: `${testF2.actualGiftsSent} sent, ${testF2.totalDeduction} deducted, ${testF2.remainingBalance} remaining, comboStopped=${testF2.comboStopped}`,
+  });
+
+  // TEST F3: Combo Clamping (2,500 Coins, 1,000-Coin gift, x5 -> 2 sent, 2,000 deducted, 500 remaining, stopped)
+  const testF3 = calculateComboPurchasePlan({ availableCoins: 2500, unitPriceCoins: 1000, requestedQuantity: 5 });
+  results.push({
+    testId: 'TEST_F3',
+    name: 'Combo Clamping (2,500 Coins, 1,000-Coin gift x5 -> 2 sent, 500 rem)',
+    passed:
+      testF3.allowed &&
+      testF3.actualGiftsSent === 2 &&
+      testF3.totalDeduction === 2000 &&
+      testF3.remainingBalance === 500 &&
+      testF3.comboStopped,
+    expected: '2 sent, 2,000 deducted, 500 remaining, comboStopped=true',
+    actual: `${testF3.actualGiftsSent} sent, ${testF3.totalDeduction} deducted, ${testF3.remainingBalance} remaining, comboStopped=${testF3.comboStopped}`,
+  });
+
+  // TEST F4: Unaffordable Single Gift (25,000 Coins, 30,000-Coin gift -> rejected, 0 deducted, 25,000 rem)
+  const testF4 = calculateComboPurchasePlan({ availableCoins: 25000, unitPriceCoins: 30000, requestedQuantity: 1 });
+  results.push({
+    testId: 'TEST_F4',
+    name: 'Unaffordable Gift Rejection (25,000 Coins vs 30,000-Coin gift -> blocked)',
+    passed:
+      !testF4.allowed &&
+      testF4.actualGiftsSent === 0 &&
+      testF4.totalDeduction === 0 &&
+      testF4.remainingBalance === 25000 &&
+      testF4.comboStopped,
+    expected: 'allowed=false, 0 sent, 0 deducted, 25,000 remaining',
+    actual: `allowed=${testF4.allowed}, ${testF4.actualGiftsSent} sent, ${testF4.totalDeduction} deducted, ${testF4.remainingBalance} remaining`,
   });
 
   return {

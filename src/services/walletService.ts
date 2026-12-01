@@ -20,10 +20,13 @@ import { isVerifiedAdminSession } from '../utils/adminAuth';
 import { apiUrl } from '../utils/apiConfig';
 import { notifyAdminsOfEvent, sendPushNotification } from './pushNotificationService';
 import {
+  INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
   OFFICIAL_DEFAULT_COIN_PACKAGES,
   OFFICIAL_ECONOMY_DEFAULTS,
+  OFFICIAL_GIFT_CATALOG,
   OFFICIAL_POLICY_VERSION,
   PlatformEconomyConfig,
+  calculateComboPurchasePlan,
   calculateGiftSplit,
   calculateWithdrawalWaterfall,
   getDayKey,
@@ -31,12 +34,14 @@ import {
   normalizeEconomyConfig,
   roundPkr,
 } from '../shared/financialEngine';
+import { ALL_500_GIFTS } from '../data/giftCatalog';
 import {
   UserWalletData,
   UserEarningsData,
   WalletSettings,
   WalletRechargePackage,
   FinancialTransaction,
+  FailedGiftTransactionRecord,
   WithdrawalRequest,
   WithdrawalStatus,
   PayoutMethodConfig,
@@ -511,6 +516,792 @@ export async function purchaseCoins(
  *    - Credits 40% App Share as App Beans to `platform_revenue/global` AND immutable `platform_beans_ledger/{idempotencyKey}`.
  *    - Records immutable audit ledgers across root & user subcollections in real time.
  */
+// Per-sender serialized async queue to eliminate concurrent rapid-tap / combo race conditions
+const senderGiftQueues = new Map<string, Promise<any>>();
+
+export function enqueueSenderGiftOperation<T>(senderId: string, operation: () => Promise<T>): Promise<T> {
+  const previous = senderGiftQueues.get(senderId) || Promise.resolve();
+  const next = previous.catch(() => {}).then(() => operation());
+  const tracked = next.finally(() => {
+    if (senderGiftQueues.get(senderId) === tracked) {
+      senderGiftQueues.delete(senderId);
+    }
+  });
+  senderGiftQueues.set(senderId, tracked);
+  return next;
+}
+
+/**
+ * Logs rejected/failed gift attempts to `failed_gift_transactions` for Admin audit visibility
+ * without ever modifying wallets, recipient Diamonds, or user levels.
+ */
+export async function recordFailedGiftAttempt(payload: Omit<FailedGiftTransactionRecord, 'id' | 'createdAt' | 'createdAtMillis'>): Promise<void> {
+  try {
+    const authUid = auth.currentUser?.uid;
+    if (!authUid || authUid !== payload.senderId) return;
+    const nowMillis = Date.now();
+    const id = generateIdempotencyId(`fgift_${payload.senderId.slice(0, 6)}`);
+    const record: FailedGiftTransactionRecord = {
+      ...payload,
+      id,
+      createdAt: new Date(nowMillis).toISOString(),
+      createdAtMillis: nowMillis,
+    };
+    await setDoc(doc(db, 'failed_gift_transactions', id), record);
+  } catch {
+    // Non-fatal audit logging
+  }
+}
+
+export function subscribeFailedGiftTransactions(
+  onUpdate: (items: FailedGiftTransactionRecord[]) => void,
+  maxItems: number = 120
+) {
+  const q = query(
+    collection(db, 'failed_gift_transactions'),
+    orderBy('createdAtMillis', 'desc'),
+    limit(maxItems)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs.map((d) => ({
+        ...(d.data() as FailedGiftTransactionRecord),
+        id: d.id,
+      }));
+      onUpdate(items);
+    },
+    (err) => {
+      console.warn('Failed gift transactions listener notice:', err);
+    }
+  );
+}
+
+export interface BatchGiftSettlementResult {
+  success: boolean;
+  actualRoundsSent: number;
+  actualGiftsSent: number;
+  actualCoinsDeducted: number;
+  previousBalance: number;
+  remainingBalance: number;
+  comboStopped: boolean;
+  stopReason?: string;
+  netEarnings: number;
+  commission: number;
+  netEarningsByRecipient: Record<string, number>;
+  selfNetDiamonds: number;
+  transactionId?: string;
+  duplicate?: boolean;
+  error?: string;
+}
+
+/**
+ * ATOMIC SINGLE- OR MULTI-RECIPIENT GIFT & COMBO SETTLEMENT TRANSACTION:
+ * 1. Serialized per-sender queue prevents parallel rapid-tap / combo race conditions.
+ * 2. Authoritatively resolves gift price & enabled status from Firestore `gift_catalog/{giftId}`
+ *    and official catalog — never trusts tampered client price or disabled gift.
+ * 3. Reads authoritative `wallets/{senderId}.walletPurchasedCoins` (zero ghost-balance fallback!).
+ * 4. Computes exact per-gift combo clamping via `calculateComboPurchasePlan`:
+ *    - 500 Coins, 100-Coin gift, x10 -> exactly 5 gifts sent, 500 deducted, 0 remaining, comboStopped=true.
+ *    - 450 Coins, 100-Coin gift, x10 -> exactly 4 gifts sent, 400 deducted, 50 remaining, comboStopped=true.
+ *    - 2,500 Coins, 1,000-Coin gift, x5 -> exactly 2 gifts sent, 2,000 deducted, 500 remaining, comboStopped=true.
+ *    - 25,000 Coins, 30,000-Coin gift -> rejected (0 sent, 0 deducted, 25,000 remaining, logged to failed_gift_transactions).
+ * 5. Atomically deducts sender wallet ONCE, credits 60% Host Diamonds to every recipient,
+ *    credits 40% App Beans, and writes immutable audit records in a single Firestore transaction.
+ */
+export async function processBatchGiftTransaction(
+  senderUser: UserProfile,
+  recipientUsers: UserProfile[],
+  gift: GiftItem,
+  requestedRounds: number = 1,
+  settings: WalletSettings = DEFAULT_WALLET_SETTINGS,
+  options?: {
+    context?: 'live_stream' | 'party_room' | 'pk_battle' | 'private_room' | 'direct';
+    roomId?: string;
+    idempotencyKey?: string;
+    isCombo?: boolean;
+    comboCount?: number;
+    comboGroupId?: string;
+  }
+): Promise<BatchGiftSettlementResult> {
+  return enqueueSenderGiftOperation(senderUser.id, async () => {
+    const authUid = auth.currentUser?.uid;
+    if (!authUid || authUid !== senderUser.id) {
+      return {
+        success: false,
+        actualRoundsSent: 0,
+        actualGiftsSent: 0,
+        actualCoinsDeducted: 0,
+        previousBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+        remainingBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+        comboStopped: true,
+        stopReason: 'Authentication required to send gifts.',
+        netEarnings: 0,
+        commission: 0,
+        netEarningsByRecipient: {},
+        selfNetDiamonds: 0,
+        error: 'Authentication required to send gifts.',
+      };
+    }
+
+    // Deduplicate recipients by UID while preserving order
+    const uniqueRecipients: UserProfile[] = [];
+    const seenIds = new Set<string>();
+    for (const r of recipientUsers) {
+      if (r && r.id && !seenIds.has(r.id)) {
+        seenIds.add(r.id);
+        uniqueRecipients.push(r);
+      }
+    }
+    if (uniqueRecipients.length === 0) {
+      return {
+        success: false,
+        actualRoundsSent: 0,
+        actualGiftsSent: 0,
+        actualCoinsDeducted: 0,
+        previousBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+        remainingBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+        comboStopped: true,
+        stopReason: 'No valid gift recipient selected.',
+        netEarnings: 0,
+        commission: 0,
+        netEarningsByRecipient: {},
+        selfNetDiamonds: 0,
+        error: 'No valid gift recipient selected.',
+      };
+    }
+
+    const safeRequestedRounds = Math.max(1, Math.min(999, Math.floor(Number(requestedRounds || 1))));
+    const idempotencyKey = options?.idempotencyKey || generateIdempotencyId(`gift_${senderUser.id.slice(0, 6)}`);
+    const economyCfg = walletSettingsToEconomyConfig(settings);
+    const recipientCount = uniqueRecipients.length;
+    const primaryRecipient = uniqueRecipients[0];
+
+    const nowMillis = Date.now();
+    const nowIso = new Date(nowMillis).toISOString();
+    const nowDisplay = new Date(nowMillis).toLocaleString();
+    const todayKey = getDayKey(new Date(nowMillis));
+    const monthKey = getMonthKey(new Date(nowMillis));
+
+    const giftTxRef = doc(db, 'gift_transactions', idempotencyKey);
+    const senderWalletRef = doc(db, 'wallets', senderUser.id);
+    const senderUserRef = doc(db, 'users', senderUser.id);
+    const giftCatalogRef = doc(db, 'gift_catalog', gift.id);
+    const platformRevenueRef = doc(db, 'platform_revenue', 'global');
+    const beansLedgerRef = doc(db, 'platform_beans_ledger', idempotencyKey);
+
+    // Prepare fallback catalog price from static authoritative registry (never trusts tampered client price if official)
+    const officialEntry = OFFICIAL_GIFT_CATALOG[gift.id];
+    const builtinEntry = ALL_500_GIFTS.find((g) => g.id === gift.id);
+
+    let txOutcome: BatchGiftSettlementResult | null = null;
+    let failedAuditPayload: Omit<FailedGiftTransactionRecord, 'id' | 'createdAt' | 'createdAtMillis'> | null = null;
+
+    try {
+      await runTransaction(db, async (tx) => {
+        // Execute ALL transactional reads in parallel first (Firestore rule: all reads before writes)
+        const recipientEarningsRefs = uniqueRecipients.map((r) => doc(db, 'earnings', r.id));
+        const [existingGiftSnap, senderSnap, senderUserSnap, catalogSnap, ...recipientSnaps] = await Promise.all([
+          tx.get(giftTxRef),
+          tx.get(senderWalletRef),
+          tx.get(senderUserRef),
+          tx.get(giftCatalogRef),
+          ...recipientEarningsRefs.map((ref) => tx.get(ref)),
+        ]);
+
+        // 1. Authoritative sender wallet balance (STRICT — zero ghost-balance fallback!)
+        const authoritativeSenderBalance = senderSnap.exists()
+          ? Math.max(0, Math.floor(Number(senderSnap.data().walletPurchasedCoins ?? 0)))
+          : senderUserSnap.exists()
+            ? Math.max(0, Math.floor(Number(senderUserSnap.data().coins ?? 0)))
+            : 0;
+
+        // 2. Idempotency check: if already processed, return existing settled record cleanly without double-deducting
+        if (existingGiftSnap.exists()) {
+          const prev = existingGiftSnap.data() as any;
+          txOutcome = {
+            success: true,
+            duplicate: true,
+            actualRoundsSent: Number(prev.actualRoundsDelivered || prev.quantity || 0),
+            actualGiftsSent: Number(prev.quantity || 0),
+            actualCoinsDeducted: Number(prev.coinAmount || 0),
+            previousBalance: Number(prev.previousBalance ?? authoritativeSenderBalance),
+            remainingBalance: authoritativeSenderBalance,
+            comboStopped: Boolean(prev.comboStopped),
+            netEarnings: Number(prev.hostDiamondsAmount || 0),
+            commission: Number(prev.appBeansAmount || 0),
+            netEarningsByRecipient: {},
+            selfNetDiamonds: 0,
+            transactionId: idempotencyKey,
+          };
+          return;
+        }
+
+        // 3. Authoritative gift catalog validation (price + enabled status)
+        let authoritativeUnitPrice = 0;
+        let resolvedGiftName = gift.name || 'Gift';
+        let resolvedGiftIcon = gift.icon || '🎁';
+
+        if (catalogSnap.exists()) {
+          const catData = catalogSnap.data() as any;
+          if (catData.enabled === false || catData.isActive === false) {
+            failedAuditPayload = {
+              idempotencyKey,
+              senderId: senderUser.id,
+              senderDisplayId: senderUser.displayId || '',
+              senderName: senderUser.name || 'User',
+              receiverId: primaryRecipient.id,
+              receiverIds: uniqueRecipients.map((r) => r.id),
+              receiverName: recipientCount > 1 ? `All (${recipientCount})` : primaryRecipient.name,
+              recipientCount,
+              giftId: gift.id,
+              giftName: String(catData.name || resolvedGiftName),
+              unitPriceCoins: Math.floor(Number(catData.coins || 0)),
+              requestedQuantity: safeRequestedRounds,
+              availableBalance: authoritativeSenderBalance,
+              requiredCoins: 0,
+              isCombo: Boolean(options?.isCombo),
+              comboGroupId: options?.comboGroupId || '',
+              context: options?.context || 'live_stream',
+              roomId: options?.roomId || '',
+              reason: 'Gift is currently disabled by Admin.',
+              errorCode: 'GIFT_DISABLED',
+              status: 'rejected',
+            };
+            throw new Error('GIFT_DISABLED');
+          }
+          authoritativeUnitPrice = Math.floor(Number(catData.coins || 0));
+          if (catData.name) resolvedGiftName = String(catData.name);
+          if (catData.icon) resolvedGiftIcon = String(catData.icon);
+        } else if (officialEntry) {
+          authoritativeUnitPrice = officialEntry.coins;
+          resolvedGiftName = officialEntry.name;
+        } else if (builtinEntry) {
+          authoritativeUnitPrice = builtinEntry.coins;
+          resolvedGiftName = builtinEntry.name;
+          resolvedGiftIcon = builtinEntry.icon || resolvedGiftIcon;
+        } else {
+          // Only allow positive integer fallback for legacy custom gifts not yet in catalog doc
+          authoritativeUnitPrice = Math.floor(Number(gift.coins || 0));
+        }
+
+        if (!Number.isFinite(authoritativeUnitPrice) || authoritativeUnitPrice <= 0) {
+          failedAuditPayload = {
+            idempotencyKey,
+            senderId: senderUser.id,
+            senderDisplayId: senderUser.displayId || '',
+            senderName: senderUser.name || 'User',
+            receiverId: primaryRecipient.id,
+            receiverIds: uniqueRecipients.map((r) => r.id),
+            receiverName: recipientCount > 1 ? `All (${recipientCount})` : primaryRecipient.name,
+            recipientCount,
+            giftId: gift.id,
+            giftName: resolvedGiftName,
+            unitPriceCoins: 0,
+            requestedQuantity: safeRequestedRounds,
+            availableBalance: authoritativeSenderBalance,
+            requiredCoins: 0,
+            isCombo: Boolean(options?.isCombo),
+            comboGroupId: options?.comboGroupId || '',
+            context: options?.context || 'live_stream',
+            roomId: options?.roomId || '',
+            reason: 'Invalid or unknown gift price.',
+            errorCode: 'INVALID_GIFT_PRICE',
+            status: 'rejected',
+          };
+          throw new Error('INVALID_GIFT_PRICE');
+        }
+
+        // 4. Deterministic Combo & Multi-Recipient Clamping against LIVE Firestore balance
+        const plan = calculateComboPurchasePlan({
+          availableCoins: authoritativeSenderBalance,
+          unitPriceCoins: authoritativeUnitPrice,
+          requestedQuantity: safeRequestedRounds,
+          recipientCount,
+        });
+
+        if (!plan.allowed || plan.actualRoundsSent <= 0 || plan.totalDeduction <= 0 || plan.remainingBalance < 0) {
+          failedAuditPayload = {
+            idempotencyKey,
+            senderId: senderUser.id,
+            senderDisplayId: senderUser.displayId || '',
+            senderName: senderUser.name || 'User',
+            receiverId: primaryRecipient.id,
+            receiverIds: uniqueRecipients.map((r) => r.id),
+            receiverName: recipientCount > 1 ? `All (${recipientCount})` : primaryRecipient.name,
+            recipientCount,
+            giftId: gift.id,
+            giftName: resolvedGiftName,
+            unitPriceCoins: authoritativeUnitPrice,
+            requestedQuantity: safeRequestedRounds,
+            availableBalance: authoritativeSenderBalance,
+            requiredCoins: authoritativeUnitPrice * recipientCount,
+            isCombo: Boolean(options?.isCombo),
+            comboGroupId: options?.comboGroupId || '',
+            context: options?.context || 'live_stream',
+            roomId: options?.roomId || '',
+            reason: INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+            errorCode: 'INSUFFICIENT_COINS',
+            status: 'rejected',
+          };
+          txOutcome = {
+            success: false,
+            actualRoundsSent: 0,
+            actualGiftsSent: 0,
+            actualCoinsDeducted: 0,
+            previousBalance: authoritativeSenderBalance,
+            remainingBalance: authoritativeSenderBalance,
+            comboStopped: true,
+            stopReason: INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+            netEarnings: 0,
+            commission: 0,
+            netEarningsByRecipient: {},
+            selfNetDiamonds: 0,
+            error: INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+          };
+          throw new Error('INSUFFICIENT_COINS');
+        }
+
+        // 5. Deduct exact totalDeduction ONCE from sender's Gifting Wallet (guaranteed >= 0)
+        const newSenderCoins = plan.remainingBalance;
+        const prevSpent = senderSnap.exists() ? Number(senderSnap.data().totalCoinsSpent || 0) : 0;
+
+        tx.set(
+          senderWalletRef,
+          {
+            userId: senderUser.id,
+            walletPurchasedCoins: newSenderCoins,
+            totalCoinsSpent: prevSpent + plan.totalDeduction,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+        tx.set(senderUserRef, { coins: newSenderCoins }, { merge: true });
+
+        // 6. Calculate exact 40/60 split per recipient so totals reconcile with zero rounding drift
+        const perRecipientGross = plan.actualRoundsSent * authoritativeUnitPrice;
+        const perRecipientSplit = calculateGiftSplit(perRecipientGross, economyCfg);
+        const totalAppBeans = perRecipientSplit.appBeansAmount * recipientCount;
+        const totalHostDiamonds = perRecipientSplit.hostDiamondsAmount * recipientCount;
+        const totalHostGrossPkr = roundPkr(perRecipientSplit.hostGrossPkrValue * recipientCount);
+        const totalAppRevenuePkr = roundPkr(perRecipientSplit.appRevenuePkrEstimate * recipientCount);
+
+        const netEarningsByRecipient: Record<string, number> = {};
+        let selfNetDiamonds = 0;
+
+        for (let idx = 0; idx < uniqueRecipients.length; idx++) {
+          const recUser = uniqueRecipients[idx];
+          const recSnap = recipientSnaps[idx];
+          const recEarningsRef = recipientEarningsRefs[idx];
+          const recUserRef = doc(db, 'users', recUser.id);
+
+          const currentDiamonds = recSnap.exists() ? Number(recSnap.data().availableEarningsCoins || 0) : 0;
+          const prevTotalEarned = recSnap.exists()
+            ? Math.max(Number(recSnap.data().totalEarnedDiamonds || 0), currentDiamonds)
+            : 0;
+          const prevDaily =
+            recSnap.exists() && recSnap.data().lastEarnedDayKey === todayKey
+              ? Number(recSnap.data().dailyEarnedDiamonds || 0)
+              : 0;
+          const prevMonthly =
+            recSnap.exists() && recSnap.data().lastEarnedMonthKey === monthKey
+              ? Number(recSnap.data().monthlyEarnedDiamonds || 0)
+              : 0;
+          const prevGross = recSnap.exists() ? Number(recSnap.data().grossGiftCoinsReceived || 0) : 0;
+          const prevCommission = recSnap.exists() ? Number(recSnap.data().totalCommissionDeducted || 0) : 0;
+          const prevGiftCount = recSnap.exists() ? Number(recSnap.data().totalGiftsCount || 0) : 0;
+
+          const newAvailableDiamonds = currentDiamonds + perRecipientSplit.hostDiamondsAmount;
+          netEarningsByRecipient[recUser.id] = perRecipientSplit.hostDiamondsAmount;
+          if (recUser.id === senderUser.id) {
+            selfNetDiamonds += perRecipientSplit.hostDiamondsAmount;
+          }
+
+          tx.set(
+            recEarningsRef,
+            {
+              userId: recUser.id,
+              availableEarningsCoins: newAvailableDiamonds,
+              totalEarnedDiamonds: prevTotalEarned + perRecipientSplit.hostDiamondsAmount,
+              dailyEarnedDiamonds: prevDaily + perRecipientSplit.hostDiamondsAmount,
+              monthlyEarnedDiamonds: prevMonthly + perRecipientSplit.hostDiamondsAmount,
+              lastEarnedDayKey: todayKey,
+              lastEarnedMonthKey: monthKey,
+              grossGiftCoinsReceived: prevGross + perRecipientGross,
+              totalCommissionDeducted: prevCommission + perRecipientSplit.appBeansAmount,
+              totalGiftsCount: prevGiftCount + plan.actualRoundsSent,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+          tx.set(recUserRef, { diamonds: newAvailableDiamonds }, { merge: true });
+
+          // Per-recipient Host Diamond Earnings Transaction
+          const receiverTxId = recipientCount > 1 ? `${idempotencyKey}_dia_${idx}` : `${idempotencyKey}_dia`;
+          const receiverTxPayload = {
+            id: receiverTxId,
+            userId: recUser.id,
+            category: 'gift_received',
+            balanceType: 'earnings',
+            amount: perRecipientSplit.hostDiamondsAmount,
+            previousBalance: currentDiamonds,
+            balanceAfter: newAvailableDiamonds,
+            pkrAmount: perRecipientSplit.hostGrossPkrValue,
+            status: 'completed',
+            description: `Received ${plan.actualRoundsSent}x ${resolvedGiftName} ${resolvedGiftIcon} from ${senderUser.name} (+${perRecipientSplit.hostDiamondsAmount.toLocaleString()} Diamonds • ${perRecipientSplit.hostSharePercent}% Host Share)`,
+            timestamp: nowDisplay,
+            timestampMillis: nowMillis,
+            referenceId: idempotencyKey,
+            idempotencyKey,
+            configVersion: perRecipientSplit.configVersion,
+            metadata: {
+              senderId: senderUser.id,
+              senderName: senderUser.name,
+              grossGiftCost: perRecipientGross,
+              appBeansAmount: perRecipientSplit.appBeansAmount,
+              appSharePercent: perRecipientSplit.appSharePercent,
+              hostSharePercent: perRecipientSplit.hostSharePercent,
+              hostGrossPkr: perRecipientSplit.hostGrossPkrValue,
+            },
+          };
+          tx.set(doc(db, 'earnings_transactions', receiverTxId), receiverTxPayload);
+          tx.set(doc(db, 'users', recUser.id, 'diamond_transactions', receiverTxId), receiverTxPayload);
+        }
+
+        // 7. Credit 40% App Share to App Beans / Revenue Wallet
+        tx.set(
+          platformRevenueRef,
+          {
+            id: 'global',
+            totalBeansEarned: increment(totalAppBeans),
+            totalGiftingCoinsProcessed: increment(plan.totalDeduction),
+            totalHostDiamondsIssued: increment(totalHostDiamonds),
+            totalGiftCount: increment(plan.actualGiftsSent),
+            updatedAt: nowIso,
+          },
+          { merge: true }
+        );
+
+        const receiverLabel =
+          recipientCount > 1 ? `All Seated (${recipientCount})` : primaryRecipient.name || 'Host';
+
+        // 8. Immutable App Beans Revenue Ledger Entry
+        tx.set(beansLedgerRef, {
+          id: idempotencyKey,
+          idempotencyKey,
+          source: 'gift_split',
+          senderId: senderUser.id,
+          senderName: senderUser.name || 'User',
+          receiverId: primaryRecipient.id,
+          receiverName: receiverLabel,
+          giftId: gift.id,
+          giftName: resolvedGiftName,
+          context: options?.context || 'live_stream',
+          grossCoins: plan.totalDeduction,
+          appSharePercent: perRecipientSplit.appSharePercent,
+          hostSharePercent: perRecipientSplit.hostSharePercent,
+          beansAmount: totalAppBeans,
+          hostDiamondsIssued: totalHostDiamonds,
+          estimatedAppRevenuePkr: totalAppRevenuePkr,
+          hostGrossPkr: totalHostGrossPkr,
+          configVersion: perRecipientSplit.configVersion,
+          dayKey: todayKey,
+          monthKey,
+          createdAt: nowIso,
+          createdAtMillis: nowMillis,
+        });
+
+        // 9. Immutable Master Gift Transaction Record (full audit fields for Admin & Combo reporting)
+        tx.set(giftTxRef, {
+          id: idempotencyKey,
+          idempotencyKey,
+          senderId: senderUser.id,
+          senderDisplayId: senderUser.displayId || '',
+          senderName: senderUser.name || 'User',
+          receiverId: primaryRecipient.id,
+          receiverDisplayId: primaryRecipient.displayId || '',
+          receiverIds: uniqueRecipients.map((r) => r.id),
+          receiverDisplayIds: uniqueRecipients.map((r) => r.displayId || ''),
+          receiverName: receiverLabel,
+          recipientCount,
+          giftId: gift.id,
+          giftName: resolvedGiftName,
+          giftIcon: resolvedGiftIcon,
+          requestedQuantity: safeRequestedRounds,
+          actualRoundsDelivered: plan.actualRoundsSent,
+          quantity: plan.actualGiftsSent,
+          unitPriceCoins: authoritativeUnitPrice,
+          coinAmount: plan.totalDeduction,
+          previousBalance: authoritativeSenderBalance,
+          remainingBalance: newSenderCoins,
+          isCombo: Boolean(options?.isCombo || safeRequestedRounds > 1 || (options?.comboCount || 0) > 1),
+          comboCount: options?.comboCount || plan.actualRoundsSent,
+          comboGroupId: options?.comboGroupId || '',
+          comboStopped: plan.comboStopped,
+          appSharePercent: perRecipientSplit.appSharePercent,
+          hostSharePercent: perRecipientSplit.hostSharePercent,
+          appBeansAmount: totalAppBeans,
+          hostDiamondsAmount: totalHostDiamonds,
+          hostGrossPkr: totalHostGrossPkr,
+          context: options?.context || 'live_stream',
+          roomId: options?.roomId || '',
+          configVersion: perRecipientSplit.configVersion,
+          status: 'completed',
+          createdAt: nowIso,
+          createdAtMillis: nowMillis,
+        });
+
+        // 10. Sender Coin Wallet Transaction (root + per-user subcollection)
+        const senderTxId = `${idempotencyKey}_coin`;
+        const senderTxPayload = {
+          id: senderTxId,
+          userId: senderUser.id,
+          category: 'gift_sent',
+          balanceType: 'wallet',
+          amount: -plan.totalDeduction,
+          previousBalance: authoritativeSenderBalance,
+          balanceAfter: newSenderCoins,
+          creditSource: 'gift_debit',
+          actorId: senderUser.id,
+          pkrAmount: roundPkr(plan.totalDeduction * economyCfg.coinPurchasePkrPerCoin),
+          status: 'completed',
+          description:
+            recipientCount > 1
+              ? `Sent ${plan.actualRoundsSent}x ${resolvedGiftName} ${resolvedGiftIcon} to ${recipientCount} hosts (${plan.actualGiftsSent} gifts)`
+              : `Sent ${plan.actualRoundsSent}x ${resolvedGiftName} ${resolvedGiftIcon} to ${primaryRecipient.name}`,
+          timestamp: nowDisplay,
+          timestampMillis: nowMillis,
+          referenceId: idempotencyKey,
+          idempotencyKey,
+          configVersion: perRecipientSplit.configVersion,
+          metadata: {
+            recipientId: primaryRecipient.id,
+            recipientIds: uniqueRecipients.map((r) => r.id),
+            recipientName: receiverLabel,
+            recipientCount,
+            giftId: gift.id,
+            giftName: resolvedGiftName,
+            requestedQuantity: safeRequestedRounds,
+            actualRoundsSent: plan.actualRoundsSent,
+            quantity: plan.actualGiftsSent,
+            isCombo: Boolean(options?.isCombo || safeRequestedRounds > 1),
+            comboStopped: plan.comboStopped,
+            context: options?.context || 'live_stream',
+          },
+        };
+        tx.set(doc(db, 'wallet_transactions', senderTxId), senderTxPayload);
+        tx.set(doc(db, 'users', senderUser.id, 'coin_transactions', senderTxId), senderTxPayload);
+
+        // 11. Legacy commission_transactions audit mirror
+        const commTxId = `${idempotencyKey}_comm`;
+        tx.set(doc(db, 'commission_transactions', commTxId), {
+          id: commTxId,
+          senderId: senderUser.id,
+          recipientId: primaryRecipient.id,
+          grossCost: plan.totalDeduction,
+          commissionCoins: totalAppBeans,
+          netEarningsCoins: totalHostDiamonds,
+          commissionPercent: perRecipientSplit.appSharePercent,
+          configVersion: perRecipientSplit.configVersion,
+          timestamp: serverTimestamp(),
+          timestampMillis: nowMillis,
+        });
+
+        txOutcome = {
+          success: true,
+          actualRoundsSent: plan.actualRoundsSent,
+          actualGiftsSent: plan.actualGiftsSent,
+          actualCoinsDeducted: plan.totalDeduction,
+          previousBalance: authoritativeSenderBalance,
+          remainingBalance: newSenderCoins,
+          comboStopped: plan.comboStopped,
+          stopReason: plan.stopReason,
+          netEarnings: totalHostDiamonds,
+          commission: totalAppBeans,
+          netEarningsByRecipient,
+          selfNetDiamonds,
+          transactionId: idempotencyKey,
+          duplicate: false,
+        };
+      });
+
+      // Fire non-blocking server receipt mirror + recipient push notifications AFTER verified deduction
+      const settledOutcome = txOutcome as BatchGiftSettlementResult | null;
+      if (settledOutcome && settledOutcome.success && !settledOutcome.duplicate) {
+        const confirmed = settledOutcome;
+        getBearerAuthHeaders()
+          .then((headers) =>
+            fetch(apiUrl('/api/finance/quote-gift'), {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                receiverId: primaryRecipient.id,
+                receiverIds: uniqueRecipients.map((r) => r.id),
+                recipientCount,
+                giftId: gift.id,
+                giftName: gift.name,
+                quantity: confirmed.actualRoundsSent,
+                availableCoins: confirmed.previousBalance,
+                customStoreGiftPriceCoins: Math.floor(confirmed.actualCoinsDeducted / Math.max(1, confirmed.actualGiftsSent)),
+                idempotencyKey,
+              }),
+            })
+          )
+          .catch(() => {});
+
+        for (const recUser of uniqueRecipients) {
+          const earnedDiamonds = confirmed.netEarningsByRecipient[recUser.id] || 0;
+          if (recUser.id && recUser.id !== senderUser.id && earnedDiamonds > 0) {
+            const pkrVal = roundPkr(earnedDiamonds * economyCfg.diamondWithdrawalPkrPerDiamond);
+            void sendPushNotification({
+              targetUserId: recUser.id,
+              type: 'gifts',
+              title: `🎁 ${senderUser.name} sent ${confirmed.actualRoundsSent}× ${gift.name}!`,
+              message: `You earned +${earnedDiamonds.toLocaleString()} Host Diamonds 💎 (worth PKR ${pkrVal.toLocaleString()}).`,
+              avatar: senderUser.avatar || undefined,
+              senderId: senderUser.id,
+              senderName: senderUser.name,
+              actionType: 'open_wallet',
+              targetId: idempotencyKey,
+              priority: confirmed.actualCoinsDeducted >= 10000 ? 'high' : 'normal',
+              eventKey: 'gift_received',
+            });
+          }
+        }
+      }
+
+      return (
+        settledOutcome || {
+          success: false,
+          actualRoundsSent: 0,
+          actualGiftsSent: 0,
+          actualCoinsDeducted: 0,
+          previousBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+          remainingBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+          comboStopped: true,
+          netEarnings: 0,
+          commission: 0,
+          netEarningsByRecipient: {},
+          selfNetDiamonds: 0,
+          error: 'Gift transaction did not produce a settlement result.',
+        }
+      );
+    } catch (err: any) {
+      if (failedAuditPayload) {
+        void recordFailedGiftAttempt(failedAuditPayload);
+      }
+      if (txOutcome) {
+        return txOutcome;
+      }
+
+      // Network-error protection: before reporting failure or allowing any retry, verify whether
+      // the transaction with this idempotencyKey actually committed in Firestore or on the backend.
+      const errCode = String(err?.code || '').toLowerCase();
+      const errMsg = String(err?.message || '').toLowerCase();
+      const isExpectedBusinessRejection =
+        err?.message === 'GIFT_DISABLED' ||
+        err?.message === 'INVALID_GIFT_PRICE' ||
+        err?.message === 'INSUFFICIENT_COINS';
+
+      if (
+        !isExpectedBusinessRejection &&
+        (errCode.includes('unavailable') ||
+          errCode.includes('deadline') ||
+          errCode.includes('aborted') ||
+          errMsg.includes('network') ||
+          errMsg.includes('failed to fetch') ||
+          errMsg.includes('offline'))
+      ) {
+        try {
+          const [verifiedTxSnap, freshWalletSnap] = await Promise.all([
+            getDoc(giftTxRef),
+            getDoc(senderWalletRef),
+          ]);
+          const freshBalance = freshWalletSnap.exists()
+            ? Math.max(0, Math.floor(Number(freshWalletSnap.data()?.walletPurchasedCoins ?? 0)))
+            : Math.max(0, Math.floor(senderUser.coins || 0));
+
+          if (verifiedTxSnap.exists()) {
+            const committed = verifiedTxSnap.data() as any;
+            return {
+              success: true,
+              duplicate: true,
+              actualRoundsSent: Number(committed.actualRoundsDelivered || committed.quantity || 0),
+              actualGiftsSent: Number(committed.quantity || 0),
+              actualCoinsDeducted: Number(committed.coinAmount || 0),
+              previousBalance: Number(committed.previousBalance ?? freshBalance),
+              remainingBalance: freshBalance,
+              comboStopped: Boolean(committed.comboStopped),
+              netEarnings: Number(committed.hostDiamondsAmount || 0),
+              commission: Number(committed.appBeansAmount || 0),
+              netEarningsByRecipient: {},
+              selfNetDiamonds: 0,
+              transactionId: idempotencyKey,
+            };
+          }
+
+          // Secondary status check against backend idempotency receipt store
+          const headers = await getBearerAuthHeaders().catch(() => ({}));
+          const statusRes = await fetch(
+            apiUrl(`/api/finance/tx-status/${encodeURIComponent(idempotencyKey)}`),
+            { headers }
+          ).catch(() => null);
+          if (statusRes && statusRes.ok) {
+            const statusData = await statusRes.json().catch(() => null);
+            if (statusData?.found && statusData?.receipt) {
+              const r = statusData.receipt;
+              return {
+                success: true,
+                duplicate: true,
+                actualRoundsSent: Number(r.actualRoundsSent || r.quantity || 0),
+                actualGiftsSent: Number(r.actualGiftsSent || r.quantity || 0),
+                actualCoinsDeducted: Number(r.totalDeduction || r.coinAmount || 0),
+                previousBalance: Number(r.previousBalance ?? freshBalance),
+                remainingBalance: freshBalance,
+                comboStopped: Boolean(r.comboStopped),
+                netEarnings: Number(r.hostDiamondsAmount || 0),
+                commission: Number(r.appBeansAmount || 0),
+                netEarningsByRecipient: {},
+                selfNetDiamonds: 0,
+                transactionId: idempotencyKey,
+              };
+            }
+          }
+        } catch {
+          // Proceed to safe non-deducting failure response below
+        }
+      }
+
+      const message =
+        err?.message === 'GIFT_DISABLED'
+          ? 'This gift is currently disabled.'
+          : err?.message === 'INVALID_GIFT_PRICE'
+            ? 'Invalid gift price.'
+            : err?.message === 'INSUFFICIENT_COINS'
+              ? INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE
+              : err?.message || 'Gift transaction failed.';
+      return {
+        success: false,
+        actualRoundsSent: 0,
+        actualGiftsSent: 0,
+        actualCoinsDeducted: 0,
+        previousBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+        remainingBalance: Math.max(0, Math.floor(senderUser.coins || 0)),
+        comboStopped: true,
+        stopReason: message,
+        netEarnings: 0,
+        commission: 0,
+        netEarningsByRecipient: {},
+        selfNetDiamonds: 0,
+        error: message,
+      };
+    }
+  });
+}
+
+/**
+ * Backward-compatible single-recipient wrapper around `processBatchGiftTransaction`.
+ */
 export async function processGiftTransaction(
   senderUser: UserProfile,
   recipientUser: UserProfile,
@@ -521,314 +1312,12 @@ export async function processGiftTransaction(
     context?: 'live_stream' | 'party_room' | 'pk_battle' | 'private_room' | 'direct';
     roomId?: string;
     idempotencyKey?: string;
+    isCombo?: boolean;
+    comboCount?: number;
+    comboGroupId?: string;
   }
-): Promise<{
-  success: boolean;
-  netEarnings: number;
-  commission: number;
-  transactionId?: string;
-  error?: string;
-}> {
-  try {
-    const authUid = auth.currentUser?.uid;
-    if (!authUid || authUid !== senderUser.id) {
-      return { success: false, netEarnings: 0, commission: 0, error: 'Authentication required to send gifts.' };
-    }
-    const qty = Math.floor(Number(quantity || 1));
-    const unitCoins = Math.floor(Number(gift.coins || 0));
-    if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unitCoins) || unitCoins <= 0) {
-      return { success: false, netEarnings: 0, commission: 0, error: 'Invalid gift amount.' };
-    }
-
-    const idempotencyKey = options?.idempotencyKey || generateIdempotencyId(`gift_${senderUser.id.slice(0, 6)}`);
-    const economyCfg = walletSettingsToEconomyConfig(settings);
-
-    // Deterministic shared financialEngine calculates the exact 60/40 split synchronously (0ms wait)
-    const verifiedGrossCoins = unitCoins * qty;
-    const split = calculateGiftSplit(verifiedGrossCoins, economyCfg);
-
-    // Fire server-side quote audit receipt asynchronously without blocking real-time gift settlement
-    getBearerAuthHeaders()
-      .then((headers) =>
-        fetch(apiUrl('/api/finance/quote-gift'), {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            receiverId: recipientUser.id,
-            giftId: gift.id,
-            giftName: gift.name,
-            quantity: qty,
-            customStoreGiftPriceCoins: unitCoins,
-            idempotencyKey,
-          }),
-        })
-      )
-      .catch(() => {});
-
-    const nowMillis = Date.now();
-    const nowIso = new Date(nowMillis).toISOString();
-    const nowDisplay = new Date(nowMillis).toLocaleString();
-    const todayKey = getDayKey(new Date(nowMillis));
-    const monthKey = getMonthKey(new Date(nowMillis));
-
-    const giftTxRef = doc(db, 'gift_transactions', idempotencyKey);
-    const senderWalletRef = doc(db, 'wallets', senderUser.id);
-    const recipientEarningsRef = doc(db, 'earnings', recipientUser.id);
-    const senderUserRef = doc(db, 'users', senderUser.id);
-    const recipientUserRef = doc(db, 'users', recipientUser.id);
-    const platformRevenueRef = doc(db, 'platform_revenue', 'global');
-    const beansLedgerRef = doc(db, 'platform_beans_ledger', idempotencyKey);
-
-    await runTransaction(db, async (tx) => {
-      // Execute all 4 transactional reads in parallel (1 RTT instead of 4 sequential RTTs)
-      const [existingGiftSnap, senderSnap, senderUserSnap, recipientSnap] = await Promise.all([
-        tx.get(giftTxRef),
-        tx.get(senderWalletRef),
-        tx.get(senderUserRef),
-        tx.get(recipientEarningsRef),
-      ]);
-
-      // 1. Idempotency check: reject duplicate transaction replay
-      if (existingGiftSnap.exists()) {
-        throw new Error('This gift transaction was already processed.');
-      }
-
-      // 2. Verify sender available Coin Wallet balance
-      const walletCoins = senderSnap.exists() ? Number(senderSnap.data().walletPurchasedCoins ?? 0) : 0;
-      const profileCoins = senderUserSnap.exists() ? Number(senderUserSnap.data().coins ?? 0) : 0;
-      const senderCoins = senderSnap.exists() && walletCoins > 0 ? walletCoins : Math.max(walletCoins, profileCoins);
-
-      if (senderCoins < verifiedGrossCoins) {
-        throw new Error(
-          `Insufficient Coin Wallet balance. You have ${senderCoins.toLocaleString()} Coins, but need ${verifiedGrossCoins.toLocaleString()} Coins.`
-        );
-      }
-
-      // 3. Deduct 100% Coins from sender's Coin Wallet
-      const newSenderCoins = senderCoins - verifiedGrossCoins;
-      const prevSpent = senderSnap.exists() ? Number(senderSnap.data().totalCoinsSpent || 0) : 0;
-
-      tx.set(
-        senderWalletRef,
-        {
-          userId: senderUser.id,
-          walletPurchasedCoins: newSenderCoins,
-          totalCoinsSpent: prevSpent + verifiedGrossCoins,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-      tx.set(senderUserRef, { coins: newSenderCoins }, { merge: true });
-
-      // 4. Credit 60% Host Share directly as Diamonds to receiver's Diamond Earnings Wallet (NEVER Coins!)
-      const currentDiamonds = recipientSnap.exists() ? Number(recipientSnap.data().availableEarningsCoins || 0) : 0;
-      const prevTotalEarned = recipientSnap.exists()
-        ? Math.max(Number(recipientSnap.data().totalEarnedDiamonds || 0), currentDiamonds)
-        : 0;
-      const prevDaily =
-        recipientSnap.exists() && recipientSnap.data().lastEarnedDayKey === todayKey
-          ? Number(recipientSnap.data().dailyEarnedDiamonds || 0)
-          : 0;
-      const prevMonthly =
-        recipientSnap.exists() && recipientSnap.data().lastEarnedMonthKey === monthKey
-          ? Number(recipientSnap.data().monthlyEarnedDiamonds || 0)
-          : 0;
-      const prevGross = recipientSnap.exists() ? Number(recipientSnap.data().grossGiftCoinsReceived || 0) : 0;
-      const prevCommission = recipientSnap.exists() ? Number(recipientSnap.data().totalCommissionDeducted || 0) : 0;
-      const prevGiftCount = recipientSnap.exists() ? Number(recipientSnap.data().totalGiftsCount || 0) : 0;
-
-      const newAvailableDiamonds = currentDiamonds + split.hostDiamondsAmount;
-
-      tx.set(
-        recipientEarningsRef,
-        {
-          userId: recipientUser.id,
-          availableEarningsCoins: newAvailableDiamonds,
-          totalEarnedDiamonds: prevTotalEarned + split.hostDiamondsAmount,
-          dailyEarnedDiamonds: prevDaily + split.hostDiamondsAmount,
-          monthlyEarnedDiamonds: prevMonthly + split.hostDiamondsAmount,
-          lastEarnedDayKey: todayKey,
-          lastEarnedMonthKey: monthKey,
-          grossGiftCoinsReceived: prevGross + verifiedGrossCoins,
-          totalCommissionDeducted: prevCommission + split.appBeansAmount,
-          totalGiftsCount: prevGiftCount + qty,
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-      tx.set(recipientUserRef, { diamonds: newAvailableDiamonds }, { merge: true });
-
-      // 5. Credit 40% App Share to App Beans / Revenue Wallet (atomic upward-only increment; private to Admin)
-      tx.set(
-        platformRevenueRef,
-        {
-          id: 'global',
-          totalBeansEarned: increment(split.appBeansAmount),
-          totalGiftingCoinsProcessed: increment(verifiedGrossCoins),
-          totalHostDiamondsIssued: increment(split.hostDiamondsAmount),
-          totalGiftCount: increment(qty),
-          updatedAt: nowIso,
-        },
-        { merge: true }
-      );
-
-      // 6. Immutable App Beans Revenue Ledger Entry
-      tx.set(beansLedgerRef, {
-        id: idempotencyKey,
-        idempotencyKey,
-        source: 'gift_split',
-        senderId: senderUser.id,
-        senderName: senderUser.name || 'User',
-        receiverId: recipientUser.id,
-        receiverName: recipientUser.name || 'Host',
-        giftId: gift.id,
-        giftName: gift.name,
-        context: options?.context || 'live_stream',
-        grossCoins: verifiedGrossCoins,
-        appSharePercent: split.appSharePercent,
-        hostSharePercent: split.hostSharePercent,
-        beansAmount: split.appBeansAmount,
-        hostDiamondsIssued: split.hostDiamondsAmount,
-        estimatedAppRevenuePkr: split.appRevenuePkrEstimate,
-        hostGrossPkr: split.hostGrossPkrValue,
-        configVersion: split.configVersion,
-        dayKey: todayKey,
-        monthKey,
-        createdAt: nowIso,
-        createdAtMillis: nowMillis,
-      });
-
-      // 7. Immutable Master Gift Transaction Record
-      tx.set(giftTxRef, {
-        id: idempotencyKey,
-        idempotencyKey,
-        senderId: senderUser.id,
-        senderName: senderUser.name || 'User',
-        receiverId: recipientUser.id,
-        receiverName: recipientUser.name || 'Host',
-        giftId: gift.id,
-        giftName: gift.name,
-        giftIcon: gift.icon || '🎁',
-        quantity: qty,
-        unitPriceCoins: unitCoins,
-        coinAmount: verifiedGrossCoins,
-        appSharePercent: split.appSharePercent,
-        hostSharePercent: split.hostSharePercent,
-        appBeansAmount: split.appBeansAmount,
-        hostDiamondsAmount: split.hostDiamondsAmount,
-        hostGrossPkr: split.hostGrossPkrValue,
-        context: options?.context || 'live_stream',
-        roomId: options?.roomId || '',
-        configVersion: split.configVersion,
-        status: 'completed',
-        createdAt: nowIso,
-        createdAtMillis: nowMillis,
-      });
-
-      // 8. Sender Coin Wallet Transaction (root + per-user subcollection)
-      const senderTxId = `${idempotencyKey}_coin`;
-      const senderTxPayload = {
-        id: senderTxId,
-        userId: senderUser.id,
-        category: 'gift_sent',
-        balanceType: 'wallet',
-        amount: -verifiedGrossCoins,
-        pkrAmount: roundPkr(verifiedGrossCoins * economyCfg.coinPurchasePkrPerCoin),
-        status: 'completed',
-        description: `Sent ${qty}x ${gift.name} ${gift.icon} to ${recipientUser.name}`,
-        timestamp: nowDisplay,
-        timestampMillis: nowMillis,
-        referenceId: idempotencyKey,
-        idempotencyKey,
-        configVersion: split.configVersion,
-        metadata: {
-          recipientId: recipientUser.id,
-          recipientName: recipientUser.name,
-          giftId: gift.id,
-          giftName: gift.name,
-          quantity: qty,
-          context: options?.context || 'live_stream',
-        },
-      };
-      tx.set(doc(db, 'wallet_transactions', senderTxId), senderTxPayload);
-      tx.set(doc(db, 'users', senderUser.id, 'coin_transactions', senderTxId), senderTxPayload);
-
-      // 9. Receiver Host Diamond Earnings Transaction (root + per-user subcollection)
-      const receiverTxId = `${idempotencyKey}_dia`;
-      const receiverTxPayload = {
-        id: receiverTxId,
-        userId: recipientUser.id,
-        category: 'gift_received',
-        balanceType: 'earnings',
-        amount: split.hostDiamondsAmount,
-        pkrAmount: split.hostGrossPkrValue,
-        status: 'completed',
-        description: `Received ${qty}x ${gift.name} ${gift.icon} from ${senderUser.name} (+${split.hostDiamondsAmount.toLocaleString()} Diamonds • ${split.hostSharePercent}% Host Share)`,
-        timestamp: nowDisplay,
-        timestampMillis: nowMillis,
-        referenceId: idempotencyKey,
-        idempotencyKey,
-        configVersion: split.configVersion,
-        metadata: {
-          senderId: senderUser.id,
-          senderName: senderUser.name,
-          grossGiftCost: verifiedGrossCoins,
-          appBeansAmount: split.appBeansAmount,
-          appSharePercent: split.appSharePercent,
-          hostSharePercent: split.hostSharePercent,
-          hostGrossPkr: split.hostGrossPkrValue,
-        },
-      };
-      tx.set(doc(db, 'earnings_transactions', receiverTxId), receiverTxPayload);
-      tx.set(doc(db, 'users', recipientUser.id, 'diamond_transactions', receiverTxId), receiverTxPayload);
-
-      // 10. Legacy commission_transactions audit mirror
-      const commTxId = `${idempotencyKey}_comm`;
-      tx.set(doc(db, 'commission_transactions', commTxId), {
-        id: commTxId,
-        senderId: senderUser.id,
-        recipientId: recipientUser.id,
-        grossCost: verifiedGrossCoins,
-        commissionCoins: split.appBeansAmount,
-        netEarningsCoins: split.hostDiamondsAmount,
-        commissionPercent: split.appSharePercent,
-        configVersion: split.configVersion,
-        timestamp: serverTimestamp(),
-        timestampMillis: nowMillis,
-      });
-    });
-
-    // Notify gift recipient in real time with exact Host Diamonds credited (60% Host Share)
-    if (recipientUser.id && recipientUser.id !== senderUser.id) {
-      void sendPushNotification({
-        targetUserId: recipientUser.id,
-        type: 'gifts',
-        title: `🎁 ${senderUser.name} sent ${quantity}× ${gift.name}!`,
-        message: `You earned +${split.hostDiamondsAmount.toLocaleString()} Host Diamonds 💎 (worth PKR ${split.hostGrossPkrValue.toLocaleString()}).`,
-        avatar: senderUser.avatar || undefined,
-        senderId: senderUser.id,
-        senderName: senderUser.name,
-        actionType: 'open_wallet',
-        targetId: idempotencyKey,
-        priority: verifiedGrossCoins >= 10000 ? 'high' : 'normal',
-        eventKey: 'gift_received',
-      });
-    }
-
-    return {
-      success: true,
-      netEarnings: split.hostDiamondsAmount,
-      commission: split.appBeansAmount,
-      transactionId: idempotencyKey,
-    };
-  } catch (err: any) {
-    return {
-      success: false,
-      netEarnings: 0,
-      commission: 0,
-      error: err?.message || 'Gift transaction failed.',
-    };
-  }
+): Promise<BatchGiftSettlementResult> {
+  return processBatchGiftTransaction(senderUser, [recipientUser], gift, quantity, settings, options);
 }
 
 /**
@@ -1674,6 +2163,10 @@ export async function adminAdjustBalance(
           category: 'admin_adjustment',
           balanceType: 'wallet',
           amount: coinDelta,
+          previousBalance: current,
+          balanceAfter: next,
+          creditSource: 'admin_credit',
+          actorId: adminUid || adminEmail,
           status: 'completed',
           description: `Admin Adjustment (${adminEmail}): ${reason}`,
           timestamp: nowDisplay,

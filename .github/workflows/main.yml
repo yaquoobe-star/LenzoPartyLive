@@ -107,28 +107,32 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
-          # Read & validate authoritative release metadata from android/app/build.gradle (never revert to an old versionCode).
+          npm run release:validate
+          # Read & validate authoritative release metadata from centralized release-version.json (single source of truth).
           python3 - <<'PY'
           from pathlib import Path
-          import os, re, sys
-          p = Path("android/app/build.gradle")
-          s = p.read_text()
-          m_code = re.search(r'^\s*versionCode\s+(\d+)\s*$', s, flags=re.M)
-          m_name = re.search(r'^\s*versionName\s+"([^"]+)"\s*$', s, flags=re.M)
-          if not m_code or not m_name:
-              print("::error::Could not locate versionCode / versionName in android/app/build.gradle")
+          import json, os, sys
+          cfg_path = Path("release-version.json")
+          if not cfg_path.exists():
+              print("::error::Missing centralized release-version.json")
               sys.exit(1)
-          vc = int(m_code.group(1))
-          vn = m_name.group(1).strip()
+          cfg = json.loads(cfg_path.read_text(encoding="utf-8"))
+          vc = int(cfg["versionCode"])
+          vn = str(cfg["versionName"]).strip()
+          pkg = json.loads(Path("package.json").read_text(encoding="utf-8"))
+          if str(pkg.get("version", "")).strip() != vn:
+              print(f"::error::package.json version ({pkg.get('version')}) does not match release-version.json ({vn})")
+              sys.exit(1)
+          gradle_text = Path("android/app/build.gradle").read_text(encoding="utf-8")
+          if "release-version.json" not in gradle_text:
+              print("::error::android/app/build.gradle must read version metadata from release-version.json")
+              sys.exit(1)
           if vc <= 16843293:
-              print(f"::error::Android versionCode {vc} is <= 16843293 (already used on Google Play). Bump versionCode in android/app/build.gradle.")
-              sys.exit(1)
-          if vc != 16843295 or vn != "1.1.0":
-              print(f"::error::Expected android/app/build.gradle versionCode 16843295 / versionName 1.1.0; got {vc} / {vn}")
+              print(f"::error::Android versionCode {vc} is <= 16843293 (already used on Google Play). Run npm run release:prepare.")
               sys.exit(1)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
               env_f.write(f"EXPECTED_VER_CODE={vc}\nEXPECTED_VER_NAME={vn}\n")
-          print(f"Verified authoritative android/app/build.gradle versionName {vn} and versionCode {vc}.")
+          print(f"Verified centralized release-version.json versionName {vn} and versionCode {vc}.")
           PY
 
       - name: Configure Android SDK & Gradle for CI

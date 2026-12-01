@@ -11,7 +11,7 @@ import {
   Crown,
   Flame,
 } from 'lucide-react';
-import { GiftItem, SeatedGiftRecipient, UserProfile } from '../../types';
+import { GiftItem, SeatedGiftRecipient, SendGiftSettlementResult, UserProfile } from '../../types';
 import { ALL_500_GIFTS, PREMIUM_ANIMATED_GIFTS } from '../../data/giftCatalog';
 import {
   AdminGiftCatalogRecord,
@@ -21,6 +21,10 @@ import {
   subscribeGiftCategories,
 } from '../../services/superAdminService';
 import { preloadAllGiftAssets, preloadGiftVideo } from '../../utils/giftMediaCache';
+import {
+  INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+  calculateComboPurchasePlan,
+} from '../../shared/financialEngine';
 
 const COMBO_WINDOW_MS = 3500;
 
@@ -42,7 +46,7 @@ interface GiftShopModalProps {
     quantity: number,
     recipients: UserProfile[],
     options?: SendGiftOptions
-  ) => void;
+  ) => Promise<SendGiftSettlementResult | void> | void;
   onOpenWallet: () => void;
 }
 
@@ -86,6 +90,8 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
   const [comboCount, setComboCount] = useState<number>(0);
   const [comboProgress, setComboProgress] = useState<number>(0); // 0..100
   const [comboPulseKey, setComboPulseKey] = useState<number>(0);
+  const [isSendingGift, setIsSendingGift] = useState<boolean>(false);
+  const [comboStoppedMessage, setComboStoppedMessage] = useState<string>('');
 
   const comboCountRef = useRef<number>(0);
   const comboGroupIdRef = useRef<string>('');
@@ -93,10 +99,11 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
   const comboTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const comboRafRef = useRef<number | null>(null);
   const liveCoinsRef = useRef<number>(currentUser.coins);
+  const inFlightSendRef = useRef<boolean>(false);
 
-  // Keep synchronous coin mirror aligned with authoritative balance when not mid-burst
+  // Keep synchronous coin mirror aligned with authoritative balance
   useEffect(() => {
-    liveCoinsRef.current = currentUser.coins;
+    liveCoinsRef.current = Math.max(0, Math.floor(currentUser.coins || 0));
   }, [currentUser.coins]);
 
   const hasSeatedStrip = seatedRecipients.length > 0;
@@ -282,6 +289,7 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
   // Reset active combo streak when user switches gift, quantity, or recipients
   useEffect(() => {
     if (insufficientBalance) setInsufficientBalance(false);
+    if (comboStoppedMessage) setComboStoppedMessage('');
     resetCombo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedGiftId, quantity, selectedIdsKey]);
@@ -289,14 +297,22 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
   if (!isOpen) return null;
 
   const recipientCount = Math.max(1, targetRecipients.length);
-  const perRecipientCost = (selectedGift?.coins || 0) * quantity;
-  const totalCost = perRecipientCost * recipientCount;
-  const perRecipientExp =
-    (typeof selectedGift?.levelValue === 'number' && selectedGift.levelValue >= 0
-      ? selectedGift.levelValue
-      : selectedGift?.coins || 0) * quantity;
-  const totalLevelExp = perRecipientExp * recipientCount;
-  const canAfford = currentUser.coins >= totalCost;
+  const unitPriceCoins = Math.max(0, Math.floor(selectedGift?.coins || 0));
+  const availableWalletCoins = Math.max(0, Math.floor(currentUser.coins || 0));
+  const comboPlan = calculateComboPurchasePlan({
+    availableCoins: availableWalletCoins,
+    unitPriceCoins,
+    requestedQuantity: quantity,
+    recipientCount,
+  });
+  const costPerRound = unitPriceCoins * recipientCount;
+  const totalCost = costPerRound * quantity;
+  const expectedDeduction = comboPlan.allowed ? comboPlan.totalDeduction : totalCost;
+  const maxAffordableRounds = comboPlan.maxAffordableRounds;
+  const canAffordAtLeastOne = comboPlan.allowed && comboPlan.actualRoundsSent > 0;
+  const canAffordFullCombo = availableWalletCoins >= totalCost && totalCost > 0;
+  const totalLevelExp = expectedDeduction;
+  const canAfford = canAffordAtLeastOne;
 
   const recipientSummaryLabel = (() => {
     if (hasSeatedStrip && isAllSelected && recipientCount > 1) {
@@ -383,38 +399,77 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
     }, COMBO_WINDOW_MS);
   };
 
-  const handleSendOrCombo = () => {
+  const handleSendOrCombo = async () => {
     if (!selectedGift || targetRecipients.length === 0) return;
+    // Prevent overlapping rapid-tap race conditions — wait for authoritative settlement before next tap
+    if (inFlightSendRef.current) return;
 
-    // Synchronous balance guard so rapid combo taps can never overspend before React state settles
-    const availableCoins = Math.min(currentUser.coins, liveCoinsRef.current);
-    if (availableCoins < totalCost) {
+    const liveAvailable = Math.max(0, Math.floor(Math.min(currentUser.coins, liveCoinsRef.current)));
+    const preCheck = calculateComboPurchasePlan({
+      availableCoins: liveAvailable,
+      unitPriceCoins: selectedGift.coins,
+      requestedQuantity: quantity,
+      recipientCount: targetRecipients.length,
+    });
+
+    if (!preCheck.allowed || preCheck.actualRoundsSent <= 0) {
       resetCombo();
+      setComboStoppedMessage(INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
       setInsufficientBalance(true);
       return;
     }
 
-    liveCoinsRef.current = Math.max(0, availableCoins - totalCost);
-
     const isContinuingCombo =
       comboCountRef.current > 0 && comboExpiresAtRef.current > Date.now() && Boolean(comboGroupIdRef.current);
 
-    const nextComboCount = isContinuingCombo ? comboCountRef.current + 1 : 1;
+    const proposedComboCount = isContinuingCombo ? comboCountRef.current + 1 : 1;
     const activeGroupId = isContinuingCombo
       ? comboGroupIdRef.current
       : `cgrp_${currentUser.id.slice(0, 6)}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-    comboCountRef.current = nextComboCount;
-    comboGroupIdRef.current = activeGroupId;
-    setComboCount(nextComboCount);
-    setComboPulseKey((k) => k + 1);
-    startComboTimer();
+    inFlightSendRef.current = true;
+    setIsSendingGift(true);
+    setComboStoppedMessage('');
 
-    onSendGift(selectedGift, quantity, targetRecipients, {
-      isSendToAll: Boolean(hasSeatedStrip && isAllSelected && targetRecipients.length > 1),
-      comboCount: nextComboCount,
-      comboGroupId: activeGroupId,
-    });
+    try {
+      const settlement = await Promise.resolve(
+        onSendGift(selectedGift, quantity, targetRecipients, {
+          isSendToAll: Boolean(hasSeatedStrip && isAllSelected && targetRecipients.length > 1),
+          comboCount: proposedComboCount,
+          comboGroupId: activeGroupId,
+        })
+      );
+
+      if (settlement && typeof settlement === 'object') {
+        liveCoinsRef.current = Math.max(0, Math.floor(settlement.remainingBalance));
+
+        if (!settlement.success || settlement.actualGiftsSent <= 0) {
+          resetCombo();
+          setComboStoppedMessage(settlement.stopReason || INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
+          setInsufficientBalance(true);
+          return;
+        }
+
+        // Only advance combo UI AFTER verified atomic deduction succeeds
+        if (settlement.comboStopped || settlement.remainingBalance < costPerRound) {
+          resetCombo();
+          setComboStoppedMessage(
+            settlement.actualRoundsSent < quantity
+              ? `Delivered ${settlement.actualGiftsSent}× · ${INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE}`
+              : INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE
+          );
+        } else {
+          comboCountRef.current = proposedComboCount;
+          comboGroupIdRef.current = activeGroupId;
+          setComboCount(proposedComboCount);
+          setComboPulseKey((k) => k + 1);
+          startComboTimer();
+        }
+      }
+    } finally {
+      inFlightSendRef.current = false;
+      setIsSendingGift(false);
+    }
   };
 
   const isComboActive = comboCount > 0;
@@ -699,16 +754,23 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
           ) : (
             filteredGifts.map((gift) => {
               const isSelected = selectedGift?.id === gift.id;
+              const minGiftCost = Math.max(1, gift.coins) * recipientCount;
+              const isAffordable = availableWalletCoins >= minGiftCost;
 
               return (
                 <button
                   key={gift.id}
                   type="button"
                   onClick={() => setSelectedGiftId(gift.id)}
-                  className={`flex flex-col items-center justify-between p-1.5 rounded-2xl cursor-pointer transition-all active:scale-95 text-center relative overflow-hidden ${
-                    isSelected
-                      ? 'bg-gradient-to-b from-[#2d1747] to-[#3a1b5d] border-2 border-[#F328D5] shadow-lg shadow-[#F328D5]/25'
-                      : 'bg-gradient-to-b from-[#24133a] to-[#1a0d2b] hover:from-[#2c1747] border border-[#F328D5]/20'
+                  aria-disabled={!isAffordable}
+                  className={`flex flex-col items-center justify-between p-1.5 rounded-2xl transition-all text-center relative overflow-hidden ${
+                    !isAffordable
+                      ? isSelected
+                        ? 'bg-[#1b1029]/90 border-2 border-rose-500/70 opacity-65 grayscale-[45%] cursor-not-allowed'
+                        : 'bg-[#150c22]/80 border border-white/10 opacity-50 grayscale-[55%] cursor-not-allowed'
+                      : isSelected
+                        ? 'bg-gradient-to-b from-[#2d1747] to-[#3a1b5d] border-2 border-[#F328D5] shadow-lg shadow-[#F328D5]/25 cursor-pointer active:scale-95'
+                        : 'bg-gradient-to-b from-[#24133a] to-[#1a0d2b] hover:from-[#2c1747] border border-[#F328D5]/20 cursor-pointer active:scale-95'
                   }`}
                 >
                   {/* Gift PNG / WebP Thumbnail */}
@@ -720,10 +782,15 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
                         loading="eager"
                         referrerPolicy="no-referrer"
                         className={`w-full h-full object-cover object-top origin-top transition-transform duration-300 ${
-                          isSelected ? 'scale-[1.16]' : 'scale-[1.08]'
+                          isSelected && isAffordable ? 'scale-[1.16]' : 'scale-[1.08]'
                         }`}
                       />
                       <div className="absolute inset-x-0 bottom-0 h-4 bg-gradient-to-t from-[#120820] via-[#120820]/60 to-transparent" />
+                      {!isAffordable && (
+                        <span className="absolute top-1 left-1 px-1.5 py-[1px] rounded-md bg-rose-950/90 border border-rose-500/50 text-[8px] font-bold text-rose-200">
+                          Low Coins
+                        </span>
+                      )}
                     </div>
                   ) : (
                     <div className="w-10 h-10 rounded-xl flex items-center justify-center text-2xl my-1">
@@ -735,13 +802,21 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
                     {gift.name}
                   </span>
 
-                  <div className="flex items-center gap-0.5 text-[9px] font-bold text-[#FFC84A] font-mono tabular-nums">
+                  <div
+                    className={`flex items-center gap-0.5 text-[9px] font-bold font-mono tabular-nums ${
+                      isAffordable ? 'text-[#FFC84A]' : 'text-rose-300'
+                    }`}
+                  >
                     <span>🪙</span>
                     <span>{gift.coins.toLocaleString()}</span>
                   </div>
 
                   {isSelected && (
-                    <span className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-[#F328D5] text-white flex items-center justify-center shadow">
+                    <span
+                      className={`absolute top-1 right-1 w-3.5 h-3.5 rounded-full text-white flex items-center justify-center shadow ${
+                        isAffordable ? 'bg-[#F328D5]' : 'bg-rose-500'
+                      }`}
+                    >
                       <Check className="w-2.5 h-2.5 stroke-[3]" />
                     </span>
                   )}
@@ -750,6 +825,57 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
             })
           )}
           </div>
+        </div>
+
+        {/* Live Combo Stop / Wallet Deduction Telemetry Bar */}
+        <div className="px-3 py-1.5 bg-[#110820] border-t border-white/[0.08] flex items-center justify-between gap-2 text-[10px] shrink-0">
+          {comboStoppedMessage ? (
+            <div className="flex items-center justify-between gap-2 w-full">
+              <span className="text-rose-300 font-bold flex items-center gap-1 truncate">
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
+                <span className="truncate">{comboStoppedMessage}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenWallet();
+                }}
+                className="px-2 py-0.5 rounded-md bg-[#FFC84A] text-[#090611] font-black text-[9px] shrink-0"
+              >
+                Recharge
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="text-[#B9AECF] font-mono tabular-nums truncate">
+                {selectedGift ? (
+                  <>
+                    Price <strong className="text-white">{unitPriceCoins.toLocaleString()}</strong>
+                    {' · '}
+                    {comboPlan.wasClamped ? (
+                      <span className="text-amber-300 font-bold">
+                        Clamped: {comboPlan.actualRoundsSent}× ({expectedDeduction.toLocaleString()} 🪙)
+                      </span>
+                    ) : (
+                      <span>
+                        Deduct <strong className={canAfford ? 'text-[#FFC84A]' : 'text-rose-400'}>{expectedDeduction.toLocaleString()}</strong> 🪙
+                      </span>
+                    )}
+                  </>
+                ) : null}
+              </div>
+              <div className="font-mono tabular-nums shrink-0 text-right">
+                {maxAffordableRounds > 0 ? (
+                  <span className="text-emerald-300 font-bold">
+                    Max Combo ×{maxAffordableRounds.toLocaleString()}
+                  </span>
+                ) : (
+                  <span className="text-rose-400 font-bold">Insufficient Coins</span>
+                )}
+              </div>
+            </>
+          )}
         </div>
 
         {/* Bottom Bar: Quantity Selector, Live Total Cost & Multifunction Send / Combo Button */}
@@ -779,14 +905,18 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
                   canAfford ? 'text-[#FFC84A]' : 'text-rose-400'
                 }`}
               >
-                🪙 {totalCost.toLocaleString()}
+                🪙 {expectedDeduction.toLocaleString()}
               </span>
               <span className="block text-[9px] text-[#B9AECF] font-mono tabular-nums whitespace-nowrap">
                 {canAfford
-                  ? recipientCount > 1
-                    ? `${recipientCount} seats · +${totalLevelExp.toLocaleString()} LV`
-                    : `LV +${totalLevelExp.toLocaleString()}`
-                  : 'Low Coins'}
+                  ? comboPlan.wasClamped
+                    ? `Sends ${comboPlan.actualGiftsSent}× · ${comboPlan.remainingBalance.toLocaleString()} left`
+                    : recipientCount > 1
+                      ? `${recipientCount} seats · +${totalLevelExp.toLocaleString()} LV`
+                      : `LV +${totalLevelExp.toLocaleString()}`
+                  : !canAffordFullCombo
+                    ? 'Low Coins'
+                    : 'Low Coins'}
               </span>
             </div>
 
@@ -794,8 +924,8 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
             <button
               type="button"
               onClick={handleSendOrCombo}
-              disabled={!selectedGift}
-              className={`relative overflow-hidden min-w-[108px] h-11 px-4 rounded-2xl text-xs font-black shadow-lg active:scale-90 transition-transform flex flex-col items-center justify-center disabled:opacity-50 select-none ${
+              disabled={!selectedGift || !canAfford || isSendingGift}
+              className={`relative overflow-hidden min-w-[108px] h-11 px-4 rounded-2xl text-xs font-black shadow-lg active:scale-90 transition-transform flex flex-col items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed select-none ${
                 !canAfford
                   ? 'bg-white/10 text-white/60 border border-rose-500/40'
                   : isComboActive
@@ -803,7 +933,9 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
                     : 'bg-gradient-to-r from-[#8B20FF] via-[#F328D5] to-[#FFC84A] text-white shadow-[#F328D5]/35'
               }`}
             >
-              {isComboActive ? (
+              {isSendingGift ? (
+                <span className="text-[11px] font-black tracking-wide">Sending...</span>
+              ) : isComboActive ? (
                 <>
                   <div
                     key={`btn-pop-${comboPulseKey}`}
@@ -829,11 +961,15 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
                 <div className="flex items-center gap-1.5 whitespace-nowrap">
                   <Send className="w-3.5 h-3.5 shrink-0" />
                   <span>
-                    {hasSeatedStrip && isAllSelected && recipientCount > 1
-                      ? `Send All`
-                      : recipientCount > 1
-                        ? `Send (${recipientCount})`
-                        : 'Send'}
+                    {!canAfford
+                      ? 'Low Coins'
+                      : comboPlan.wasClamped
+                        ? `Send ${comboPlan.actualRoundsSent}×`
+                        : hasSeatedStrip && isAllSelected && recipientCount > 1
+                          ? `Send All`
+                          : recipientCount > 1
+                            ? `Send (${recipientCount})`
+                            : 'Send'}
                   </span>
                 </div>
               )}

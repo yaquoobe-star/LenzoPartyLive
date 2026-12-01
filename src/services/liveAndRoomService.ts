@@ -67,10 +67,35 @@ class LiveAndRoomService {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempts = 0;
   private isConnecting = false;
+  private hasConnectedOnce = false;
 
   constructor() {
     this.initWebSocket();
     this.installConsolePingHelper();
+    this.installNetworkRecoveryListeners();
+  }
+
+  private installNetworkRecoveryListeners() {
+    if (typeof window === 'undefined') return;
+    const recover = () => {
+      if (this.socket && this.socket.readyState === WebSocket.OPEN) return;
+      if (this.reconnectTimer) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+      this.reconnectAttempts = 0;
+      if (!this.isConnecting) {
+        this.initWebSocket();
+      }
+    };
+    window.addEventListener('online', recover);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          recover();
+        }
+      });
+    }
   }
 
   public setCurrentUser(userId: string | null) {
@@ -529,6 +554,8 @@ class LiveAndRoomService {
       this.socket = new WebSocket(wsUrl);
 
       this.socket.onopen = () => {
+        const wasReconnect = this.hasConnectedOnce;
+        this.hasConnectedOnce = true;
         this.isConnecting = false;
         this.reconnectAttempts = 0;
         if (this.userId) {
@@ -552,6 +579,13 @@ class LiveAndRoomService {
             } catch {
               // ignore
             }
+          });
+        }
+        if (wasReconnect) {
+          this.notify('realtime:reconnected', {
+            roomId: this.activeRoomId,
+            streamId: this.activeStreamId,
+            reconnectedAt: Date.now(),
           });
         }
         // Refresh RTT immediately once WebSocket connects if any monitor/listener is active
@@ -610,13 +644,18 @@ class LiveAndRoomService {
   }
 
   private scheduleReconnect() {
-    if (this.reconnectTimer || this.reconnectAttempts >= 6) return;
-    const delayMs = Math.min(30000, 2000 * Math.pow(2, this.reconnectAttempts));
+    if (this.reconnectTimer || this.reconnectAttempts >= 12) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      // Wait for the browser's `online` event instead of burning retries while offline
+      return;
+    }
+    const baseDelay = Math.min(30000, 1500 * Math.pow(1.8, this.reconnectAttempts));
+    const jitter = Math.round(Math.random() * 600);
     this.reconnectAttempts += 1;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       this.initWebSocket();
-    }, delayMs);
+    }, baseDelay + jitter);
   }
 
   // --- LIVE STREAMING API ---
@@ -1296,6 +1335,56 @@ class LiveAndRoomService {
     }
     const data = await res.json();
     return data.config;
+  }
+
+  public async fetchAuthoritativeRoomState(roomId: string): Promise<{
+    existsOnServer: boolean;
+    roomSchemaVersion: number;
+    serverTime: number;
+    status: string;
+    hostId?: string;
+    hostPresent?: boolean;
+    hostExplicitlyLeft?: boolean;
+    maxSeats?: number;
+    seats: (UserProfile | null)[];
+    mutedSeatIndices?: number[];
+    connectedParticipantIds: string[];
+    lastSeenByUserId: Record<string, number>;
+    numericParticipants?: number;
+  } | null> {
+    if (!roomId) return null;
+    try {
+      const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/authoritative-state`, {
+        method: 'GET',
+        cache: 'no-store',
+        timeoutMs: 6000,
+      });
+      if (!res.ok) return null;
+      const data = await res.json().catch(() => null);
+      if (!data || typeof data !== 'object') return null;
+      return {
+        existsOnServer: Boolean(data.existsOnServer),
+        roomSchemaVersion: Number(data.roomSchemaVersion || 2),
+        serverTime: Number(data.serverTime || Date.now()),
+        status: String(data.status || 'active'),
+        hostId: typeof data.hostId === 'string' ? data.hostId : undefined,
+        hostPresent: typeof data.hostPresent === 'boolean' ? data.hostPresent : undefined,
+        hostExplicitlyLeft: typeof data.hostExplicitlyLeft === 'boolean' ? data.hostExplicitlyLeft : undefined,
+        maxSeats: typeof data.maxSeats === 'number' ? data.maxSeats : undefined,
+        seats: Array.isArray(data.seats) ? data.seats : [],
+        mutedSeatIndices: Array.isArray(data.mutedSeatIndices) ? data.mutedSeatIndices : undefined,
+        connectedParticipantIds: Array.isArray(data.connectedParticipantIds)
+          ? data.connectedParticipantIds.map((id: unknown) => String(id))
+          : [],
+        lastSeenByUserId:
+          data.lastSeenByUserId && typeof data.lastSeenByUserId === 'object'
+            ? (data.lastSeenByUserId as Record<string, number>)
+            : {},
+        numericParticipants: typeof data.numericParticipants === 'number' ? data.numericParticipants : undefined,
+      };
+    } catch {
+      return null;
+    }
   }
 
   public async syncUser(user: UserProfile): Promise<void> {
