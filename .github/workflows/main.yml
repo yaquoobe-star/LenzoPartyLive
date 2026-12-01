@@ -18,10 +18,10 @@ jobs:
       GRADLE_OPTS: "-Dorg.gradle.daemon=false -Dorg.gradle.parallel=false"
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 24.12.0
 
@@ -132,6 +132,10 @@ jobs:
               sys.exit(1)
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env_f:
               env_f.write(f"EXPECTED_VER_CODE={vc}\nEXPECTED_VER_NAME={vn}\n")
+          plugin_manifest = Path("android/capacitor-cordova-android-plugins/src/main/AndroidManifest.xml")
+          if plugin_manifest.exists() and 'android:usesCleartextTraffic="true"' in plugin_manifest.read_text(encoding="utf-8"):
+              print("::error::capacitor-cordova-android-plugins manifest still injects android:usesCleartextTraffic=true (set server.cleartext=false in capacitor.config.json)")
+              sys.exit(1)
           print(f"Verified centralized release-version.json versionName {vn} and versionCode {vc}.")
           PY
 
@@ -437,28 +441,28 @@ jobs:
           rm -f "${{ runner.temp }}/lenzo-release.keystore" "${{ runner.temp }}/keytool_info.txt" "${{ runner.temp }}/bundletool.jar" apk_verify.txt apk_badging.txt aab_verify.txt aab_cert.txt aab_manifest.txt
 
       - name: Upload Signed Production APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: app-release.apk
           path: dist-android/app-release.apk
           retention-days: 30
 
       - name: Upload Signed Production AAB
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: app-release.aab
           path: dist-android/app-release.aab
           retention-days: 30
 
       - name: Upload Signing Fingerprints Report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: signing-fingerprints.txt
           path: dist-android/signing-fingerprints.txt
           retention-days: 30
 
       - name: Upload Combined Production Package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: LenzoPartyLive-Production-Release
           path: |

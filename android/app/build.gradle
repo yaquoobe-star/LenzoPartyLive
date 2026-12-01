@@ -1,6 +1,6 @@
-apply plugin: 'com.android.application'
-
 import groovy.json.JsonSlurper
+
+apply plugin: 'com.android.application'
 
 def releaseVersionFile = file('../../release-version.json')
 if (!releaseVersionFile.exists()) {
@@ -55,7 +55,7 @@ android {
         release {
             signingConfig signingConfigs.release
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
     lint {
@@ -92,8 +92,14 @@ apply from: 'capacitor.build.gradle'
 def servicesJSON = file('google-services.json')
 def isReleaseBuildRequested = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
 if (servicesJSON.exists() && servicesJSON.text?.trim()) {
-    def gsText = servicesJSON.text
-    if (isReleaseBuildRequested && (!gsText.contains('"package_name": "com.lenzoparty.app"') || !gsText.contains('"client_type": 3'))) {
+    def gsParsed = new JsonSlurper().parseText(servicesJSON.getText('UTF-8'))
+    def matchingClients = (gsParsed?.client ?: []).findAll { c ->
+        c?.client_info?.android_client_info?.package_name == 'com.lenzoparty.app'
+    }
+    def hasWebOAuthClient = matchingClients.any { c ->
+        (c?.oauth_client ?: []).any { o -> (o?.client_type as Integer) == 3 }
+    }
+    if (isReleaseBuildRequested && (matchingClients.isEmpty() || !hasWebOAuthClient)) {
         throw new GradleException("android/app/google-services.json is missing package com.lenzoparty.app or Web OAuth client (client_type: 3) required for Google Sign-In.")
     }
     apply plugin: 'com.google.gms.google-services'

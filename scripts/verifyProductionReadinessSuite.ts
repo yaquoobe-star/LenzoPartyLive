@@ -77,14 +77,22 @@ async function main() {
 
   await runCheck('QA-02', 'Android Play Store Security & Network Config', () => {
     const manifest = fs.readFileSync(path.join(root, 'android/app/src/main/AndroidManifest.xml'), 'utf8');
+    const pluginManifest = fs.readFileSync(
+      path.join(root, 'android/capacitor-cordova-android-plugins/src/main/AndroidManifest.xml'),
+      'utf8'
+    );
+    const capCfg = JSON.parse(fs.readFileSync(path.join(root, 'capacitor.config.json'), 'utf8'));
     const netSec = fs.readFileSync(path.join(root, 'android/app/src/main/res/xml/network_security_config.xml'), 'utf8');
     const proguard = fs.readFileSync(path.join(root, 'android/app/proguard-rules.pro'), 'utf8');
 
     assert(manifest.includes('android:usesCleartextTraffic="false"'), 'AndroidManifest must disable global cleartext traffic');
+    assert(manifest.includes('tools:replace="android:usesCleartextTraffic"'), 'AndroidManifest must include tools:replace for usesCleartextTraffic');
     assert(manifest.includes('android:networkSecurityConfig="@xml/network_security_config"'), 'AndroidManifest missing networkSecurityConfig');
+    assert(capCfg?.server?.cleartext === false, 'capacitor.config.json server.cleartext must be false to prevent manifest merger conflict');
+    assert(!pluginManifest.includes('android:usesCleartextTraffic="true"'), 'capacitor-cordova-android-plugins manifest must not inject usesCleartextTraffic=true');
     assert(netSec.includes('cleartextTrafficPermitted="false"'), 'network_security_config.xml must block cleartext by default');
     assert(proguard.includes('com.getcapacitor'), 'proguard-rules.pro missing Capacitor keep rules');
-    return 'HTTPS enforced globally; localhost-only loopback exception; ProGuard keep rules verified';
+    return 'HTTPS enforced globally; zero manifest merger conflict; ProGuard keep rules verified';
   });
 
   await runCheck('QA-03', 'Production Logger Redaction & Bounded Ring Buffer', () => {

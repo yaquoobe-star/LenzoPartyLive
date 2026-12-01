@@ -9,4 +9,5 @@ coverage/
 !android/app/google-services.json
 !firebase-android-config.json
 .lenzo_email_otp_store.json
+lenzo_party_live_*_source.zip
 
