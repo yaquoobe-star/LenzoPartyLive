@@ -51,6 +51,10 @@ export function sanitizeLogText(input: unknown, maxLen = 400): string {
   let raw = '';
   if (input instanceof Error) {
     raw = input.message ? `${input.name}: ${input.message}` : input.name;
+  } else if (typeof DOMException !== 'undefined' && input instanceof DOMException) {
+    raw = input.message ? `${input.name}: ${input.message}` : input.name;
+  } else if (typeof Event !== 'undefined' && input instanceof Event) {
+    raw = `[Event:${input.type || 'unknown'}]`;
   } else if (typeof input === 'string') {
     raw = input;
   } else if (input && typeof input === 'object') {
@@ -65,8 +69,8 @@ export function sanitizeLogText(input: unknown, maxLen = 400): string {
         raw = String(input);
       }
     }
-  } else {
-    raw = String(input ?? '');
+  } else if (input !== undefined && input !== null) {
+    raw = String(input);
   }
   return raw
     .replace(BEARER_PATTERN, 'Bearer [REDACTED]')
@@ -205,20 +209,21 @@ export function logProductionEvent(
 
   const prefix = `[Lenzo:${entry.category} v${entry.appVersion}]`;
   const displayMessage = entry.message || 'Diagnostic event';
+  const combinedLine = `${prefix} ${displayMessage}`;
   if (level === 'crash' || level === 'error') {
     if (entry.context) {
-      console.error(prefix, displayMessage, entry.context);
+      console.error(combinedLine, entry.context);
     } else {
-      console.error(prefix, displayMessage);
+      console.error(combinedLine);
     }
   } else if (level === 'warn') {
     if (entry.context) {
-      console.warn(prefix, displayMessage, entry.context);
+      console.warn(combinedLine, entry.context);
     } else {
-      console.warn(prefix, displayMessage);
+      console.warn(combinedLine);
     }
   } else if (import.meta.env?.DEV) {
-    console.info(prefix, displayMessage, entry.context ?? '');
+    console.info(combinedLine, entry.context ?? '');
   }
 
   if (options?.reportRemote !== false && (level === 'crash' || level === 'error')) {
@@ -245,8 +250,20 @@ export const productionLogger = {
 };
 
 function isBenignBrowserNoise(msg: string): boolean {
-  if (!msg || msg === '{}' || msg === '[]' || msg === '[object Object]') return true;
-  return /ResizeObserver loop|WS_ABORT|WebSocket is closed|WebSocket closed before pong|AbortError|Request cancelled|Script error\.|Failed to fetch dynamically imported module|ChunkLoadError|NotAllowedError|PERMISSION_DENIED|Disconnecting idle stream|Timed out waiting for new targets|the client is offline|Unable to reach backend|Request timed out|Failed to fetch|Load failed|NetworkError|play\(\) request was interrupted/i.test(
+  if (
+    !msg ||
+    msg === '{}' ||
+    msg === '[]' ||
+    msg === '[object Object]' ||
+    msg === '[object Event]' ||
+    msg === '{"isTrusted":true}' ||
+    msg === 'undefined' ||
+    msg === 'null' ||
+    msg.startsWith('[Event:')
+  ) {
+    return true;
+  }
+  return /ResizeObserver loop|WS_ABORT|WebSocket is closed|WebSocket closed before pong|AbortError|The operation was aborted|Request cancelled|Script error\.|Failed to fetch dynamically imported module|ChunkLoadError|NotAllowedError|NotFoundError|NotReadableError|NotSupportedError|OverconstrainedError|SecurityError|PERMISSION_DENIED|permission-denied|Missing or insufficient permissions|Disconnecting idle stream|Timed out waiting for new targets|the client is offline|Could not reach Cloud Firestore|Failed to get document|INTERNAL ASSERTION FAILED|deadline-exceeded|auth\/popup-closed-by-user|auth\/cancelled-popup-request|auth\/network-request-failed|Unable to reach backend|Request timed out|Failed to fetch|Load failed|NetworkError|play\(\) request was interrupted|play\(\) failed|Wake Lock|Not implemented on web|UNIMPLEMENTED|AgoraRTCError|AGORA_JOIN_SUPERSEDED|OPERATION_ABORTED|UID_CONFLICT|INVALID_OPERATION|CAN_NOT_GET_GATEWAY_SERVER|DEVICE_NOT_FOUND|track-mic|track-cam/i.test(
     msg
   );
 }
@@ -269,9 +286,24 @@ export function installGlobalErrorHandlers(): void {
   window.addEventListener('unhandledrejection', (event) => {
     if (event.defaultPrevented) return;
     const msg = sanitizeLogText(event.reason ?? '');
-    if (!msg || isBenignBrowserNoise(msg)) return;
-    productionLogger.error('crash', msg, {
-      type: 'unhandledrejection',
-    });
+    if (!msg || isBenignBrowserNoise(msg)) {
+      event.preventDefault();
+      return;
+    }
+    const isGenuineRuntimeBug =
+      event.reason instanceof TypeError ||
+      event.reason instanceof ReferenceError ||
+      event.reason instanceof SyntaxError ||
+      event.reason instanceof RangeError;
+    if (isGenuineRuntimeBug) {
+      productionLogger.error('crash', msg, {
+        type: 'unhandledrejection',
+      });
+    } else {
+      event.preventDefault();
+      productionLogger.warn('system', `Recovered async rejection: ${msg}`, {
+        type: 'unhandledrejection',
+      });
+    }
   });
 }

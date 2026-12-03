@@ -153,9 +153,9 @@ class AgoraRtcService {
         navConn.addEventListener('change', () => {
           if (this.isLeaving || !this.lastJoinParams) return;
           if (this.client?.connectionState === 'CONNECTED') {
-            void this.syncAllRemoteSubscriptions();
+            void this.syncAllRemoteSubscriptions(true).catch(() => {});
             if (this.currentRole === 'host' && (!this.isPublishingAudioFlag || !this.localAudioTrack)) {
-              void this.ensureLocalAudioPublished(this.isMicMuted);
+              void this.ensureLocalAudioPublished(this.isMicMuted).catch(() => {});
             }
           } else if (
             this.client?.connectionState === 'DISCONNECTED' &&
@@ -506,23 +506,27 @@ class AgoraRtcService {
    * is subscribed and playing (critical for multi-participant rooms and post-reconnect recovery).
    */
   public async syncAllRemoteSubscriptions(wakePausedAudio = false): Promise<void> {
-    const client = this.client;
-    if (!client || client.connectionState !== 'CONNECTED' || !Array.isArray(client.remoteUsers)) {
-      return;
-    }
-    const tasks: Promise<void>[] = [];
-    for (const remoteUser of client.remoteUsers) {
-      if (remoteUser.hasAudio) {
-        tasks.push(this.handleRemoteSubscribe(client, remoteUser, 'audio'));
+    try {
+      const client = this.client;
+      if (!client || client.connectionState !== 'CONNECTED' || !Array.isArray(client.remoteUsers)) {
+        return;
       }
-      if (remoteUser.hasVideo) {
-        tasks.push(this.handleRemoteSubscribe(client, remoteUser, 'video'));
+      const tasks: Promise<void>[] = [];
+      for (const remoteUser of client.remoteUsers) {
+        if (remoteUser.hasAudio) {
+          tasks.push(this.handleRemoteSubscribe(client, remoteUser, 'audio'));
+        }
+        if (remoteUser.hasVideo) {
+          tasks.push(this.handleRemoteSubscribe(client, remoteUser, 'video'));
+        }
       }
+      if (tasks.length > 0) {
+        await Promise.allSettled(tasks);
+      }
+      this.resumeRemoteAudio(wakePausedAudio);
+    } catch {
+      // Non-fatal defensive subscription sweep
     }
-    if (tasks.length > 0) {
-      await Promise.allSettled(tasks);
-    }
-    this.resumeRemoteAudio(wakePausedAudio);
   }
 
   private async renewCurrentToken(client: IAgoraRTCClient): Promise<void> {
@@ -579,7 +583,11 @@ class AgoraRtcService {
     client.on('user-published', async (user, mediaType) => {
       if (this.client !== client) return;
       if (mediaType === 'audio' || mediaType === 'video') {
-        await this.handleRemoteSubscribe(client, user, mediaType);
+        try {
+          await this.handleRemoteSubscribe(client, user, mediaType);
+        } catch {
+          // Handled inside handleRemoteSubscribe
+        }
       }
     });
 
@@ -1230,6 +1238,8 @@ class AgoraRtcService {
     })();
 
     this.activeJoinPromise = joinOperation;
+    // Prevent unhandledrejection on superseded background joins while still propagating to direct awaiters
+    joinOperation.catch(() => {});
 
     try {
       const uid = await joinOperation;

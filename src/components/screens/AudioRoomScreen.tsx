@@ -3388,11 +3388,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       roleDowngradeTimerRef.current = setTimeout(() => {
         roleDowngradeTimerRef.current = null;
         if (active) {
-          void syncSeatRole();
+          void syncSeatRole().catch(() => {});
         }
       }, 450);
     } else {
-      void syncSeatRole();
+      void syncSeatRole().catch(() => {});
     }
 
     return () => {
@@ -3419,11 +3419,14 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       activePublishedRoleRef.current === 'host'
     ) {
       if (!effectiveMuted && !agoraRtcService.getLocalAudioTrack()) {
-        void agoraRtcService.ensureLocalAudioPublished(false).then((ok) => {
-          if (ok) attachMicAnalyserFromAgora();
-        });
+        void agoraRtcService
+          .ensureLocalAudioPublished(false)
+          .then((ok) => {
+            if (ok) attachMicAnalyserFromAgora();
+          })
+          .catch(() => {});
       } else {
-        void agoraRtcService.setMicrophoneMuted(effectiveMuted);
+        void agoraRtcService.setMicrophoneMuted(effectiveMuted).catch(() => {});
       }
     }
     webrtcMediaService.setPartyMicMuted(effectiveMuted);

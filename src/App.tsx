@@ -2117,19 +2117,21 @@ export default function App() {
     let gestureCleanup: (() => void) | null = null;
 
     if (isNativeAndroidApp()) {
-      void requestOneTimeInstallMediaPermissions();
+      void requestOneTimeInstallMediaPermissions().catch(() => {});
     } else {
-      void requestOneTimeInstallMediaPermissions({ silentCheckOnly: true }).then((status) => {
-        if (cancelled || !status.needsUserGesture) return;
-        const triggerOnceOnTap = () => {
-          gestureCleanup = null;
-          void requestOneTimeInstallMediaPermissions();
-        };
-        window.addEventListener('pointerdown', triggerOnceOnTap, { once: true, capture: true });
-        gestureCleanup = () => {
-          window.removeEventListener('pointerdown', triggerOnceOnTap, { capture: true });
-        };
-      });
+      void requestOneTimeInstallMediaPermissions({ silentCheckOnly: true })
+        .then((status) => {
+          if (cancelled || !status.needsUserGesture) return;
+          const triggerOnceOnTap = () => {
+            gestureCleanup = null;
+            void requestOneTimeInstallMediaPermissions().catch(() => {});
+          };
+          window.addEventListener('pointerdown', triggerOnceOnTap, { once: true, capture: true });
+          gestureCleanup = () => {
+            window.removeEventListener('pointerdown', triggerOnceOnTap, { capture: true });
+          };
+        })
+        .catch(() => {});
     }
 
     return () => {

@@ -11,6 +11,7 @@ import {
   Menu,
   Radio,
   RefreshCw,
+  RotateCcw,
   Settings,
   Shield,
   ShoppingBag,
@@ -73,6 +74,7 @@ import { AdminAgenciesAndHostsSection } from './AdminAgenciesAndHostsSection';
 import { AdminModerationSection } from './AdminModerationSection';
 import { AdminSettingsSection } from './AdminSettingsSection';
 import { AdminStoreAndProgressionSection } from './AdminStoreAndProgressionSection';
+import { AdminFinanceTab } from '../screens/AdminFinanceTab';
 
 interface SuperAdminPanelProps {
   isOpen: boolean;
@@ -91,6 +93,12 @@ const NAV_ITEMS: Array<{
     label: 'Dashboard Overview',
     description: 'Live platform metrics & growth trends',
     icon: LayoutDashboard,
+  },
+  {
+    id: 'finance_reset',
+    label: 'Set to Zero & Finance',
+    description: 'Reset all users to 0 (Level, VIP, Super VIP & Wallets) + Economy Audit',
+    icon: RotateCcw,
   },
   {
     id: 'users',
@@ -507,6 +515,18 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              onClick={() => handleSelectNav('finance_reset')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                activeSection === 'finance_reset'
+                  ? 'bg-rose-500 text-white'
+                  : 'bg-rose-500/20 border border-rose-400/45 text-rose-200 hover:bg-rose-500/35'
+              }`}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Set to Zero</span>
+            </button>
+            <button
+              type="button"
               onClick={() => void refreshBackendLive()}
               disabled={refreshingLive}
               className="px-3 py-1.5 rounded-lg bg-[#16102A] border border-[#282046] hover:border-[#FFC84A]/50 text-xs font-semibold text-white flex items-center gap-1.5 whitespace-nowrap shrink-0"
@@ -565,6 +585,14 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
                 backendLive={backendLive}
                 loading={loading}
                 onNavigate={setActiveSection}
+              />
+            )}
+
+            {activeSection === 'finance_reset' && (
+              <AdminFinanceTab
+                initialSubTab="economy_audit"
+                onNotify={notify}
+                onError={reportError}
               />
             )}
 

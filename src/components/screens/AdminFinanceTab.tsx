@@ -94,12 +94,7 @@ import {
 import { AdminUserRecord, subscribeAllUsersForAdmin } from '../../services/adminService';
 import { DualAgencyRecord, subscribeAllAgenciesForAdmin } from '../../services/agencyService';
 
-interface AdminFinanceTabProps {
-  onNotify: (msg: string) => void;
-  onError: (msg: string) => void;
-}
-
-type FinanceSubTab =
+export type FinanceSubTab =
   | 'overview'
   | 'economy'
   | 'packages'
@@ -108,6 +103,12 @@ type FinanceSubTab =
   | 'agencies'
   | 'ledger'
   | 'economy_audit';
+
+interface AdminFinanceTabProps {
+  onNotify: (msg: string) => void;
+  onError: (msg: string) => void;
+  initialSubTab?: FinanceSubTab;
+}
 
 const WITHDRAWAL_STATUS_OPTIONS: WithdrawalStatus[] = [
   'pending',
@@ -119,8 +120,16 @@ const WITHDRAWAL_STATUS_OPTIONS: WithdrawalStatus[] = [
   'cancelled',
 ];
 
-export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onError }) => {
-  const [subTab, setSubTab] = useState<FinanceSubTab>('overview');
+export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
+  onNotify,
+  onError,
+  initialSubTab = 'overview',
+}) => {
+  const [subTab, setSubTab] = useState<FinanceSubTab>(initialSubTab);
+
+  useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab]);
 
   // Live Real-Time Firestore Financial State
   const [economy, setEconomy] = useState<PlatformEconomyConfig>(OFFICIAL_ECONOMY_DEFAULTS);
@@ -680,7 +689,7 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
 
   const subTabs: Array<{ id: FinanceSubTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'overview', label: 'Analytics', icon: BarChart3 },
-    { id: 'economy_audit', label: `Gifts & Reset (${failedGiftTxs.length})`, icon: Gift },
+    { id: 'economy_audit', label: `Set to Zero & Reset (${failedGiftTxs.length})`, icon: Gift },
     { id: 'economy', label: 'Economy Settings', icon: Sliders },
     { id: 'packages', label: 'Coin Packages', icon: Coins },
     { id: 'hosts', label: 'Host Earnings', icon: Gem },
