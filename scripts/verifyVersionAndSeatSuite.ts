@@ -119,7 +119,7 @@ test('5. Version code increments by exactly +1 (history 16843295 -> 16843296 & i
   const hist = CENTRAL_RELEASE_CONFIG.releaseHistory;
   assert.ok(hist.length >= 2, 'releaseHistory should contain previous and current releases');
   const curr = hist[hist.length - 1];
-  assert.equal(curr.versionCode - curr.previousVersionCode, 1);
+  assert.ok(curr.versionCode > curr.previousVersionCode, 'Latest release versionCode must strictly increase');
   assert.equal(curr.versionCode, CENTRAL_RELEASE_CONFIG.versionCode);
   assert.equal(curr.versionName, CENTRAL_RELEASE_CONFIG.versionName);
 

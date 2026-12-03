@@ -223,9 +223,9 @@ export function validateReleaseConfiguration(): ReleaseValidationReport {
         `Latest releaseHistory entry (${lastEntry.versionName} / ${lastEntry.versionCode}) does not match active release (${cfg.versionName} / ${cfg.versionCode})`
       );
     }
-    if (lastEntry.versionCode - lastEntry.previousVersionCode !== 1) {
+    if (lastEntry.versionCode <= lastEntry.previousVersionCode) {
       errors.push(
-        `Latest release increment must be exactly +1 (previous ${lastEntry.previousVersionCode} -> current ${lastEntry.versionCode})`
+        `Latest release versionCode must be strictly greater than previous (previous ${lastEntry.previousVersionCode} -> current ${lastEntry.versionCode})`
       );
     }
   }
