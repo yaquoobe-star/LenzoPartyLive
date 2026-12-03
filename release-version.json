@@ -1,23 +1,23 @@
 {
   "appId": "com.lenzoparty.app",
   "appName": "Lenzo Party Live",
-  "versionName": "1.1.3",
-  "versionCode": 16843298,
+  "versionName": "1.1.4",
+  "versionCode": 16843299,
   "minSupportedVersion": "1.1.0",
   "minSupportedVersionCode": 16843293,
-  "latestSupportedVersion": "1.1.3",
-  "latestSupportedVersionCode": 16843298,
-  "webVersion": "1.1.3",
+  "latestSupportedVersion": "1.1.4",
+  "latestSupportedVersionCode": 16843299,
+  "webVersion": "1.1.4",
   "minSupportedWebVersion": "1.0.0",
-  "latestSupportedWebVersion": "1.1.3",
+  "latestSupportedWebVersion": "1.1.4",
   "releaseChannel": "production",
-  "releaseDate": "2026-12-01",
+  "releaseDate": "2026-12-03",
   "apiCompatibilityVersion": "2",
   "roomSchemaVersion": 2,
   "playStoreUrl": "https://play.google.com/store/apps/details?id=com.lenzoparty.app",
   "updateMessage": "A new version of Lenzo Party is available. Please update for the latest features.",
   "mandatoryUpdateMessage": "Your app version is no longer supported. Please update Lenzo Party to continue.",
-  "lastPreparedReleaseId": "release-1.1.3-16843298",
+  "lastPreparedReleaseId": "release-1.1.4-16843299",
   "releaseHistory": [
     {
       "releaseId": "release-1.0.9-16843293",
@@ -95,6 +95,23 @@
       "apiCompatibilityVersion": "2",
       "changes": [
         "Play Store update v1.1.3 (versionCode 16843298)"
+      ],
+      "buildStatus": "prepared_ready_for_build",
+      "backendCompatibilityStatus": "verified_compatible"
+    },
+    {
+      "releaseId": "release-1.1.4-16843299",
+      "previousVersionName": "1.1.3",
+      "previousVersionCode": 16843298,
+      "versionName": "1.1.4",
+      "versionCode": 16843299,
+      "releaseDate": "2026-12-03",
+      "releaseChannel": "production",
+      "apiCompatibilityVersion": "2",
+      "changes": [
+        "Android OS heads-up push notifications & FCM support",
+        "Party Room inbox chat with unread count",
+        "Party Room seat persistence fix"
       ],
       "buildStatus": "prepared_ready_for_build",
       "backendCompatibilityStatus": "verified_compatible"
