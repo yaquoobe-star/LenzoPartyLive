@@ -712,6 +712,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     backgroundImage: initialBg.backgroundImage,
   });
   backgroundRef.current = { backgroundType, backgroundId, backgroundImage };
+  const seatThemeRef = useRef<PartySofaTheme>(seatTheme);
+  seatThemeRef.current = seatTheme;
+  const seatDesignRef = useRef<PartySeatDesign>(seatDesign);
+  seatDesignRef.current = seatDesign;
+  const lastHostSettingsMutationRef = useRef<number>(0);
 
   // Floating Hearts & Chat Activities (Zero Mock Data)
   const [floatingHearts, setFloatingHearts] = useState<FloatingHeart[]>([]);
@@ -741,6 +746,16 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   );
   const chatInputRef = useRef<HTMLInputElement>(null);
   const activityBottomRef = useRef<HTMLDivElement>(null);
+
+  // Scroll ONLY the inner activity feed container so mobile WebView never jerks/shakes on Enter/Leave
+  const scrollActivityToBottom = () => {
+    setTimeout(() => {
+      const container = activityBottomRef.current?.parentElement;
+      if (container) {
+        container.scrollTop = container.scrollHeight;
+      }
+    }, 40);
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -1159,12 +1174,18 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           hostExplicitlyLeft: Boolean(backendAuth?.hostExplicitlyLeft || migrated.room.hostPresent === false),
           roomUpdatedAt: migrated.room.updatedAt || migrated.room.hostLastSeen || 0,
           serverNowMs: nowMs,
-          hasAuthoritativePresenceSnapshot: fsAuth.fetchedFromServer || fsAuth.participants.size > 0,
+          // Never prune seated guests on initial room entry before live audio & presence observers warm up
+          hasAuthoritativePresenceSnapshot:
+            isReconnect && (fsAuth.fetchedFromServer || fsAuth.participants.size > 0),
         });
 
         hasFsRoomDocRef.current = true;
-        const safeMax = resolveSafeMaxSeats(migrated.room.maxSeats, reconciled.seats, maxSeatsRef.current);
-        if (safeMax !== maxSeatsRef.current) {
+        const suppressHostSettingEcho =
+          isRoomHost && Date.now() - lastHostSettingsMutationRef.current < 3500;
+        const safeMax = suppressHostSettingEcho
+          ? maxSeatsRef.current
+          : resolveSafeMaxSeats(migrated.room.maxSeats, reconciled.seats, maxSeatsRef.current);
+        if (!suppressHostSettingEcho && safeMax !== maxSeatsRef.current) {
           setMaxSeats(safeMax);
           maxSeatsRef.current = safeMax;
         }
@@ -1187,6 +1208,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           onUpdateRoom?.({
             ...roomRef.current,
             ...migrated.room,
+            backgroundType: backgroundRef.current.backgroundType,
+            backgroundId: backgroundRef.current.backgroundId,
+            backgroundImage: backgroundRef.current.backgroundImage,
+            seatTheme: seatThemeRef.current,
+            seatDesign: seatDesignRef.current,
             maxSeats: safeMax as PartySeatCount,
             seats: reconciled.seats,
             seatMeta: reconciled.seatMeta,
@@ -1196,8 +1222,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           });
         }
 
-        // Persist atomic stale-seat cleanup safely when Host or Moderator reconciles orphaned seats
-        if ((isRoomHost || isCurrentUserModerator) && reconciled.removedStaleSeats.length > 0) {
+        // Persist atomic stale-seat cleanup ONLY during explicit network reconnect reconciliation
+        if (isReconnect && (isRoomHost || isCurrentUserModerator) && reconciled.removedStaleSeats.length > 0) {
           for (const stale of reconciled.removedStaleSeats) {
             if (stale.userId && stale.userId !== room.host.id && stale.userId !== currentUser.id) {
               void vacateFirestoreSeat(room.id, stale.userId, stale.seatIndex, safeMax).catch(() => {});
@@ -1242,42 +1268,67 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         setLiveHostLevel(effectiveLevel);
       }
 
-      // Non-seat room metadata always stays fresh
-      setIsSeatLocked(Boolean(nextRoom.isLocked));
-      setIsAllowJoin(nextRoom.allowJoin !== false);
-      if (nextRoom.announcement !== undefined) setRoomAnnouncement(nextRoom.announcement);
-      if (nextRoom.backgroundType !== undefined) {
-        setBackgroundType(normalizePartyBackgroundType(nextRoom.backgroundType));
-      }
-      if (typeof nextRoom.backgroundId === 'string' && nextRoom.backgroundId.trim()) {
-        setBackgroundId(nextRoom.backgroundId.trim());
-      }
-      if (typeof nextRoom.backgroundImage === 'string') {
-        setBackgroundImage(nextRoom.backgroundImage);
-      }
-      if (nextRoom.seatTheme === 'default' || nextRoom.seatTheme === 'gold' || nextRoom.seatTheme === 'green') {
-        setSeatTheme(nextRoom.seatTheme);
-      }
-      if (
-        nextRoom.seatDesign === 'throne' ||
-        nextRoom.seatDesign === 'crystal' ||
-        nextRoom.seatDesign === 'cyber'
-      ) {
-        setSeatDesign(nextRoom.seatDesign);
+      // Non-seat room metadata stays fresh ONLY before Firestore authoritative doc is active.
+      // Once Firestore room doc is active, Express WS snapshots MUST NEVER overwrite Host's theme,
+      // seat design, background, or maxSeats (prevents auto-flipping 4/8/16 & theme resets on Enter/Leave).
+      const suppressWsMetadata =
+        hasFsRoomDocRef.current ||
+        (isRoomHost && Date.now() - lastHostSettingsMutationRef.current < 3500);
+      if (!suppressWsMetadata) {
+        setIsSeatLocked(Boolean(nextRoom.isLocked));
+        setIsAllowJoin(nextRoom.allowJoin !== false);
+        if (nextRoom.announcement !== undefined) setRoomAnnouncement(nextRoom.announcement);
+        if (nextRoom.backgroundType !== undefined) {
+          const normBgType = normalizePartyBackgroundType(nextRoom.backgroundType);
+          setBackgroundType(normBgType);
+          backgroundRef.current = { ...backgroundRef.current, backgroundType: normBgType };
+        }
+        if (typeof nextRoom.backgroundId === 'string' && nextRoom.backgroundId.trim()) {
+          const trimmedId = nextRoom.backgroundId.trim();
+          setBackgroundId(trimmedId);
+          backgroundRef.current = { ...backgroundRef.current, backgroundId: trimmedId };
+        }
+        if (typeof nextRoom.backgroundImage === 'string') {
+          setBackgroundImage(nextRoom.backgroundImage);
+          backgroundRef.current = { ...backgroundRef.current, backgroundImage: nextRoom.backgroundImage };
+        }
+        if (nextRoom.seatTheme === 'default' || nextRoom.seatTheme === 'gold' || nextRoom.seatTheme === 'green') {
+          setSeatTheme(nextRoom.seatTheme);
+          seatThemeRef.current = nextRoom.seatTheme;
+        }
+        if (
+          nextRoom.seatDesign === 'throne' ||
+          nextRoom.seatDesign === 'crystal' ||
+          nextRoom.seatDesign === 'cyber'
+        ) {
+          setSeatDesign(nextRoom.seatDesign);
+          seatDesignRef.current = nextRoom.seatDesign;
+        }
       }
 
       // CRITICAL STABILITY GUARD:
       // Once the authoritative Firestore party room document is active, passive Express WS snapshots
-      // (participant_joined, state_updated, joinPartyRoom) MUST NEVER overwrite or reshuffle seats!
-      // Only explicit single-user vacate events (`excludeUserId`) or pre-Firestore hydration may update seats.
+      // (participant_joined, participant_left, state_updated, joinPartyRoom) MUST NEVER overwrite,
+      // resize, or reshuffle other users' seats!
       const currentSeats = seatsRef.current;
       let mergedSeats = currentSeats;
       let nextMax: PartySeatCount = maxSeatsRef.current;
 
-      if (hasFsRoomDocRef.current && !excludeUserId) {
-        // Keep authoritative Firestore seats 100% untouched — zero seat displacement!
-        mergedSeats = currentSeats;
-        nextMax = resolveSafeMaxSeats(maxSeatsRef.current, currentSeats, maxSeatsRef.current);
+      if (hasFsRoomDocRef.current) {
+        nextMax = maxSeatsRef.current;
+        if (excludeUserId) {
+          // Only clear the single explicitly departed user while keeping ALL other seated guests & maxSeats intact
+          mergedSeats = currentSeats.map((s) => (s?.id === excludeUserId ? null : s));
+          const prevSig = currentSeats.map((s, idx) => `${idx}:${s?.id || ''}`).join('|');
+          const nextSig = mergedSeats.map((s, idx) => `${idx}:${s?.id || ''}`).join('|');
+          if (prevSig !== nextSig) {
+            setSeats(mergedSeats);
+            seatsRef.current = mergedSeats;
+          }
+        } else {
+          // Keep authoritative Firestore seats 100% untouched — zero seat displacement!
+          mergedSeats = currentSeats;
+        }
       } else {
         const incomingSeatsRaw: (UserProfile | null)[] = Array.isArray(nextRoom.seats) ? nextRoom.seats : [];
         nextMax = resolveSafeMaxSeats(
@@ -1334,9 +1385,14 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       setParticipantTotal(nextCount);
       participantTotalRef.current = nextCount;
       onUpdateRoom?.({
-        ...nextRoom,
+        ...roomRef.current,
         maxSeats: nextMax,
         seats: mergedSeats,
+        backgroundType: backgroundRef.current.backgroundType,
+        backgroundId: backgroundRef.current.backgroundId,
+        backgroundImage: backgroundRef.current.backgroundImage,
+        seatTheme: seatThemeRef.current,
+        seatDesign: seatDesignRef.current,
         numericParticipants: nextCount,
         participantCount: String(nextCount),
       });
@@ -1513,7 +1569,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           type: 'leave',
         },
       ]);
-      setTimeout(() => activityBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
+      scrollActivityToBottom();
     };
 
     // Cloud Firestore real-time participants subscription (authoritative for live joins, leaves & stale-disconnect cleanup)
@@ -1628,7 +1684,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                   type: 'join',
                 },
               ]);
-              setTimeout(() => activityBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
+              scrollActivityToBottom();
             }
           }
         });
@@ -1918,8 +1974,12 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           setLiveHostLevel(effectiveLevel);
         }
         const rawFsSeats: (UserProfile | null)[] = Array.isArray(data.seats) ? data.seats : [];
-        const nextMax = resolveSafeMaxSeats(data.maxSeats ?? maxSeatsRef.current, rawFsSeats, maxSeatsRef.current);
-        if (nextMax !== maxSeatsRef.current) {
+        const suppressHostSettingEcho =
+          isRoomHost && Date.now() - lastHostSettingsMutationRef.current < 3500;
+        const nextMax = suppressHostSettingEcho
+          ? maxSeatsRef.current
+          : resolveSafeMaxSeats(data.maxSeats ?? maxSeatsRef.current, rawFsSeats, maxSeatsRef.current);
+        if (!suppressHostSettingEcho && nextMax !== maxSeatsRef.current) {
           setMaxSeats(nextMax);
           maxSeatsRef.current = nextMax;
         }
@@ -2096,24 +2156,33 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         if (typeof data.isLocked === 'boolean') setIsSeatLocked(data.isLocked);
         if (typeof data.allowJoin === 'boolean') setIsAllowJoin(data.allowJoin);
         if (typeof data.announcement === 'string') setRoomAnnouncement(data.announcement);
-        if (data.backgroundType !== undefined) {
-          setBackgroundType(normalizePartyBackgroundType(data.backgroundType));
-        }
-        if (typeof data.backgroundId === 'string' && data.backgroundId.trim()) {
-          setBackgroundId(data.backgroundId.trim());
-        }
-        if (typeof data.backgroundImage === 'string') {
-          setBackgroundImage(data.backgroundImage);
-        }
-        if (data.seatTheme === 'default' || data.seatTheme === 'gold' || data.seatTheme === 'green') {
-          setSeatTheme(data.seatTheme);
-        }
-        if (
-          data.seatDesign === 'throne' ||
-          data.seatDesign === 'crystal' ||
-          data.seatDesign === 'cyber'
-        ) {
-          setSeatDesign(data.seatDesign);
+        if (!suppressHostSettingEcho) {
+          if (data.backgroundType !== undefined) {
+            const normBgType = normalizePartyBackgroundType(data.backgroundType);
+            setBackgroundType(normBgType);
+            backgroundRef.current = { ...backgroundRef.current, backgroundType: normBgType };
+          }
+          if (typeof data.backgroundId === 'string' && data.backgroundId.trim()) {
+            const trimmedId = data.backgroundId.trim();
+            setBackgroundId(trimmedId);
+            backgroundRef.current = { ...backgroundRef.current, backgroundId: trimmedId };
+          }
+          if (typeof data.backgroundImage === 'string') {
+            setBackgroundImage(data.backgroundImage);
+            backgroundRef.current = { ...backgroundRef.current, backgroundImage: data.backgroundImage };
+          }
+          if (data.seatTheme === 'default' || data.seatTheme === 'gold' || data.seatTheme === 'green') {
+            setSeatTheme(data.seatTheme);
+            seatThemeRef.current = data.seatTheme;
+          }
+          if (
+            data.seatDesign === 'throne' ||
+            data.seatDesign === 'crystal' ||
+            data.seatDesign === 'cyber'
+          ) {
+            setSeatDesign(data.seatDesign);
+            seatDesignRef.current = data.seatDesign;
+          }
         }
         if (
           typeof data.chatClearedAt === 'number' &&
@@ -2473,7 +2542,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                 type: 'join',
               },
             ]);
-            setTimeout(() => activityBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
+            scrollActivityToBottom();
           }
         }
       } else if (event === 'room:participant_left') {
@@ -2586,9 +2655,13 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         const hostStillPresent = nextParticipants.some((p) => p.userId === room.host.id);
         onUpdateRoom?.({
           ...roomRef.current,
-          ...(payload.room ? (payload.room as PartyRoom) : {}),
           maxSeats: maxSeatsRef.current,
           seats: seatsRef.current,
+          backgroundType: backgroundRef.current.backgroundType,
+          backgroundId: backgroundRef.current.backgroundId,
+          backgroundImage: backgroundRef.current.backgroundImage,
+          seatTheme: seatThemeRef.current,
+          seatDesign: seatDesignRef.current,
           numericParticipants: nextParticipants.length,
           participantCount: String(nextParticipants.length),
           hostPresent: hostStillPresent,
@@ -2702,7 +2775,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                 },
               ]
         );
-        setTimeout(() => activityBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
+        scrollActivityToBottom();
       } else if (event === 'room:chat_edited' && payload.messageId && typeof payload.text === 'string') {
         const editedId = String(payload.messageId);
         const editedText = String(payload.text);
@@ -2779,7 +2852,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                 },
               ]
         );
-        setTimeout(() => activityBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
+        scrollActivityToBottom();
       } else if (event === 'room:closed') {
         if (!isRoomHost || payload.autoClosed) {
           hasExplicitlyLeftRef.current = true;
@@ -3512,6 +3585,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         ? selection.backgroundImage || ''
         : '';
 
+    lastHostSettingsMutationRef.current = Date.now();
     setBackgroundType(nextBgType);
     setBackgroundId(nextBgId);
     setBackgroundImage(nextBgImage);
@@ -3659,6 +3733,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       return;
     }
     if (safeMax === maxSeats) return;
+    lastHostSettingsMutationRef.current = Date.now();
     const nextMuted = mutedSeatIndices.filter((idx) => idx < safeMax);
     const nextRequests = seatRequests.filter((r) => r.seatIndex >= 0 && r.seatIndex < safeMax);
     setMaxSeats(safeMax);
@@ -4103,8 +4178,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   };
 
   const handleSelectSeatTheme = (nextTheme: PartySofaTheme) => {
+    lastHostSettingsMutationRef.current = Date.now();
     setSeatTheme(nextTheme);
-    onUpdateRoom?.({ ...room, seatTheme: nextTheme });
+    seatThemeRef.current = nextTheme;
+    onUpdateRoom?.({ ...roomRef.current, seatTheme: nextTheme });
     if (isRoomHost) {
       void syncFirestorePartyRoomState(room.id, true, { seatTheme: nextTheme });
       void liveAndRoomService
@@ -4121,8 +4198,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   };
 
   const handleSelectSeatDesign = (nextDesign: PartySeatDesign) => {
+    lastHostSettingsMutationRef.current = Date.now();
     setSeatDesign(nextDesign);
-    onUpdateRoom?.({ ...room, seatDesign: nextDesign });
+    seatDesignRef.current = nextDesign;
+    onUpdateRoom?.({ ...roomRef.current, seatDesign: nextDesign });
     if (isRoomHost) {
       void syncFirestorePartyRoomState(room.id, true, { seatDesign: nextDesign });
       void liveAndRoomService
@@ -5436,7 +5515,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               },
             ]
       );
-      setTimeout(() => activityBottomRef.current?.scrollIntoView({ behavior: 'smooth' }), 40);
+      scrollActivityToBottom();
     } else {
       showToast('Could not send message. Please check your connection.');
       setInputMessage(rawText);
@@ -6147,8 +6226,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           )}
 
         {partyEntryNotice && (
-          <div className="max-w-md mx-auto w-full flex justify-center animate-fade-in">
-            <div className="inline-flex flex-wrap items-center justify-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-[#8B20FF]/90 to-[#FA26A0]/90 border border-white/25 text-white text-[11px] font-bold shadow-lg">
+          <div className="pointer-events-none fixed top-[74px] inset-x-0 z-40 flex justify-center px-3 animate-fade-in">
+            <div className="inline-flex flex-wrap items-center justify-center gap-1.5 px-3.5 py-1 rounded-full bg-gradient-to-r from-[#8B20FF]/90 to-[#FA26A0]/90 border border-white/25 text-white text-[11px] font-bold shadow-lg backdrop-blur-md">
               <LevelBadge level={partyEntryNotice.level ?? 0} size="xs" />
               <VipTierBadge tier={partyEntryNotice.vipLevel ?? 0} size="xs" />
               {(partyEntryNotice.superVipLevel ?? 0) > 0 && (
@@ -7710,7 +7789,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                       username: p.username,
                       avatar: p.avatar,
                       bio: '',
-                      level: p.level || 1,
+                      level: typeof p.level === 'number' ? p.level : 0,
                       vipLevel: p.vipLevel || 0,
                       isVIP: Boolean(p.isVIP),
                       fansCount: '0',

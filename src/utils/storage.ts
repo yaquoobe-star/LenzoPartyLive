@@ -25,7 +25,7 @@ export function getInitialUserProfile(): UserProfile {
           ...CURRENT_USER,
           ...parsed,
           currentExp: typeof parsed.currentExp === 'number' ? parsed.currentExp : 0,
-          nextLevelExp: typeof parsed.nextLevelExp === 'number' ? parsed.nextLevelExp : getExpNeededForLevel(parsed.level || 1),
+          nextLevelExp: typeof parsed.nextLevelExp === 'number' ? parsed.nextLevelExp : getExpNeededForLevel(typeof parsed.level === 'number' ? parsed.level : 0),
           totalGiftsReceived: typeof parsed.totalGiftsReceived === 'number' ? parsed.totalGiftsReceived : 0,
           totalGiftsValue: typeof parsed.totalGiftsValue === 'number' ? parsed.totalGiftsValue : 0,
         };

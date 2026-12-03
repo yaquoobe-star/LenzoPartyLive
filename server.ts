@@ -4400,7 +4400,7 @@ app.post('/api/rooms/:roomId/join', (req: Request, res: Response) => {
     name: user.name || 'Guest',
     username: user.username,
     avatar: user.avatar || '',
-    level: user.level || 1,
+    level: typeof user.level === 'number' ? user.level : 0,
     vipLevel: user.vipLevel || 0,
     isVIP: Boolean(user.isVIP),
     joinedAt: room.participants.get(user.id)?.joinedAt || now,
@@ -4685,7 +4685,16 @@ app.get('/api/rooms/:roomId/authoritative-state', (req: Request, res: Response) 
 
 function ensurePartyRoomHydrated(
   roomId: string,
-  meta?: { host?: any; title?: string; maxSeats?: number } | null,
+  meta?: {
+    host?: any;
+    title?: string;
+    maxSeats?: number;
+    backgroundType?: string;
+    backgroundId?: string;
+    backgroundImage?: string;
+    seatTheme?: string;
+    seatDesign?: string;
+  } | null,
   fallbackHostId?: string
 ): ServerPartyRoom | null {
   if (recentlyClosedRoomIds.has(roomId)) return null;
@@ -4730,9 +4739,21 @@ function ensurePartyRoomHydrated(
     pendingRequests: new Map(),
     messages: [],
     recentJoinAnnouncements: new Map(),
-    backgroundType: 'preset',
-    backgroundId: 'royal_castle',
-    backgroundImage: '',
+    backgroundType:
+      meta?.backgroundType === 'host_dp' || meta?.backgroundType === 'custom'
+        ? meta.backgroundType
+        : 'preset',
+    backgroundId:
+      typeof meta?.backgroundId === 'string' && meta.backgroundId.trim()
+        ? sanitizeText(meta.backgroundId, 48) || 'royal_castle'
+        : 'royal_castle',
+    backgroundImage: typeof meta?.backgroundImage === 'string' ? meta.backgroundImage : '',
+    ...(meta?.seatTheme === 'default' || meta?.seatTheme === 'gold' || meta?.seatTheme === 'green'
+      ? { seatTheme: meta.seatTheme }
+      : {}),
+    ...(meta?.seatDesign === 'throne' || meta?.seatDesign === 'crystal' || meta?.seatDesign === 'cyber'
+      ? { seatDesign: meta.seatDesign }
+      : {}),
   };
   partyRoomsMap.set(roomId, hydrated);
   return hydrated;
@@ -8775,7 +8796,7 @@ app.post('/api/progression/spend', (req: AuthenticatedRequest, res: Response) =>
 
   const oldTotalCoins = rec.totalQualifyingCoinsSpent;
   const newTotalCoins = oldTotalCoins + coinsSpent;
-  const diff = detectMilestoneUnlocks(oldTotalCoins, newTotalCoins);
+  const diff = detectMilestoneUnlocks(oldTotalCoins, newTotalCoins, { autoUnlockVipByLevel: false });
 
   rec.totalQualifyingCoinsSpent = newTotalCoins;
   rec.metrics.totalQualifyingCoinsSpent = newTotalCoins;
@@ -10301,15 +10322,20 @@ app.post('/api/admin/economy/reset-progression-store', (req: AuthenticatedReques
   }
   const confirmationPhrase = sanitizeText(req.body?.confirmationPhrase, 80);
   const backupId = sanitizeText(req.body?.backupId, 128);
+  const allowRepeat = Boolean(req.body?.allowRepeat);
+  const targetUid = sanitizeText(req.body?.targetUid, 128);
   const reason = sanitizeText(req.body?.reason || 'Initial Lenzo Party Economy Reset v1', 300);
 
-  if (confirmationPhrase !== 'RESET LENZO ECONOMY V1') {
+  const validPhrase =
+    confirmationPhrase === 'RESET LENZO ECONOMY V1' ||
+    (allowRepeat && confirmationPhrase.toUpperCase() === 'SET TO ZERO');
+  if (!validPhrase) {
     return res.status(400).json({ error: 'Invalid Super Admin confirmation phrase.' });
   }
   if (!backupId) {
-    return res.status(400).json({ error: 'A completed pre-reset backupId is required before running the reset.' });
+    return res.status(400).json({ error: 'A backupId/runId is required before running the reset.' });
   }
-  if (fs.existsSync(ECONOMY_RESET_LOCK_PATH)) {
+  if (!allowRepeat && fs.existsSync(ECONOMY_RESET_LOCK_PATH)) {
     return res.status(409).json({
       error: 'One-time economy reset v1 has already been executed and is permanently locked.',
       alreadyExecuted: true,
@@ -10318,9 +10344,34 @@ app.post('/api/admin/economy/reset-progression-store', (req: AuthenticatedReques
 
   const nowIso = new Date().toISOString();
   const backupPath = path.resolve(__dirname, `.lenzo_progression_backup_${Date.now()}.json`);
-  const affectedUsers = userProgressionStore.size;
+  let affectedUsers = 0;
   let totalCoinsReset = 0;
 
+  if (targetUid) {
+    const rec = userProgressionStore.get(targetUid);
+    if (rec) {
+      affectedUsers = 1;
+      totalCoinsReset = rec.totalQualifyingCoinsSpent || 0;
+      rec.totalQualifyingCoinsSpent = 0;
+      rec.activeFrameType = 'none';
+      rec.equippedVipFrame = 0;
+      rec.equippedSuperVipFrame = 0;
+      rec.metrics.totalQualifyingCoinsSpent = 0;
+      rec.updatedAt = nowIso;
+      persistProgressionStoreToDisk();
+    }
+    appendAuditLog({
+      actorId: req.firebaseUser?.uid || 'admin',
+      actorEmail: req.firebaseUser?.email,
+      targetUserId: targetUid,
+      action: 'admin_user_adjusted',
+      summary: `Super Admin single-user progression store reset (${totalCoinsReset.toLocaleString()} coins cleared)`,
+      details: { backupId, reason, targetUid, totalCoinsReset },
+    });
+    return res.json({ success: true, affectedUsers, totalCoinsReset });
+  }
+
+  affectedUsers = userProgressionStore.size;
   try {
     const backupSnapshot = {
       backupId,
@@ -10352,9 +10403,13 @@ app.post('/api/admin/economy/reset-progression-store', (req: AuthenticatedReques
     actorEmail: req.firebaseUser?.email,
     targetUserId: 'ALL_USERS',
     action: 'admin_user_adjusted',
-    summary: `Super Admin one-time progression store reset executed (${affectedUsers} records, ${totalCoinsReset.toLocaleString()} coins cleared)`,
-    details: { migrationId: 'one_time_economy_reset_v1', backupId, reason, affectedUsers, totalCoinsReset },
+    summary: `Super Admin progression store reset executed (${affectedUsers} records, ${totalCoinsReset.toLocaleString()} coins cleared)`,
+    details: { migrationId: allowRepeat ? 'admin_set_to_zero' : 'one_time_economy_reset_v1', backupId, reason, affectedUsers, totalCoinsReset },
   });
+
+  if (allowRepeat) {
+    return res.json({ success: true, affectedUsers, totalCoinsReset });
+  }
 
   const lockRecord = {
     migrationId: 'initial_economy_reset_v1',

@@ -2026,7 +2026,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                         username: viewer.username || `@${viewer.name.toLowerCase().replace(/\s+/g, '')}`,
                         avatar: viewer.avatar,
                         bio: '',
-                        level: viewer.level || 1,
+                        level: typeof viewer.level === 'number' ? viewer.level : 0,
                         vipLevel: viewer.vipLevel || 0,
                         isVIP: Boolean(viewer.isVIP),
                         fansCount: '0',
@@ -2064,7 +2064,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                         </span>
                       </div>
                     </div>
-                    <LevelBadge level={viewer.level || 1} size="sm" />
+                    <LevelBadge level={typeof viewer.level === 'number' ? viewer.level : 0} size="sm" />
                   </div>
                 ))
               )}

@@ -2,6 +2,7 @@ import {
   doc,
   getDoc,
   setDoc,
+  updateDoc,
   onSnapshot,
   serverTimestamp,
   runTransaction,
@@ -290,7 +291,6 @@ export async function addQualifyingGiftingCoins(
   const txId = rawTxId.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
   const docRef = doc(db, 'user_levels', userId);
   const userRef = doc(db, 'users', userId);
-  const publicProfileRef = doc(db, 'public_profiles', userId);
   const processedTxRef = doc(db, 'user_levels', userId, 'processed_txs', txId);
 
   let resultProgression: UserLevelProgression = calculateLevelProgression(0, userId, 0);
@@ -448,37 +448,18 @@ export async function addQualifyingGiftingCoins(
         },
         { merge: true }
       );
-
-      // Keep public profile level in sync
-      tx.set(
-        publicProfileRef,
-        {
-          level: newProg.currentLevel,
-        },
-        { merge: true }
-      );
     });
   } catch (err) {
     console.warn('Level progression Firestore tx error:', err);
   }
 
   if (!wasDuplicate) {
-    // Non-blocking mirror to Express backend for global rankings & admin audit logs
-    getAuthHeaders()
-      .then((headers) =>
-        apiFetch('/api/progression/spend', {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({
-            userId,
-            coinsSpent: safeSpend,
-            transactionId: txId,
-            reason: options?.reason || 'gift_sent',
-            userSnapshot: options?.userSnapshot,
-          }),
-        })
-      )
-      .catch(() => {});
+    void syncPublicProfileLevelBestEffort(userId, resultProgression.currentLevel);
+    void mirrorProgressionSpendToServer(userId, safeSpend, {
+      transactionId: txId,
+      reason: options?.reason || 'gift_sent',
+      userSnapshot: options?.userSnapshot,
+    });
   }
 
   return {
@@ -486,6 +467,63 @@ export async function addQualifyingGiftingCoins(
     levelUpEvent,
     duplicate: wasDuplicate,
   };
+}
+
+/**
+ * Safely syncs `public_profiles/{userId}.level` ONLY if the public profile doc already exists,
+ * avoiding partial-document creation failures against `isValidPublicProfile`.
+ */
+export async function syncPublicProfileLevelBestEffort(userId: string, level: number): Promise<void> {
+  if (!userId || !Number.isFinite(level)) return;
+  try {
+    const safeLevel = Math.max(0, Math.min(100, Math.floor(level)));
+    const ref = doc(db, 'public_profiles', userId);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      await updateDoc(ref, { level: safeLevel });
+    }
+  } catch {
+    // Non-fatal best-effort public discovery sync
+  }
+}
+
+/**
+ * Mirrors an already-confirmed atomic Firestore Coin spend to the Express progression endpoint
+ * (strictly idempotent by transactionId) for global rankings & admin audit logs.
+ */
+export async function mirrorProgressionSpendToServer(
+  userId: string,
+  coinsSpent: number,
+  options: {
+    transactionId: string;
+    reason?: string;
+    userSnapshot?: {
+      name?: string;
+      avatar?: string;
+      email?: string;
+      metrics?: Partial<UserActivityMetrics>;
+    };
+  }
+): Promise<void> {
+  const safeSpend = Math.max(0, Math.floor(Number.isFinite(coinsSpent) ? coinsSpent : 0));
+  const txId = (options.transactionId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+  if (!userId || safeSpend <= 0 || !txId) return;
+  try {
+    const headers = await getAuthHeaders();
+    await apiFetch('/api/progression/spend', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        userId,
+        coinsSpent: safeSpend,
+        transactionId: txId,
+        reason: options.reason || 'gift_sent',
+        userSnapshot: options.userSnapshot,
+      }),
+    });
+  } catch {
+    // Non-blocking mirror
+  }
 }
 
 /**

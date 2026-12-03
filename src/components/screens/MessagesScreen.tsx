@@ -572,7 +572,7 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
         email: buyer.email || '',
         avatar: buyer.avatar || '',
         coins: buyer.coins || 0,
-        level: buyer.level || 1,
+        level: typeof buyer.level === 'number' ? buyer.level : 0,
       },
       amount: cleanAmount,
       pin: ownerSendPin.trim(),

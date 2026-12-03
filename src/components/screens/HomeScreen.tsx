@@ -108,6 +108,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'foryou' | 'live' | 'following'>('foryou');
   const [streamCategoryTab, setStreamCategoryTab] = useState<'live_stream' | 'audio_party'>('live_stream');
+  const userPickedCategoryRef = useRef(false);
 
   // Active Coin Seller Agencies (Live Firestore Subscription for Moving Carousel)
   const [coinSellerAgencies, setCoinSellerAgencies] = useState<DualAgencyRecord[]>([]);
@@ -310,6 +311,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
   const visibleLiveCards = filteredStreams;
   const visiblePartyRooms = filteredPartyRooms;
+
+  // Auto-surface active broadcasts if the default tab currently has 0 items and the other broadcast tab is live
+  useEffect(() => {
+    if (userPickedCategoryRef.current) return;
+    if (streamCategoryTab === 'live_stream' && visibleLiveCards.length === 0 && visiblePartyRooms.length > 0) {
+      setStreamCategoryTab('audio_party');
+    } else if (streamCategoryTab === 'audio_party' && visiblePartyRooms.length === 0 && visibleLiveCards.length > 0) {
+      setStreamCategoryTab('live_stream');
+    }
+  }, [visibleLiveCards.length, visiblePartyRooms.length, streamCategoryTab]);
 
   const handleOpenOriginalTopHost = (item: OriginalTopHostItem) => {
     if (item.sourceType === 'live' && item.stream) {
@@ -847,7 +858,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={streamCategoryTab === 'live_stream'}
-                onClick={() => setStreamCategoryTab('live_stream')}
+                onClick={() => {
+                  userPickedCategoryRef.current = true;
+                  setStreamCategoryTab('live_stream');
+                }}
                 className={`relative flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black tracking-wide transition-all duration-200 ${
                   streamCategoryTab === 'live_stream'
                     ? 'bg-gradient-to-r from-[#8B20FF] via-[#C026D3] to-[#F328D5] text-white shadow-[0_0_18px_rgba(243,40,213,0.45)]'
@@ -871,7 +885,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={streamCategoryTab === 'audio_party'}
-                onClick={() => setStreamCategoryTab('audio_party')}
+                onClick={() => {
+                  userPickedCategoryRef.current = true;
+                  setStreamCategoryTab('audio_party');
+                }}
                 className={`relative flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black tracking-wide transition-all duration-200 ${
                   streamCategoryTab === 'audio_party'
                     ? 'bg-gradient-to-r from-[#8B20FF] via-[#A855F7] to-[#FA26A0] text-white shadow-[0_0_18px_rgba(139,32,255,0.5)]'

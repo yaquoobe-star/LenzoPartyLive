@@ -505,7 +505,7 @@ class AgoraRtcService {
    * Sweep all remote users in the active channel to guarantee every published audio/video track
    * is subscribed and playing (critical for multi-participant rooms and post-reconnect recovery).
    */
-  public async syncAllRemoteSubscriptions(): Promise<void> {
+  public async syncAllRemoteSubscriptions(wakePausedAudio = false): Promise<void> {
     const client = this.client;
     if (!client || client.connectionState !== 'CONNECTED' || !Array.isArray(client.remoteUsers)) {
       return;
@@ -522,7 +522,7 @@ class AgoraRtcService {
     if (tasks.length > 0) {
       await Promise.allSettled(tasks);
     }
-    this.resumeRemoteAudio();
+    this.resumeRemoteAudio(wakePausedAudio);
   }
 
   private async renewCurrentToken(client: IAgoraRTCClient): Promise<void> {
@@ -559,7 +559,7 @@ class AgoraRtcService {
       console.warn('[Agora RTC] Volume indicator setup warning:', e);
     }
 
-    // 0. Remote user joined channel (defensive subscription check if track already flagged)
+    // 0. Remote user joined channel (defensive subscription check if track already flagged or raced)
     client.on('user-joined', (user) => {
       if (this.client !== client) return;
       if (user?.hasAudio) {
@@ -568,6 +568,11 @@ class AgoraRtcService {
       if (user?.hasVideo) {
         void this.handleRemoteSubscribe(client, user, 'video');
       }
+      setTimeout(() => {
+        if (this.client === client && client.connectionState === 'CONNECTED') {
+          void this.syncAllRemoteSubscriptions(true);
+        }
+      }, 600);
     });
 
     // 1. Remote user published media
@@ -1165,6 +1170,9 @@ class AgoraRtcService {
         if (this.localVideoTrack && params.enableVideo !== false) tracksToPublish.push(this.localVideoTrack);
 
         if (tracksToPublish.length > 0 && client.connectionState === 'CONNECTED') {
+          if (this.localAudioTrack) {
+            await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
+          }
           try {
             await client.publish(tracksToPublish);
             await abortIfStale();
@@ -1207,6 +1215,17 @@ class AgoraRtcService {
 
       // Let initial remote audio subscriptions settle briefly (capped at 250ms so join resolves fast!)
       await Promise.race([remoteSyncPromise, new Promise((r) => setTimeout(r, 250))]);
+      // Defensive follow-up sweeps after mic capture/join to guarantee all seated speakers hear each other
+      setTimeout(() => {
+        if (this.sessionGeneration === myGeneration && this.client === client) {
+          void this.syncAllRemoteSubscriptions(true);
+        }
+      }, 500);
+      setTimeout(() => {
+        if (this.sessionGeneration === myGeneration && this.client === client) {
+          void this.syncAllRemoteSubscriptions(true);
+        }
+      }, 1700);
       return uid;
     })();
 
@@ -1352,7 +1371,11 @@ class AgoraRtcService {
           }
 
           const tracks: (ILocalAudioTrack | ILocalVideoTrack)[] = [];
-          if (this.localAudioTrack) tracks.push(this.localAudioTrack);
+          if (this.localAudioTrack) {
+            // Re-enable warm reused mic track BEFORE publishing so remote seated guests receive audio immediately
+            await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
+            tracks.push(this.localAudioTrack);
+          }
           if (this.localVideoTrack && options?.enableVideo === true) tracks.push(this.localVideoTrack);
 
           if (tracks.length > 0 && !isSwitchStale()) {
@@ -1399,12 +1422,18 @@ class AgoraRtcService {
             }
             console.log('[Agora RTC] Role upgraded to broadcaster, published tracks:', tracks.map((t) => t.trackMediaType));
           }
-          void this.syncAllRemoteSubscriptions();
+          // Wake any Android WebView / Chrome remote audio tracks that paused during getUserMedia/role switch
+          void this.syncAllRemoteSubscriptions(true);
           setTimeout(() => {
             if (!isSwitchStale()) {
-              void this.syncAllRemoteSubscriptions();
+              void this.syncAllRemoteSubscriptions(true);
             }
-          }, 500);
+          }, 550);
+          setTimeout(() => {
+            if (!isSwitchStale()) {
+              void this.syncAllRemoteSubscriptions(true);
+            }
+          }, 1800);
           return this.isPublishingAudioFlag;
         } else {
           // Downgrade to Audience: unpublish tracks, mute warm mic track (kept ready for instant re-seat inside this room!),
@@ -1439,7 +1468,12 @@ class AgoraRtcService {
           if (isSwitchStale()) return false;
           this.currentRole = 'audience';
           await switchClient.setClientRole('audience', { level: 2 });
-          void this.syncAllRemoteSubscriptions();
+          void this.syncAllRemoteSubscriptions(true);
+          setTimeout(() => {
+            if (!isSwitchStale()) {
+              void this.syncAllRemoteSubscriptions(true);
+            }
+          }, 500);
           console.log('[Agora RTC] Role downgraded to ultra-low-latency audience (mic kept warm for instant re-seat)');
           return true;
         }
@@ -1780,19 +1814,21 @@ class AgoraRtcService {
   }
 
   /**
-   * Resume all remote audio tracks after user interaction (unlocks browser autoplay policy
-   * WITHOUT restarting tracks that are already actively playing).
+   * Resume all remote audio tracks after user interaction or role switch (unlocks browser autoplay
+   * and Android WebView getUserMedia suspension WITHOUT restarting actively playing tracks).
    */
-  resumeRemoteAudio(): void {
+  resumeRemoteAudio(wakePausedAgoraDom = false): void {
     if (this.isSpeakerMuted) return;
     const echoSafeVol = this.currentRole === 'host' && !this.isMicMuted ? 85 : 95;
     this.remoteHosts.forEach((host) => {
-      if (host.audioTrack && !host.audioTrack.isPlaying) {
+      if (host.audioTrack) {
         try {
           if (typeof host.audioTrack.setVolume === 'function') {
             host.audioTrack.setVolume(echoSafeVol);
           }
-          host.audioTrack.play();
+          if (!host.audioTrack.isPlaying) {
+            host.audioTrack.play();
+          }
         } catch {
           // ignore
         }
@@ -1800,16 +1836,32 @@ class AgoraRtcService {
     });
     if (this.client?.connectionState === 'CONNECTED' && Array.isArray(this.client.remoteUsers)) {
       for (const remoteUser of this.client.remoteUsers) {
-        if (remoteUser.audioTrack && !remoteUser.audioTrack.isPlaying) {
+        if (remoteUser.audioTrack) {
           try {
             if (typeof remoteUser.audioTrack.setVolume === 'function') {
               remoteUser.audioTrack.setVolume(echoSafeVol);
             }
-            remoteUser.audioTrack.play();
+            if (!remoteUser.audioTrack.isPlaying) {
+              remoteUser.audioTrack.play();
+            }
           } catch {
             // ignore
           }
         }
+      }
+    }
+    // Android WebView can silently pause Agora's hidden MediaStream <audio> elements during mic acquisition
+    // even while Agora's track.isPlaying flag stays true. Gently resume ONLY paused MediaStream elements.
+    if (wakePausedAgoraDom && typeof document !== 'undefined') {
+      try {
+        document.querySelectorAll('audio').forEach((el) => {
+          const mediaEl = el as HTMLAudioElement;
+          if (mediaEl.paused && mediaEl.srcObject && !mediaEl.muted) {
+            mediaEl.play().catch(() => {});
+          }
+        });
+      } catch {
+        // ignore
       }
     }
   }
@@ -1823,7 +1875,7 @@ class AgoraRtcService {
     if (!this.client || this.client.connectionState !== 'CONNECTED') return;
 
     if (!this.isSpeakerMuted) {
-      this.resumeRemoteAudio();
+      this.resumeRemoteAudio(true);
     }
 
     // Ensure seated speaker's microphone stays active if user did not mute themselves

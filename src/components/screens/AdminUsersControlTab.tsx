@@ -28,6 +28,7 @@ import {
   adminUnbanDevice,
   subscribeAllUsersForAdmin,
 } from '../../services/adminService';
+import { executeAdminSetSingleUserToZero } from '../../services/economyResetService';
 import { VerificationTier } from '../../types';
 import { LevelBadge } from '../common/LevelBadge';
 import { SuperVipTierBadge, VipTierBadge } from '../common/AvatarWithFrame';
@@ -207,6 +208,30 @@ export const AdminUsersControlTab: React.FC<AdminUsersControlTabProps> = ({
       );
     } else {
       onError(res.error || 'Failed to update user profile.');
+    }
+  };
+
+  const handleSetSelectedUserToZero = async (includeEarningsWallet: boolean) => {
+    if (!selectedUser) return;
+    setBusyAction('set_zero');
+    const res = await executeAdminSetSingleUserToZero({
+      targetUid: selectedUser.uid,
+      targetLabel: `${selectedUser.fullName} (${selectedUser.displayId})`,
+      includeEarningsWallet,
+      reason: 'Admin Users Control — Single-User Set to Zero',
+    });
+    setBusyAction(null);
+    if (res.success) {
+      setEditLevel('0');
+      setEditVipLevel('0');
+      setEditSuperVipLevel('0');
+      onNotify(
+        `${selectedUser.fullName} (${selectedUser.displayId}) reset to Level 0, Coins 0${
+          includeEarningsWallet ? ', Earnings 0' : ''
+        }, VIP & Super VIP reversed!`
+      );
+    } else {
+      onError(res.error || 'Failed to reset user to zero.');
     }
   };
 
@@ -545,6 +570,30 @@ export const AdminUsersControlTab: React.FC<AdminUsersControlTabProps> = ({
                         >
                           {busyAction === 'coins_set' ? '...' : 'Set Exact'}
                         </button>
+                      </div>
+
+                      <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[10px] text-amber-200/90 font-semibold">
+                          Quick Reset: Zero Level, Coins Used, VIP, Super VIP &amp; Wallets (keeps ID/profile)
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busyAction !== null}
+                            onClick={() => void handleSetSelectedUserToZero(true)}
+                            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white text-[10px] font-black shadow disabled:opacity-50"
+                          >
+                            {busyAction === 'set_zero' ? 'Zeroing...' : 'Set to Zero (Both Wallets)'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyAction !== null}
+                            onClick={() => void handleSetSelectedUserToZero(false)}
+                            className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-amber-200 text-[10px] font-bold disabled:opacity-50"
+                          >
+                            Zero Coins + Lv Only
+                          </button>
+                        </div>
                       </div>
                     </div>
 

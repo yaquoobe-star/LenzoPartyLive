@@ -20,7 +20,7 @@ export const CURRENT_USER: UserProfile = {
   avatar: '',
   coverImage: '',
   bio: '',
-  level: 1,
+  level: 0,
   currentExp: 0,
   nextLevelExp: 500,
   totalGiftsReceived: 0,

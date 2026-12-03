@@ -84,7 +84,7 @@ export interface FirestoreRoomParticipantDoc {
   rtcSignals?: Record<string, FirestoreRtcSignalPayload>;
 }
 
-const ACTIVE_PRESENCE_TTL_MS = 35000; // 35 seconds stale cutoff (>4x 8s heartbeat)
+const ACTIVE_PRESENCE_TTL_MS = 90000; // 90 seconds stale cutoff (safe against mobile WebView timer throttling)
 
 function mapViewerInfo(raw: any, fallbackId: string): LiveViewerInfo {
   const now = Date.now();
@@ -124,7 +124,7 @@ export async function joinFirestoreLiveViewer(
         name: user.name || 'Viewer',
         username: user.username || '',
         avatar: user.avatar || '',
-        level: user.level || 1,
+        level: typeof user.level === 'number' ? user.level : 0,
         vipLevel: user.vipLevel || 0,
         isVIP: Boolean(user.isVIP),
         isHost: Boolean(isHost),

@@ -216,10 +216,11 @@ import { VIPModal } from './components/screens/VIPModal';
 import type { ProgressionModalTab } from './components/screens/LevelAndVIPModal';
 import { LevelUpCelebrationModal } from './components/screens/LevelUpCelebrationModal';
 import {
-  addQualifyingGiftingCoins,
   equipSuperVipFrame,
   equipVipFrame,
+  mirrorProgressionSpendToServer,
   subscribeUserLevelProgression,
+  syncPublicProfileLevelBestEffort,
 } from './services/levelAndVipService';
 import {
   AchievementBadgeDefinition,
@@ -1165,7 +1166,7 @@ export default function App() {
               name: opponent.name,
               username: opponent.username || '@' + opponent.name.toLowerCase().replace(/\s+/g, ''),
               avatar: opponent.avatar,
-              level: opponent.level || 1
+              level: typeof opponent.level === 'number' ? opponent.level : 0
             },
             myScore: myHost.score,
             opponentScore: opponentHost.score,
@@ -1720,6 +1721,9 @@ export default function App() {
   useEffect(() => {
     if (!authenticatedUid) return;
 
+    let walletAuthoritativeLoaded = false;
+    let levelAuthoritativeLoaded = false;
+
     const unsubUserDoc = onSnapshot(
       doc(db, 'users', authenticatedUid),
       (snap) => {
@@ -1733,6 +1737,14 @@ export default function App() {
             const merged = {
               ...prev,
               ...mapped,
+              // Never allow a lagging users/{uid} snapshot to clobber authoritative wallets/{uid} or user_levels/{uid}
+              ...(walletAuthoritativeLoaded ? { coins: prev.coins } : {}),
+              ...(levelAuthoritativeLoaded
+                ? {
+                    level: prev.level,
+                    totalQualifyingCoinsSpent: prev.totalQualifyingCoinsSpent,
+                  }
+                : {}),
               email: resolvedEmail || prev.email,
               isAdmin: isAuthorizedAdminEmail(resolvedEmail),
             };
@@ -1751,9 +1763,11 @@ export default function App() {
     });
 
     const unsubWallet = subscribeUserWallet(authenticatedUid, (wallet) => {
+      walletAuthoritativeLoaded = true;
       setCurrentUser((prev) => {
         if (prev.coins === wallet.walletPurchasedCoins) return prev;
         const next = { ...prev, coins: wallet.walletPurchasedCoins };
+        liveCoinsGuardRef.current = next.coins;
         saveStoredUserProfile(next);
         return next;
       });
@@ -1777,6 +1791,7 @@ export default function App() {
     });
 
     const unsubLevels = subscribeUserLevelProgression(authenticatedUid, 0, (prog) => {
+      levelAuthoritativeLoaded = true;
       setCurrentUser((prev) => {
         const next = {
           ...prev,
@@ -1869,7 +1884,8 @@ export default function App() {
       });
     });
 
-    // Clean up any stale/abandoned room or live cards left behind by this user from a previously closed app session
+    // Clean up ONLY genuinely stale/abandoned room or live cards left behind from a prior closed session
+    // (never deletes active or recently started broadcasts)
     void cleanupStaleOwnFirestoreSessions(activeAudioRoom?.id || null, activeLiveStream?.id || null);
 
     const unsubRooms = subscribeFirestorePartyRooms((remoteRooms) => {
@@ -2941,9 +2957,50 @@ export default function App() {
         });
     }
 
-    // 5. Authoritative Level Progression Update (Strictly based on confirmed actualCoinsDeducted; VIP decoupled)
-    if (confirmedCoinsDeducted > 0) {
-      void addQualifyingGiftingCoins(senderSnapshot.id, confirmedCoinsDeducted, {
+    // 5. Authoritative Level Progression (Already settled atomically inside processBatchGiftTransaction 1:1 with deducted Coins!)
+    if (confirmedCoinsDeducted > 0 && !settlement.duplicate) {
+      const settledProg = settlement.progression;
+      if (settledProg) {
+        setCurrentUser((prev) => {
+          // Update ONLY spend-backed level/spend/achievements — NEVER auto-grant or mutate VIP status from gifting
+          const next = {
+            ...prev,
+            level: settledProg.currentLevel,
+            totalQualifyingCoinsSpent: settledProg.totalQualifyingCoinsSpent,
+            earnedAchievements: settledProg.earnedAchievements,
+            giftsSentCount: (prev.giftsSentCount || 0) + confirmedTotalGifts,
+          };
+          saveStoredUserProfile(next);
+          return next;
+        });
+
+        void syncPublicProfileLevelBestEffort(senderSnapshot.id, settledProg.currentLevel);
+      }
+
+      if (settlement.levelUpEvent && settlement.levelUpEvent.newLevel > settlement.levelUpEvent.oldLevel) {
+        const event = settlement.levelUpEvent;
+        setLevelUpData({
+          oldLevel: event.oldLevel,
+          newLevel: event.newLevel,
+          coinsSpent: confirmedCoinsDeducted,
+          unlockedVipFrames: [],
+          unlockedSuperVipFrames: [],
+          newlyEarnedAchievements: event.newlyEarnedAchievements,
+        });
+        void sendPushNotification({
+          targetUserId: senderSnapshot.id,
+          type: 'progression',
+          title: `🏆 Level ${event.newLevel} Unlocked!`,
+          message: `Congratulations! You reached Level ${event.newLevel} on Lenzo Party Live!`,
+          actionType: 'open_profile',
+          priority: 'high',
+          allowSelf: true,
+          eventKey: `level_up_${event.newLevel}`,
+        }).catch(() => {});
+      }
+
+      // Non-blocking idempotent server mirror for global rankings & admin audit logs (does NOT re-write Firestore)
+      void mirrorProgressionSpendToServer(senderSnapshot.id, confirmedCoinsDeducted, {
         transactionId: confirmedTxId,
         reason: `gift:${gift.name}x${confirmedTotalGifts}`,
         userSnapshot: {
@@ -2960,47 +3017,7 @@ export default function App() {
             hasAgency: Boolean(senderSnapshot.agencyId && senderSnapshot.agencyStatus === 'active'),
           },
         },
-      })
-        .then((levelRes) => {
-          const prog = levelRes.progression;
-          setCurrentUser((prev) => {
-            // Update ONLY level/spend/achievements — NEVER auto-grant or mutate VIP status from gifting
-            const next = {
-              ...prev,
-              level: prog.currentLevel,
-              totalQualifyingCoinsSpent: prog.totalQualifyingCoinsSpent,
-              earnedAchievements: prog.earnedAchievements,
-              giftsSentCount: (prev.giftsSentCount || 0) + confirmedTotalGifts,
-            };
-            saveStoredUserProfile(next);
-            return next;
-          });
-
-          if (levelRes.levelUpEvent && levelRes.levelUpEvent.newLevel > levelRes.levelUpEvent.oldLevel) {
-            const event = levelRes.levelUpEvent;
-            setLevelUpData({
-              oldLevel: event.oldLevel,
-              newLevel: event.newLevel,
-              coinsSpent: confirmedCoinsDeducted,
-              unlockedVipFrames: [],
-              unlockedSuperVipFrames: [],
-              newlyEarnedAchievements: event.newlyEarnedAchievements,
-            });
-            void sendPushNotification({
-              targetUserId: senderSnapshot.id,
-              type: 'progression',
-              title: `🏆 Level ${event.newLevel} Unlocked!`,
-              message: `Congratulations! You reached Level ${event.newLevel} on Lenzo Party Live!`,
-              actionType: 'open_profile',
-              priority: 'high',
-              allowSelf: true,
-              eventKey: `level_up_${event.newLevel}`,
-            }).catch(() => {});
-          }
-        })
-        .catch((levelErr) => {
-          console.warn('Level progression update error:', levelErr);
-        });
+      });
     }
 
     return settlement;
@@ -3663,9 +3680,11 @@ export default function App() {
                   }));
                 }}
                 onCoinsSpent={(coinsSpent, reason) => {
+                  // Wallet deduction + 1:1 spend-backed level progression already committed atomically inside purchaseStoreProduct.
+                  // Only mirror idempotently to Express analytics without mutating VIP or running a second Firestore write.
                   if (!currentUser.id || coinsSpent <= 0) return;
                   const txId = `store_prog_${currentUser.id}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-                  addQualifyingGiftingCoins(currentUser.id, coinsSpent, {
+                  void mirrorProgressionSpendToServer(currentUser.id, coinsSpent, {
                     transactionId: txId,
                     reason,
                     userSnapshot: {
@@ -3673,50 +3692,7 @@ export default function App() {
                       avatar: currentUser.avatar,
                       email: currentUser.email,
                     },
-                  })
-                    .then((levelRes) => {
-                      const prog = levelRes.progression;
-                      setCurrentUser((prev) => {
-                        const next = {
-                          ...prev,
-                          level: prog.currentLevel,
-                          totalQualifyingCoinsSpent: prog.totalQualifyingCoinsSpent,
-                          vipLevel: prog.highestUnlockedVipTier,
-                          isVIP: prog.highestUnlockedVipTier > 0,
-                          superVipLevel: prog.highestUnlockedSuperVipTier,
-                          isSuperVIP: prog.highestUnlockedSuperVipTier > 0,
-                          activeFrameType: prog.activeFrameType,
-                          equippedVipFrame: prog.equippedVipFrame,
-                          equippedSuperVipFrame: prog.equippedSuperVipFrame,
-                          unlockedVipTiers: prog.unlockedVipTiers,
-                          unlockedSuperVipTiers: prog.unlockedSuperVipTiers,
-                        };
-                        saveStoredUserProfile(next);
-                        return next;
-                      });
-                      if (levelRes.levelUpEvent && levelRes.levelUpEvent.newLevel > levelRes.levelUpEvent.oldLevel) {
-                        const event = levelRes.levelUpEvent;
-                        setLevelUpData({
-                          oldLevel: event.oldLevel,
-                          newLevel: event.newLevel,
-                          coinsSpent,
-                          unlockedVipFrames: event.unlockedVipFrames,
-                          unlockedSuperVipFrames: event.unlockedSuperVipFrames,
-                          newlyEarnedAchievements: event.newlyEarnedAchievements,
-                        });
-                        void sendPushNotification({
-                          targetUserId: currentUser.id,
-                          type: 'progression',
-                          title: `🏆 Level ${event.newLevel} Unlocked!`,
-                          message: `Congratulations! You reached Level ${event.newLevel} on Lenzo Party Live!`,
-                          actionType: 'open_profile',
-                          priority: 'high',
-                          allowSelf: true,
-                          eventKey: `level_up_${event.newLevel}`,
-                        }).catch(() => {});
-                      }
-                    })
-                    .catch(() => {});
+                  });
                 }}
               />
             </Suspense>

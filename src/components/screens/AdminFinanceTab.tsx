@@ -80,9 +80,13 @@ import {
 } from '../../services/walletService';
 import {
   ECONOMY_RESET_CONFIRMATION_PHRASE,
+  SET_TO_ZERO_CONFIRMATION_PHRASE,
   EconomyResetDryRunReport,
   EconomyResetLockRecord,
+  SetToZeroExecutionReport,
   auditEconomyResetDryRun,
+  executeAdminSetAllUsersToZero,
+  executeAdminSetSingleUserToZero,
   executeOneTimeSuperAdminEconomyReset,
   exportEconomyBackupSnapshot,
   getEconomyResetLockStatus,
@@ -205,6 +209,14 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
   const [resetPhraseInput, setResetPhraseInput] = useState('');
   const [resetReasonInput, setResetReasonInput] = useState('Initial Lenzo Party Economy Reset v1');
   const [executingReset, setExecutingReset] = useState(false);
+
+  // Repeatable Emergency / Glitch "Set All Users to Zero" State
+  const [zeroPhraseInput, setZeroPhraseInput] = useState('');
+  const [zeroReasonInput, setZeroReasonInput] = useState('Super Admin Full Reset to Zero (Glitch / Economy Recovery)');
+  const [zeroIncludeEarnings, setZeroIncludeEarnings] = useState(true);
+  const [executingZeroAll, setExecutingZeroAll] = useState(false);
+  const [lastZeroReport, setLastZeroReport] = useState<SetToZeroExecutionReport | null>(null);
+  const [zeroingSingleUid, setZeroingSingleUid] = useState<string | null>(null);
 
   useEffect(() => {
     const unsubs = [
@@ -575,6 +587,51 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
       );
     } else {
       onError(res.error || 'One-time economy reset failed.');
+    }
+  };
+
+  const handleExecuteSetAllToZero = async () => {
+    if (zeroPhraseInput.trim().toUpperCase() !== SET_TO_ZERO_CONFIRMATION_PHRASE) {
+      onError(`Type exact confirmation phrase: ${SET_TO_ZERO_CONFIRMATION_PHRASE}`);
+      return;
+    }
+    setExecutingZeroAll(true);
+    const res = await executeAdminSetAllUsersToZero({
+      confirmationPhrase: zeroPhraseInput.trim(),
+      includeEarningsWallet: zeroIncludeEarnings,
+      reason: zeroReasonInput.trim() || 'Super Admin Full Reset to Zero',
+    });
+    setExecutingZeroAll(false);
+    if (res.success && res.report) {
+      setLastZeroReport(res.report);
+      setZeroPhraseInput('');
+      onNotify(
+        `Set All Users to Zero completed! ${res.report.affectedUsersCount} users reset to Level 0, Coins 0${
+          res.report.includeEarningsWallet ? ', Earnings Diamonds 0' : ''
+        }, VIP & Super VIP reversed. All permanent IDs & accounts preserved.`
+      );
+    } else {
+      onError(res.error || 'Set All Users to Zero failed.');
+    }
+  };
+
+  const handleZeroSingleUser = async (u: AdminUserRecord) => {
+    setZeroingSingleUid(u.uid);
+    const res = await executeAdminSetSingleUserToZero({
+      targetUid: u.uid,
+      targetLabel: `${u.fullName || 'User'} (${u.displayId || u.uid.slice(0, 8)})`,
+      includeEarningsWallet: zeroIncludeEarnings,
+      reason: 'Admin Finance Audit single-user Set to Zero',
+    });
+    setZeroingSingleUid(null);
+    if (res.success) {
+      onNotify(
+        `${u.fullName || 'User'} (${u.displayId || u.uid.slice(0, 8)}) reset to Level 0, Coins 0${
+          zeroIncludeEarnings ? ', Earnings 0' : ''
+        }, VIP & Super VIP reversed.`
+      );
+    } else {
+      onError(res.error || 'Failed to reset user to zero.');
     }
   };
 
@@ -1872,6 +1929,96 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
             </div>
           </div>
 
+          {/* REPEATABLE SUPER ADMIN "SET ALL USERS TO ZERO" (GLITCH / FULL ECONOMY RESET) */}
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-[#2A0B2E] via-[#1B0A2B] to-[#160B2B] border-2 border-amber-400/60 space-y-3 shadow-lg shadow-amber-500/10">
+            <div className="flex items-start justify-between flex-wrap gap-2">
+              <div>
+                <h4 className="text-xs font-black uppercase tracking-wider text-[#FFC84A] flex items-center gap-1.5">
+                  <RotateCcw className="w-4 h-4 text-[#FFC84A]" />
+                  Super Admin — Set All Users to Zero (Glitch / Full Reset)
+                </h4>
+                <p className="text-[11px] text-[#D8CEE8] mt-0.5 leading-relaxed">
+                  Resets <strong>EVERY registered user</strong> to <strong>Level 0</strong>, <strong>Coins Used 0</strong>,{' '}
+                  <strong>VIP &amp; Super VIP Reversed (0 / Disabled)</strong>, <strong>Gifting Wallet 0</strong>, and{' '}
+                  <strong>Earnings Wallet 0</strong> (optional toggle below). Strictly preserves ALL User IDs, accounts, profiles,
+                  avatars, followers, reels, agencies, and gift assets. Reusable anytime if an app glitch occurs.
+                </p>
+              </div>
+              <span className="px-2.5 py-1 rounded-full text-[10px] font-black uppercase bg-amber-500/20 border border-amber-400/50 text-[#FFC84A]">
+                REPEATABLE SUPER ADMIN CONTROL
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-black/35 border border-white/10">
+              <label className="flex items-center gap-2 text-xs text-white font-bold cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={zeroIncludeEarnings}
+                  onChange={(e) => setZeroIncludeEarnings(e.target.checked)}
+                  className="w-4 h-4 accent-amber-400 rounded"
+                />
+                <span>Also Reset Earnings Wallet (Host Diamonds → 0)</span>
+              </label>
+              <button
+                type="button"
+                disabled={exportingBackup}
+                onClick={handleExportEconomyBackup}
+                className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-amber-200 text-[11px] font-bold flex items-center gap-1.5 disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {exportingBackup ? 'Exporting...' : 'Optional: Download JSON Backup First'}
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-400/35 space-y-2">
+              <div className="text-[11px] font-black text-rose-200">
+                Type exact phrase <span className="font-mono text-[#FFC84A]">{SET_TO_ZERO_CONFIRMATION_PHRASE}</span> and push to reset all users:
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <input
+                  type="text"
+                  value={zeroPhraseInput}
+                  onChange={(e) => setZeroPhraseInput(e.target.value)}
+                  placeholder={SET_TO_ZERO_CONFIRMATION_PHRASE}
+                  className="bg-[#0F071E] border border-amber-400/45 rounded-xl px-3 py-2 text-white font-mono uppercase"
+                />
+                <input
+                  type="text"
+                  value={zeroReasonInput}
+                  onChange={(e) => setZeroReasonInput(e.target.value)}
+                  placeholder="Audit reason (e.g. Glitch recovery)"
+                  className="bg-[#0F071E] border border-white/15 rounded-xl px-3 py-2 text-white"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    executingZeroAll ||
+                    zeroPhraseInput.trim().toUpperCase() !== SET_TO_ZERO_CONFIRMATION_PHRASE
+                  }
+                  onClick={handleExecuteSetAllToZero}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-rose-500 via-pink-600 to-amber-500 text-white font-black text-xs shadow-lg disabled:opacity-40 active:scale-95 transition-transform"
+                >
+                  {executingZeroAll ? 'Resetting All Users...' : 'SET ALL USERS TO ZERO'}
+                </button>
+              </div>
+            </div>
+
+            {lastZeroReport && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-400/35 space-y-1.5 text-xs">
+                <div className="font-black text-emerald-300 flex items-center gap-1.5">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Last Set-to-Zero Run Completed ({lastZeroReport.executedAt.slice(0, 19).replace('T', ' ')})
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono text-[11px]">
+                  <div>Users Reset: <strong className="text-white">{lastZeroReport.affectedUsersCount}</strong></div>
+                  <div>Gifting 🪙 Cleared: <strong className="text-[#FFC84A]">{lastZeroReport.totalWalletCoinsReset.toLocaleString()}</strong></div>
+                  <div>Earnings 💎 Cleared: <strong className="text-cyan-300">{lastZeroReport.totalEarningsDiamondsReset.toLocaleString()}</strong></div>
+                  <div>Coins Used Cleared: <strong className="text-purple-300">{lastZeroReport.totalQualifyingSpendReset.toLocaleString()}</strong></div>
+                </div>
+              </div>
+            )}
+          </div>
+
           {/* SUPER ADMIN ONE-TIME INITIAL ECONOMY RESET & BACKUP CONTROL */}
           <div className="p-4 rounded-2xl bg-[#160B2B] border border-rose-400/40 space-y-3">
             <div className="flex items-start justify-between flex-wrap gap-2">
@@ -2166,8 +2313,9 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
                     <th className="py-2 px-3">User / Permanent ID</th>
                     <th className="py-2 px-3">Gifting Coins</th>
                     <th className="py-2 px-3">User Level</th>
-                    <th className="py-2 px-3">VIP Status</th>
-                    <th className="py-2 px-3">Preserved 💎</th>
+                    <th className="py-2 px-3">VIP / Super VIP</th>
+                    <th className="py-2 px-3">Earnings 💎</th>
+                    <th className="py-2 px-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/[0.06]">
@@ -2186,9 +2334,9 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
                         Lv.{Math.max(0, Number(u.level || 0))}
                       </td>
                       <td className="py-2 px-3 font-mono text-[11px]">
-                        {u.isVIP || (u.vipLevel || 0) > 0 ? (
+                        {u.isVIP || (u.vipLevel || 0) > 0 || (u.superVipLevel || 0) > 0 ? (
                           <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
-                            VIP {u.vipLevel || 1}
+                            {u.vipLevel ? `VIP ${u.vipLevel}` : ''}{u.vipLevel && u.superVipLevel ? ' · ' : ''}{u.superVipLevel ? `SVIP ${u.superVipLevel}` : ''}
                           </span>
                         ) : (
                           <span className="text-[#A59AB8]">Disabled (0)</span>
@@ -2196,6 +2344,16 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({ onNotify, onEr
                       </td>
                       <td className="py-2 px-3 font-mono text-emerald-300">
                         💎 {Math.max(0, Number(u.diamonds || 0)).toLocaleString()}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        <button
+                          type="button"
+                          disabled={zeroingSingleUid === u.uid || executingZeroAll}
+                          onClick={() => void handleZeroSingleUser(u)}
+                          className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/40 text-rose-200 text-[10px] font-black disabled:opacity-40"
+                        >
+                          {zeroingSingleUid === u.uid ? 'Zeroing...' : 'Set to 0'}
+                        </button>
                       </td>
                     </tr>
                   ))}

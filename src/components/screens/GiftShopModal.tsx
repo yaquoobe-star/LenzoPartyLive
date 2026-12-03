@@ -92,6 +92,7 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
   const [comboPulseKey, setComboPulseKey] = useState<number>(0);
   const [isSendingGift, setIsSendingGift] = useState<boolean>(false);
   const [comboStoppedMessage, setComboStoppedMessage] = useState<string>('');
+  const [isComboDocked, setIsComboDocked] = useState<boolean>(false);
 
   const comboCountRef = useRef<number>(0);
   const comboGroupIdRef = useRef<string>('');
@@ -128,6 +129,7 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
     comboExpiresAtRef.current = 0;
     setComboCount(0);
     setComboProgress(0);
+    setIsComboDocked(false);
   }, []);
 
   // Initialize recipient selection whenever modal opens
@@ -293,6 +295,15 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
     resetCombo();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedGiftId, quantity, selectedIdsKey]);
+
+  // Hard-stop active combo immediately if live wallet coins drop below 1 round cost
+  useEffect(() => {
+    const minRoundCost = Math.max(1, Math.floor(selectedGift?.coins || 0)) * Math.max(1, targetRecipients.length);
+    if (comboCount > 0 && Math.max(0, Math.floor(currentUser.coins || 0)) < minRoundCost) {
+      resetCombo();
+      setComboStoppedMessage(INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
+    }
+  }, [currentUser.coins, selectedGift?.coins, targetRecipients.length, comboCount, resetCombo]);
 
   if (!isOpen) return null;
 
@@ -463,6 +474,7 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
           comboGroupIdRef.current = activeGroupId;
           setComboCount(proposedComboCount);
           setComboPulseKey((k) => k + 1);
+          setIsComboDocked(true);
           startComboTimer();
         }
       }
@@ -474,27 +486,110 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
 
   const isComboActive = comboCount > 0;
 
+  // Docked Bottom-Edge Combo Bar: collapses the drawer while gift animations play so the live stage
+  // and full-screen animations remain 100% unobstructed!
+  if (isComboDocked && isComboActive && selectedGift && !insufficientBalance) {
+    return (
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[max(12px,env(safe-area-inset-bottom))] select-none">
+        <div
+          className="pointer-events-auto w-full max-w-lg rounded-2xl bg-[#120820]/92 backdrop-blur-xl border border-white/15 shadow-[0_8px_36px_rgba(0,0,0,0.72)] px-3 py-2 flex items-center justify-between gap-2.5 animate-fade-in"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {/* Selected gift summary & live wallet balance */}
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0 overflow-hidden">
+              {selectedGift.thumbnailUrl ? (
+                <img
+                  src={selectedGift.thumbnailUrl}
+                  alt={selectedGift.name}
+                  className="w-8 h-8 object-contain"
+                />
+              ) : (
+                <span className="text-xl leading-none">{selectedGift.icon}</span>
+              )}
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-white truncate">{selectedGift.name}</span>
+                <span className="text-[10px] font-mono font-bold text-[#FFC84A] shrink-0">
+                  🪙 {expectedDeduction.toLocaleString()}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 text-[10px] text-[#B9AECF]">
+                <span className="truncate max-w-[115px]">→ {recipientSummaryLabel}</span>
+                <span className="text-white/30">·</span>
+                <span className="font-mono tabular-nums text-[#FFE87C] shrink-0">
+                  Bal {currentUser.coins.toLocaleString()}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Expand full gift drawer button */}
+          <button
+            type="button"
+            onClick={() => setIsComboDocked(false)}
+            className="px-2.5 h-10 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-[11px] font-bold text-white shrink-0 transition-colors"
+          >
+            Gifts
+          </button>
+
+          {/* Compact Rapid-Tap Combo Button docked cleanly at bottom edge */}
+          <button
+            type="button"
+            onClick={handleSendOrCombo}
+            disabled={!canAfford || isSendingGift}
+            className={`relative overflow-hidden min-w-[112px] h-11 px-3.5 rounded-xl text-xs font-black shadow-lg active:scale-95 transition-transform flex flex-col items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed shrink-0 ${
+              !canAfford
+                ? 'bg-white/10 text-white/60 border border-rose-500/40'
+                : 'bg-gradient-to-r from-[#FFC84A] via-[#FF3D9A] to-[#8B20FF] text-white shadow-[0_0_20px_rgba(243,40,213,0.55)] ring-1 ring-[#FFE87C]/80'
+            }`}
+          >
+            {isSendingGift ? (
+              <span className="text-[11px] font-black tracking-wide">Sending...</span>
+            ) : (
+              <>
+                <div
+                  key={`dock-pop-${comboPulseKey}`}
+                  className="flex items-center gap-1 leading-none"
+                >
+                  <Flame className="w-3.5 h-3.5 text-[#FFE87C] fill-[#FFE87C] shrink-0" />
+                  <span className="font-mono tabular-nums tracking-tight text-[13px] font-black">
+                    COMBO ×{comboCount}
+                  </span>
+                </div>
+                <span className="text-[8px] font-bold text-white/90 leading-tight mt-0.5">
+                  Tap fast!
+                </span>
+                <div className="absolute inset-x-0 bottom-0 h-1 bg-black/35">
+                  <div
+                    className="h-full bg-[#FFE87C] transition-none"
+                    style={{ width: `${Math.max(0, Math.min(100, comboProgress))}%` }}
+                  />
+                </div>
+              </>
+            )}
+          </button>
+
+          {/* Close Combo Bar */}
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close gift combo bar"
+            className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       onClick={onClose}
       className="fixed inset-0 z-50 flex flex-col items-center justify-end sm:justify-center p-0 sm:p-4 bg-black/30 animate-fade-in select-none overscroll-none"
     >
-      {/* Floating Live Combo Indicator right above drawer so stage & full-screen animation stay visible */}
-      {isComboActive && selectedGift && (
-        <div
-          key={`combo-float-${comboPulseKey}`}
-          className="pointer-events-none mb-2.5 px-4 py-1.5 rounded-full bg-gradient-to-r from-[#8B20FF]/95 via-[#F328D5]/95 to-[#FFC84A]/95 border border-white/40 shadow-[0_6px_28px_rgba(243,40,213,0.65)] flex items-center gap-2 animate-bounce"
-        >
-          <Flame className="w-4 h-4 text-[#090611] fill-[#090611] shrink-0" />
-          <span className="text-xs font-black text-white tracking-wide font-mono tabular-nums drop-shadow">
-            COMBO ×{comboCount}
-          </span>
-          <span className="text-[11px] font-bold text-white/95 truncate max-w-[190px]">
-            {selectedGift.name} → {recipientSummaryLabel}
-          </span>
-        </div>
-      )}
-
       <div
         className="w-full max-w-lg bg-[#160C25]/95 backdrop-blur-xl border-t sm:border border-white/15 rounded-t-3xl sm:rounded-3xl flex flex-col h-[66dvh] max-h-[66dvh] sm:h-[76dvh] sm:max-h-[76dvh] shadow-[0_-12px_48px_rgba(0,0,0,0.65)] relative overflow-hidden"
         onClick={(e) => e.stopPropagation()}

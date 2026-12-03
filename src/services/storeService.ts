@@ -27,6 +27,11 @@ import {
   StoreCoinTransaction,
   UserInventoryItem,
 } from '../types/store';
+import { ActiveFrameType } from '../types/levelAndVip';
+import {
+  calculateLevelProgression,
+  detectMilestoneUnlocks,
+} from '../utils/levelAndVipConfig';
 
 function toIsoDate(val: unknown): string {
   if (!val) return new Date().toISOString();
@@ -410,20 +415,24 @@ export async function purchaseStoreProduct(params: {
     // Step 2: Atomic Firestore Transaction
     const walletRef = doc(db, 'wallets', userId);
     const userRef = doc(db, 'users', userId);
+    const levelRef = doc(db, 'user_levels', userId);
     const productRef = doc(db, 'store_products', product.id);
     const inventoryDocId = `${userId}_${product.id}`;
     const inventoryRef = doc(db, 'user_inventory', inventoryDocId);
     const txId = `storetx_${userId.slice(0, 12)}_${product.id.slice(0, 24)}_${Date.now()}`;
     const txRef = doc(db, 'coin_transactions', txId);
+    const processedLevelTxRef = doc(db, 'user_levels', userId, 'processed_txs', txId);
 
     let finalBalance = 0;
     let finalBalanceBefore = 0;
     let createdInventory: UserInventoryItem | null = null;
 
     await runTransaction(db, async (tx) => {
-      const [walletSnap, userSnap, prodSnap, invSnap] = await Promise.all([
+      const [walletSnap, userSnap, levelSnap, processedLevelSnap, prodSnap, invSnap] = await Promise.all([
         tx.get(walletRef),
         tx.get(userRef),
+        tx.get(levelRef),
+        tx.get(processedLevelTxRef),
         tx.get(productRef),
         tx.get(inventoryRef),
       ]);
@@ -456,19 +465,15 @@ export async function purchaseStoreProduct(params: {
         if (typeof pData.animationUrl === 'string') txAnimationUrl = pData.animationUrl;
       }
 
-      // Authoritative balance check across wallets/{uid} and users/{uid}
+      // STRICT authoritative balance check (never resurrects stale users.coins when wallets/{uid} exists at 0)
       const walletCoins = walletSnap.exists()
-        ? Number(walletSnap.data().walletPurchasedCoins ?? 0)
+        ? Math.max(0, Math.floor(Number(walletSnap.data().walletPurchasedCoins ?? 0)))
         : 0;
       const userCoins = userSnap.exists()
-        ? Number(userSnap.data().coins ?? 0)
+        ? Math.max(0, Math.floor(Number(userSnap.data().coins ?? 0)))
         : 0;
 
-      // Pick the synced authoritative balance (wallets/{uid} is primary; if wallet doc was never seeded but users/{uid} has coins, mirror it cleanly)
-      const currentBalance =
-        walletSnap.exists() && walletCoins > 0
-          ? walletCoins
-          : Math.max(walletCoins, userCoins);
+      const currentBalance = walletSnap.exists() ? walletCoins : userCoins;
 
       if (currentBalance < txPrice) {
         throw new Error('ERR_INSUFFICIENT_COINS');
@@ -487,6 +492,52 @@ export async function purchaseStoreProduct(params: {
 
       const nowIso = new Date().toISOString();
 
+      // Atomic 1:1 spend-backed level update (strictly decoupled from VIP)
+      const lData = levelSnap.exists() ? (levelSnap.data() as Record<string, any>) : {};
+      const uData = userSnap.exists() ? (userSnap.data() as Record<string, any>) : {};
+      const currentQualifying = levelSnap.exists()
+        ? Math.max(0, Math.floor(Number(lData.totalQualifyingCoinsSpent || 0)))
+        : 0;
+      const levelDelta = !processedLevelSnap.exists() && txPrice > 0 ? txPrice : 0;
+      const newQualifying = currentQualifying + levelDelta;
+      const levelDiff = detectMilestoneUnlocks(currentQualifying, newQualifying, {
+        autoUnlockVipByLevel: false,
+      });
+      const existingTimestamps: Record<string, string> =
+        lData.levelUpTimestamps && typeof lData.levelUpTimestamps === 'object' ? { ...lData.levelUpTimestamps } : {};
+      const existingHistory = Array.isArray(lData.levelHistory) ? [...lData.levelHistory] : [];
+      if (levelDelta > 0 && levelDiff.leveledUp) {
+        for (const lvl of levelDiff.crossedLevels) {
+          existingTimestamps[`level_${lvl}`] = nowIso;
+        }
+        existingHistory.unshift({
+          fromLevel: levelDiff.oldLevel,
+          toLevel: levelDiff.newLevel,
+          coinsSpent: levelDelta,
+          totalCoinsAfter: newQualifying,
+          transactionId: txId,
+          timestamp: nowIso,
+        });
+        if (existingHistory.length > 100) existingHistory.length = 100;
+      }
+      const activeFrameType: ActiveFrameType =
+        lData.activeFrameType === 'vip' || lData.activeFrameType === 'super_vip'
+          ? lData.activeFrameType
+          : 'none';
+      const nextProg = calculateLevelProgression(
+        newQualifying,
+        userId,
+        Number(lData.equippedVipFrame || uData.equippedVipFrame || 0),
+        {
+          activeFrameType,
+          equippedSuperVipFrame: Number(lData.equippedSuperVipFrame || uData.equippedSuperVipFrame || 0),
+          grantedVipTiers: Array.isArray(lData.unlockedVipTiers) ? lData.unlockedVipTiers : [],
+          grantedSuperVipTiers: Array.isArray(lData.unlockedSuperVipTiers) ? lData.unlockedSuperVipTiers : [],
+          levelUpTimestamps: existingTimestamps,
+          levelHistory: existingHistory,
+        }
+      );
+
       // 1. Update wallets/{uid}
       tx.set(
         walletRef,
@@ -500,10 +551,38 @@ export async function purchaseStoreProduct(params: {
         { merge: true }
       );
 
-      // 2. Sync users/{uid}.coins
+      // 1b. Update user_levels/{uid} atomically inside the SAME wallet transaction
+      if (levelDelta > 0) {
+        tx.set(processedLevelTxRef, {
+          transactionId: txId,
+          userId,
+          coinsSpent: levelDelta,
+          oldLevel: levelDiff.oldLevel,
+          newLevel: levelDiff.newLevel,
+          totalCoinsAfter: newQualifying,
+          createdAt: nowIso,
+        });
+        tx.set(
+          levelRef,
+          {
+            userId,
+            currentLevel: nextProg.currentLevel,
+            currentTier: nextProg.currentTier,
+            totalQualifyingCoinsSpent: newQualifying,
+            levelUpTimestamps: existingTimestamps,
+            levelHistory: existingHistory,
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      }
+
+      // 2. Sync users/{uid}.coins & spend-backed level (never mutating VIP)
       if (userSnap.exists()) {
         tx.update(userRef, {
           coins: nextBalance,
+          level: nextProg.currentLevel,
+          totalQualifyingCoinsSpent: newQualifying,
           updatedAt: serverTimestamp(),
         });
       }

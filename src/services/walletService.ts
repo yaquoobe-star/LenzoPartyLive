@@ -36,6 +36,17 @@ import {
 } from '../shared/financialEngine';
 import { ALL_500_GIFTS } from '../data/giftCatalog';
 import {
+  ActiveFrameType,
+  EarnedAchievementRecord,
+  LevelUpEvent,
+  UserLevelProgression,
+} from '../types/levelAndVip';
+import {
+  calculateLevelProgression,
+  detectMilestoneUnlocks,
+  getLevelDefinition,
+} from '../utils/levelAndVipConfig';
+import {
   UserWalletData,
   UserEarningsData,
   WalletSettings,
@@ -592,6 +603,8 @@ export interface BatchGiftSettlementResult {
   selfNetDiamonds: number;
   transactionId?: string;
   duplicate?: boolean;
+  progression?: UserLevelProgression;
+  levelUpEvent?: LevelUpEvent;
   error?: string;
 }
 
@@ -686,6 +699,8 @@ export async function processBatchGiftTransaction(
     const giftTxRef = doc(db, 'gift_transactions', idempotencyKey);
     const senderWalletRef = doc(db, 'wallets', senderUser.id);
     const senderUserRef = doc(db, 'users', senderUser.id);
+    const senderLevelRef = doc(db, 'user_levels', senderUser.id);
+    const processedLevelTxRef = doc(db, 'user_levels', senderUser.id, 'processed_txs', idempotencyKey);
     const giftCatalogRef = doc(db, 'gift_catalog', gift.id);
     const platformRevenueRef = doc(db, 'platform_revenue', 'global');
     const beansLedgerRef = doc(db, 'platform_beans_ledger', idempotencyKey);
@@ -701,10 +716,20 @@ export async function processBatchGiftTransaction(
       await runTransaction(db, async (tx) => {
         // Execute ALL transactional reads in parallel first (Firestore rule: all reads before writes)
         const recipientEarningsRefs = uniqueRecipients.map((r) => doc(db, 'earnings', r.id));
-        const [existingGiftSnap, senderSnap, senderUserSnap, catalogSnap, ...recipientSnaps] = await Promise.all([
+        const [
+          existingGiftSnap,
+          senderSnap,
+          senderUserSnap,
+          senderLevelSnap,
+          processedLevelTxSnap,
+          catalogSnap,
+          ...recipientSnaps
+        ] = await Promise.all([
           tx.get(giftTxRef),
           tx.get(senderWalletRef),
           tx.get(senderUserRef),
+          tx.get(senderLevelRef),
+          tx.get(processedLevelTxRef),
           tx.get(giftCatalogRef),
           ...recipientEarningsRefs.map((ref) => tx.get(ref)),
         ]);
@@ -716,9 +741,28 @@ export async function processBatchGiftTransaction(
             ? Math.max(0, Math.floor(Number(senderUserSnap.data().coins ?? 0)))
             : 0;
 
-        // 2. Idempotency check: if already processed, return existing settled record cleanly without double-deducting
+        // 2. Idempotency check: if already processed, return existing settled record cleanly without double-deducting or double-leveling
         if (existingGiftSnap.exists()) {
           const prev = existingGiftSnap.data() as any;
+          const levelData = senderLevelSnap.exists() ? (senderLevelSnap.data() as any) : {};
+          const userData = senderUserSnap.exists() ? (senderUserSnap.data() as any) : {};
+          const existingQualifying = senderLevelSnap.exists()
+            ? Math.max(0, Math.floor(Number(levelData.totalQualifyingCoinsSpent || 0)))
+            : Math.max(0, Math.floor(Number(userData.totalQualifyingCoinsSpent || 0)));
+          const existingProgression = calculateLevelProgression(
+            existingQualifying,
+            senderUser.id,
+            Number(levelData.equippedVipFrame || userData.equippedVipFrame || 0),
+            {
+              activeFrameType:
+                levelData.activeFrameType === 'vip' || levelData.activeFrameType === 'super_vip'
+                  ? levelData.activeFrameType
+                  : 'none',
+              equippedSuperVipFrame: Number(levelData.equippedSuperVipFrame || userData.equippedSuperVipFrame || 0),
+              grantedVipTiers: Array.isArray(levelData.unlockedVipTiers) ? levelData.unlockedVipTiers : [],
+              grantedSuperVipTiers: Array.isArray(levelData.unlockedSuperVipTiers) ? levelData.unlockedSuperVipTiers : [],
+            }
+          );
           txOutcome = {
             success: true,
             duplicate: true,
@@ -733,6 +777,7 @@ export async function processBatchGiftTransaction(
             netEarningsByRecipient: {},
             selfNetDiamonds: 0,
             transactionId: idempotencyKey,
+            progression: existingProgression,
           };
           return;
         }
@@ -863,8 +908,107 @@ export async function processBatchGiftTransaction(
         }
 
         // 5. Deduct exact totalDeduction ONCE from sender's Gifting Wallet (guaranteed >= 0)
+        //    AND settle 1:1 spend-backed Level Progression in the EXACT SAME ATOMIC TRANSACTION
+        //    so rapid combo taps can NEVER double/triple count levels or desync from real deducted Coins.
         const newSenderCoins = plan.remainingBalance;
         const prevSpent = senderSnap.exists() ? Number(senderSnap.data().totalCoinsSpent || 0) : 0;
+
+        const levelData = senderLevelSnap.exists() ? (senderLevelSnap.data() as Record<string, any>) : {};
+        const userData = senderUserSnap.exists() ? (senderUserSnap.data() as Record<string, any>) : {};
+        const grantedVipTiers: number[] = Array.isArray(levelData.unlockedVipTiers)
+          ? levelData.unlockedVipTiers
+          : Array.isArray(userData.unlockedVipTiers)
+            ? userData.unlockedVipTiers
+            : [];
+        const grantedSuperVipTiers: number[] = Array.isArray(levelData.unlockedSuperVipTiers)
+          ? levelData.unlockedSuperVipTiers
+          : Array.isArray(userData.unlockedSuperVipTiers)
+            ? userData.unlockedSuperVipTiers
+            : [];
+        const equippedVip =
+          typeof levelData.equippedVipFrame === 'number'
+            ? levelData.equippedVipFrame
+            : typeof userData.equippedVipFrame === 'number'
+              ? userData.equippedVipFrame
+              : 0;
+        const equippedSuperVip =
+          typeof levelData.equippedSuperVipFrame === 'number'
+            ? levelData.equippedSuperVipFrame
+            : typeof userData.equippedSuperVipFrame === 'number'
+              ? userData.equippedSuperVipFrame
+              : 0;
+        const activeFrameType: ActiveFrameType =
+          levelData.activeFrameType === 'vip' ||
+          levelData.activeFrameType === 'super_vip' ||
+          levelData.activeFrameType === 'none'
+            ? levelData.activeFrameType
+            : userData.activeFrameType === 'vip' || userData.activeFrameType === 'super_vip'
+              ? userData.activeFrameType
+              : 'none';
+        const earnedAchievements: EarnedAchievementRecord[] = Array.isArray(levelData.earnedAchievements)
+          ? levelData.earnedAchievements
+          : [];
+        const equippedAchievementBadges: string[] = Array.isArray(levelData.equippedAchievementBadges)
+          ? levelData.equippedAchievementBadges
+          : [];
+        const existingTimestamps: Record<string, string> =
+          levelData.levelUpTimestamps && typeof levelData.levelUpTimestamps === 'object'
+            ? { ...levelData.levelUpTimestamps }
+            : {};
+        const existingHistory = Array.isArray(levelData.levelHistory) ? [...levelData.levelHistory] : [];
+
+        // Authoritative stored qualifying Coins from user_levels (0 when creating user_levels for the first time so create delta == exact wallet deduction)
+        const currentQualifyingCoins = senderLevelSnap.exists()
+          ? Math.max(0, Math.floor(Number(levelData.totalQualifyingCoinsSpent || 0)))
+          : 0;
+
+        // Strict idempotency guard: only credit level spend if processed_txs/{idempotencyKey} does NOT exist
+        const levelSpendToAdd = processedLevelTxSnap.exists() ? 0 : plan.totalDeduction;
+        const newTotalQualifyingCoins = currentQualifyingCoins + levelSpendToAdd;
+        const levelDiff = detectMilestoneUnlocks(currentQualifyingCoins, newTotalQualifyingCoins, {
+          autoUnlockVipByLevel: false,
+        });
+
+        if (levelSpendToAdd > 0 && levelDiff.leveledUp) {
+          for (const lvl of levelDiff.crossedLevels) {
+            existingTimestamps[`level_${lvl}`] = nowIso;
+          }
+          existingHistory.unshift({
+            fromLevel: levelDiff.oldLevel,
+            toLevel: levelDiff.newLevel,
+            coinsSpent: levelSpendToAdd,
+            totalCoinsAfter: newTotalQualifyingCoins,
+            transactionId: idempotencyKey,
+            timestamp: nowIso,
+          });
+          if (existingHistory.length > 100) {
+            existingHistory.length = 100;
+          }
+        }
+
+        const newProgression = calculateLevelProgression(newTotalQualifyingCoins, senderUser.id, equippedVip, {
+          activeFrameType,
+          equippedSuperVipFrame: equippedSuperVip,
+          grantedVipTiers,
+          grantedSuperVipTiers,
+          earnedAchievements,
+          equippedAchievementBadges,
+          levelUpTimestamps: existingTimestamps,
+          levelHistory: existingHistory,
+        });
+
+        const settledLevelUpEvent: LevelUpEvent | undefined =
+          levelSpendToAdd > 0 && levelDiff.leveledUp
+            ? {
+                oldLevel: levelDiff.oldLevel,
+                newLevel: levelDiff.newLevel,
+                oldTier: levelDiff.oldTierId,
+                newTier: levelDiff.newTierId,
+                tierChanged: levelDiff.tierChanged,
+                coinsSpent: levelSpendToAdd,
+                badge: getLevelDefinition(levelDiff.newLevel),
+              }
+            : undefined;
 
         tx.set(
           senderWalletRef,
@@ -876,7 +1020,46 @@ export async function processBatchGiftTransaction(
           },
           { merge: true }
         );
-        tx.set(senderUserRef, { coins: newSenderCoins }, { merge: true });
+
+        if (levelSpendToAdd > 0) {
+          tx.set(processedLevelTxRef, {
+            transactionId: idempotencyKey,
+            userId: senderUser.id,
+            coinsSpent: levelSpendToAdd,
+            oldLevel: levelDiff.oldLevel,
+            newLevel: levelDiff.newLevel,
+            totalCoinsAfter: newTotalQualifyingCoins,
+            createdAt: nowIso,
+          });
+          tx.set(
+            senderLevelRef,
+            {
+              userId: senderUser.id,
+              currentLevel: newProgression.currentLevel,
+              currentTier: newProgression.currentTier,
+              totalQualifyingCoinsSpent: newTotalQualifyingCoins,
+              earnedAchievements,
+              equippedAchievementBadges,
+              levelUpTimestamps: existingTimestamps,
+              levelHistory: existingHistory,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        }
+
+        // Sync users/{senderId} coins + spend-backed level atomically WITHOUT ever mutating VIP status
+        if (senderUserSnap.exists()) {
+          tx.set(
+            senderUserRef,
+            {
+              coins: newSenderCoins,
+              level: newProgression.currentLevel,
+              totalQualifyingCoinsSpent: newTotalQualifyingCoins,
+            },
+            { merge: true }
+          );
+        }
 
         // 6. Calculate exact 40/60 split per recipient so totals reconcile with zero rounding drift
         const perRecipientGross = plan.actualRoundsSent * authoritativeUnitPrice;
@@ -1122,6 +1305,8 @@ export async function processBatchGiftTransaction(
           selfNetDiamonds,
           transactionId: idempotencyKey,
           duplicate: false,
+          progression: newProgression,
+          levelUpEvent: settledLevelUpEvent,
         };
       });
 

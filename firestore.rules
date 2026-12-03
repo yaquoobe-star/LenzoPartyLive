@@ -112,7 +112,7 @@ service cloud.firestore {
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'fullName', 'email', 'authProvider', 'accountStatus'])
         && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
-        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 60
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 60
         && data.email is string && data.email.size() <= 120
         && data.authProvider in ['google', 'password']
         && data.accountStatus in ['active', 'suspended', 'pending', 'blocked']
@@ -198,6 +198,22 @@ service cloud.firestore {
         );
     }
 
+    function isValidAdminUserUpdate(data) {
+      return (!('coins' in data) || (data.coins is number && data.coins >= 0))
+        && (!('diamonds' in data) || (data.diamonds is number && data.diamonds >= 0))
+        && (!('level' in data) || (data.level is number && data.level >= 0 && data.level <= 100))
+        && (!('totalQualifyingCoinsSpent' in data) || (data.totalQualifyingCoinsSpent is number && data.totalQualifyingCoinsSpent >= 0 && data.totalQualifyingCoinsSpent <= 2000000000))
+        && (!('vipLevel' in data) || (data.vipLevel is number && data.vipLevel >= 0 && data.vipLevel <= 12))
+        && (!('superVipLevel' in data) || (data.superVipLevel is number && data.superVipLevel >= 0 && data.superVipLevel <= 6))
+        && (!('equippedVipFrame' in data) || (data.equippedVipFrame is number && data.equippedVipFrame >= 0 && data.equippedVipFrame <= 12))
+        && (!('equippedSuperVipFrame' in data) || (data.equippedSuperVipFrame is number && data.equippedSuperVipFrame >= 0 && data.equippedSuperVipFrame <= 6))
+        && (!('activeFrameType' in data) || data.activeFrameType in ['none', 'vip', 'super_vip'])
+        && (!('isVIP' in data) || data.isVIP is bool)
+        && (!('isSuperVIP' in data) || data.isSuperVIP is bool)
+        && (!('unlockedVipTiers' in data) || (data.unlockedVipTiers is list && data.unlockedVipTiers.size() <= 12))
+        && (!('unlockedSuperVipTiers' in data) || (data.unlockedSuperVipTiers is list && data.unlockedSuperVipTiers.size() <= 6));
+    }
+
     match /users/{uid} {
       // Authenticated users can view creator profiles; list restricted to owner, active coin seller agency (for recipient lookup), or admin
       allow get: if isSignedIn() && isValidId(uid);
@@ -218,14 +234,15 @@ service cloud.firestore {
                     );
 
       // Action-partitioned updates:
-      // 1) Owner updating their own profile with immutable core identity, privileged fields & non-self-creditable coins
-      // 2) Authenticated gifter crediting recipient's diamonds balance upward only
-      // 3) Verified active Coin Seller Agency crediting recipient's coins atomically against its own deducted agency coinBalance
-      // 4) Admin override
-      allow update: if isSignedIn() && isValidId(uid) && isValidUser(incoming()) && (
-                      isAdmin()
+      // 1) Admin override (validated economy/moderation fields so legacy profiles never block one-time economy reset)
+      // 2) Owner updating their own profile with immutable core identity, privileged fields & non-self-creditable coins
+      // 3) Authenticated gifter crediting recipient's diamonds balance upward only
+      // 4) Verified active Coin Seller Agency crediting recipient's coins atomically against its own deducted agency coinBalance
+      allow update: if isSignedIn() && isValidId(uid) && (
+                      (isAdmin() && isValidAdminUserUpdate(incoming()))
                       || (
                         isOwner(uid)
+                        && isValidUser(incoming())
                         && isValidOwnerCoinUpdate(uid, existing(), incoming())
                         && !incoming().diff(existing()).affectedKeys().hasAny([
                           'uid',
@@ -773,15 +790,25 @@ service cloud.firestore {
 
     match /public_profiles/{uid} {
       allow get: if isSignedIn() && isValidId(uid);
-      allow list: if isSignedIn() && resource.data.uid is string;
+      allow list: if isAdmin() || (isSignedIn() && resource.data.uid is string);
       allow create: if isSignedIn()
                     && isValidId(uid)
                     && isValidPublicProfile(incoming())
                     && (isAdmin() || (isOwner(uid) && incoming().uid == request.auth.uid));
       allow update: if isSignedIn()
                     && isValidId(uid)
-                    && isValidPublicProfile(incoming())
-                    && (isAdmin() || (isOwner(uid) && incoming().uid == existing().uid));
+                    && (
+                      (
+                        isAdmin()
+                        && (!('level' in incoming()) || (incoming().level is number && incoming().level >= 0 && incoming().level <= 100))
+                        && (!('vipLevel' in incoming()) || (incoming().vipLevel is number && incoming().vipLevel >= 0 && incoming().vipLevel <= 12))
+                      )
+                      || (
+                        isValidPublicProfile(incoming())
+                        && isOwner(uid)
+                        && incoming().uid == existing().uid
+                      )
+                    );
       allow delete: if isAdmin() && isValidId(uid);
     }
 
@@ -1095,6 +1122,34 @@ service cloud.firestore {
         && (!('equippedAchievementBadges' in data) || (data.equippedAchievementBadges is list && data.equippedAchievementBadges.size() <= 3));
     }
 
+    function isVerifiedWalletSpendForLevel(uid, spendDelta) {
+      return spendDelta is number
+        && spendDelta > 0
+        && (
+          (
+            exists(/databases/$(database)/documents/wallets/$(uid))
+            && get(/databases/$(database)/documents/wallets/$(uid)).data.walletPurchasedCoins is number
+            && getAfter(/databases/$(database)/documents/wallets/$(uid)).data.walletPurchasedCoins is number
+            && getAfter(/databases/$(database)/documents/wallets/$(uid)).data.walletPurchasedCoins
+               < get(/databases/$(database)/documents/wallets/$(uid)).data.walletPurchasedCoins
+            && spendDelta
+               <= (get(/databases/$(database)/documents/wallets/$(uid)).data.walletPurchasedCoins
+                   - getAfter(/databases/$(database)/documents/wallets/$(uid)).data.walletPurchasedCoins)
+          )
+          || (
+            !exists(/databases/$(database)/documents/wallets/$(uid))
+            && exists(/databases/$(database)/documents/users/$(uid))
+            && get(/databases/$(database)/documents/users/$(uid)).data.coins is number
+            && getAfter(/databases/$(database)/documents/users/$(uid)).data.coins is number
+            && getAfter(/databases/$(database)/documents/users/$(uid)).data.coins
+               < get(/databases/$(database)/documents/users/$(uid)).data.coins
+            && spendDelta
+               <= (get(/databases/$(database)/documents/users/$(uid)).data.coins
+                   - getAfter(/databases/$(database)/documents/users/$(uid)).data.coins)
+          )
+        );
+    }
+
     match /user_levels/{uid} {
       allow get: if isSignedIn() && isValidId(uid);
       allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
@@ -1111,6 +1166,10 @@ service cloud.firestore {
                         && (!('isSuperVIP' in incoming()) || incoming().isSuperVIP == false)
                         && (!('unlockedVipTiers' in incoming()) || (incoming().unlockedVipTiers is list && incoming().unlockedVipTiers.size() == 0))
                         && (!('unlockedSuperVipTiers' in incoming()) || (incoming().unlockedSuperVipTiers is list && incoming().unlockedSuperVipTiers.size() == 0))
+                        && (
+                          (incoming().totalQualifyingCoinsSpent == 0 && incoming().currentLevel == 0)
+                          || isVerifiedWalletSpendForLevel(uid, incoming().totalQualifyingCoinsSpent)
+                        )
                       )
                     );
       allow update: if isValidId(uid)
@@ -1128,6 +1187,19 @@ service cloud.firestore {
                           'unlockedVipTiers',
                           'unlockedSuperVipTiers'
                         ])
+                        && (
+                          (
+                            incoming().totalQualifyingCoinsSpent == existing().totalQualifyingCoinsSpent
+                            && incoming().currentLevel == existing().currentLevel
+                          )
+                          || (
+                            incoming().totalQualifyingCoinsSpent > existing().totalQualifyingCoinsSpent
+                            && isVerifiedWalletSpendForLevel(
+                              uid,
+                              incoming().totalQualifyingCoinsSpent - existing().totalQualifyingCoinsSpent
+                            )
+                          )
+                        )
                       )
                     );
       allow delete: if false;
@@ -2054,13 +2126,13 @@ service cloud.firestore {
                           'updatedAt'
                         ])
                         && incoming().totalBeansEarned is number
-                        && incoming().totalBeansEarned >= existing().totalBeansEarned
+                        && (!('totalBeansEarned' in existing()) || incoming().totalBeansEarned >= existing().totalBeansEarned)
                         && incoming().totalGiftingCoinsProcessed is number
-                        && incoming().totalGiftingCoinsProcessed > existing().totalGiftingCoinsProcessed
+                        && (!('totalGiftingCoinsProcessed' in existing()) || incoming().totalGiftingCoinsProcessed > existing().totalGiftingCoinsProcessed)
                         && incoming().totalHostDiamondsIssued is number
-                        && incoming().totalHostDiamondsIssued >= existing().totalHostDiamondsIssued
+                        && (!('totalHostDiamondsIssued' in existing()) || incoming().totalHostDiamondsIssued >= existing().totalHostDiamondsIssued)
                         && incoming().totalGiftCount is number
-                        && incoming().totalGiftCount >= existing().totalGiftCount
+                        && (!('totalGiftCount' in existing()) || incoming().totalGiftCount >= existing().totalGiftCount)
                       )
                     );
       allow delete: if false;

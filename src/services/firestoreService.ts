@@ -36,6 +36,7 @@ import {
   clampPartyMaxSeatsForHostLevel,
   getActiveSeatCapacity,
   isSeatLockedByHostLevel,
+  resolveSafeMaxSeats,
   sanitizeUserLevel,
 } from '../utils/partySeatRules';
 import {
@@ -59,7 +60,7 @@ export async function fetchFirestoreVideos(): Promise<VideoItem[]> {
           id: data.userId || 'unknown',
           name: 'Creator',
           avatar: '',
-          level: 1,
+          level: 0,
           fansCount: '0',
           followingCount: 0,
           likesCount: '0',
@@ -105,7 +106,7 @@ export function subscribeFirestoreVideos(onUpdate: (videos: VideoItem[]) => void
             id: data.userId || 'unknown',
             name: 'Creator',
             avatar: '',
-            level: 1,
+            level: 0,
             fansCount: '0',
             followingCount: 0,
             likesCount: '0',
@@ -163,7 +164,7 @@ export async function createFirestoreVideo(video: {
         name: currentUser.displayName || 'Lenzo Creator',
         username: `@${(currentUser.email?.split('@')[0] || 'user').toLowerCase()}`,
         avatar: currentUser.photoURL || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-        level: 1,
+        level: 0,
       },
       likesCount: 0,
       commentsCount: 0,
@@ -282,7 +283,7 @@ function toMillis(val: any, fallback = Date.now()): number {
   return fallback;
 }
 
-const FIRESTORE_STALE_SESSION_TTL_MS = 5 * 60 * 1000;
+const FIRESTORE_STALE_SESSION_TTL_MS = 15 * 60 * 1000;
 const FIRESTORE_EMPTY_ROOM_GRACE_MS = 5 * 1000;
 
 function isFirestoreRoomStillVisible(data: any, now = Date.now()): boolean {
@@ -324,13 +325,9 @@ function normalizeFirestorePartyRoom(id: string, data: any): PartyRoom {
   const hostCard = sanitizeFirestoreUserCard(data?.host);
   const hostLevel = sanitizeUserLevel(hostCard.level);
   const rawSeats = Array.isArray(data?.seats) ? data.seats : [];
-  // Never shrink maxSeats below existing occupied seats or the persisted room capacity
+  // Strictly preserve the persisted room seat count (4, 6, 8, 16) without auto-changing or shrinking below occupied seats
   const requestedMaxSeats = typeof data?.maxSeats === 'number' && data.maxSeats > 0 ? data.maxSeats : rawSeats.length || 8;
-  const maxSeats = Math.max(
-    clampPartyMaxSeatsForHostLevel(requestedMaxSeats, hostLevel),
-    requestedMaxSeats === 8 || requestedMaxSeats === 16 ? requestedMaxSeats : 5,
-    rawSeats.length
-  );
+  const maxSeats = resolveSafeMaxSeats(requestedMaxSeats, rawSeats, 8);
   const seats: (UserProfile | null)[] = Array(maxSeats).fill(null);
   for (let i = 0; i < Math.min(maxSeats, rawSeats.length); i++) {
     // Preserve every genuinely occupied seat — never knock a seated user off due to transient level hydration
@@ -819,12 +816,16 @@ export async function cleanupStaleOwnFirestoreSessions(
 
     const deletes: Promise<void>[] = [];
 
+    const FRESH_SESSION_GUARD_MS = 60_000;
+
     const ownRooms = roomsSnap.docs.filter((d) => d.data()?.host?.id === uid);
     ownRooms.forEach((docSnap) => {
       if (activeRoomId && docSnap.id === activeRoomId) return;
       const data = docSnap.data();
-      // If user is NOT currently hosting this room (on fresh app launch), delete any stale/empty/abandoned room card
-      if (!isFirestoreRoomStillVisible(data, now) || !activeRoomId) {
+      const recentTs = toMillis(data.updatedAt ?? data.hostLastSeen ?? data.startTime ?? data.createdAt, 0);
+      if (recentTs > 0 && now - recentTs < FRESH_SESSION_GUARD_MS) return;
+      // Delete only genuinely stale/abandoned rooms left from a prior closed session
+      if (!isFirestoreRoomStillVisible(data, now) || (!activeRoomId && recentTs > 0 && now - recentTs >= FRESH_SESSION_GUARD_MS)) {
         deletes.push(deleteDoc(doc(db, 'party_rooms', docSnap.id)).catch(() => {}));
       }
     });
@@ -833,7 +834,9 @@ export async function cleanupStaleOwnFirestoreSessions(
     ownStreams.forEach((docSnap) => {
       if (activeStreamId && docSnap.id === activeStreamId) return;
       const data = docSnap.data();
-      if (!isFirestoreStreamStillVisible(data, now) || !activeStreamId) {
+      const recentTs = toMillis(data.updatedAt ?? data.hostLastSeen ?? data.startTime ?? data.createdAt, 0);
+      if (recentTs > 0 && now - recentTs < FRESH_SESSION_GUARD_MS) return;
+      if (!isFirestoreStreamStillVisible(data, now) || (!activeStreamId && recentTs > 0 && now - recentTs >= FRESH_SESSION_GUARD_MS)) {
         deletes.push(deleteDoc(doc(db, 'live_streams', docSnap.id)).catch(() => {}));
       }
     });
@@ -1283,7 +1286,7 @@ export function subscribeUserDirectConversations(
               String(otherMeta.avatar || '') ||
               `https://ui-avatars.com/api/?name=${encodeURIComponent(String(otherMeta.name || 'User'))}&background=8B20FF&color=fff`,
             bio: '',
-            level: Number(otherMeta.level || 1),
+            level: typeof otherMeta.level === 'number' ? otherMeta.level : 0,
             vipLevel: Number(otherMeta.vipLevel || 0),
             isVIP: Number(otherMeta.vipLevel || 0) > 0,
             coins: 0,
