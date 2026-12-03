@@ -59,6 +59,7 @@ import {
   subscribeUserDirectConversations,
   subscribeChatMessages, 
   sendChatMessage, 
+  markDirectChatRead,
   editChatMessage, 
   deleteChatMessage, 
   deleteChatForUser,
@@ -88,6 +89,8 @@ interface MessagesScreenProps {
   blockedByUserIds?: string[];
   onBlockUser?: (user: UserProfile) => Promise<void> | void;
   onUnblockUser?: (userId: string, targetName?: string) => Promise<void> | void;
+  embedded?: boolean;
+  onCloseDrawer?: () => void;
 }
 
 type TabKey = 'all' | 'personal' | 'groups' | 'requests' | 'archived' | 'blocked';
@@ -107,6 +110,8 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
   blockedByUserIds = [],
   onBlockUser,
   onUnblockUser,
+  embedded = false,
+  onCloseDrawer,
 }) => {
   // Navigation & Tabs
   const [activeTab, setActiveTab] = useState<TabKey>('all');
@@ -215,8 +220,20 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
     }
 
     setActiveChatClearedAt(selectedConversation.clearedAtMillis || 0);
+    if (selectedConversation.type !== 'group' && currentUser?.id) {
+      void markDirectChatRead(selectedConversation.id, currentUser.id);
+      setConversationsList((prev) =>
+        prev.map((c) => (c.id === selectedConversation.id && c.unreadCount > 0 ? { ...c, unreadCount: 0 } : c))
+      );
+    }
     const unsubscribeMsgs = subscribeChatMessages(selectedConversation.id, (firestoreMsgs) => {
       setMessages(firestoreMsgs);
+      if (selectedConversation.type !== 'group' && currentUser?.id) {
+        const latest = firestoreMsgs[firestoreMsgs.length - 1];
+        if (latest && latest.senderId !== currentUser.id) {
+          void markDirectChatRead(selectedConversation.id, currentUser.id);
+        }
+      }
     });
     const unsubscribeClearedAt =
       selectedConversation.type !== 'group' && currentUser?.id
@@ -1067,25 +1084,41 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
   const pinnedMessage = visibleMessages.find((m) => m.isPinned && !m.deletedForEveryone);
 
   return (
-    <div className="w-full min-h-dvh-screen bg-[#080511] text-white pb-24 md:pb-8 flex flex-col">
+    <div
+      className={
+        embedded
+          ? 'w-full h-full bg-[#080511] text-white flex flex-col overflow-hidden'
+          : 'w-full min-h-dvh-screen bg-[#080511] text-white pb-24 md:pb-8 flex flex-col'
+      }
+    >
       {/* 1. TOP HEADER & TABS BAR (when no active conversation is opened) */}
       {!selectedConversation ? (
-        <div className="sticky top-0 z-30 bg-[#0c0718]/95 backdrop-blur-xl border-b border-white/[0.08] px-4 safe-pt-3 pb-3">
+        <div
+          className={`sticky top-0 z-30 bg-[#0c0718]/95 backdrop-blur-xl border-b border-white/[0.08] px-4 ${
+            embedded ? 'pt-3 pb-2.5' : 'safe-pt-3 pb-3'
+          }`}
+        >
           <div className="max-w-3xl mx-auto space-y-3">
             {/* Header Title + Action Buttons */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <button
-                  onClick={() => onNavigate('home')}
+                  type="button"
+                  onClick={() => (embedded && onCloseDrawer ? onCloseDrawer() : onNavigate('home'))}
                   className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white transition-colors"
+                  aria-label={embedded ? 'Close Inbox' : 'Back'}
                 >
-                  <ArrowLeft className="w-5 h-5" />
+                  {embedded ? <X className="w-5 h-5" /> : <ArrowLeft className="w-5 h-5" />}
                 </button>
                 <div>
-                  <h1 className="text-xl font-black bg-gradient-to-r from-white via-purple-200 to-[#F328D5] bg-clip-text text-transparent flex items-center gap-2">
-                    Chats & Inbox
+                  <h1 className="text-lg sm:text-xl font-black bg-gradient-to-r from-white via-purple-200 to-[#F328D5] bg-clip-text text-transparent flex items-center gap-2">
+                    {embedded ? 'Party Inbox' : 'Chats & Inbox'}
                   </h1>
-                  <p className="text-[11px] text-[#A59AB8]">Instant WhatsApp-style real-time messaging</p>
+                  <p className="text-[11px] text-[#A59AB8]">
+                    {embedded
+                      ? 'Reply while staying live in Party Room'
+                      : 'Instant WhatsApp-style real-time messaging'}
+                  </p>
                 </div>
               </div>
 
@@ -1189,10 +1222,24 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
       ) : null}
 
       {/* 2. MAIN CONTENT BODY */}
-      <div className="flex-1 max-w-3xl mx-auto w-full px-3.5 sm:px-4 py-3">
+      <div
+        className={
+          embedded
+            ? selectedConversation
+              ? 'flex-1 min-h-0 w-full p-2 flex flex-col overflow-hidden'
+              : 'flex-1 min-h-0 w-full px-3 py-2.5 overflow-y-auto'
+            : 'flex-1 max-w-3xl mx-auto w-full px-3.5 sm:px-4 py-3'
+        }
+      >
         {/* VIEW A: Active Conversation Screen */}
         {selectedConversation ? (
-          <div className="flex flex-col h-[calc(100dvh-96px-var(--safe-bottom))] sm:h-[85vh] bg-[#120a22] rounded-3xl border border-white/10 overflow-hidden shadow-2xl relative safe-pt-2 sm:pt-0">
+          <div
+            className={
+              embedded
+                ? 'flex flex-col flex-1 min-h-0 h-full bg-[#120a22] rounded-2xl border border-white/10 overflow-hidden shadow-2xl relative'
+                : 'flex flex-col h-[calc(100dvh-96px-var(--safe-bottom))] sm:h-[85vh] bg-[#120a22] rounded-3xl border border-white/10 overflow-hidden shadow-2xl relative safe-pt-2 sm:pt-0'
+            }
+          >
             {/* A1. Chat Header */}
             <div className="p-3 sm:p-3.5 bg-[#1b1031] border-b border-white/[0.08] flex items-center justify-between gap-2 z-20">
               <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">

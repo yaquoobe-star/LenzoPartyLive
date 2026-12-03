@@ -1,0 +1,40 @@
+{
+  "config": {
+    "activeEngine": "AGORA",
+    "defaultEngine": "AGORA",
+    "cloudflareEnabled": false,
+    "switchingMode": "AGORA_ONLY",
+    "maintenanceMode": false,
+    "maintenanceMessage": "",
+    "failoverThresholds": {
+      "agoraConcurrentRoomsWarning": 40,
+      "agoraConcurrentRoomsLimit": 50,
+      "agoraConcurrentParticipantsLimit": 250,
+      "agoraMonthlyMinutesLimit": 9500,
+      "warningPercent": 80
+    },
+    "updatedAt": "2026-12-03T10:10:52.735Z",
+    "updatedBy": "env-defaults",
+    "version": 1
+  },
+  "auditLogs": [],
+  "trackedMinutesByMonth": {
+    "monthKey": "2026-12",
+    "AGORA": 0,
+    "CLOUDFLARE_SFU": 0
+  },
+  "totals": {
+    "AGORA": {
+      "totalRoomsCreated": 2,
+      "totalJoins": 0,
+      "connectionFailures": 0,
+      "reconnectCount": 0
+    },
+    "CLOUDFLARE_SFU": {
+      "totalRoomsCreated": 0,
+      "totalJoins": 0,
+      "connectionFailures": 0,
+      "reconnectCount": 0
+    }
+  }
+}

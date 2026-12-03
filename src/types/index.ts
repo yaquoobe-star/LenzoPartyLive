@@ -207,6 +207,10 @@ export interface LiveStream {
   emptySince?: number | null;
   closesAt?: number | null;
   streamType?: 'solo' | 'live' | 'pk';
+  rtcEngine?: 'AGORA' | 'CLOUDFLARE_SFU';
+  rtcProvider?: 'agora' | 'cloudflare_sfu';
+  rtcStatus?: 'active' | 'reconnecting' | 'ended';
+  isTestRoom?: boolean;
 }
 
 export type PartySofaTheme = 'default' | 'gold' | 'green';
@@ -326,6 +330,10 @@ export interface PartyRoom {
   closesAt?: number | null;
   musicState?: PartyMusicState;
   roomSchemaVersion?: number;
+  rtcEngine?: 'AGORA' | 'CLOUDFLARE_SFU';
+  rtcProvider?: 'agora' | 'cloudflare_sfu';
+  rtcStatus?: 'active' | 'reconnecting' | 'ended';
+  isTestRoom?: boolean;
 }
 
 export interface LiveViewerInfo {

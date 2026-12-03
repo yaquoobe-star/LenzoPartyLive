@@ -64,6 +64,8 @@ import {
 } from '../../utils/mediaDeviceHelper';
 import { agoraRtcService } from '../../utils/agoraRtcService';
 import { webrtcMediaService } from '../../utils/webrtcMediaService';
+import { rtcEngineManager } from '../../services/rtc/rtcEngineManager';
+import { cloudflareRtcService } from '../../services/rtc/cloudflareRtcService';
 import { liveAndRoomService } from '../../services/liveAndRoomService';
 import {
   heartbeatFirestoreLiveViewer,
@@ -904,6 +906,9 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       }
       webrtcMediaService.stopLive();
       void agoraRtcService.leaveChannel().catch(() => {});
+      if (cloudflareRtcService.getCurrentRoomId() === stream.id) {
+        void cloudflareRtcService.leaveRoom(stream.id).catch(() => {});
+      }
       void releasePartyScreenWakeLock(`live_stream_${stream.id}_${currentUser.id}`);
       void setNativeLiveAudioMode(false);
       void leaveFirestoreLiveViewer(stream.id).catch(() => {});
@@ -1418,6 +1423,65 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
             acquiredStream = await startCamera(isFrontCamera);
             if (!isSubscribed) return;
           }
+        }
+
+        // Sticky Dual RTC Engine Resolution for Live Streams:
+        // Existing & default streams stay 100% on Agora; only streams bound to CLOUDFLARE_SFU use Cloudflare Realtime SFU.
+        const stickyStreamEngine = await rtcEngineManager.resolveRoomEngine(stream.id, stream.rtcEngine);
+        if (!isSubscribed) return;
+
+        if (stickyStreamEngine === 'CLOUDFLARE_SFU') {
+          const cfJoin = await cloudflareRtcService.joinRoom(
+            {
+              roomId: stream.id,
+              userId: currentUser.id,
+              userName: currentUser.name,
+              role: role === 'host' ? 'host' : 'audience',
+              enableAudio: role === 'host' ? !effectiveMicMuted : false,
+              enableVideo: role === 'host' ? effectiveCameraOn : false,
+              roomKind: 'live',
+              cameraFacing: effectiveFront ? 'user' : 'environment',
+            },
+            {
+              onConnectionStateChange: (state) => {
+                if (!isSubscribed) return;
+                if (state === 'connected') {
+                  setAgoraConnected(true);
+                  setAgoraConnectionState('connected');
+                } else if (state === 'connecting' || state === 'reconnecting') {
+                  setAgoraConnectionState('connecting');
+                } else {
+                  setAgoraConnected(false);
+                }
+              },
+              onRemoteParticipantsChange: (participants) => {
+                if (!isSubscribed || role !== 'audience') return;
+                const hostParticipant =
+                  participants.find((p) => p.userId === stream.host.id) || participants[0];
+                if (hostParticipant && remotePlayerContainerRef.current) {
+                  cloudflareRtcService.attachRemoteVideo(
+                    hostParticipant.userId,
+                    remotePlayerContainerRef.current
+                  );
+                  setHasRemoteAgoraStream(true);
+                }
+              },
+            }
+          );
+          if (!isSubscribed) {
+            void cloudflareRtcService.leaveRoom(stream.id).catch(() => {});
+            return;
+          }
+          if (cfJoin.success) {
+            setAgoraConnected(true);
+            setAgoraConnectionState('connected');
+            if (role === 'host' && localPlayerContainerRef.current) {
+              cloudflareRtcService.attachLocalVideo(localPlayerContainerRef.current);
+              setHasAgoraLocalVideo(true);
+            }
+            return;
+          }
+          console.warn('[Live Media] Cloudflare SFU live stream join failed:', cfJoin.error);
         }
 
         const config = await agoraRtcService.getAgoraConfig();

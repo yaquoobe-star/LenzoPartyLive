@@ -1,9 +1,15 @@
 package com.lenzoparty.app;
 
 import android.Manifest;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -39,12 +45,57 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         FirebaseApp.initializeApp(this);
+        createHeadsUpNotificationChannels();
         registerPlugin(NativeGoogleAuthPlugin.class);
         registerPlugin(MediaPermissionsPlugin.class);
         super.onCreate(savedInstanceState);
 
         configureSystemBarsAndSafeViewport();
         configureWebViewForLiveMedia();
+    }
+
+    /**
+     * Registers high-priority Android 8+ NotificationChannels with default system ringtone,
+     * vibration, badge, and lockscreen visibility so both FCM background pushes and local alerts
+     * pop up as top-screen heads-up banners ("sticker" notifications) on all Android devices.
+     */
+    private void createHeadsUpNotificationChannels() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (manager == null) {
+            return;
+        }
+
+        Uri defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+        AudioAttributes audioAttributes = new AudioAttributes.Builder()
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .build();
+
+        String[] channelIds = new String[] { "lenzo_party_heads_up_v2", "lenzo_party_alerts" };
+        for (String channelId : channelIds) {
+            String channelName = "lenzo_party_heads_up_v2".equals(channelId)
+                ? "Lenzo Party Live Alerts"
+                : "Lenzo Party General Alerts";
+            NotificationChannel channel = new NotificationChannel(
+                channelId,
+                channelName,
+                NotificationManager.IMPORTANCE_HIGH
+            );
+            channel.setDescription("Real-time messages, party room invites, live streams, gifts, followers, and official updates.");
+            channel.enableLights(true);
+            channel.setLightColor(Color.parseColor("#F328D5"));
+            channel.enableVibration(true);
+            channel.setVibrationPattern(new long[] { 0L, 200L, 120L, 200L });
+            channel.setShowBadge(true);
+            channel.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+            if (defaultSoundUri != null) {
+                channel.setSound(defaultSoundUri, audioAttributes);
+            }
+            manager.createNotificationChannel(channel);
+        }
     }
 
     @Override

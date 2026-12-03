@@ -7,6 +7,8 @@ import { auth } from '../firebase';
  */
 export const SUPER_ADMIN_EMAIL = 'malikyaqobniazgudara@gmail.com';
 
+export const SET_TO_ZERO_ADMIN_EMAIL = 'saifkhokhar657@gmail.com';
+
 export const AUTHORIZED_ADMIN_EMAILS = [
   'malikyaqobniazgudara@gmail.com',
   'malikyaqoobniazgudara@gmail.com',
@@ -38,6 +40,14 @@ export function isAuthorizedAdminEmail(email?: string | null): boolean {
 }
 
 /**
+ * Strictly restricts destructive Set-to-Zero / Economy Reset controls to the sole authorized owner admin.
+ */
+export function isSetToZeroAdminEmail(email?: string | null): boolean {
+  if (!email || typeof email !== 'string') return false;
+  return email.trim().toLowerCase() === SET_TO_ZERO_ADMIN_EMAIL;
+}
+
+/**
  * Checks whether the active authenticated session belongs to an authorized Admin email.
  * When Firebase Auth has a live currentUser, we rely on its authoritative email (including providerData).
  */
@@ -63,6 +73,16 @@ export function isVerifiedAdminSession(): boolean {
   return Array.isArray(liveUser.providerData)
     ? liveUser.providerData.some((p) => p?.providerId === 'password' || p?.providerId === 'google.com')
     : false;
+}
+
+/**
+ * Strict session verification specifically for Set-to-Zero / Economy Reset operations.
+ * ONLY the verified saifkhokhar657@gmail.com admin session is authorized.
+ */
+export function isVerifiedSetToZeroAdminSession(): boolean {
+  if (!isVerifiedAdminSession()) return false;
+  const email = getFirebaseUserEmail(auth.currentUser);
+  return isSetToZeroAdminEmail(email);
 }
 
 const DEVICE_ID_STORAGE_KEY = 'lenzo_device_id_v1';

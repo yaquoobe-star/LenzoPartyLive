@@ -93,6 +93,7 @@ import {
 } from '../../services/economyResetService';
 import { AdminUserRecord, subscribeAllUsersForAdmin } from '../../services/adminService';
 import { DualAgencyRecord, subscribeAllAgenciesForAdmin } from '../../services/agencyService';
+import { isVerifiedSetToZeroAdminSession } from '../../utils/adminAuth';
 
 export type FinanceSubTab =
   | 'overview'
@@ -125,11 +126,14 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
   onError,
   initialSubTab = 'overview',
 }) => {
-  const [subTab, setSubTab] = useState<FinanceSubTab>(initialSubTab);
+  const canAccessSetToZero = isVerifiedSetToZeroAdminSession();
+  const resolvedInitialSubTab: FinanceSubTab =
+    initialSubTab === 'economy_audit' && !canAccessSetToZero ? 'overview' : initialSubTab;
+  const [subTab, setSubTab] = useState<FinanceSubTab>(resolvedInitialSubTab);
 
   useEffect(() => {
-    setSubTab(initialSubTab);
-  }, [initialSubTab]);
+    setSubTab(initialSubTab === 'economy_audit' && !canAccessSetToZero ? 'overview' : initialSubTab);
+  }, [initialSubTab, canAccessSetToZero]);
 
   // Live Real-Time Firestore Financial State
   const [economy, setEconomy] = useState<PlatformEconomyConfig>(OFFICIAL_ECONOMY_DEFAULTS);
@@ -569,6 +573,10 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
   };
 
   const handleExecuteOneTimeReset = async () => {
+    if (!isVerifiedSetToZeroAdminSession()) {
+      onError('Access Restricted: Only the authorized owner admin can execute Set to Zero / Economy Reset.');
+      return;
+    }
     if (resetLockStatus.alreadyExecuted) {
       onError('One-time economy reset has already been completed and is permanently locked.');
       return;
@@ -600,6 +608,10 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
   };
 
   const handleExecuteSetAllToZero = async () => {
+    if (!isVerifiedSetToZeroAdminSession()) {
+      onError('Access Restricted: Only the authorized owner admin can execute Set All Users to Zero.');
+      return;
+    }
     if (zeroPhraseInput.trim().toUpperCase() !== SET_TO_ZERO_CONFIRMATION_PHRASE) {
       onError(`Type exact confirmation phrase: ${SET_TO_ZERO_CONFIRMATION_PHRASE}`);
       return;
@@ -625,6 +637,10 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
   };
 
   const handleZeroSingleUser = async (u: AdminUserRecord) => {
+    if (!isVerifiedSetToZeroAdminSession()) {
+      onError('Access Restricted: Only the authorized owner admin can execute Set to Zero.');
+      return;
+    }
     setZeroingSingleUid(u.uid);
     const res = await executeAdminSetSingleUserToZero({
       targetUid: u.uid,
@@ -689,7 +705,9 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
 
   const subTabs: Array<{ id: FinanceSubTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: 'overview', label: 'Analytics', icon: BarChart3 },
-    { id: 'economy_audit', label: `Set to Zero & Reset (${failedGiftTxs.length})`, icon: Gift },
+    ...(canAccessSetToZero
+      ? [{ id: 'economy_audit' as FinanceSubTab, label: `Set to Zero & Reset (${failedGiftTxs.length})`, icon: Gift }]
+      : []),
     { id: 'economy', label: 'Economy Settings', icon: Sliders },
     { id: 'packages', label: 'Coin Packages', icon: Coins },
     { id: 'hosts', label: 'Host Earnings', icon: Gem },
@@ -1884,9 +1902,9 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
       )}
 
       {/* ================================================================= */}
-      {/* 8. GIFTS/COMBO AUDIT, FAILED REQUESTS & ONE-TIME ECONOMY RESET    */}
+      {/* 8. GIFTS/COMBO AUDIT, FAILED REQUESTS & SET TO ZERO (OWNER ONLY)  */}
       {/* ================================================================= */}
-      {subTab === 'economy_audit' && (
+      {subTab === 'economy_audit' && canAccessSetToZero && (
         <div className="space-y-4">
           {/* Live Gift, Combo & Wallet Enforcement KPIs */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">

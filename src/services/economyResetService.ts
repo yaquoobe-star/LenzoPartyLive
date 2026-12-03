@@ -9,7 +9,7 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { isVerifiedAdminSession } from '../utils/adminAuth';
+import { getFirebaseUserEmail, isVerifiedSetToZeroAdminSession } from '../utils/adminAuth';
 import { apiFetch } from '../utils/apiConfig';
 
 export const ECONOMY_RESET_MIGRATION_ID = 'initial_economy_reset_v1';
@@ -173,12 +173,12 @@ const RESET_FIELD_AUDIT: EconomyResetFieldAudit[] = [
 ];
 
 function assertSuperAdminAuth(): { uid: string; email: string } {
-  if (!isVerifiedAdminSession() || !auth.currentUser) {
-    throw new Error('Forbidden: Verified Super Admin authorization is required.');
+  if (!isVerifiedSetToZeroAdminSession() || !auth.currentUser) {
+    throw new Error('Forbidden: Set to Zero access is strictly restricted to the authorized owner admin.');
   }
   return {
     uid: auth.currentUser.uid,
-    email: auth.currentUser.email || 'super_admin',
+    email: getFirebaseUserEmail(auth.currentUser) || 'super_admin',
   };
 }
 

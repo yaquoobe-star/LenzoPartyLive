@@ -1297,12 +1297,30 @@ export function subscribeUserDirectConversations(
             likesCount: '0',
           };
 
+          const unreadMap =
+            data.unreadCountBy && typeof data.unreadCountBy === 'object'
+              ? (data.unreadCountBy as Record<string, unknown>)
+              : null;
+          const lastReadMap =
+            data.lastReadAtBy && typeof data.lastReadAtBy === 'object'
+              ? (data.lastReadAtBy as Record<string, unknown>)
+              : null;
+          const lastReadAt = Number(lastReadMap?.[currentUserId] || 0);
+          const resolvedUnread =
+            unreadMap && typeof unreadMap[currentUserId] === 'number'
+              ? Math.max(0, Math.floor(Number(unreadMap[currentUserId])))
+              : data.lastMessageSenderId &&
+                  data.lastMessageSenderId !== currentUserId &&
+                  updatedAtMillis > lastReadAt
+                ? 1
+                : 0;
+
           return {
             id: d.id,
             user: otherUser,
             lastMessage: String(data.lastMessage || 'Started conversation'),
             timestamp: formattedTime,
-            unreadCount: data.lastMessageSenderId && data.lastMessageSenderId !== currentUserId ? 1 : 0,
+            unreadCount: resolvedUnread,
             isOnline: true,
             type: 'direct' as const,
             clearedAtMillis,
@@ -1464,6 +1482,15 @@ export async function sendChatMessage(
           displayId: message.recipientDisplayId || `LP${message.recipientId.slice(0, 6).toUpperCase()}`,
         },
       };
+      if (message.recipientId !== message.senderId) {
+        chatMeta.unreadCountBy = {
+          [message.recipientId]: increment(1),
+          [message.senderId]: 0,
+        };
+        chatMeta.lastReadAtBy = {
+          [message.senderId]: Date.now(),
+        };
+      }
     } else {
       chatMeta.deletedForUsers = arrayRemove(message.senderId);
     }
@@ -1498,6 +1525,22 @@ export async function sendChatMessage(
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, collPath);
     return '';
+  }
+}
+
+export async function markDirectChatRead(chatId: string, userId: string): Promise<void> {
+  if (!chatId || !userId || !auth.currentUser) return;
+  try {
+    await setDoc(
+      doc(db, 'chats', chatId),
+      {
+        unreadCountBy: { [userId]: 0 },
+        lastReadAtBy: { [userId]: Date.now() },
+      },
+      { merge: true }
+    );
+  } catch {
+    // Non-fatal
   }
 }
 

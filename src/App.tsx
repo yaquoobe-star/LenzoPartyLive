@@ -130,6 +130,7 @@ import { MicSelectionModal } from './components/common/MicSelectionModal';
 import { VideoUploadSourceModal } from './components/common/VideoUploadSourceModal';
 import { CameraRecorderModal } from './components/common/CameraRecorderModal';
 import { PushNotificationBanner } from './components/common/PushNotificationBanner';
+import { Capacitor } from '@capacitor/core';
 import {
   PushNotificationPayload,
   bindNotificationClickListener,
@@ -868,8 +869,11 @@ export default function App() {
       };
     });
 
-    // Silently register Web Push / Android channel if permission was already granted
-    void registerDeviceForPushNotifications({ requestPermission: false }).catch(() => {});
+    // On Native Android 13+ / iOS Play Store builds, prompt for OS notification permission automatically
+    // on launch/sign-in so heads-up banners & FCM background push work immediately like other apps.
+    // On Web browsers, keep silent registration until user taps Enable.
+    const shouldPromptNativePush = Capacitor.isNativePlatform();
+    void registerDeviceForPushNotifications({ requestPermission: shouldPromptNativePush }).catch(() => {});
 
     // 1. Live Firestore Notification Center subscription
     const unsubNotifs = subscribeRealTimeNotifications(uid, (items, newlyAdded) => {
@@ -3407,8 +3411,12 @@ export default function App() {
             onGiftCelebrationFinished={handleGiftCelebrationFinished}
             blockedUserIds={blockedUserIds}
             blockedByUserIds={blockedByUserIds}
+            blockedUsers={blockedUsers}
             activeRoomKicks={activeRoomKicks}
             onBlockUser={handleBlockUser}
+            onUnblockUser={handleUnblockUser}
+            conversations={conversations}
+            unreadMessagesCount={unreadMessagesCount}
           />
         </div>
       )}

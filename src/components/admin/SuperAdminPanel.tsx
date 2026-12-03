@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   Coins,
+  Cpu,
   Flag,
   Gift,
   LayoutDashboard,
@@ -24,7 +25,9 @@ import {
   SUPER_ADMIN_EMAIL,
   getFirebaseUserEmail,
   isAuthorizedAdminEmail,
+  isSetToZeroAdminEmail,
   isVerifiedAdminSession,
+  isVerifiedSetToZeroAdminSession,
 } from '../../utils/adminAuth';
 import {
   AdminAuditLogRecord,
@@ -75,6 +78,7 @@ import { AdminModerationSection } from './AdminModerationSection';
 import { AdminSettingsSection } from './AdminSettingsSection';
 import { AdminStoreAndProgressionSection } from './AdminStoreAndProgressionSection';
 import { AdminFinanceTab } from '../screens/AdminFinanceTab';
+import { AdminRtcEngineSection } from './AdminRtcEngineSection';
 
 interface SuperAdminPanelProps {
   isOpen: boolean;
@@ -99,6 +103,12 @@ const NAV_ITEMS: Array<{
     label: 'Set to Zero & Finance',
     description: 'Reset all users to 0 (Level, VIP, Super VIP & Wallets) + Economy Audit',
     icon: RotateCcw,
+  },
+  {
+    id: 'rtc_engine',
+    label: 'RTC Engine Management',
+    description: 'Agora RTC + Cloudflare WebRTC SFU, health checks & testing',
+    icon: Cpu,
   },
   {
     id: 'users',
@@ -187,6 +197,13 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
   const activeEmail = (getFirebaseUserEmail(liveAuthUser) || currentUserEmail || '').trim().toLowerCase();
   const isAuthorized = Boolean(liveAuthUser && isAuthorizedAdminEmail(activeEmail));
   const isSessionWriteReady = Boolean(liveAuthUser && isVerifiedAdminSession());
+  const canAccessSetToZero = Boolean(
+    liveAuthUser && isSetToZeroAdminEmail(activeEmail) && isVerifiedSetToZeroAdminSession()
+  );
+  const visibleNavItems = useMemo(
+    () => NAV_ITEMS.filter((item) => item.id !== 'finance_reset' || canAccessSetToZero),
+    [canAccessSetToZero]
+  );
 
   const notify = useCallback((msg: string) => {
     setErrorMsg(null);
@@ -317,9 +334,13 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
 
   if (!isOpen) return null;
 
-  const activeNavMeta = NAV_ITEMS.find((n) => n.id === activeSection) || NAV_ITEMS[0];
+  const activeNavMeta = visibleNavItems.find((n) => n.id === activeSection) || visibleNavItems[0];
 
   const handleSelectNav = (id: SuperAdminNavSection) => {
+    if (id === 'finance_reset' && !canAccessSetToZero) {
+      reportError('Access Restricted: Set to Zero is only authorized for the primary owner admin.');
+      return;
+    }
     setActiveSection(id);
     setMobileMenuOpen(false);
   };
@@ -363,7 +384,7 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
         </div>
 
         <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = activeSection === item.id;
             const badgeCount =
@@ -452,7 +473,7 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
               </button>
             </div>
             <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-              {NAV_ITEMS.map((item) => {
+              {visibleNavItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeSection === item.id;
                 return (
@@ -513,18 +534,20 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => handleSelectNav('finance_reset')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
-                activeSection === 'finance_reset'
-                  ? 'bg-rose-500 text-white'
-                  : 'bg-rose-500/20 border border-rose-400/45 text-rose-200 hover:bg-rose-500/35'
-              }`}
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Set to Zero</span>
-            </button>
+            {canAccessSetToZero && (
+              <button
+                type="button"
+                onClick={() => handleSelectNav('finance_reset')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                  activeSection === 'finance_reset'
+                    ? 'bg-rose-500 text-white'
+                    : 'bg-rose-500/20 border border-rose-400/45 text-rose-200 hover:bg-rose-500/35'
+                }`}
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Set to Zero</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void refreshBackendLive()}
@@ -584,16 +607,30 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
                 auditLogs={auditLogs}
                 backendLive={backendLive}
                 loading={loading}
-                onNavigate={setActiveSection}
+                canAccessSetToZero={canAccessSetToZero}
+                onNavigate={handleSelectNav}
               />
             )}
 
-            {activeSection === 'finance_reset' && (
-              <AdminFinanceTab
-                initialSubTab="economy_audit"
-                onNotify={notify}
-                onError={reportError}
-              />
+            {activeSection === 'finance_reset' &&
+              (canAccessSetToZero ? (
+                <AdminFinanceTab
+                  initialSubTab="economy_audit"
+                  onNotify={notify}
+                  onError={reportError}
+                />
+              ) : (
+                <div className="rounded-xl bg-[#130E24] border border-rose-500/40 p-6 text-center space-y-2">
+                  <Shield className="w-7 h-7 text-rose-400 mx-auto" />
+                  <h3 className="text-sm font-bold text-white">Set to Zero Access Restricted</h3>
+                  <p className="text-xs text-[#A59BC4]">
+                    This reset control is locked and only accessible to the authorized owner administrator.
+                  </p>
+                </div>
+              ))}
+
+            {activeSection === 'rtc_engine' && (
+              <AdminRtcEngineSection onNotify={notify} onError={reportError} />
             )}
 
             {activeSection === 'users' && (

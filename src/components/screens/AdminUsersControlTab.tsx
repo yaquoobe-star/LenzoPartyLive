@@ -29,6 +29,7 @@ import {
   subscribeAllUsersForAdmin,
 } from '../../services/adminService';
 import { executeAdminSetSingleUserToZero } from '../../services/economyResetService';
+import { isVerifiedSetToZeroAdminSession } from '../../utils/adminAuth';
 import { VerificationTier } from '../../types';
 import { LevelBadge } from '../common/LevelBadge';
 import { SuperVipTierBadge, VipTierBadge } from '../common/AvatarWithFrame';
@@ -213,6 +214,10 @@ export const AdminUsersControlTab: React.FC<AdminUsersControlTabProps> = ({
 
   const handleSetSelectedUserToZero = async (includeEarningsWallet: boolean) => {
     if (!selectedUser) return;
+    if (!isVerifiedSetToZeroAdminSession()) {
+      onError('Access Restricted: Set to Zero is only authorized for the primary owner admin.');
+      return;
+    }
     setBusyAction('set_zero');
     const res = await executeAdminSetSingleUserToZero({
       targetUid: selectedUser.uid,
@@ -572,29 +577,31 @@ export const AdminUsersControlTab: React.FC<AdminUsersControlTabProps> = ({
                         </button>
                       </div>
 
-                      <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[10px] text-amber-200/90 font-semibold">
-                          Quick Reset: Zero Level, Coins Used, VIP, Super VIP &amp; Wallets (keeps ID/profile)
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            disabled={busyAction !== null}
-                            onClick={() => void handleSetSelectedUserToZero(true)}
-                            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white text-[10px] font-black shadow disabled:opacity-50"
-                          >
-                            {busyAction === 'set_zero' ? 'Zeroing...' : 'Set to Zero (Both Wallets)'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyAction !== null}
-                            onClick={() => void handleSetSelectedUserToZero(false)}
-                            className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-amber-200 text-[10px] font-bold disabled:opacity-50"
-                          >
-                            Zero Coins + Lv Only
-                          </button>
+                      {isVerifiedSetToZeroAdminSession() && (
+                        <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[10px] text-amber-200/90 font-semibold">
+                            Quick Reset: Zero Level, Coins Used, VIP, Super VIP &amp; Wallets (keeps ID/profile)
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={busyAction !== null}
+                              onClick={() => void handleSetSelectedUserToZero(true)}
+                              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-rose-500 to-amber-500 text-white text-[10px] font-black shadow disabled:opacity-50"
+                            >
+                              {busyAction === 'set_zero' ? 'Zeroing...' : 'Set to Zero (Both Wallets)'}
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyAction !== null}
+                              onClick={() => void handleSetSelectedUserToZero(false)}
+                              className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-amber-200 text-[10px] font-bold disabled:opacity-50"
+                            >
+                              Zero Coins + Lv Only
+                            </button>
+                          </div>
                         </div>
-                      </div>
+                      )}
                     </div>
 
                     {/* SECTION 2: EDIT NAME, USERNAME, LEVEL, VIP & VERIFICATION */}

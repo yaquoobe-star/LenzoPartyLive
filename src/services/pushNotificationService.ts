@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { PushNotifications } from '@capacitor/push-notifications';
 import {
   collection,
   deleteDoc,
@@ -59,12 +60,14 @@ export interface DispatchNotificationInput {
   allowSelf?: boolean;
 }
 
-const ANDROID_CHANNEL_ID = 'lenzo_party_alerts';
+const ANDROID_CHANNEL_ID = 'lenzo_party_heads_up_v2';
 const SEEN_PUSH_IDS = new Set<string>();
 const MAX_SEEN_CACHE = 250;
 
 let swRegistrationCache: ServiceWorkerRegistration | null = null;
 let androidChannelReady = false;
+let nativeFcmListenersBound = false;
+let latestNativeFcmToken = '';
 let audioCtx: AudioContext | null = null;
 
 function rememberSeenPushId(id: string): boolean {
@@ -207,9 +210,13 @@ export async function getPushPermissionState(): Promise<PushPermissionState> {
   if (typeof window === 'undefined') return 'unsupported';
   try {
     if (Capacitor.isNativePlatform()) {
-      const perm = await LocalNotifications.checkPermissions();
-      if (perm.display === 'granted') return 'granted';
-      if (perm.display === 'denied') return 'denied';
+      const [localPerm, fcmPerm] = await Promise.all([
+        LocalNotifications.checkPermissions().catch(() => ({ display: 'prompt' as const })),
+        PushNotifications.checkPermissions().catch(() => ({ receive: 'prompt' as const })),
+      ]);
+      if (localPerm.display === 'granted' || fcmPerm.receive === 'granted') return 'granted';
+      if (localPerm.display === 'denied' && fcmPerm.receive === 'denied') return 'denied';
+      if (localPerm.display === 'denied' || fcmPerm.receive === 'denied') return 'denied';
       return 'default';
     }
     if (!('Notification' in window)) return 'unsupported';
@@ -231,6 +238,7 @@ async function ensureAndroidChannel(): Promise<void> {
       vibration: true,
       lights: true,
       lightColor: '#F328D5',
+      sound: 'default',
     });
     androidChannelReady = true;
   } catch {
@@ -238,8 +246,87 @@ async function ensureAndroidChannel(): Promise<void> {
   }
 }
 
+async function syncNativeFcmTokenToServer(fcmToken: string, platform: 'android' | 'ios'): Promise<void> {
+  const cleanToken = String(fcmToken || '').trim();
+  const user = auth.currentUser;
+  if (!cleanToken || !user) return;
+
+  const fcmEndpoint = `fcm://${platform}/${cleanToken}`;
+  const tokenTail = cleanToken.slice(-16).replace(/[^a-zA-Z0-9_-]/g, '') || 'token';
+  const subId = `fcm_${platform}_${user.uid.slice(0, 12)}_${tokenTail}`.slice(0, 64);
+  const deviceLabel = `${platform.toUpperCase()} Native App (FCM)`;
+
+  await Promise.allSettled([
+    setDoc(
+      doc(db, `users/${user.uid}/push_subscriptions`, subId),
+      {
+        userId: user.uid,
+        platform,
+        fcmToken: cleanToken,
+        endpoint: fcmEndpoint,
+        deviceLabel,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    ),
+    apiFetch('/api/push/subscribe', {
+      method: 'POST',
+      body: JSON.stringify({
+        endpoint: fcmEndpoint,
+        fcmToken: cleanToken,
+        platform,
+        deviceLabel,
+      }),
+    }),
+  ]);
+}
+
+async function ensureNativeFcmListeners(platform: 'android' | 'ios'): Promise<void> {
+  if (!Capacitor.isNativePlatform() || nativeFcmListenersBound) return;
+  nativeFcmListenersBound = true;
+
+  try {
+    await PushNotifications.addListener('registration', (token) => {
+      const fcmToken = String(token?.value || '').trim();
+      if (!fcmToken) return;
+      latestNativeFcmToken = fcmToken;
+      void syncNativeFcmTokenToServer(fcmToken, platform);
+    });
+
+    await PushNotifications.addListener('registrationError', (err) => {
+      console.warn('[Push] Native FCM registration notice:', err);
+    });
+
+    // When an FCM push arrives while the app is open in foreground, Android does not auto-show
+    // a heads-up tray banner — route it cleanly through LocalNotifications (deduplicated by ID).
+    await PushNotifications.addListener('pushNotificationReceived', (notification) => {
+      const data = (notification?.data || {}) as Record<string, any>;
+      const title = String(notification?.title || data.title || 'Lenzo Party Live').trim();
+      const message = String(notification?.body || data.message || '').trim();
+      if (!title && !message) return;
+      const notifId = String(data.id || notification?.id || `fcm_${Date.now()}`);
+      void deliverOsDeviceNotification({
+        id: notifId,
+        type: normalizeNotificationCategory(data.type || 'system'),
+        title,
+        message,
+        avatar: typeof data.avatar === 'string' ? data.avatar : undefined,
+        senderId: typeof data.senderId === 'string' ? data.senderId : undefined,
+        senderName: typeof data.senderName === 'string' ? data.senderName : undefined,
+        actionType: data.actionType as NotificationActionType | undefined,
+        targetId: typeof data.targetId === 'string' ? data.targetId : undefined,
+        priority: data.priority === 'urgent' || data.priority === 'high' ? data.priority : 'high',
+        createdAtMs: Date.now(),
+      });
+    });
+  } catch (err) {
+    nativeFcmListenersBound = false;
+    console.warn('[Push] Failed to bind native FCM listeners:', err);
+  }
+}
+
 /**
- * Register Service Worker + Web Push VAPID subscription OR Native Android notification channel.
+ * Register Service Worker + Web Push VAPID subscription OR Native Android/iOS FCM + Heads-Up Channel.
  */
 export async function registerDeviceForPushNotifications(
   options: { requestPermission?: boolean } = {}
@@ -260,42 +347,69 @@ export async function registerDeviceForPushNotifications(
     return { permission: 'unsupported', subscribed: false, platform };
   }
 
-  // 1. Native Capacitor Android / iOS Path
+  // 1. Native Capacitor Android / iOS Path (Android 13+ POST_NOTIFICATIONS + Real FCM Token)
   if (Capacitor.isNativePlatform()) {
+    const nativePlatform: 'android' | 'ios' = platform === 'ios' ? 'ios' : 'android';
     try {
       await ensureAndroidChannel();
-      let perm = await LocalNotifications.checkPermissions();
-      if (perm.display !== 'granted' && options.requestPermission) {
-        perm = await LocalNotifications.requestPermissions();
+      await ensureNativeFcmListeners(nativePlatform);
+
+      let [localPerm, fcmPerm] = await Promise.all([
+        LocalNotifications.checkPermissions().catch(() => ({ display: 'prompt' as const })),
+        PushNotifications.checkPermissions().catch(() => ({ receive: 'prompt' as const })),
+      ]);
+
+      const alreadyGranted = localPerm.display === 'granted' || fcmPerm.receive === 'granted';
+      if (!alreadyGranted && options.requestPermission) {
+        // Request via PushNotifications first (shows Android 13+ POST_NOTIFICATIONS system dialog)
+        fcmPerm = await PushNotifications.requestPermissions().catch(() => fcmPerm);
+        if (fcmPerm.receive !== 'granted') {
+          localPerm = await LocalNotifications.requestPermissions().catch(() => localPerm);
+        } else {
+          localPerm = await LocalNotifications.checkPermissions().catch(() => ({ display: 'granted' as const }));
+        }
       }
-      const mapped: PushPermissionState =
-        perm.display === 'granted' ? 'granted' : perm.display === 'denied' ? 'denied' : 'default';
 
-      if (mapped === 'granted' && user) {
-        const nativeEndpoint = `capacitor://${platform}/${user.uid}`;
-        const subId = `cap_${platform}_${user.uid.slice(0, 16)}`.replace(/[^a-zA-Z0-9_-]/g, '');
-        await setDoc(
-          doc(db, `users/${user.uid}/push_subscriptions`, subId),
-          {
-            userId: user.uid,
-            platform,
-            endpoint: nativeEndpoint,
-            deviceLabel: `${platform.toUpperCase()} Native App`,
-            updatedAt: new Date().toISOString(),
-          },
-          { merge: true }
-        ).catch(() => {});
+      const isGranted = localPerm.display === 'granted' || fcmPerm.receive === 'granted';
+      const isDenied = !isGranted && (localPerm.display === 'denied' || fcmPerm.receive === 'denied');
+      const mapped: PushPermissionState = isGranted ? 'granted' : isDenied ? 'denied' : 'default';
 
-        void apiFetch('/api/push/subscribe', {
-          method: 'POST',
-          body: JSON.stringify({
-            endpoint: nativeEndpoint,
-            platform,
-            deviceLabel: `${platform.toUpperCase()} Native App`,
-          }),
-        }).catch(() => {});
+      if (mapped === 'granted') {
+        // Trigger real Firebase Cloud Messaging registration so Android delivers background/closed-app pushes
+        void PushNotifications.register().catch((err) => {
+          console.warn('[Push] PushNotifications.register notice:', err);
+        });
 
-        return { permission: 'granted', subscribed: true, platform };
+        if (user) {
+          if (latestNativeFcmToken) {
+            await syncNativeFcmTokenToServer(latestNativeFcmToken, nativePlatform);
+          } else {
+            const nativeEndpoint = `capacitor://${nativePlatform}/${user.uid}`;
+            const subId = `cap_${nativePlatform}_${user.uid.slice(0, 16)}`.replace(/[^a-zA-Z0-9_-]/g, '');
+            await setDoc(
+              doc(db, `users/${user.uid}/push_subscriptions`, subId),
+              {
+                userId: user.uid,
+                platform: nativePlatform,
+                endpoint: nativeEndpoint,
+                deviceLabel: `${nativePlatform.toUpperCase()} Native App`,
+                updatedAt: new Date().toISOString(),
+              },
+              { merge: true }
+            ).catch(() => {});
+
+            void apiFetch('/api/push/subscribe', {
+              method: 'POST',
+              body: JSON.stringify({
+                endpoint: nativeEndpoint,
+                platform: nativePlatform,
+                deviceLabel: `${nativePlatform.toUpperCase()} Native App`,
+              }),
+            }).catch(() => {});
+          }
+
+          return { permission: 'granted', subscribed: true, platform };
+        }
       }
 
       return { permission: mapped, subscribed: false, platform };
@@ -405,7 +519,17 @@ export async function registerDeviceForPushNotifications(
  */
 export async function unregisterDevicePushNotifications(): Promise<void> {
   try {
-    if (!Capacitor.isNativePlatform() && 'serviceWorker' in navigator) {
+    if (Capacitor.isNativePlatform()) {
+      const platform = Capacitor.getPlatform() === 'ios' ? 'ios' : 'android';
+      if (auth.currentUser && latestNativeFcmToken) {
+        await apiFetch('/api/push/unsubscribe', {
+          method: 'POST',
+          body: JSON.stringify({ endpoint: `fcm://${platform}/${latestNativeFcmToken}` }),
+        }).catch(() => {});
+      }
+      return;
+    }
+    if ('serviceWorker' in navigator) {
       const reg = swRegistrationCache || (await navigator.serviceWorker.getRegistration('/'));
       const sub = await reg?.pushManager?.getSubscription();
       if (sub) {
@@ -446,12 +570,15 @@ export async function deliverOsDeviceNotification(
     triggerNotificationVibration(priority);
   }
 
-  // Native Android / iOS system tray notification
+  // Native Android / iOS system tray & top-screen heads-up banner notification
   if (Capacitor.isNativePlatform()) {
     try {
       await ensureAndroidChannel();
-      const perm = await LocalNotifications.checkPermissions();
-      if (perm.display === 'granted') {
+      const [localPerm, fcmPerm] = await Promise.all([
+        LocalNotifications.checkPermissions().catch(() => ({ display: 'prompt' as const })),
+        PushNotifications.checkPermissions().catch(() => ({ receive: 'prompt' as const })),
+      ]);
+      if (localPerm.display === 'granted' || fcmPerm.receive === 'granted') {
         const numericId = Math.abs(
           Array.from(payload.id).reduce((acc, ch) => ((acc << 5) - acc + ch.charCodeAt(0)) | 0, 0)
         ) % 2147480000;
@@ -462,7 +589,10 @@ export async function deliverOsDeviceNotification(
               title: payload.title,
               body: payload.message,
               channelId: ANDROID_CHANNEL_ID,
-              schedule: { at: new Date(Date.now() + 80) },
+              smallIcon: 'ic_stat_lenzo',
+              iconColor: '#F328D5',
+              sound: merged.soundEnabled ? 'default' : undefined,
+              autoCancel: true,
               extra: {
                 id: payload.id,
                 type: payload.type,
@@ -566,6 +696,26 @@ export function bindNotificationClickListener(
         });
       }
     }).catch(() => {});
+
+    void PushNotifications.addListener('pushNotificationActionPerformed', (event) => {
+      if (removed) return;
+      const data = (event?.notification?.data || {}) as Record<string, any>;
+      onAction({
+        actionType: data.actionType,
+        targetId: data.targetId,
+        senderId: data.senderId,
+        type: normalizeNotificationCategory(data.type),
+      });
+    }).then((handle) => {
+      if (removed) {
+        void handle.remove();
+      } else {
+        cleanups.push(() => {
+          void handle.remove();
+        });
+      }
+    }).catch(() => {});
+
     cleanups.push(() => {
       removed = true;
     });

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { NotificationActionType, NotificationCategory, NotificationItem } from '../../types';
 import { auth } from '../../firebase';
+import { Capacitor } from '@capacitor/core';
 import {
   PushPermissionState,
   clearAllNotifications,
@@ -28,6 +29,7 @@ import {
   registerDeviceForPushNotifications,
   subscribeRealTimeNotifications,
 } from '../../services/pushNotificationService';
+import { openNativeAppSettings } from '../../utils/mediaDeviceHelper';
 
 interface NotificationsModalProps {
   isOpen: boolean;
@@ -99,8 +101,15 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   const handleEnablePush = async () => {
     setEnablingPush(true);
     try {
+      if (permissionState === 'denied' && Capacitor.isNativePlatform()) {
+        await openNativeAppSettings();
+        return;
+      }
       const res = await registerDeviceForPushNotifications({ requestPermission: true });
       setPermissionState(res.permission);
+      if (res.permission === 'denied' && Capacitor.isNativePlatform()) {
+        await openNativeAppSettings();
+      }
     } finally {
       setEnablingPush(false);
     }
@@ -236,16 +245,20 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
         </div>
 
         {/* Enable Device Push Notifications Callout */}
-        {permissionState === 'default' && (
+        {(permissionState === 'default' || permissionState === 'denied') && (
           <div className="mx-3 mt-3 p-3 rounded-2xl bg-gradient-to-r from-[#8B20FF]/20 via-[#F328D5]/15 to-[#06B6D4]/15 border border-[#F328D5]/35 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-xl bg-[#F328D5]/25 text-[#F328D5] flex items-center justify-center shrink-0">
                 <BellRing className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <p className="text-xs font-extrabold text-white truncate">Turn On Push Alerts</p>
+                <p className="text-xs font-extrabold text-white truncate">
+                  {permissionState === 'denied' ? 'Phone Notifications Blocked' : 'Turn On Phone Push Alerts'}
+                </p>
                 <p className="text-[10px] text-[#C5B9DE] leading-tight">
-                  Get instant alerts for chats, gifts, live hosts, PK &amp; payouts
+                  {permissionState === 'denied'
+                    ? 'Allow Notifications in Android Settings to get top-screen banners'
+                    : 'Get instant top-screen alerts for chats, gifts, live hosts, PK & payouts'}
                 </p>
               </div>
             </div>
@@ -255,7 +268,11 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
               onClick={() => void handleEnablePush()}
               className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-[11px] font-black shrink-0 shadow-md active:scale-95 disabled:opacity-50"
             >
-              {enablingPush ? 'Enabling...' : 'Enable'}
+              {enablingPush
+                ? 'Opening...'
+                : permissionState === 'denied' && Capacitor.isNativePlatform()
+                  ? 'Settings'
+                  : 'Enable'}
             </button>
           </div>
         )}

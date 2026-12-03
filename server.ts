@@ -10,6 +10,8 @@ import { WebSocketServer, WebSocket } from 'ws';
 import agoraTokenPkg from 'agora-token';
 import type WebPushType from 'web-push';
 import type NodemailerType from 'nodemailer';
+import { createRtcEngineController } from './server/rtcEngineRouter';
+import type { RtcEngineId, RtcProviderSlug, RtcRoomStatus } from './src/shared/rtcEngineTypes';
 import {
   ALL_100_LEVELS,
   ACHIEVEMENT_BADGE_DEFINITIONS,
@@ -427,6 +429,7 @@ function formatCompactCount(num: number): string {
 }
 
 const SUPER_ADMIN_EMAIL = 'malikyaqobniazgudara@gmail.com';
+const SET_TO_ZERO_ADMIN_EMAIL = 'saifkhokhar657@gmail.com';
 const AUTHORIZED_ADMIN_EMAILS = new Set([
   'malikyaqobniazgudara@gmail.com',
   'malikyaqoobniazgudara@gmail.com',
@@ -443,6 +446,12 @@ function isVerifiedAdmin(req: AuthenticatedRequest): boolean {
     req.firebaseUser.signInProvider === 'password' ||
     req.firebaseUser.linkedProviders?.includes('google.com')
   );
+}
+
+function isVerifiedSetToZeroAdmin(req: AuthenticatedRequest): boolean {
+  if (!isVerifiedAdmin(req)) return false;
+  const email = req.firebaseUser?.email?.trim().toLowerCase() || '';
+  return email === SET_TO_ZERO_ADMIN_EMAIL;
 }
 
 // Per-user rate limiters (comment / heart spam protection)
@@ -490,6 +499,9 @@ interface ServerLiveStream {
   uniqueViewerIds: Set<string>;
   recentJoinAnnouncements: Map<string, number>;
   comments: any[];
+  rtcEngine?: RtcEngineId;
+  rtcProvider?: RtcProviderSlug;
+  rtcStatus?: RtcRoomStatus;
 }
 
 interface ServerPartyMusicTrack {
@@ -562,6 +574,9 @@ interface ServerPartyRoom {
   seatTheme?: 'default' | 'gold' | 'green';
   seatDesign?: 'throne' | 'crystal' | 'cyber';
   musicState?: ServerPartyMusicState;
+  rtcEngine?: RtcEngineId;
+  rtcProvider?: RtcProviderSlug;
+  rtcStatus?: RtcRoomStatus;
 }
 
 interface BroadcasterMetricRecord {
@@ -615,6 +630,7 @@ const recentlyClosedStreamIds = new Map<string, number>();
 const recentlyClosedRoomIds = new Map<string, number>();
 const broadcasterMetricsMap = new Map<string, BroadcasterMetricRecord>();
 const contributorMetricsMap = new Map<string, ContributorMetricRecord>();
+let rtcEngineController: ReturnType<typeof createRtcEngineController> | null = null;
 
 let rankingConfig: RankingConfig = {
   giftValueWeight: 1.0,
@@ -868,6 +884,9 @@ function serializeLiveStream(stream: ServerLiveStream) {
     announcement: stream.announcement || '',
     allowGuests: stream.allowGuests,
     isPrivate: stream.isPrivate,
+    rtcEngine: stream.rtcEngine || 'AGORA',
+    rtcProvider: stream.rtcProvider || 'agora',
+    rtcStatus: stream.rtcStatus || 'active',
   };
 }
 
@@ -1084,6 +1103,9 @@ function serializePartyRoom(room: ServerPartyRoom) {
         ? room.seatDesign
         : 'throne',
     musicState: serializePartyMusicState(room),
+    rtcEngine: room.rtcEngine || 'AGORA',
+    rtcProvider: room.rtcProvider || 'agora',
+    rtcStatus: room.rtcStatus || 'active',
   };
 }
 
@@ -1158,6 +1180,7 @@ function closePartyRoomAuthoritatively(room: ServerPartyRoom, reason = 'auto_clo
   }
   partyRoomsMap.delete(room.id);
   recentlyClosedRoomIds.set(room.id, Date.now());
+  rtcEngineController?.markRoomEnded(room.id);
 
   const autoClosed = reason === 'auto_closed_empty' || reason === 'auto_closed_host_left';
   const closeMessage =
@@ -1194,6 +1217,7 @@ function closeLiveStreamAuthoritatively(stream: ServerLiveStream, reason = 'auto
   stream.viewers.clear();
   liveStreamsMap.delete(stream.id);
   recentlyClosedStreamIds.set(stream.id, Date.now());
+  rtcEngineController?.markRoomEnded(stream.id);
 
   const metric = broadcasterMetricsMap.get(stream.host?.id);
   if (metric && metric.liveStreamId === stream.id) {
@@ -1381,6 +1405,27 @@ function markPartyParticipantLeft(room: ServerPartyRoom, userId: string, reason 
       }
     : null;
   const isTransientDisconnect = reason === 'disconnect_timeout' || reason === 'heartbeat_timeout';
+
+  // STRICT SEAT PERSISTENCE INVARIANT:
+  // A Host or seated guest MUST NEVER vanish from their seat or trigger room:seat_vacated /
+  // room:participant_left due to a transient WebSocket drop or heartbeat timeout while their
+  // Agora audio stream is still active. Seats ONLY vacate on explicit_leave, removed_by_host,
+  // kicked, blocked, or room_closed!
+  if (isTransientDisconnect && (isHost || Boolean(seatedMatch))) {
+    if (isHost) {
+      if (!room.seats[0] && room.host && !room.hostExplicitlyLeft) {
+        room.seats[0] = room.host;
+      }
+      broadcastToRoom(room.id, 'room:host_reconnecting', {
+        roomId: room.id,
+        hostId: userId,
+        reason,
+        timestamp: Date.now(),
+      });
+    }
+    return;
+  }
+
   const wasParticipant = room.participants.delete(userId);
   if (isHost) {
     room.hostPresent = false;
@@ -1402,18 +1447,6 @@ function markPartyParticipantLeft(room: ServerPartyRoom, userId: string, reason 
           reason: 'host_left',
         });
       }
-    } else if (isTransientDisconnect) {
-      // STRICT HOST PROTECTION: Temporary Host network drop NEVER removes Host from Seat #0
-      // and NEVER closes the party room while participants remain active!
-      if (!room.seats[0] && room.host) {
-        room.seats[0] = room.host;
-      }
-      broadcastToRoom(room.id, 'room:host_reconnecting', {
-        roomId: room.id,
-        hostId: userId,
-        reason,
-        timestamp: Date.now(),
-      });
     }
   }
 
@@ -1422,17 +1455,15 @@ function markPartyParticipantLeft(room: ServerPartyRoom, userId: string, reason 
     broadcastToRoom(room.id, 'room:seat_request_cancelled', { roomId: room.id, userId });
   }
 
-  // Clear ONLY this user's own seat — and NEVER vacate Host Seat #0 on transient network disconnects!
+  // Clear ONLY this explicitly departing / removed user's own seat — never disturb any other seat!
   const vacatedSeats: Array<{ index: number; removedUser: any }> = [];
-  if (!(isHost && isTransientDisconnect)) {
-    for (let idx = 0; idx < room.seats.length; idx++) {
-      const occupant = room.seats[idx];
-      if (occupant && (occupant.id === userId || (isHost && idx === 0 && occupant.id === room.host?.id))) {
-        vacatedSeats.push({ index: idx, removedUser: occupant });
-        room.seats[idx] = null;
-        room.mutedSeatIndices.delete(idx);
-        room.seatJoinedAt?.delete(userId);
-      }
+  for (let idx = 0; idx < room.seats.length; idx++) {
+    const occupant = room.seats[idx];
+    if (occupant && (occupant.id === userId || (isHost && idx === 0 && occupant.id === room.host?.id))) {
+      vacatedSeats.push({ index: idx, removedUser: occupant });
+      room.seats[idx] = null;
+      room.mutedSeatIndices.delete(idx);
+      room.seatJoinedAt?.delete(userId);
     }
   }
 
@@ -4307,6 +4338,12 @@ app.post('/api/rooms/create', (req: AuthenticatedRequest, res: Response) => {
   const seats = Array(normalizedMaxSeats).fill(null);
   seats[0] = host;
 
+  const rtcBinding = rtcEngineController?.ensureRoomBinding({
+    roomId,
+    roomKind: 'party',
+    hostId: host.id,
+  });
+
   const newRoom: ServerPartyRoom = {
     id: roomId,
     displayId: sanitizeText(displayId, 24) || Math.floor(10000 + Math.random() * 90000).toString(),
@@ -4339,6 +4376,9 @@ app.post('/api/rooms/create', (req: AuthenticatedRequest, res: Response) => {
     backgroundType: safeBgType,
     backgroundId: safeBgId,
     backgroundImage: safeBgImage,
+    rtcEngine: rtcBinding?.rtcEngine || 'AGORA',
+    rtcProvider: rtcBinding?.rtcProvider || 'agora',
+    rtcStatus: rtcBinding?.rtcStatus || 'active',
   };
 
   newRoom.participants.set(host.id, {
@@ -4633,36 +4673,36 @@ app.get('/api/rooms/:roomId/authoritative-state', (req: Request, res: Response) 
     });
   }
 
-  // Deduplicate and prune only genuinely expired non-host seats with no live WS or recent heartbeat
+  // Read-only authoritative snapshot: deduplicate seats cleanly without EVER auto-evicting
+  // seated speakers or Host on transient WS/heartbeat hiccups.
   const safeMax = resolveSafeServerMaxSeats(room.maxSeats, room.seats, 8);
   const deduped = deduplicateServerSeats(room.seats, safeMax, room.host?.id);
   const lastSeenByUserId: Record<string, number> = {};
-  const connectedParticipantIds: string[] = [];
+  const connectedSet = new Set<string>();
 
   for (const [uid, participant] of room.participants.entries()) {
     lastSeenByUserId[uid] = participant.lastSeen;
     if (now - participant.lastSeen <= SEAT_ORPHAN_EXPIRY_MS || hasOtherSocketInRoom(uid, room.id)) {
-      connectedParticipantIds.push(uid);
+      connectedSet.add(uid);
     }
   }
 
-  const connectedSet = new Set(connectedParticipantIds);
   const validatedSeats = deduped.map((occupant, idx) => {
     if (!occupant || !occupant.id) return null;
     const uid = String(occupant.id);
     if (idx === 0 && room.host?.id && uid === room.host.id) {
-      return room.hostExplicitlyLeft ? null : occupant;
-    }
-    if (connectedSet.has(uid) || hasOtherSocketInRoom(uid, room.id) || room.disconnectedUsers.has(uid)) {
+      if (room.hostExplicitlyLeft) return null;
+      connectedSet.add(uid);
+      if (!lastSeenByUserId[uid]) lastSeenByUserId[uid] = now;
       return occupant;
     }
-    const joinedAt = room.seatJoinedAt?.get(uid) || room.startTime || now;
-    if (now - joinedAt < SEAT_ORPHAN_EXPIRY_MS) {
-      return occupant;
-    }
-    return null;
+    // Preserve every seated occupant until they explicitly leave or Host/Moderator removes them
+    connectedSet.add(uid);
+    if (!lastSeenByUserId[uid]) lastSeenByUserId[uid] = room.seatJoinedAt?.get(uid) || now;
+    return occupant;
   });
 
+  const connectedParticipantIds = Array.from(connectedSet);
   room.seats = validatedSeats;
 
   return res.json({
@@ -4689,6 +4729,7 @@ function ensurePartyRoomHydrated(
     host?: any;
     title?: string;
     maxSeats?: number;
+    seats?: (any | null)[];
     backgroundType?: string;
     backgroundId?: string;
     backgroundImage?: string;
@@ -4707,8 +4748,12 @@ function ensurePartyRoomHydrated(
     : null;
   if (!hostObj || !hostObj.id) return null;
 
-  const maxSeats = clampServerMaxSeatsForHostLevel(meta?.maxSeats, hostObj);
-  const seats: (any | null)[] = Array(maxSeats).fill(null);
+  const incomingSeats = Array.isArray(meta?.seats) ? meta.seats : [];
+  const maxSeats = resolveSafeServerMaxSeats(meta?.maxSeats, incomingSeats, 8);
+  const seats: (any | null)[] = deduplicateServerSeats(incomingSeats, maxSeats, hostObj.id);
+  if (!seats[0] && hostObj) {
+    seats[0] = hostObj;
+  }
 
   const hydrated: ServerPartyRoom = {
     id: roomId,
@@ -7262,6 +7307,11 @@ app.post('/api/live/start', (req: AuthenticatedRequest, res: Response) => {
   }
 
   const now = Date.now();
+  const rtcBinding = rtcEngineController?.ensureRoomBinding({
+    roomId: streamId,
+    roomKind: 'live',
+    hostId: host.id,
+  });
   const newStream: ServerLiveStream = {
     id: streamId,
     title: cleanTitle,
@@ -7289,6 +7339,9 @@ app.post('/api/live/start', (req: AuthenticatedRequest, res: Response) => {
     uniqueViewerIds: new Set(),
     recentJoinAnnouncements: new Map(),
     comments: [],
+    rtcEngine: rtcBinding?.rtcEngine || 'AGORA',
+    rtcProvider: rtcBinding?.rtcProvider || 'agora',
+    rtcStatus: rtcBinding?.rtcStatus || 'active',
   };
 
   recentlyClosedStreamIds.delete(streamId);
@@ -8419,6 +8472,39 @@ const handleAgoraTokenRequest = (req: AuthenticatedRequest, res: Response) => {
 
 app.post('/api/agora/token', handleAgoraTokenRequest);
 app.post('/api/agora/refresh-token', handleAgoraTokenRequest);
+
+// ============================================================================
+// DUAL RTC ENGINE ARCHITECTURE (AGORA DEFAULT + CLOUDFLARE REALTIME SFU)
+// ============================================================================
+rtcEngineController = createRtcEngineController({
+  isVerifiedAdmin,
+  isUserBlockedBy,
+  mintAgoraRtcToken,
+  getActivePartyRoomCounts: () => ({
+    rooms: Array.from(partyRoomsMap.values())
+      .filter((r) => r.status !== 'closed')
+      .map((r) => ({
+        id: r.id,
+        hostId: r.host?.id || '',
+        participantCount: r.participants.size,
+        rtcEngine: r.rtcEngine || 'AGORA',
+      })),
+  }),
+  getActiveLiveStreamCounts: () => ({
+    streams: Array.from(liveStreamsMap.values())
+      .filter((s) => s.status !== 'closed' && s.isLive)
+      .map((s) => ({
+        id: s.id,
+        hostId: s.host?.id || '',
+        participantCount: s.viewers.size + (s.hostPresent ? 1 : 0),
+        rtcEngine: s.rtcEngine || 'AGORA',
+      })),
+  }),
+});
+
+app.use('/api/admin/rtc', rtcEngineController.adminRouter);
+app.use('/admin/rtc', rtcEngineController.adminRouter);
+app.use('/api/rtc', rtcEngineController.rtcRouter);
 
 // ============================================================================
 // AUTHORITATIVE 100-LEVEL, 12-VIP, 6-SUPER-VIP, ACHIEVEMENT & ADMIN ENGINE
@@ -10317,8 +10403,10 @@ app.get('/api/admin/economy/reset-status', (req: AuthenticatedRequest, res: Resp
 });
 
 app.post('/api/admin/economy/reset-progression-store', (req: AuthenticatedRequest, res: Response) => {
-  if (!isVerifiedAdmin(req)) {
-    return res.status(403).json({ error: 'Forbidden: Super Admin authorization required.' });
+  if (!isVerifiedSetToZeroAdmin(req)) {
+    return res.status(403).json({
+      error: 'Forbidden: Set to Zero access is strictly restricted to the authorized owner admin.',
+    });
   }
   const confirmationPhrase = sanitizeText(req.body?.confirmationPhrase, 80);
   const backupId = sanitizeText(req.body?.backupId, 128);
@@ -10578,7 +10666,7 @@ app.post('/api/finance/admin/qa-suite', (req: AuthenticatedRequest, res: Respons
 });
 
 // ============================================================================
-// UNIVERSAL PUSH NOTIFICATIONS ENGINE (Web Push VAPID + Real-Time WebSocket)
+// UNIVERSAL PUSH NOTIFICATIONS ENGINE (Web Push VAPID + Android/iOS FCM v1 + WebSocket)
 // ============================================================================
 interface StoredPushSubscription {
   id: string;
@@ -10586,6 +10674,7 @@ interface StoredPushSubscription {
   platform: 'web' | 'android' | 'ios';
   deviceLabel: string;
   endpoint: string;
+  fcmToken?: string;
   keys?: {
     p256dh: string;
     auth: string;
@@ -10682,6 +10771,234 @@ function persistPushSubscriptionsToDisk() {
 
 initWebPushEngine();
 
+const ANDROID_FCM_CHANNEL_ID = 'lenzo_party_heads_up_v2';
+
+interface FcmServiceAccountCredentials {
+  projectId: string;
+  clientEmail: string;
+  privateKey: string;
+  tokenUri: string;
+}
+
+let cachedFcmAccessToken: { token: string; expiresAtMs: number } | null = null;
+
+function loadFcmServiceAccountCredentials(): FcmServiceAccountCredentials | null {
+  const fallbackProjectId = String(process.env.FIREBASE_PROJECT_ID || 'confident-drake-3bcxw').trim();
+  const rawJson = String(
+    process.env.FIREBASE_SERVICE_ACCOUNT_JSON || process.env.FCM_SERVICE_ACCOUNT_JSON || ''
+  ).trim();
+
+  if (rawJson) {
+    try {
+      const decoded = rawJson.startsWith('{')
+        ? rawJson
+        : Buffer.from(rawJson, 'base64').toString('utf8');
+      const parsed = JSON.parse(decoded);
+      const clientEmail = String(parsed?.client_email || '').trim();
+      const privateKey = String(parsed?.private_key || '').replace(/\\n/g, '\n').trim();
+      const projectId = String(parsed?.project_id || fallbackProjectId).trim();
+      const tokenUri = String(parsed?.token_uri || 'https://oauth2.googleapis.com/token').trim();
+      if (clientEmail && privateKey && projectId) {
+        return { projectId, clientEmail, privateKey, tokenUri };
+      }
+    } catch (err) {
+      console.warn('[Push:FCM] Failed to parse FIREBASE_SERVICE_ACCOUNT_JSON:', err);
+    }
+  }
+
+  const envEmail = String(process.env.FCM_CLIENT_EMAIL || process.env.FIREBASE_CLIENT_EMAIL || '').trim();
+  const envKey = String(process.env.FCM_PRIVATE_KEY || process.env.FIREBASE_PRIVATE_KEY || '')
+    .replace(/\\n/g, '\n')
+    .trim();
+  if (envEmail && envKey && fallbackProjectId) {
+    return {
+      projectId: fallbackProjectId,
+      clientEmail: envEmail,
+      privateKey: envKey,
+      tokenUri: 'https://oauth2.googleapis.com/token',
+    };
+  }
+
+  return null;
+}
+
+function isFcmConfigured(): boolean {
+  return loadFcmServiceAccountCredentials() !== null;
+}
+
+function base64UrlEncode(input: string | Buffer): string {
+  return Buffer.from(input)
+    .toString('base64')
+    .replace(/=/g, '')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_');
+}
+
+async function getFcmOAuthAccessToken(creds: FcmServiceAccountCredentials): Promise<string | null> {
+  if (cachedFcmAccessToken && Date.now() < cachedFcmAccessToken.expiresAtMs - 120_000) {
+    return cachedFcmAccessToken.token;
+  }
+
+  try {
+    const nowSec = Math.floor(Date.now() / 1000);
+    const header = base64UrlEncode(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+    const claims = base64UrlEncode(
+      JSON.stringify({
+        iss: creds.clientEmail,
+        scope: 'https://www.googleapis.com/auth/firebase.messaging',
+        aud: creds.tokenUri,
+        iat: nowSec,
+        exp: nowSec + 3600,
+      })
+    );
+    const unsignedJwt = `${header}.${claims}`;
+    const signer = crypto.createSign('RSA-SHA256');
+    signer.update(unsignedJwt);
+    signer.end();
+    const signature = base64UrlEncode(signer.sign(creds.privateKey));
+    const assertion = `${unsignedJwt}.${signature}`;
+
+    const tokenRes = await fetch(creds.tokenUri, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        assertion,
+      }),
+    });
+
+    if (!tokenRes.ok) {
+      const errText = await tokenRes.text().catch(() => '');
+      console.warn('[Push:FCM] OAuth token exchange failed:', tokenRes.status, errText.slice(0, 200));
+      return null;
+    }
+
+    const tokenJson = (await tokenRes.json().catch(() => null)) as {
+      access_token?: string;
+      expires_in?: number;
+    } | null;
+    const accessToken = String(tokenJson?.access_token || '').trim();
+    if (!accessToken) return null;
+
+    const expiresInMs = Math.max(300, Number(tokenJson?.expires_in || 3600)) * 1000;
+    cachedFcmAccessToken = { token: accessToken, expiresAtMs: Date.now() + expiresInMs };
+    return accessToken;
+  } catch (err) {
+    console.warn('[Push:FCM] OAuth JWT signing error:', err);
+    return null;
+  }
+}
+
+function resolveFcmTokenFromSub(sub: StoredPushSubscription): string {
+  if (sub.fcmToken && sub.fcmToken.trim().length >= 20) {
+    return sub.fcmToken.trim();
+  }
+  const match = /^fcm:\/\/(?:android|ios)\/(.+)$/.exec(String(sub.endpoint || '').trim());
+  return match && match[1] && match[1].trim().length >= 20 ? match[1].trim() : '';
+}
+
+function removeDeadPushSubscription(uid: string, endpoint: string) {
+  const current = pushSubscriptionsByUser.get(uid) || [];
+  const next = current.filter((item) => item.endpoint !== endpoint);
+  if (next.length > 0) {
+    pushSubscriptionsByUser.set(uid, next);
+  } else {
+    pushSubscriptionsByUser.delete(uid);
+  }
+  persistPushSubscriptionsToDisk();
+}
+
+async function deliverFcmPushToSubscription(
+  uid: string,
+  sub: StoredPushSubscription,
+  notification: ServerPushPayload
+): Promise<boolean> {
+  const fcmToken = resolveFcmTokenFromSub(sub);
+  if (!fcmToken) return false;
+
+  const creds = loadFcmServiceAccountCredentials();
+  if (!creds) return false;
+
+  const accessToken = await getFcmOAuthAccessToken(creds);
+  if (!accessToken) return false;
+
+  try {
+    const fcmUrl = `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(creds.projectId)}/messages:send`;
+    const response = await fetch(fcmUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        message: {
+          token: fcmToken,
+          notification: {
+            title: notification.title,
+            body: notification.message,
+          },
+          android: {
+            priority: 'HIGH',
+            notification: {
+              channel_id: ANDROID_FCM_CHANNEL_ID,
+              sound: 'default',
+              default_vibrate_timings: true,
+              notification_priority: 'PRIORITY_MAX',
+              visibility: 'PUBLIC',
+              color: '#F328D5',
+              icon: 'ic_stat_lenzo',
+              tag: `lenzo-${notification.type}-${notification.id}`.slice(0, 64),
+            },
+          },
+          apns: {
+            headers: {
+              'apns-priority': '10',
+            },
+            payload: {
+              aps: {
+                sound: 'default',
+                badge: 1,
+              },
+            },
+          },
+          data: {
+            id: String(notification.id || ''),
+            type: String(notification.type || 'system'),
+            title: String(notification.title || ''),
+            message: String(notification.message || ''),
+            actionType: String(notification.actionType || 'open_notifications'),
+            targetId: String(notification.targetId || ''),
+            senderId: String(notification.senderId || ''),
+            senderName: String(notification.senderName || ''),
+            priority: String(notification.priority || 'high'),
+          },
+        },
+      }),
+    });
+
+    if (response.ok) {
+      return true;
+    }
+
+    const errJson = (await response.json().catch(() => null)) as any;
+    const errText = JSON.stringify(errJson || {});
+    if (
+      response.status === 404 ||
+      errText.includes('UNREGISTERED') ||
+      errText.includes('SENDER_ID_MISMATCH') ||
+      (response.status === 400 && errText.includes('registration token'))
+    ) {
+      removeDeadPushSubscription(uid, sub.endpoint);
+    } else {
+      console.warn('[Push:FCM] Dispatch failed:', response.status, errText.slice(0, 220));
+    }
+    return false;
+  } catch (err) {
+    console.warn('[Push:FCM] Network dispatch error:', err);
+    return false;
+  }
+}
+
 async function deliverWebPushToSubscription(
   uid: string,
   sub: StoredPushSubscription,
@@ -10703,14 +11020,7 @@ async function deliverWebPushToSubscription(
   } catch (err: any) {
     const statusCode = Number(err?.statusCode || 0);
     if (statusCode === 404 || statusCode === 410) {
-      const current = pushSubscriptionsByUser.get(uid) || [];
-      const next = current.filter((item) => item.endpoint !== sub.endpoint);
-      if (next.length > 0) {
-        pushSubscriptionsByUser.set(uid, next);
-      } else {
-        pushSubscriptionsByUser.delete(uid);
-      }
-      persistPushSubscriptionsToDisk();
+      removeDeadPushSubscription(uid, sub.endpoint);
     }
     return false;
   }
@@ -10719,7 +11029,7 @@ async function deliverWebPushToSubscription(
 async function dispatchServerPushToUsers(
   targetUserIds: string[],
   notification: ServerPushPayload
-): Promise<{ wsDelivered: number; webPushSent: number }> {
+): Promise<{ wsDelivered: number; webPushSent: number; fcmSent: number }> {
   const uniqueTargets = Array.from(
     new Set(targetUserIds.map((id) => String(id || '').trim()).filter((id) => id.length > 0))
   ).slice(0, 500);
@@ -10751,7 +11061,8 @@ async function dispatchServerPushToUsers(
 
   let wsDelivered = 0;
   let webPushSent = 0;
-  const webPushPromises: Promise<void>[] = [];
+  let fcmSent = 0;
+  const pushPromises: Promise<void>[] = [];
 
   for (const uid of uniqueTargets) {
     broadcastToUser(uid, 'push:notification', normalized);
@@ -10759,19 +11070,27 @@ async function dispatchServerPushToUsers(
 
     const subs = pushSubscriptionsByUser.get(uid) || [];
     for (const sub of subs) {
-      webPushPromises.push(
-        deliverWebPushToSubscription(uid, sub, webPushBody).then((ok) => {
-          if (ok) webPushSent += 1;
-        })
-      );
+      if (resolveFcmTokenFromSub(sub)) {
+        pushPromises.push(
+          deliverFcmPushToSubscription(uid, sub, normalized).then((ok) => {
+            if (ok) fcmSent += 1;
+          })
+        );
+      } else if (sub.endpoint.startsWith('http')) {
+        pushPromises.push(
+          deliverWebPushToSubscription(uid, sub, webPushBody).then((ok) => {
+            if (ok) webPushSent += 1;
+          })
+        );
+      }
     }
   }
 
-  if (webPushPromises.length > 0) {
-    await Promise.allSettled(webPushPromises);
+  if (pushPromises.length > 0) {
+    await Promise.allSettled(pushPromises);
   }
 
-  return { wsDelivered, webPushSent };
+  return { wsDelivered, webPushSent, fcmSent };
 }
 
 app.get('/api/push/vapid-public-key', (_req: Request, res: Response) => {
@@ -10786,14 +11105,19 @@ app.get('/api/push/status', (req: AuthenticatedRequest, res: Response) => {
     return res.status(401).json({ error: 'Authentication required.' });
   }
   const subs = pushSubscriptionsByUser.get(req.firebaseUser.uid) || [];
+  const fcmDeviceCount = subs.filter((s) => Boolean(resolveFcmTokenFromSub(s))).length;
   return res.json({
     success: true,
     vapidReady: Boolean(pushVapidPublicKey),
+    fcmReady: isFcmConfigured(),
+    androidChannelId: ANDROID_FCM_CHANNEL_ID,
     deviceCount: subs.length,
+    fcmDeviceCount,
     devices: subs.map((s) => ({
       id: s.id,
       platform: s.platform,
       deviceLabel: s.deviceLabel,
+      hasFcmToken: Boolean(resolveFcmTokenFromSub(s)),
       updatedAt: s.updatedAt,
     })),
   });
@@ -10805,16 +11129,18 @@ app.post('/api/push/subscribe', (req: AuthenticatedRequest, res: Response) => {
     return res.status(401).json({ error: 'Authentication required to subscribe to push notifications.' });
   }
   const sub = req.body?.subscription || {};
-  const endpoint = String(sub.endpoint || req.body?.endpoint || '').trim();
-  const p256dh = String(sub.keys?.p256dh || '').trim();
-  const authKey = String(sub.keys?.auth || '').trim();
+  const fcmToken = String(req.body?.fcmToken || sub.fcmToken || '').trim().slice(0, 512);
   const platformRaw = String(req.body?.platform || 'web').trim().toLowerCase();
   const platform: 'web' | 'android' | 'ios' =
     platformRaw === 'android' || platformRaw === 'ios' ? platformRaw : 'web';
+  const rawEndpoint = String(sub.endpoint || req.body?.endpoint || '').trim();
+  const endpoint = rawEndpoint || (fcmToken ? `fcm://${platform}/${fcmToken}` : '');
+  const p256dh = String(sub.keys?.p256dh || '').trim();
+  const authKey = String(sub.keys?.auth || '').trim();
   const deviceLabel = String(req.body?.deviceLabel || `${platform.toUpperCase()} Device`).slice(0, 120);
 
   if (!endpoint || endpoint.length > 1024) {
-    return res.status(400).json({ error: 'Valid push subscription endpoint is required.' });
+    return res.status(400).json({ error: 'Valid push subscription endpoint or FCM token is required.' });
   }
 
   const subId = crypto.createHash('sha256').update(endpoint).digest('hex').slice(0, 24);
@@ -10824,11 +11150,17 @@ app.post('/api/push/subscribe', (req: AuthenticatedRequest, res: Response) => {
     platform,
     deviceLabel,
     endpoint,
+    ...(fcmToken ? { fcmToken } : {}),
     ...(p256dh && authKey ? { keys: { p256dh, auth: authKey } } : {}),
     updatedAt: new Date().toISOString(),
   };
 
-  const existing = (pushSubscriptionsByUser.get(uid) || []).filter((item) => item.endpoint !== endpoint);
+  // If registering a real FCM token, also replace any older placeholder capacitor://<platform>/<uid> entry
+  const existing = (pushSubscriptionsByUser.get(uid) || []).filter(
+    (item) =>
+      item.endpoint !== endpoint &&
+      !(fcmToken && item.endpoint === `capacitor://${platform}/${uid}`)
+  );
   existing.unshift(record);
   pushSubscriptionsByUser.set(uid, existing.slice(0, 10));
   persistPushSubscriptionsToDisk();
@@ -10836,6 +11168,8 @@ app.post('/api/push/subscribe', (req: AuthenticatedRequest, res: Response) => {
   return res.json({
     success: true,
     subscriptionId: subId,
+    fcmReady: isFcmConfigured(),
+    hasFcmToken: Boolean(fcmToken || resolveFcmTokenFromSub(record)),
     deviceCount: pushSubscriptionsByUser.get(uid)?.length || 1,
   });
 });
@@ -10945,14 +11279,23 @@ app.post('/api/push/broadcast', async (req: AuthenticatedRequest, res: Response)
   });
 
   let webPushSent = 0;
+  let fcmSent = 0;
   const tasks: Promise<void>[] = [];
   for (const [uid, subs] of pushSubscriptionsByUser.entries()) {
     for (const sub of subs) {
-      tasks.push(
-        deliverWebPushToSubscription(uid, sub, webPushBody).then((ok) => {
-          if (ok) webPushSent += 1;
-        })
-      );
+      if (resolveFcmTokenFromSub(sub)) {
+        tasks.push(
+          deliverFcmPushToSubscription(uid, sub, payload).then((ok) => {
+            if (ok) fcmSent += 1;
+          })
+        );
+      } else if (sub.endpoint.startsWith('http')) {
+        tasks.push(
+          deliverWebPushToSubscription(uid, sub, webPushBody).then((ok) => {
+            if (ok) webPushSent += 1;
+          })
+        );
+      }
     }
   }
   if (tasks.length > 0) {
@@ -10964,6 +11307,8 @@ app.post('/api/push/broadcast', async (req: AuthenticatedRequest, res: Response)
     broadcastId: payload.id,
     subscribedUsersCount: pushSubscriptionsByUser.size,
     webPushSent,
+    fcmSent,
+    fcmReady: isFcmConfigured(),
     activeWebSocketClients: pkWss.clients.size,
   });
 });

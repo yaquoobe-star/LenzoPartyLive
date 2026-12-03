@@ -35,6 +35,7 @@ import {
   ScreenType,
   UserProfile,
 } from '../../types';
+import { Capacitor } from '@capacitor/core';
 import {
   PushPermissionState,
   getPushPermissionState,
@@ -42,6 +43,7 @@ import {
   sendSelfTestPushNotification,
   unregisterDevicePushNotifications,
 } from '../../services/pushNotificationService';
+import { openNativeAppSettings } from '../../utils/mediaDeviceHelper';
 import { BlockedUserRecord } from '../../services/blockService';
 import { BlockedUsersModal } from '../profile/BlockedUsersModal';
 import {
@@ -266,6 +268,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     onClick={async () => {
                       setIsUpdatingPush(true);
                       try {
+                        if (pushPermission === 'denied' && Capacitor.isNativePlatform()) {
+                          await openNativeAppSettings();
+                          showToast('Enable Notifications in Android App Settings, then return to the app.');
+                          return;
+                        }
                         const res = await registerDeviceForPushNotifications({ requestPermission: true });
                         setPushPermission(res.permission);
                         if (res.permission === 'granted') {
@@ -273,7 +280,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                           persistSetting({ notificationsEnabled: true });
                           showToast('Device push notifications activated!');
                         } else if (res.permission === 'denied') {
-                          showToast('Permission blocked. Please allow Notifications in device/browser settings.');
+                          if (Capacitor.isNativePlatform()) {
+                            await openNativeAppSettings();
+                          }
+                          showToast('Permission blocked. Please allow Notifications in device/app settings.');
                         } else {
                           showToast('Notification permission dismissed.');
                         }
@@ -287,7 +297,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       ? 'Activating...'
                       : pushPermission === 'granted'
                         ? 'Refresh Device Subscription'
-                        : 'Enable Device Push'}
+                        : pushPermission === 'denied' && Capacitor.isNativePlatform()
+                          ? 'Open Android Settings'
+                          : 'Enable Device Push'}
                   </button>
                   <button
                     type="button"

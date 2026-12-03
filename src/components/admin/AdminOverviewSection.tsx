@@ -27,6 +27,7 @@ import { CoinPurchaseRecord, GiftTransactionRecord } from '../../types';
 export type SuperAdminNavSection =
   | 'overview'
   | 'finance_reset'
+  | 'rtc_engine'
   | 'users'
   | 'rooms'
   | 'coins_gifts'
@@ -46,6 +47,7 @@ interface AdminOverviewSectionProps {
   auditLogs: AdminAuditLogRecord[];
   backendLive: BackendLiveOverview | null;
   loading: boolean;
+  canAccessSetToZero?: boolean;
   onNavigate: (section: SuperAdminNavSection) => void;
 }
 
@@ -76,6 +78,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
   auditLogs,
   backendLive,
   loading,
+  canAccessSetToZero = false,
   onNavigate,
 }) => {
   const [period, setPeriod] = useState<StatsPeriod>('daily');
@@ -313,30 +316,32 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Direct Super Admin Quick Action: Set All Users to Zero */}
-      <div className="rounded-xl bg-gradient-to-r from-rose-950/70 via-[#1B0E2E] to-amber-950/50 border border-rose-500/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center shrink-0">
-            <RotateCcw className="w-5 h-5 text-rose-300" />
-          </div>
-          <div className="min-w-0">
-            <div className="text-sm font-bold text-white">
-              Set All Users to Zero (Level 0, VIP 0, Super VIP 0 &amp; Wallets)
+      {/* Direct Super Admin Quick Action: Set All Users to Zero (Owner Admin Only) */}
+      {canAccessSetToZero && (
+        <div className="rounded-xl bg-gradient-to-r from-rose-950/70 via-[#1B0E2E] to-amber-950/50 border border-rose-500/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center shrink-0">
+              <RotateCcw className="w-5 h-5 text-rose-300" />
             </div>
-            <p className="text-xs text-[#C7BEDF] mt-0.5">
-              One-click global reset for all registered users&apos; Level, Coins Used, VIP, Super VIP, Gifting Coins &amp; Earnings Diamonds while keeping every User ID and profile intact.
-            </p>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-white">
+                Set All Users to Zero (Level 0, VIP 0, Super VIP 0 &amp; Wallets)
+              </div>
+              <p className="text-xs text-[#C7BEDF] mt-0.5">
+                One-click global reset for all registered users&apos; Level, Coins Used, VIP, Super VIP, Gifting Coins &amp; Earnings Diamonds while keeping every User ID and profile intact.
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('finance_reset')}
+            className="px-4 py-2.5 rounded-lg bg-gradient-to-r from-rose-500 to-amber-500 hover:brightness-110 text-white text-xs font-extrabold whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 shadow-lg shadow-rose-950/50"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Open Set to Zero</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() => onNavigate('finance_reset')}
-          className="px-4 py-2.5 rounded-lg bg-gradient-to-r from-rose-500 to-amber-500 hover:brightness-110 text-white text-xs font-extrabold whitespace-nowrap shrink-0 flex items-center justify-center gap-1.5 shadow-lg shadow-rose-950/50"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>Open Set to Zero</span>
-        </button>
-      </div>
+      )}
 
       {/* Live KPI Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
