@@ -87,6 +87,37 @@ async function main() {
       'Non-Cloudflare domain must be rejected'
     );
 
+    // 1b. Cloudflare Dashboard URL Normalization Checks (prevents /v1/apps/<id>/apps/<id> 404 bug)
+    const bareEndpoint = validateCloudflareSfuEndpoint('https://rtc.live.cloudflare.com');
+    assert.strictEqual(bareEndpoint.valid, true);
+    assert.strictEqual(
+      bareEndpoint.normalizedUrl,
+      'https://rtc.live.cloudflare.com/v1',
+      'Bare rtc.live.cloudflare.com should auto-normalize to /v1'
+    );
+
+    const dashboardAppEndpoint = validateCloudflareSfuEndpoint(
+      'https://rtc.live.cloudflare.com/v1/apps/cf_app_123456/'
+    );
+    assert.strictEqual(dashboardAppEndpoint.valid, true);
+    assert.strictEqual(
+      dashboardAppEndpoint.normalizedUrl,
+      'https://rtc.live.cloudflare.com/v1',
+      'Dashboard endpoint with /apps/<appId> must strip /apps/<appId> to avoid double path 404'
+    );
+    assert.strictEqual(
+      dashboardAppEndpoint.extractedAppId,
+      'cf_app_123456',
+      'Dashboard endpoint should extract appId when CLOUDFLARE_APP_ID is omitted'
+    );
+
+    const dashboardSessionsEndpoint = validateCloudflareSfuEndpoint(
+      'https://rtc.live.cloudflare.com/v1/apps/cf_app_999/sessions/new'
+    );
+    assert.strictEqual(dashboardSessionsEndpoint.valid, true);
+    assert.strictEqual(dashboardSessionsEndpoint.normalizedUrl, 'https://rtc.live.cloudflare.com/v1');
+    assert.strictEqual(dashboardSessionsEndpoint.extractedAppId, 'cf_app_999');
+
     const controller = createRtcEngineController({
       stateFilePath: tmpStateFile,
       isVerifiedAdmin: (req) => req.headers['x-test-admin'] === 'true',

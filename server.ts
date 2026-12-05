@@ -3522,6 +3522,22 @@ app.get('/api/health', (_req: Request, res: Response) => {
     firebaseAndroidAppId: FIREBASE_ANDROID_APP_ID,
     firebaseWebAppId: FIREBASE_WEB_APP_ID,
     agoraConfigured: Boolean(process.env.AGORA_APP_ID && process.env.AGORA_APP_CERTIFICATE),
+    rtc: (() => {
+      const rtcStatus = rtcEngineController?.getStatus();
+      if (!rtcStatus) return null;
+      return {
+        activeEngine: rtcStatus.config.activeEngine,
+        defaultEngine: rtcStatus.config.defaultEngine,
+        switchingMode: rtcStatus.config.switchingMode,
+        effectiveNewRoomEngine: rtcStatus.effectiveNewRoomEngine,
+        cloudflareEnabled: rtcStatus.config.cloudflareEnabled,
+        cloudflareConfigured: rtcStatus.engines.CLOUDFLARE_SFU.health.configured,
+        cloudflareStatus: rtcStatus.engines.CLOUDFLARE_SFU.health.status,
+        cloudflareEndpointHost: rtcStatus.engines.CLOUDFLARE_SFU.health.endpointHost || null,
+        cloudflareMissingEnvVars: rtcStatus.engines.CLOUDFLARE_SFU.health.missingEnvVars,
+        cloudflareDetails: rtcStatus.engines.CLOUDFLARE_SFU.health.details,
+      };
+    })(),
     storage: {
       cloudflareR2: getR2ConfigStatus(),
     },
@@ -4282,6 +4298,8 @@ app.post('/api/rooms/create', (req: AuthenticatedRequest, res: Response) => {
   const now = Date.now();
   const existingSameRoom = partyRoomsMap.get(roomId);
   if (existingSameRoom && existingSameRoom.host?.id === host.id && existingSameRoom.status !== 'closed') {
+    const wasEmptyOrInactive =
+      existingSameRoom.status === 'empty' || existingSameRoom.participants.size === 0;
     // Refresh the exact same card in-place when Host returns / restarts — zero duplicate card!
     clearRoomCleanupTimer(existingSameRoom);
     clearRoomUserDisconnectTimer(existingSameRoom, host.id);
@@ -4328,6 +4346,20 @@ app.post('/api/rooms/create', (req: AuthenticatedRequest, res: Response) => {
     });
     recentlyClosedRoomIds.delete(roomId);
     serverUsers.set(host.id, host);
+
+    if (wasEmptyOrInactive) {
+      rtcEngineController?.markRoomEnded(roomId);
+      const reactivatedBinding = rtcEngineController?.ensureRoomBinding({
+        roomId,
+        roomKind: 'party',
+        hostId: host.id,
+      });
+      if (reactivatedBinding) {
+        existingSameRoom.rtcEngine = reactivatedBinding.rtcEngine;
+        existingSameRoom.rtcProvider = reactivatedBinding.rtcProvider;
+        existingSameRoom.rtcStatus = reactivatedBinding.rtcStatus;
+      }
+    }
 
     const serialized = serializePartyRoom(existingSameRoom);
     broadcastToRoom(roomId, 'room:reactivated', { roomId, room: serialized });

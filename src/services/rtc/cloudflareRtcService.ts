@@ -34,7 +34,7 @@ interface TokenMintResponse {
   error?: string;
 }
 
-const TRACK_DISCOVERY_POLL_MS = 3000;
+const TRACK_DISCOVERY_POLL_MS = 1500;
 const STATS_POLL_MS = 2000;
 const MAX_RECONNECT_ATTEMPTS = 4;
 
@@ -174,10 +174,14 @@ class CloudflareRtcService implements IRtcProvider {
       this.pc = pc;
       this.attachPeerConnectionHandlers(pc);
 
-      // 5. Acquire local media & publish tracks if host or speaker
+      // 5. Acquire (or reuse) local media & publish tracks if host or speaker
       const shouldPublish = options.role !== 'audience' && (options.enableAudio || options.enableVideo);
       if (shouldPublish) {
-        await this.acquireAndPublishLocalMedia(options.enableAudio, options.enableVideo);
+        await this.acquireAndPublishLocalMedia(
+          options.enableAudio,
+          options.enableVideo,
+          options.mediaStream || null
+        );
       }
 
       // 6. Start remote track discovery & real WebRTC stats telemetry
@@ -338,6 +342,18 @@ class CloudflareRtcService implements IRtcProvider {
     this.speakerMuted = muted;
     for (const audioEl of this.hiddenAudioElements.values()) {
       audioEl.muted = muted;
+      if (!muted) {
+        void audioEl.play().catch(() => {});
+      }
+    }
+  }
+
+  public resumeRemoteAudio(): void {
+    for (const audioEl of this.hiddenAudioElements.values()) {
+      audioEl.muted = this.speakerMuted;
+      if (!this.speakerMuted) {
+        void audioEl.play().catch(() => {});
+      }
     }
   }
 
@@ -456,30 +472,50 @@ class CloudflareRtcService implements IRtcProvider {
     };
   }
 
-  private async acquireAndPublishLocalMedia(enableAudio: boolean, enableVideo: boolean) {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      throw new Error('Microphone/Camera API (getUserMedia) is unavailable in this environment.');
+  private async acquireAndPublishLocalMedia(
+    enableAudio: boolean,
+    enableVideo: boolean,
+    providedStream?: MediaStream | null
+  ) {
+    let stream: MediaStream | null = null;
+    if (providedStream) {
+      const usableTracks = providedStream.getTracks().filter((t) => {
+        if (t.readyState !== 'live') return false;
+        if (t.kind === 'video' && !enableVideo) return false;
+        if (t.kind === 'audio' && !enableAudio) return false;
+        return true;
+      });
+      if (usableTracks.length > 0) {
+        stream = new MediaStream(usableTracks);
+      }
     }
 
-    const constraints: MediaStreamConstraints = {
-      audio: enableAudio
-        ? {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true,
-          }
-        : false,
-      video: enableVideo
-        ? {
-            facingMode: this.currentFacing,
-            width: { ideal: 640 },
-            height: { ideal: 480 },
-            frameRate: { ideal: 24 },
-          }
-        : false,
-    };
+    if (!stream) {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('Microphone/Camera API (getUserMedia) is unavailable in this environment.');
+      }
 
-    const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      const constraints: MediaStreamConstraints = {
+        audio: enableAudio
+          ? {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true,
+            }
+          : false,
+        video: enableVideo
+          ? {
+              facingMode: this.currentFacing,
+              width: { ideal: 640 },
+              height: { ideal: 480 },
+              frameRate: { ideal: 24 },
+            }
+          : false,
+      };
+
+      stream = await navigator.mediaDevices.getUserMedia(constraints);
+    }
+
     this.localStream = stream;
     this.micMuted = !enableAudio;
     this.cameraEnabled = enableVideo;
@@ -594,13 +630,14 @@ class CloudflareRtcService implements IRtcProvider {
         const pullData = await pullResp.json().catch(() => ({}));
         if (!pullResp.ok || !pullData.success) return;
 
-        // Map returned mids to remote participant metadata
+        // Map returned mids to remote participant metadata before applying remote offer so ontrack sees metadata immediately
+        const pendingSubscribedKeys: string[] = [];
         if (Array.isArray(pullData.tracks)) {
           pullData.tracks.forEach((returned: any, index: number) => {
             const meta = newRemoteTracks[index];
             if (meta) {
-              this.subscribedTrackKeys.add(`${meta.sessionId}:${meta.trackName}`);
-              if (returned?.mid) {
+              pendingSubscribedKeys.push(`${meta.sessionId}:${meta.trackName}`);
+              if (returned?.mid !== undefined && returned?.mid !== null) {
                 this.midToTrackMeta.set(String(returned.mid), meta);
               }
             }
@@ -611,7 +648,7 @@ class CloudflareRtcService implements IRtcProvider {
           await this.pc.setRemoteDescription(new RTCSessionDescription(pullData.sessionDescription));
           const answer = await this.pc.createAnswer();
           await this.pc.setLocalDescription(answer);
-          await apiFetch(
+          const renegotiateResp = await apiFetch(
             `/api/rtc/cloudflare/sessions/${encodeURIComponent(this.cfSessionId)}/renegotiate`,
             {
               method: 'PUT',
@@ -624,6 +661,13 @@ class CloudflareRtcService implements IRtcProvider {
               }),
             }
           );
+          if (!renegotiateResp.ok) {
+            return;
+          }
+        }
+
+        for (const key of pendingSubscribedKeys) {
+          this.subscribedTrackKeys.add(key);
         }
       } finally {
         this.isNegotiating = false;

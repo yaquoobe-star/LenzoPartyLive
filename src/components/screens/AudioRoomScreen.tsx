@@ -612,15 +612,22 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     recentlyLeftUserIdsRef.current.delete(userId);
   };
 
-  // Authoritative live voice presence check: detects seated speakers connected in the Agora channel
+  // Authoritative live voice presence check: detects seated speakers connected in Agora OR Cloudflare SFU
   // even while muted or quietly listening (never relies solely on microphone volume threshold).
   const isUserConnectedInAgoraAudio = (userId: string): boolean => {
     if (!userId) return false;
     if (userId === currentUser.id && !hasExplicitlyLeftRef.current) return true;
     try {
-      const remoteHosts = agoraRtcService.getRemoteHosts();
-      if (remoteHosts.some((h) => String(h.uid) === userId)) {
-        return true;
+      if (voiceTransportRef.current === 'cloudflare_sfu') {
+        const cfParticipants = cloudflareRtcService.getRemoteParticipants();
+        if (cfParticipants.some((p) => String(p.userId) === userId)) {
+          return true;
+        }
+      } else {
+        const remoteHosts = agoraRtcService.getRemoteHosts();
+        if (remoteHosts.some((h) => String(h.uid) === userId)) {
+          return true;
+        }
       }
     } catch {
       // Non-fatal
@@ -934,6 +941,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     if (isSpeakerMuted) return;
     const unlockAudioOnGesture = () => {
       agoraRtcService.resumeRemoteAudio();
+      cloudflareRtcService.resumeRemoteAudio();
       webrtcMediaService.resumePartyRemoteAudio();
       setAutoplayBlocked(false);
     };
@@ -3051,6 +3059,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           if (cfResult.success) {
             if (joinRole === 'host') {
               await cloudflareRtcService.setMicrophoneMuted(latestSnap.muted);
+              const cfStream = cloudflareRtcService.getLocalStream();
+              if (cfStream && cfStream.getAudioTracks().length > 0) {
+                (realMicAnalyserRef.current as AudioAnalyserController | null)?.cleanup();
+                realMicAnalyserRef.current = createAudioAnalyser(cfStream);
+              }
             }
             voiceJoinedRef.current = true;
             activePublishedRoleRef.current = joinRole;
@@ -3364,6 +3377,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               activePublishedRoleRef.current = 'host';
               setMicPermissionDenied(false);
               await cloudflareRtcService.setMicrophoneMuted(effectiveMuted);
+              const cfStream = cloudflareRtcService.getLocalStream();
+              if (cfStream && cfStream.getAudioTracks().length > 0) {
+                if (realMicAnalyserRef.current) realMicAnalyserRef.current.cleanup();
+                realMicAnalyserRef.current = createAudioAnalyser(cfStream);
+              }
             } else {
               setMicPermissionDenied(true);
             }
@@ -5820,6 +5838,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           const wakeActiveVoice = () => {
             if (voiceTransportRef.current === 'agora') {
               agoraRtcService.keepVoiceAlive();
+            } else if (voiceTransportRef.current === 'cloudflare_sfu') {
+              cloudflareRtcService.resumeRemoteAudio();
             } else if (voiceTransportRef.current === 'webrtc') {
               webrtcMediaService.resumePartyRemoteAudio();
             }
@@ -5971,6 +5991,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               webrtcMediaService.setPartySpeakerMuted(next);
               if (!next) {
                 agoraRtcService.resumeRemoteAudio();
+                cloudflareRtcService.resumeRemoteAudio();
                 webrtcMediaService.resumePartyRemoteAudio();
               }
               showToast(next ? 'Room audio muted' : 'Room audio active');
@@ -6394,6 +6415,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               onClick={() => {
                 setAutoplayBlocked(false);
                 agoraRtcService.resumeRemoteAudio();
+                cloudflareRtcService.resumeRemoteAudio();
                 webrtcMediaService.resumePartyRemoteAudio();
                 showToast('Party room voice enabled');
               }}

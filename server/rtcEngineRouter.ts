@@ -151,17 +151,38 @@ function isPrivateOrUnsafeHost(hostname: string): boolean {
   return false;
 }
 
+function stripWrappingQuotes(raw?: string): string {
+  const trimmed = String(raw || '').trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
+function stripBearerPrefix(raw?: string): string {
+  return stripWrappingQuotes(raw).replace(/^bearer\s+/i, '').trim();
+}
+
 /**
- * SSRF-hardened validator for CLOUDFLARE_SFU_ENDPOINT.
- * Ensures HTTPS only, blocks private/loopback/IP literals, and enforces Cloudflare domain allowlist.
+ * SSRF-hardened validator & normalizer for CLOUDFLARE_SFU_ENDPOINT.
+ * Ensures HTTPS only, blocks private/loopback/IP literals, enforces Cloudflare domain allowlist,
+ * and gracefully normalizes dashboard-copied URLs such as:
+ *   - https://rtc.live.cloudflare.com
+ *   - https://rtc.live.cloudflare.com/v1
+ *   - https://rtc.live.cloudflare.com/v1/apps/<appId>
+ *   - https://rtc.live.cloudflare.com/v1/apps/<appId>/sessions/new
  */
 export function validateCloudflareSfuEndpoint(rawEndpoint?: string): {
   valid: boolean;
   normalizedUrl: string;
   host: string;
+  extractedAppId?: string;
   error?: string;
 } {
-  const candidate = (rawEndpoint || DEFAULT_CLOUDFLARE_SFU_ENDPOINT).trim().replace(/\/+$/, '');
+  const candidate = stripWrappingQuotes(rawEndpoint || DEFAULT_CLOUDFLARE_SFU_ENDPOINT).replace(/\/+$/, '');
   let parsed: URL;
   try {
     parsed = new URL(candidate);
@@ -215,29 +236,81 @@ export function validateCloudflareSfuEndpoint(rawEndpoint?: string): {
     };
   }
 
+  let cleanPath = parsed.pathname.replace(/\/+$/, '');
+  let extractedAppId: string | undefined;
+
+  // If operator pasted full dashboard endpoint like /v1/apps/<appId> or /v1/apps/<appId>/sessions/new,
+  // extract appId and normalize base path back to /v1 so we NEVER double-append /apps/<appId>.
+  const appPathMatch = cleanPath.match(/^(.*)\/apps\/([^/]+)(?:\/.*)?$/i);
+  if (appPathMatch) {
+    cleanPath = (appPathMatch[1] || '').replace(/\/+$/, '');
+    extractedAppId = decodeURIComponent(appPathMatch[2]).trim();
+  } else if (/\/apps$/i.test(cleanPath)) {
+    cleanPath = cleanPath.replace(/\/apps$/i, '').replace(/\/+$/, '');
+  }
+
+  if (!cleanPath && hostLower === 'rtc.live.cloudflare.com') {
+    cleanPath = '/v1';
+  }
+
   return {
     valid: true,
-    normalizedUrl: `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`,
+    normalizedUrl: `${parsed.origin}${cleanPath}`,
     host: hostLower,
+    extractedAppId,
   };
 }
 
 export function getCloudflareEnvStatus() {
-  const accountId = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
-  const apiToken = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
-  const appId = (process.env.CLOUDFLARE_APP_ID || '').trim();
-  const clientSecret = (process.env.CLOUDFLARE_CLIENT_SECRET || '').trim();
-  const rawEndpoint = (process.env.CLOUDFLARE_SFU_ENDPOINT || DEFAULT_CLOUDFLARE_SFU_ENDPOINT).trim();
+  const accountId = stripWrappingQuotes(process.env.CLOUDFLARE_ACCOUNT_ID);
+  const rawEndpoint =
+    stripWrappingQuotes(
+      process.env.CLOUDFLARE_SFU_ENDPOINT ||
+        process.env.CLOUDFLARE_CALLS_ENDPOINT ||
+        process.env.CLOUDFLARE_REALTIME_ENDPOINT
+    ) || DEFAULT_CLOUDFLARE_SFU_ENDPOINT;
   const endpointCheck = validateCloudflareSfuEndpoint(rawEndpoint);
 
-  // Cloudflare Realtime SFU API authenticates with the Realtime App Secret (CLOUDFLARE_CLIENT_SECRET),
-  // falling back to CLOUDFLARE_API_TOKEN if operator supplied the App Secret there.
-  const bearerSecret = clientSecret || apiToken;
+  const appId =
+    stripWrappingQuotes(
+      process.env.CLOUDFLARE_APP_ID ||
+        process.env.CLOUDFLARE_SFU_APP_ID ||
+        process.env.CLOUDFLARE_CALLS_APP_ID ||
+        process.env.CLOUDFLARE_REALTIME_APP_ID
+    ) ||
+    endpointCheck.extractedAppId ||
+    '';
 
+  // Build ordered, deduplicated secret candidates because Cloudflare Dashboard labels
+  // the SFU App Secret as "API Token" / "App Token" / "App Secret".
+  const secretEntries: Array<{ envName: string; value: string }> = [
+    { envName: 'CLOUDFLARE_CLIENT_SECRET', value: stripBearerPrefix(process.env.CLOUDFLARE_CLIENT_SECRET) },
+    { envName: 'CLOUDFLARE_APP_SECRET', value: stripBearerPrefix(process.env.CLOUDFLARE_APP_SECRET) },
+    { envName: 'CLOUDFLARE_SFU_APP_SECRET', value: stripBearerPrefix(process.env.CLOUDFLARE_SFU_APP_SECRET) },
+    { envName: 'CLOUDFLARE_CALLS_APP_SECRET', value: stripBearerPrefix(process.env.CLOUDFLARE_CALLS_APP_SECRET) },
+    { envName: 'CLOUDFLARE_REALTIME_APP_SECRET', value: stripBearerPrefix(process.env.CLOUDFLARE_REALTIME_APP_SECRET) },
+    { envName: 'CLOUDFLARE_SFU_TOKEN', value: stripBearerPrefix(process.env.CLOUDFLARE_SFU_TOKEN) },
+    { envName: 'CLOUDFLARE_APP_TOKEN', value: stripBearerPrefix(process.env.CLOUDFLARE_APP_TOKEN) },
+    { envName: 'CLOUDFLARE_API_TOKEN', value: stripBearerPrefix(process.env.CLOUDFLARE_API_TOKEN) },
+    { envName: 'CLOUDFLARE_REALTIME_API_TOKEN', value: stripBearerPrefix(process.env.CLOUDFLARE_REALTIME_API_TOKEN) },
+  ];
+
+  const seenSecrets = new Set<string>();
+  const bearerCandidates: Array<{ envName: string; value: string }> = [];
+  for (const entry of secretEntries) {
+    if (entry.value && !seenSecrets.has(entry.value)) {
+      seenSecrets.add(entry.value);
+      bearerCandidates.push(entry);
+    }
+  }
+
+  const bearerSecret = bearerCandidates[0]?.value || '';
+
+  // Note: CLOUDFLARE_ACCOUNT_ID is optional for Cloudflare Realtime SFU (rtc.live.cloudflare.com)
+  // because SFU API authenticates strictly with App ID + SFU App Token/Secret.
   const missingEnvVars: string[] = [];
   if (!appId) missingEnvVars.push('CLOUDFLARE_APP_ID');
   if (!bearerSecret) missingEnvVars.push('CLOUDFLARE_CLIENT_SECRET (or CLOUDFLARE_API_TOKEN)');
-  if (!accountId) missingEnvVars.push('CLOUDFLARE_ACCOUNT_ID');
 
   const configured = Boolean(appId && bearerSecret && endpointCheck.valid);
 
@@ -246,24 +319,67 @@ export function getCloudflareEnvStatus() {
     accountId,
     appId,
     bearerSecret,
+    bearerCandidates,
     endpointCheck,
     missingEnvVars,
   };
 }
 
 function buildInitialConfigFromEnv(): RtcEngineConfig {
-  // Always default safely to Agora unless explicitly configured via valid env vars
-  const defaultEngine = normalizeRtcEngineId(process.env.RTC_DEFAULT_ENGINE, 'AGORA');
-  const activeEngine = normalizeRtcEngineId(process.env.RTC_ACTIVE_ENGINE, 'AGORA');
-  const cloudflareEnabled = String(process.env.RTC_CLOUDFLARE_ENABLED || 'false').toLowerCase() === 'true';
-  const switchingMode = normalizeRtcSwitchingMode(process.env.RTC_SWITCHING_MODE, 'AGORA_ONLY');
+  // Always default safely to Agora when Cloudflare credentials are missing or explicitly disabled.
+  // When valid Cloudflare SFU credentials are configured and not explicitly locked to Agora,
+  // allow Cloudflare SFU mode (resolveEngineForNewRoom still falls back to Agora if health check fails).
+  const cfEnvConfigured = getCloudflareEnvStatus().configured;
+  const rawSwitchingMode = (process.env.RTC_SWITCHING_MODE || '').trim();
+  const explicitSwitchingMode = rawSwitchingMode
+    ? normalizeRtcSwitchingMode(rawSwitchingMode, 'AGORA_ONLY')
+    : null;
+  const rawDefaultEngine = (process.env.RTC_DEFAULT_ENGINE || '').trim();
+  const rawActiveEngine = (process.env.RTC_ACTIVE_ENGINE || '').trim();
+  const defaultEngine = normalizeRtcEngineId(
+    rawDefaultEngine,
+    cfEnvConfigured ? 'CLOUDFLARE_SFU' : 'AGORA'
+  );
+  const activeEngine = normalizeRtcEngineId(
+    rawActiveEngine,
+    cfEnvConfigured ? 'CLOUDFLARE_SFU' : 'AGORA'
+  );
+  const rawCfEnabled = (process.env.RTC_CLOUDFLARE_ENABLED || '').trim().toLowerCase();
+  const explicitlyLockedToAgora =
+    rawCfEnabled === 'false' ||
+    explicitSwitchingMode === 'AGORA_ONLY';
+
+  const cloudflareEnabled =
+    rawCfEnabled === 'true' ||
+    (!explicitlyLockedToAgora &&
+      (explicitSwitchingMode === 'CLOUDFLARE_ONLY' ||
+        explicitSwitchingMode === 'AUTOMATIC' ||
+        cfEnvConfigured));
+
+  const inferredSwitchingMode: RtcSwitchingMode =
+    explicitSwitchingMode ||
+    (cloudflareEnabled && (activeEngine === 'CLOUDFLARE_SFU' || defaultEngine === 'CLOUDFLARE_SFU')
+      ? 'CLOUDFLARE_ONLY'
+      : 'AGORA_ONLY');
+
+  const resolvedActiveEngine: RtcEngineId = !cloudflareEnabled
+    ? 'AGORA'
+    : inferredSwitchingMode === 'CLOUDFLARE_ONLY'
+    ? 'CLOUDFLARE_SFU'
+    : activeEngine;
+
+  const resolvedDefaultEngine: RtcEngineId = !cloudflareEnabled
+    ? 'AGORA'
+    : inferredSwitchingMode === 'CLOUDFLARE_ONLY'
+    ? 'CLOUDFLARE_SFU'
+    : defaultEngine;
 
   return {
     ...DEFAULT_RTC_ENGINE_CONFIG,
-    activeEngine: cloudflareEnabled ? activeEngine : 'AGORA',
-    defaultEngine: cloudflareEnabled ? defaultEngine : 'AGORA',
+    activeEngine: resolvedActiveEngine,
+    defaultEngine: resolvedDefaultEngine,
     cloudflareEnabled,
-    switchingMode: cloudflareEnabled ? switchingMode : 'AGORA_ONLY',
+    switchingMode: cloudflareEnabled ? inferredSwitchingMode : 'AGORA_ONLY',
     updatedAt: new Date().toISOString(),
     updatedBy: 'env-defaults',
   };
@@ -357,7 +473,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       if (!fs.existsSync(statePath)) return;
       const raw = fs.readFileSync(statePath, 'utf8');
       const parsed = JSON.parse(raw) as Partial<PersistedRtcState>;
-      if (parsed.config) {
+      if (parsed.config && parsed.config.updatedBy !== 'env-defaults') {
         const cfEnabled = Boolean(parsed.config.cloudflareEnabled);
         config = {
           ...DEFAULT_RTC_ENGINE_CONFIG,
@@ -850,12 +966,21 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     }
   }
 
+  let preferredCloudflareSecretEnvName: string | null = null;
+
   async function callCloudflareSfuApi(
     method: 'POST' | 'PUT' | 'GET',
     subPath: string,
     body?: unknown,
     timeoutMs = 8000
-  ): Promise<{ ok: boolean; status: number; latencyMs: number; data: any; error?: string }> {
+  ): Promise<{
+    ok: boolean;
+    status: number;
+    latencyMs: number;
+    data: any;
+    error?: string;
+    matchedSecretEnv?: string;
+  }> {
     const cf = getCloudflareEnvStatus();
     if (!cf.endpointCheck.valid) {
       return {
@@ -866,7 +991,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
         error: cf.endpointCheck.error || 'Invalid CLOUDFLARE_SFU_ENDPOINT.',
       };
     }
-    if (!cf.configured) {
+    if (!cf.configured || cf.bearerCandidates.length === 0) {
       return {
         ok: false,
         status: 503,
@@ -876,30 +1001,66 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       };
     }
 
+    // Order candidates so previously verified secret is tried first; fall back automatically on 401/403
+    const orderedCandidates = [...cf.bearerCandidates].sort((a, b) => {
+      if (a.envName === preferredCloudflareSecretEnvName) return -1;
+      if (b.envName === preferredCloudflareSecretEnvName) return 1;
+      return 0;
+    });
+
     const url = `${cf.endpointCheck.normalizedUrl}/apps/${encodeURIComponent(cf.appId)}${subPath}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    const start = Date.now();
-    try {
-      const resp = await fetch(url, {
-        method,
-        headers: {
-          Authorization: `Bearer ${cf.bearerSecret}`,
-          'Content-Type': 'application/json',
-        },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-        signal: controller.signal,
-      });
-      const latencyMs = Date.now() - start;
-      const text = await resp.text();
-      let data: any = null;
+    let lastResult: {
+      ok: boolean;
+      status: number;
+      latencyMs: number;
+      data: any;
+      error?: string;
+      matchedSecretEnv?: string;
+    } = {
+      ok: false,
+      status: 503,
+      latencyMs: 0,
+      data: null,
+      error: 'Cloudflare SFU request could not be completed.',
+    };
+
+    for (const candidate of orderedCandidates) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const start = Date.now();
       try {
-        data = text ? JSON.parse(text) : null;
-      } catch {
-        data = { raw: text.slice(0, 500) };
-      }
-      if (!resp.ok) {
-        return {
+        const headers: Record<string, string> = {
+          Authorization: `Bearer ${candidate.value}`,
+        };
+        const hasBody = body !== undefined;
+        if (hasBody) {
+          headers['Content-Type'] = 'application/json';
+        }
+        const resp = await fetch(url, {
+          method,
+          headers,
+          body: hasBody ? JSON.stringify(body) : undefined,
+          signal: controller.signal,
+        });
+        const latencyMs = Date.now() - start;
+        const text = await resp.text();
+        let data: any = null;
+        try {
+          data = text ? JSON.parse(text) : null;
+        } catch {
+          data = { raw: text.slice(0, 500) };
+        }
+        if (resp.ok) {
+          preferredCloudflareSecretEnvName = candidate.envName;
+          return {
+            ok: true,
+            status: resp.status,
+            latencyMs,
+            data,
+            matchedSecretEnv: candidate.envName,
+          };
+        }
+        lastResult = {
           ok: false,
           status: resp.status,
           latencyMs,
@@ -910,23 +1071,28 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
             data?.error ||
             `Cloudflare SFU HTTP ${resp.status}`,
         };
+        // Only retry with another candidate secret on auth rejection (401/403)
+        if (resp.status !== 401 && resp.status !== 403) {
+          return lastResult;
+        }
+      } catch (err: any) {
+        const latencyMs = Date.now() - start;
+        return {
+          ok: false,
+          status: 0,
+          latencyMs,
+          data: null,
+          error:
+            err?.name === 'AbortError'
+              ? `Cloudflare SFU request timed out after ${timeoutMs}ms`
+              : err?.message || 'Network failure contacting Cloudflare Realtime SFU',
+        };
+      } finally {
+        clearTimeout(timer);
       }
-      return { ok: true, status: resp.status, latencyMs, data };
-    } catch (err: any) {
-      const latencyMs = Date.now() - start;
-      return {
-        ok: false,
-        status: 0,
-        latencyMs,
-        data: null,
-        error:
-          err?.name === 'AbortError'
-            ? `Cloudflare SFU request timed out after ${timeoutMs}ms`
-            : err?.message || 'Network failure contacting Cloudflare Realtime SFU',
-      };
-    } finally {
-      clearTimeout(timer);
     }
+
+    return lastResult;
   }
 
   async function runAgoraHealthCheck(): Promise<RtcEngineHealthSnapshot> {
@@ -1029,8 +1195,8 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       return snap;
     }
 
-    // Real probe against Cloudflare Realtime SFU API (/sessions/new)
-    const probe = await callCloudflareSfuApi('POST', '/sessions/new', {}, 6500);
+    // Real probe against Cloudflare Realtime SFU API (POST /v1/apps/{appId}/sessions/new with no body)
+    const probe = await callCloudflareSfuApi('POST', '/sessions/new', undefined, 7500);
     if (probe.ok && probe.data?.sessionId) {
       const snap: RtcEngineHealthSnapshot = {
         engine: 'CLOUDFLARE_SFU',
@@ -1041,7 +1207,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
         apiReachable: true,
         latencyMs: probe.latencyMs,
         checkedAt,
-        details: `Cloudflare Realtime SFU healthy (session handshake verified in ${probe.latencyMs}ms).`,
+        details: `Cloudflare Realtime SFU healthy (session handshake verified in ${probe.latencyMs}ms${probe.matchedSecretEnv ? ` via ${probe.matchedSecretEnv}` : ''}).`,
         missingEnvVars: [],
         endpointHost: cf.endpointCheck.host,
       };
@@ -1050,6 +1216,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     }
 
     const isAuthError = probe.status === 401 || probe.status === 403;
+    const isNotFound = probe.status === 404;
     const snap: RtcEngineHealthSnapshot = {
       engine: 'CLOUDFLARE_SFU',
       provider: 'cloudflare_sfu',
@@ -1060,13 +1227,21 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       latencyMs: probe.latencyMs || null,
       checkedAt,
       details: isAuthError
-        ? `Cloudflare Realtime SFU rejected credentials (HTTP ${probe.status}). Verify CLOUDFLARE_APP_ID and CLOUDFLARE_CLIENT_SECRET.`
+        ? `Cloudflare Realtime SFU rejected token (HTTP ${probe.status}). Use the SFU App API Token from Cloudflare Dashboard -> Realtime -> SFU in CLOUDFLARE_CLIENT_SECRET (or CLOUDFLARE_API_TOKEN).`
+        : isNotFound
+        ? `Cloudflare SFU App ID not found (HTTP 404: ${probe.error || 'not_found'}). Verify CLOUDFLARE_APP_ID matches your Realtime SFU App ID (and CLOUDFLARE_SFU_ENDPOINT=https://rtc.live.cloudflare.com/v1).`
         : probe.error || `Cloudflare SFU unavailable (HTTP ${probe.status}).`,
       missingEnvVars: [],
       endpointHost: cf.endpointCheck.host,
     };
     lastHealthSnapshots.CLOUDFLARE_SFU = snap;
     return snap;
+  }
+
+  // Non-blocking startup health probe when Cloudflare credentials exist so persisted/env CLOUDFLARE_ONLY
+  // routing activates automatically on server reboot without requiring a manual health-check click.
+  if (getCloudflareEnvStatus().configured) {
+    void runCloudflareHealthCheck().catch(() => {});
   }
 
   function buildStatusResponse(): RtcStatusResponse {
@@ -1399,7 +1574,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     const health = await runCloudflareHealthCheck();
     let testSessionId: string | null = null;
     if (health.status === 'healthy') {
-      const sessionResp = await callCloudflareSfuApi('POST', '/sessions/new', {}, 6500);
+      const sessionResp = await callCloudflareSfuApi('POST', '/sessions/new', undefined, 7500);
       if (sessionResp.ok && sessionResp.data?.sessionId) {
         testSessionId = String(sessionResp.data.sessionId);
       }
@@ -1881,7 +2056,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       return res.status(401).json({ error: tokenCheck.error || 'Unauthorized RTC session token.' });
     }
     const { roomId, userId, role } = tokenCheck.payload;
-    const sfuResp = await callCloudflareSfuApi('POST', '/sessions/new', {}, 8000);
+    const sfuResp = await callCloudflareSfuApi('POST', '/sessions/new', undefined, 8000);
     if (!sfuResp.ok || !sfuResp.data?.sessionId) {
       totals.CLOUDFLARE_SFU.connectionFailures += 1;
       persistState();
@@ -1939,7 +2114,22 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
         });
       }
 
-      const payload: Record<string, unknown> = { tracks };
+      // Send strict Cloudflare Realtime SFU schema (strip internal metadata like 'kind')
+      const sanitizedTracks = tracks.map((t: any) =>
+        t?.location === 'local'
+          ? {
+              location: 'local',
+              mid: t.mid,
+              trackName: String(t.trackName || '').trim(),
+            }
+          : {
+              location: 'remote',
+              sessionId: String(t.sessionId || '').trim(),
+              trackName: String(t.trackName || '').trim(),
+            }
+      );
+
+      const payload: Record<string, unknown> = { tracks: sanitizedTracks };
       if (sessionDescription) {
         payload.sessionDescription = sessionDescription;
       }

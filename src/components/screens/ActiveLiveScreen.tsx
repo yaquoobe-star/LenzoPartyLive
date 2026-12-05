@@ -252,7 +252,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
   const [hasRemoteAgoraStream, setHasRemoteAgoraStream] = useState<boolean>(false);
   const [remoteHostIsCameraOn, setRemoteHostIsCameraOn] = useState<boolean>(true);
   const [agoraConnectionState, setAgoraConnectionState] = useState<string>('connecting');
-  const [mediaTransport, setMediaTransport] = useState<'agora' | 'webrtc' | 'connecting'>('connecting');
+  const [mediaTransport, setMediaTransport] = useState<'agora' | 'cloudflare_sfu' | 'webrtc' | 'connecting'>('connecting');
   const [viewerSoundMuted, setViewerSoundMuted] = useState<boolean>(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState<boolean>(false);
   const [remoteWebRtcStream, setRemoteWebRtcStream] = useState<MediaStream | null>(null);
@@ -269,7 +269,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
   // References
   const videoElementRef = useRef<HTMLVideoElement>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
-  const mediaTransportRef = useRef<'agora' | 'webrtc' | 'connecting'>('connecting');
+  const mediaTransportRef = useRef<'agora' | 'cloudflare_sfu' | 'webrtc' | 'connecting'>('connecting');
   mediaTransportRef.current = mediaTransport;
   const isMutedRef = useRef<boolean>(false);
   isMutedRef.current = isMuted;
@@ -1135,16 +1135,27 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
     });
   }, [remoteWebRtcStream, mediaTransport, hasRemoteAgoraStream, remoteHostIsCameraOn]);
 
-  // Re-attach Agora remote video track whenever container mounts or host toggles camera back ON
+  // Re-attach Agora or Cloudflare SFU remote video track whenever container mounts or host toggles camera back ON
   useEffect(() => {
-    if (isActualHost || mediaTransport !== 'agora' || !remoteHostIsCameraOn) return;
+    if (isActualHost || !remoteHostIsCameraOn) return;
     const container = remotePlayerContainerRef.current;
     if (!container) return;
-    const remoteHost = agoraRtcService.getRemoteHosts().find((h) => Boolean(h.videoTrack));
-    if (remoteHost?.videoTrack) {
-      agoraRtcService.playRemoteVideo(remoteHost.uid, container);
+    if (mediaTransport === 'agora') {
+      const remoteHost = agoraRtcService.getRemoteHosts().find((h) => Boolean(h.videoTrack));
+      if (remoteHost?.videoTrack) {
+        agoraRtcService.playRemoteVideo(remoteHost.uid, container);
+      }
+    } else if (mediaTransport === 'cloudflare_sfu') {
+      const participants = cloudflareRtcService.getRemoteParticipants();
+      const hostParticipant =
+        participants.find((p) => p.userId === stream.host.id) ||
+        participants.find((p) => p.hasVideo) ||
+        participants[0];
+      if (hostParticipant?.hasVideo) {
+        cloudflareRtcService.attachRemoteVideo(hostParticipant.userId, container);
+      }
     }
-  }, [isActualHost, mediaTransport, hasRemoteAgoraStream, remoteHostIsCameraOn]);
+  }, [isActualHost, mediaTransport, hasRemoteAgoraStream, remoteHostIsCameraOn, stream.host.id]);
 
   // Automatically unlock viewer audio playback on first user tap/gesture anywhere on the live screen
   useEffect(() => {
@@ -1158,6 +1169,8 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       }
       agoraRtcService.setSpeakerMuted(false);
       agoraRtcService.resumeRemoteAudio();
+      cloudflareRtcService.setSpeakerMuted(false);
+      cloudflareRtcService.resumeRemoteAudio();
       const videoEl = remoteWebRtcVideoRef.current;
       if (videoEl && videoEl.srcObject) {
         videoEl.muted = false;
@@ -1182,7 +1195,11 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       }
       setIsCameraOn(false);
       setHasWebcamStream(false);
-      agoraRtcService.setCameraEnabled(false);
+      if (mediaTransportRef.current === 'cloudflare_sfu') {
+        void cloudflareRtcService.setCameraEnabled(false);
+      } else {
+        agoraRtcService.setCameraEnabled(false);
+      }
       liveAndRoomService.sendLiveMediaState(stream.id, currentUser.id, {
         isCameraOn: false,
         isMicMuted,
@@ -1191,7 +1208,17 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       showToast('📷 Camera turned OFF (Audio Mode)');
     } else {
       setIsCameraOn(true);
-      agoraRtcService.setCameraEnabled(true);
+      if (mediaTransportRef.current === 'cloudflare_sfu') {
+        void cloudflareRtcService.setCameraEnabled(true).then((ok) => {
+          if (ok && localPlayerContainerRef.current) {
+            cloudflareRtcService.attachLocalVideo(localPlayerContainerRef.current);
+            setHasAgoraLocalVideo(true);
+            setHasWebcamStream(true);
+          }
+        });
+      } else {
+        agoraRtcService.setCameraEnabled(true);
+      }
       if (mediaStreamRef.current && mediaStreamRef.current.getVideoTracks().length > 0) {
         mediaStreamRef.current.getVideoTracks().forEach((t) => {
           t.enabled = true;
@@ -1206,7 +1233,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
           isMicMuted,
           isFrontCamera,
         });
-      } else {
+      } else if (mediaTransportRef.current !== 'cloudflare_sfu') {
         void startCamera(isFrontCamera);
       }
       showToast('📹 Camera turned ON');
@@ -1225,7 +1252,11 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       });
     }
 
-    agoraRtcService.setMicrophoneMuted(nextMuted);
+    if (mediaTransportRef.current === 'cloudflare_sfu') {
+      void cloudflareRtcService.setMicrophoneMuted(nextMuted);
+    } else {
+      agoraRtcService.setMicrophoneMuted(nextMuted);
+    }
     liveAndRoomService.sendLiveMediaState(stream.id, currentUser.id, {
       isCameraOn,
       isMicMuted: nextMuted,
@@ -1240,7 +1271,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
     }
   };
 
-  // Toggle Viewer Speaker Mute / Unmute (Controls BOTH Agora & WebRTC remote playback)
+  // Toggle Viewer Speaker Mute / Unmute (Controls Agora, Cloudflare SFU & WebRTC remote playback)
   const handleToggleViewerSound = () => {
     const nextMuted = !isMuted;
     setIsMuted(nextMuted);
@@ -1249,8 +1280,10 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       setAutoplayBlocked(false);
     }
     agoraRtcService.setSpeakerMuted(nextMuted);
+    cloudflareRtcService.setSpeakerMuted(nextMuted);
     if (!nextMuted) {
       agoraRtcService.resumeRemoteAudio();
+      cloudflareRtcService.resumeRemoteAudio();
     }
     if (remoteWebRtcVideoRef.current) {
       remoteWebRtcVideoRef.current.muted = nextMuted;
@@ -1267,6 +1300,8 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
     setAutoplayBlocked(false);
     agoraRtcService.setSpeakerMuted(false);
     agoraRtcService.resumeRemoteAudio();
+    cloudflareRtcService.setSpeakerMuted(false);
+    cloudflareRtcService.resumeRemoteAudio();
     if (remoteWebRtcVideoRef.current) {
       remoteWebRtcVideoRef.current.muted = false;
       remoteWebRtcVideoRef.current.play().catch(() => {});
@@ -1280,10 +1315,17 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
     setIsFlippingCamera(true);
     const nextFront = !isFrontCamera;
     setIsFrontCamera(nextFront);
-    await startCamera(nextFront);
-    await agoraRtcService.flipCamera();
-    if (localPlayerContainerRef.current) {
-      agoraRtcService.playLocalVideo(localPlayerContainerRef.current);
+    if (mediaTransportRef.current === 'cloudflare_sfu') {
+      await cloudflareRtcService.switchCamera();
+      if (localPlayerContainerRef.current) {
+        cloudflareRtcService.attachLocalVideo(localPlayerContainerRef.current);
+      }
+    } else {
+      await startCamera(nextFront);
+      await agoraRtcService.flipCamera();
+      if (localPlayerContainerRef.current) {
+        agoraRtcService.playLocalVideo(localPlayerContainerRef.current);
+      }
     }
     showToast(nextFront ? '🤳 Switched to Front Camera (Selfie)' : '📷 Switched to Back Camera (Rear)');
     setTimeout(() => setIsFlippingCamera(false), 500);
@@ -1300,7 +1342,17 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
     }
     // Always update standby/active WebRTC host stream so cross-platform viewers receive the new tracks
     webrtcMediaService.updateLiveHostStream(newStream);
-    if (mediaTransportRef.current === 'agora') {
+    if (mediaTransportRef.current === 'cloudflare_sfu') {
+      try {
+        const ok = await cloudflareRtcService.setCameraEnabled(true);
+        if (ok && localPlayerContainerRef.current) {
+          cloudflareRtcService.attachLocalVideo(localPlayerContainerRef.current);
+          setHasAgoraLocalVideo(true);
+        }
+      } catch (err) {
+        console.warn('[Live Media] Cloudflare SFU camera republish notice:', err);
+      }
+    } else if (mediaTransportRef.current === 'agora') {
       try {
         await agoraRtcService.switchRole('host', {
           enableVideo: true,
@@ -1431,6 +1483,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
         if (!isSubscribed) return;
 
         if (stickyStreamEngine === 'CLOUDFLARE_SFU') {
+          setMediaTransport('cloudflare_sfu');
           const cfJoin = await cloudflareRtcService.joinRoom(
             {
               roomId: stream.id,
@@ -1441,6 +1494,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
               enableVideo: role === 'host' ? effectiveCameraOn : false,
               roomKind: 'live',
               cameraFacing: effectiveFront ? 'user' : 'environment',
+              mediaStream: role === 'host' ? acquiredStream : null,
             },
             {
               onConnectionStateChange: (state) => {
@@ -1457,13 +1511,18 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
               onRemoteParticipantsChange: (participants) => {
                 if (!isSubscribed || role !== 'audience') return;
                 const hostParticipant =
-                  participants.find((p) => p.userId === stream.host.id) || participants[0];
-                if (hostParticipant && remotePlayerContainerRef.current) {
-                  cloudflareRtcService.attachRemoteVideo(
-                    hostParticipant.userId,
-                    remotePlayerContainerRef.current
-                  );
+                  participants.find((p) => p.userId === stream.host.id) ||
+                  participants.find((p) => p.hasVideo || p.hasAudio) ||
+                  participants[0];
+                if (hostParticipant) {
                   setHasRemoteAgoraStream(true);
+                  if (hostParticipant.hasVideo && remotePlayerContainerRef.current) {
+                    cloudflareRtcService.attachRemoteVideo(
+                      hostParticipant.userId,
+                      remotePlayerContainerRef.current
+                    );
+                  }
+                  cloudflareRtcService.setSpeakerMuted(isMutedRef.current);
                 }
               },
             }
@@ -1473,11 +1532,19 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
             return;
           }
           if (cfJoin.success) {
+            setMediaTransport('cloudflare_sfu');
             setAgoraConnected(true);
             setAgoraConnectionState('connected');
-            if (role === 'host' && localPlayerContainerRef.current) {
-              cloudflareRtcService.attachLocalVideo(localPlayerContainerRef.current);
-              setHasAgoraLocalVideo(true);
+            if (role === 'host') {
+              const cfLocal = cloudflareRtcService.getLocalStream();
+              if (cfLocal && !audioAnalyserControllerRef.current && cfLocal.getAudioTracks().length > 0) {
+                audioAnalyserControllerRef.current = createAudioAnalyser(cfLocal);
+              }
+              if (localPlayerContainerRef.current && effectiveCameraOn) {
+                cloudflareRtcService.attachLocalVideo(localPlayerContainerRef.current);
+                setHasAgoraLocalVideo(true);
+                setHasWebcamStream(true);
+              }
             }
             return;
           }
@@ -2447,11 +2514,11 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                ======================================================== */
             isCameraOn ? (
               <div className="relative w-full h-full">
-                {/* Agora Local Video Container & Direct Hardware Camera Stream */}
+                {/* Agora / Cloudflare SFU Local Video Container & Direct Hardware Camera Stream */}
                 <div
                   ref={localPlayerContainerRef}
                   className={`w-full h-full object-cover [&>div]:w-full [&>div]:h-full [&_video]:w-full [&_video]:h-full [&_video]:object-cover ${
-                    mediaTransport === 'agora' && hasAgoraLocalVideo
+                    (mediaTransport === 'agora' || mediaTransport === 'cloudflare_sfu') && hasAgoraLocalVideo
                       ? 'opacity-100'
                       : 'opacity-0 pointer-events-none'
                   }`}
@@ -2462,7 +2529,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                   playsInline
                   muted
                   className={`w-full h-full object-cover transition-all absolute inset-0 ${isFrontCamera ? '-scale-x-100' : 'scale-x-100'} ${VIDEO_FILTERS[activeFilter].css} ${
-                    hasWebcamStream && !(mediaTransport === 'agora' && hasAgoraLocalVideo)
+                    hasWebcamStream && !((mediaTransport === 'agora' || mediaTransport === 'cloudflare_sfu') && hasAgoraLocalVideo)
                       ? 'opacity-100'
                       : 'opacity-0 pointer-events-none'
                   }`}
@@ -2474,7 +2541,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                     <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-emerald-500/40 text-emerald-400 text-[11px] font-bold shadow-lg">
                       <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
                       <span>
-                        {mediaTransport === 'agora'
+                        {mediaTransport === 'agora' || mediaTransport === 'cloudflare_sfu'
                           ? 'Live HD'
                           : isFrontCamera
                             ? 'Front Camera'
@@ -2592,7 +2659,11 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                           onClick={(e) => {
                             e.stopPropagation();
                             setIsCameraOn(false);
-                            agoraRtcService.setCameraEnabled(false);
+                            if (mediaTransportRef.current === 'cloudflare_sfu') {
+                              void cloudflareRtcService.setCameraEnabled(false);
+                            } else {
+                              agoraRtcService.setCameraEnabled(false);
+                            }
                           }}
                           className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/15 text-white text-xs font-bold transition-all"
                         >
@@ -2643,11 +2714,13 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                REMOTE VIEWER PERSPECTIVE: Real-Time Agora RTC or WebRTC Live Broadcast Stream
                ======================================================== */
             <div className="relative w-full h-full">
-              {/* Agora RTC Remote Video Player Container */}
+              {/* Agora / Cloudflare SFU Remote Video Player Container */}
               <div
                 ref={remotePlayerContainerRef}
                 className={`w-full h-full overflow-hidden [&>div]:w-full [&>div]:h-full [&_video]:w-full [&_video]:h-full [&_video]:object-cover ${
-                  mediaTransport === 'agora' && hasRemoteAgoraStream && remoteHostIsCameraOn
+                  (mediaTransport === 'agora' || mediaTransport === 'cloudflare_sfu') &&
+                  hasRemoteAgoraStream &&
+                  remoteHostIsCameraOn
                     ? 'opacity-100'
                     : 'opacity-0 absolute inset-0 pointer-events-none'
                 }`}

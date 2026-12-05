@@ -29,6 +29,7 @@ export interface RtcJoinOptions {
   enableVideo: boolean;
   roomKind?: 'party' | 'live' | 'test';
   cameraFacing?: 'user' | 'environment';
+  mediaStream?: MediaStream | null;
 }
 
 export interface RtcRemoteParticipant {
@@ -63,6 +64,7 @@ export interface IRtcProvider {
   setCameraEnabled(enabled: boolean): Promise<boolean>;
   switchCamera?(): Promise<void>;
   setSpeakerMuted(muted: boolean): void;
+  resumeRemoteAudio?(): void;
   switchRole(role: RtcClientRole, media?: { enableAudio?: boolean; enableVideo?: boolean }): Promise<boolean>;
 
   attachLocalVideo(container: HTMLElement | null): void;
