@@ -1564,7 +1564,11 @@ export async function takeFirestoreSeatDirect(
       const data = snap.data() as Record<string, any>;
       const hostId = typeof data.host?.id === 'string' ? data.host.id : '';
       const rawSeats: (UserProfile | null)[] = Array.isArray(data.seats) ? data.seats : [];
-      const maxSeats = resolveSafeMaxSeats(data.maxSeats ?? maxSeatsFallback, rawSeats, 8);
+      const docMaxSeats =
+        typeof data.maxSeats === 'number' && [4, 5, 6, 8, 10, 12, 16].includes(data.maxSeats)
+          ? data.maxSeats
+          : resolveSafeMaxSeats(maxSeatsFallback, rawSeats, 8);
+      const maxSeats = docMaxSeats;
       const compactedRaw: (UserProfile | null)[] = dedupeCompactSeats(rawSeats, maxSeats);
       const mutedIndices: number[] = Array.isArray(data.mutedSeatIndices) ? data.mutedSeatIndices : [];
 

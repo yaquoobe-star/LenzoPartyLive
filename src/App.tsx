@@ -1537,6 +1537,17 @@ export default function App() {
     };
 
     void loadRealtimeBackendState();
+    const directorySyncInterval = setInterval(() => {
+      if (active) {
+        void loadRealtimeBackendState();
+      }
+    }, 20000);
+    const handleDirectoryOnline = () => {
+      if (active) {
+        void loadRealtimeBackendState();
+      }
+    };
+    window.addEventListener('online', handleDirectoryOnline);
 
     const unsubRealtime = liveAndRoomService.addEventListener((event, payload) => {
       if (event === 'live:directory_updated' && payload) {
@@ -1674,17 +1685,24 @@ export default function App() {
       }
     });
 
-    // Lightweight client safety sweep: hide closed or 5m stale-heartbeat party rooms & live cards
-    // (5-second 'empty' pruning is handled precisely by useAutoRemoveEmptySessions)
+    // Lightweight client safety sweep: hide explicitly closed rooms or truly abandoned orphaned Firestore docs
+    // CRITICAL: Never drop active rooms confirmed by the backend (backendRoomIdsRef) and never permanently
+    // blacklist a room into endedRoomIdsRef from a stale timestamp guess!
+    const ORPHAN_FIRESTORE_STALE_MS = 15 * 60 * 1000;
     const expirySweep = setInterval(() => {
       const now = Date.now();
       setPartyRooms((prev) => {
         const filtered = prev.filter((r) => {
-          if (r.status === 'closed') return false;
-          const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
-          if (lastBeat > 0 && now - lastBeat >= EMPTY_ROOM_CLEANUP_MS) {
+          if (r.status === 'closed') {
             endedRoomIdsRef.current.add(r.id);
             backendRoomIdsRef.current.delete(r.id);
+            return false;
+          }
+          if (backendRoomIdsRef.current.has(r.id)) {
+            return true;
+          }
+          const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
+          if (lastBeat > 0 && now - lastBeat >= ORPHAN_FIRESTORE_STALE_MS) {
             return false;
           }
           return true;
@@ -1701,20 +1719,23 @@ export default function App() {
             backendLiveIdsRef.current.delete(s.id);
             return false;
           }
+          if (backendLiveIdsRef.current.has(s.id)) {
+            return true;
+          }
           const lastBeat = s.hostLastSeen || s.updatedAt || s.startTime || 0;
-          if (lastBeat > 0 && now - lastBeat >= EMPTY_ROOM_CLEANUP_MS) {
-            endedLiveIdsRef.current.add(s.id);
-            backendLiveIdsRef.current.delete(s.id);
+          if (lastBeat > 0 && now - lastBeat >= ORPHAN_FIRESTORE_STALE_MS) {
             return false;
           }
           return true;
         });
         return filtered.length === prev.length ? prev : filtered;
       });
-    }, 1000);
+    }, 3000);
 
     return () => {
       active = false;
+      clearInterval(directorySyncInterval);
+      window.removeEventListener('online', handleDirectoryOnline);
       clearInterval(expirySweep);
       unsubRealtime();
     };
@@ -1895,15 +1916,17 @@ export default function App() {
     const unsubRooms = subscribeFirestorePartyRooms((remoteRooms) => {
       // Merge Firestore party rooms with authoritative backend lifecycle state & enforce strictly 1 card per host.id
       const now = Date.now();
+      const ORPHAN_FIRESTORE_STALE_MS = 15 * 60 * 1000;
       setPartyRooms((prev) => {
         const merged = new Map<string, PartyRoom>();
         remoteRooms.forEach((r) => {
+          const isBackendLive = backendRoomIdsRef.current.has(r.id);
           const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
           if (
             !endedRoomIdsRef.current.has(r.id) &&
             r.status !== 'closed' &&
             !(r.status === 'empty' && typeof r.closesAt === 'number' && r.closesAt <= now) &&
-            !(lastBeat > 0 && now - lastBeat >= EMPTY_ROOM_CLEANUP_MS)
+            (isBackendLive || !(lastBeat > 0 && now - lastBeat >= ORPHAN_FIRESTORE_STALE_MS))
           ) {
             merged.set(r.id, enforcePartyRoomSeatPolicy(r));
           }
@@ -1911,25 +1934,37 @@ export default function App() {
         prev.forEach((existing) => {
           if (endedRoomIdsRef.current.has(existing.id) || existing.status === 'closed') return;
           if (existing.status === 'empty' && typeof existing.closesAt === 'number' && existing.closesAt <= now) return;
+          const isBackendLive = backendRoomIdsRef.current.has(existing.id);
           const lastBeat = existing.hostLastSeen || existing.updatedAt || existing.startTime || 0;
-          if (lastBeat > 0 && now - lastBeat >= EMPTY_ROOM_CLEANUP_MS) return;
-          if (backendRoomIdsRef.current.has(existing.id)) {
+          if (!isBackendLive && lastBeat > 0 && now - lastBeat >= ORPHAN_FIRESTORE_STALE_MS) return;
+          if (isBackendLive) {
             const fsItem = merged.get(existing.id);
             if (fsItem) {
+              const fsSeats = Array.isArray(fsItem.seats) ? fsItem.seats : [];
+              const exSeats = Array.isArray(existing.seats) ? existing.seats : [];
+              const fsSeatedCount = fsSeats.filter(Boolean).length;
+              const exSeatedCount = exSeats.filter(Boolean).length;
+              const bestSeats = fsSeatedCount >= exSeatedCount ? fsSeats : exSeats;
+              const bestMaxSeats =
+                typeof fsItem.maxSeats === 'number' && fsItem.maxSeats >= bestSeats.length
+                  ? fsItem.maxSeats
+                  : existing.maxSeats;
+              const bestParticipants = Math.max(
+                typeof existing.numericParticipants === 'number' ? existing.numericParticipants : 0,
+                typeof fsItem.numericParticipants === 'number' ? fsItem.numericParticipants : 0,
+                bestSeats.filter(Boolean).length
+              );
               merged.set(
                 existing.id,
                 enforcePartyRoomSeatPolicy({
                   ...fsItem,
                   ...existing,
-                  numericParticipants:
-                    typeof existing.numericParticipants === 'number'
-                      ? existing.numericParticipants
-                      : fsItem.numericParticipants || 0,
-                  participantCount: String(
-                    typeof existing.numericParticipants === 'number'
-                      ? existing.numericParticipants
-                      : fsItem.numericParticipants || 0
-                  ),
+                  maxSeats: bestMaxSeats,
+                  seats: bestSeats,
+                  hostLastSeen: Math.max(fsItem.hostLastSeen || 0, existing.hostLastSeen || 0, now),
+                  updatedAt: Math.max(fsItem.updatedAt || 0, existing.updatedAt || 0, now),
+                  numericParticipants: bestParticipants,
+                  participantCount: String(bestParticipants),
                 })
               );
             } else {

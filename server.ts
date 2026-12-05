@@ -860,7 +860,13 @@ function ensureBroadcasterMetric(user: any): BroadcasterMetricRecord | null {
 }
 
 function serializeLiveStream(stream: ServerLiveStream) {
+  const now = Date.now();
   const numericViewers = stream.viewers.size;
+  const hostViewer = stream.host?.id ? stream.viewers.get(stream.host.id) : undefined;
+  const hostLastSeen =
+    stream.status === 'active' && stream.hostPresent
+      ? Math.max(hostViewer?.lastSeen || 0, now)
+      : hostViewer?.lastSeen || stream.emptySince || stream.startTime || now;
   return {
     id: stream.id,
     title: stream.title,
@@ -872,6 +878,8 @@ function serializeLiveStream(stream: ServerLiveStream) {
     isLive: stream.isLive && stream.status !== 'closed',
     status: stream.status,
     hostPresent: Boolean(stream.hostPresent),
+    hostLastSeen,
+    updatedAt: now,
     emptySince: stream.emptySince,
     closesAt: stream.closesAt,
     streamType: 'solo' as const,
@@ -1058,6 +1066,7 @@ function buildServerSeatMeta(room: ServerPartyRoom, safeSeats: (any | null)[]) {
 }
 
 function serializePartyRoom(room: ServerPartyRoom) {
+  const now = Date.now();
   const safeMaxSeats = resolveSafeServerMaxSeats(room.maxSeats, room.seats, 8);
   room.maxSeats = safeMaxSeats;
   const safeSeats = deduplicateServerSeats(room.seats, safeMaxSeats, room.host?.id);
@@ -1065,7 +1074,16 @@ function serializePartyRoom(room: ServerPartyRoom) {
   const seatMeta = buildServerSeatMeta(room, safeSeats);
   const occupiedSeats = safeSeats.filter(Boolean).length;
   const numericParticipants = room.participants.size;
-  const hostPresent = room.participants.has(room.host?.id);
+  const hostParticipant = room.host?.id ? room.participants.get(room.host.id) : undefined;
+  const hostPresent = Boolean(hostParticipant);
+  let latestParticipantSeen = hostParticipant?.lastSeen || 0;
+  for (const p of room.participants.values()) {
+    if (p.lastSeen > latestParticipantSeen) latestParticipantSeen = p.lastSeen;
+  }
+  const hostLastSeen =
+    room.status === 'active' && (hostPresent || numericParticipants > 0 || occupiedSeats > 0)
+      ? Math.max(latestParticipantSeen, now)
+      : latestParticipantSeen || room.emptySince || room.startTime || now;
   return {
     id: room.id,
     displayId: room.displayId,
@@ -1089,6 +1107,8 @@ function serializePartyRoom(room: ServerPartyRoom) {
     allowJoin: room.allowJoin,
     isOwnerPresent: hostPresent,
     hostPresent,
+    hostLastSeen,
+    updatedAt: now,
     status: room.status,
     emptySince: room.emptySince,
     closesAt: room.closesAt,
@@ -4787,6 +4807,12 @@ function ensurePartyRoomHydrated(
     seats[0] = hostObj;
   }
 
+  const hydratedBinding = rtcEngineController?.ensureRoomBinding({
+    roomId,
+    roomKind: 'party',
+    hostId: hostObj.id,
+  });
+
   const hydrated: ServerPartyRoom = {
     id: roomId,
     displayId: roomId.replace(/\D/g, '').slice(-5) || String(Math.floor(10000 + Math.random() * 90000)),
@@ -4796,6 +4822,9 @@ function ensurePartyRoomHydrated(
     coverImage: hostObj.avatar || '',
     iconType: 'heart',
     maxSeats,
+    rtcEngine: hydratedBinding?.rtcEngine || 'AGORA',
+    rtcProvider: hydratedBinding?.rtcProvider || 'agora',
+    rtcStatus: hydratedBinding?.rtcStatus || 'active',
     roomType: 'public',
     announcement: 'Welcome! Hop on a seat, respect everyone & enjoy the party.',
     status: 'active',
@@ -5143,14 +5172,28 @@ app.post('/api/rooms/:roomId/leave_seat', (req: AuthenticatedRequest, res: Respo
 
 app.post('/api/rooms/:roomId/take_seat', (req: AuthenticatedRequest, res: Response) => {
   const { roomId } = req.params;
-  const hostId = req.firebaseUser?.uid || req.body?.hostId;
+  const actorId = req.firebaseUser?.uid || req.body?.hostId || req.body?.user?.id;
   const { seatIndex, user, roomMeta } = req.body;
-  const room = ensurePartyRoomHydrated(roomId, roomMeta, hostId);
+  const room = ensurePartyRoomHydrated(roomId, roomMeta, roomMeta?.host?.id || actorId);
   if (!room) {
     return res.status(404).json({ error: 'Room not found.' });
   }
-  if (room.host.id !== hostId) {
-    return res.status(403).json({ error: 'Only host can assign seats directly.' });
+  const isHostActor = Boolean(actorId && room.host.id === actorId);
+  const isSelfTakingUnlockedSeat = Boolean(
+    !room.isLocked &&
+      typeof seatIndex === 'number' &&
+      seatIndex > 0 &&
+      user?.id &&
+      actorId &&
+      String(user.id) === String(actorId) &&
+      !isUserBlockedBy(room.host.id, String(user.id))
+  );
+  if (!isHostActor && !isSelfTakingUnlockedSeat) {
+    return res.status(403).json({
+      error: room.isLocked
+        ? 'Seats are locked. Please request a seat from the Host.'
+        : 'Only host can assign another user to a seat directly.',
+    });
   }
   const safeMaxSeats = resolveSafeServerMaxSeats(room.maxSeats, room.seats, 8);
   room.maxSeats = safeMaxSeats;
@@ -7258,6 +7301,11 @@ function ensureLiveStreamHydrated(
     }
   }
   const now = Date.now();
+  const hydratedStreamBinding = rtcEngineController?.ensureRoomBinding({
+    roomId: streamId,
+    roomKind: 'live',
+    hostId: hostObj.id,
+  });
   const hydrated: ServerLiveStream = {
     id: streamId,
     title: sanitizeText(meta.title || `${hostObj.name || 'Host'}'s Live`, 100),
@@ -7265,6 +7313,9 @@ function ensureLiveStreamHydrated(
     host: hostObj,
     coverImage: typeof hostObj.avatar === 'string' ? hostObj.avatar.slice(0, 1500) : '',
     channelName: `live_${streamId}`,
+    rtcEngine: hydratedStreamBinding?.rtcEngine || 'AGORA',
+    rtcProvider: hydratedStreamBinding?.rtcProvider || 'agora',
+    rtcStatus: hydratedStreamBinding?.rtcStatus || 'active',
     isLive: true,
     status: 'active',
     hostPresent: true,

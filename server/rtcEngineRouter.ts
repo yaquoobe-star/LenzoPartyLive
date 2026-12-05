@@ -1849,13 +1849,14 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
         createdAt: binding.createdAt,
       });
     }
-    // Legacy/hydrated rooms without an explicit binding default safely to AGORA
+    // Unbound/rehydrated room -> report current active engine policy (Agora when AGORA_ONLY/unhealthy, Cloudflare when healthy & active)
+    const fallbackDecision = resolveEngineForNewRoom();
     return res.json({
       success: true,
       found: false,
       roomId,
-      rtcEngine: 'AGORA' as RtcEngineId,
-      rtcProvider: 'agora',
+      rtcEngine: fallbackDecision.engine,
+      rtcProvider: engineIdToProviderSlug(fallbackDecision.engine),
       rtcStatus: 'active',
       isTestRoom: false,
     });
@@ -1869,21 +1870,12 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       return res.status(400).json({ error: 'roomId and userId are required.' });
     }
     let binding = roomBindings.get(roomId);
-    if (!binding) {
-      // Unknown/legacy room -> bind safely to AGORA (never auto-switch existing room)
-      binding = {
+    if (!binding || binding.rtcStatus === 'ended') {
+      binding = ensureRoomBinding({
         roomId,
         roomKind: req.body?.roomKind === 'live' ? 'live' : 'party',
-        rtcEngine: 'AGORA',
-        rtcProvider: 'agora',
-        rtcStatus: 'active',
-        isTestRoom: false,
         hostId: sanitizeShortText(req.body?.hostId, 128) || userId,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        participantIds: [],
-      };
-      roomBindings.set(roomId, binding);
+      });
     }
 
     if (binding.isTestRoom && !deps.isVerifiedAdmin(req)) {
@@ -1953,8 +1945,15 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       return res.status(400).json({ error: 'roomId and userId are required.' });
     }
 
-    const binding = roomBindings.get(roomId);
-    const engine: RtcEngineId = binding?.rtcEngine || 'AGORA';
+    let binding = roomBindings.get(roomId);
+    if (!binding || binding.rtcStatus === 'ended') {
+      binding = ensureRoomBinding({
+        roomId,
+        roomKind: req.body?.roomKind === 'live' ? 'live' : 'party',
+        hostId: sanitizeShortText(req.body?.hostId, 128) || userId,
+      });
+    }
+    const engine: RtcEngineId = binding.rtcEngine;
 
     if (binding?.hostId && userId !== binding.hostId && deps.isUserBlockedBy(binding.hostId, userId)) {
       return res.status(403).json({ error: 'Access denied: you are blocked by the room host.' });
@@ -2066,6 +2065,23 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     }
 
     const sessionId = String(sfuResp.data.sessionId);
+
+    // Prune any prior stale Cloudflare SFU sessions & published tracks for this same (roomId, userId)
+    // so reconnecting or switching seat/role NEVER leaves dead tracks that poison remote listeners!
+    for (const [oldSid, oldSession] of cloudflareSessions.entries()) {
+      if (oldSid !== sessionId && oldSession.roomId === roomId && oldSession.userId === userId) {
+        cloudflareSessions.delete(oldSid);
+      }
+    }
+    const existingRoomTracks = cloudflareRoomTracks.get(roomId);
+    if (existingRoomTracks) {
+      for (const [tKey, tRec] of existingRoomTracks.entries()) {
+        if (tRec.userId === userId && tRec.sessionId !== sessionId) {
+          existingRoomTracks.delete(tKey);
+        }
+      }
+    }
+
     cloudflareSessions.set(sessionId, {
       sessionId,
       roomId,
@@ -2141,6 +2157,13 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
         8000
       );
       if (!sfuResp.ok) {
+        // If pulling a single remote track failed (dead/expired publisher session), evict it immediately
+        if (!hasLocalTracks && sanitizedTracks.length === 1) {
+          const dead = sanitizedTracks[0] as any;
+          if (dead?.location === 'remote' && dead.sessionId && dead.trackName) {
+            cloudflareRoomTracks.get(ownership.roomId)?.delete(`${dead.sessionId}:${dead.trackName}`);
+          }
+        }
         totals.CLOUDFLARE_SFU.connectionFailures += 1;
         persistState();
         return res.status(sfuResp.status || 502).json({
@@ -2150,6 +2173,21 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       }
 
       ownership.lastActivityAt = Date.now();
+
+      // If Cloudflare returned per-track errorCode for any remote track, evict that stale track immediately
+      if (!hasLocalTracks && Array.isArray(sfuResp.data?.tracks)) {
+        const roomTracksForCleanup = cloudflareRoomTracks.get(ownership.roomId);
+        if (roomTracksForCleanup) {
+          sfuResp.data.tracks.forEach((returned: any, idx: number) => {
+            if (returned?.errorCode) {
+              const reqTrack = sanitizedTracks[idx] as any;
+              if (reqTrack?.location === 'remote' && reqTrack.sessionId && reqTrack.trackName) {
+                roomTracksForCleanup.delete(`${reqTrack.sessionId}:${reqTrack.trackName}`);
+              }
+            }
+          });
+        }
+      }
 
       // Register published local tracks in room's live directory so remote participants can subscribe
       if (hasLocalTracks) {
@@ -2162,6 +2200,12 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
           if (t?.location === 'local' && typeof t.trackName === 'string' && t.trackName.trim()) {
             const kind: 'audio' | 'video' =
               t.kind === 'video' || String(t.trackName).includes('video') ? 'video' : 'audio';
+            // Replace any prior track of the same (userId, kind) so listeners only pull the active track
+            for (const [oldKey, oldRec] of roomTracks.entries()) {
+              if (oldRec.userId === ownership.userId && oldRec.kind === kind && oldKey !== `${sessionId}:${t.trackName}`) {
+                roomTracks.delete(oldKey);
+              }
+            }
             const trackKey = `${sessionId}:${t.trackName}`;
             roomTracks.set(trackKey, {
               userId: ownership.userId,

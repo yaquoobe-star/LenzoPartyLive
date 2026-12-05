@@ -167,14 +167,16 @@ class AgoraRtcService {
         });
       }
 
-      // Safeguard against Agora internal WS_ABORT and device permission rejections
+      // Safeguard against Agora internal WS_ABORT, gateway unreachable, and device permission rejections
       window.addEventListener('unhandledrejection', (event) => {
         const reason = event.reason;
         const msg = String(reason?.message || reason || '');
         const code = String(reason?.code || '');
         if (
           code === 'WS_ABORT' ||
+          code === 'CAN_NOT_GET_GATEWAY_SERVER' ||
           msg.includes('WS_ABORT') ||
+          msg.includes('CAN_NOT_GET_GATEWAY_SERVER') ||
           msg.includes('PERMISSION_DENIED') ||
           msg.includes('NotAllowedError') ||
           msg.includes('track-mic') ||
@@ -184,19 +186,24 @@ class AgoraRtcService {
         }
       });
 
-      // Intercept benign Agora SDK internal teardown & permission messages
+      // Intercept benign Agora SDK internal teardown, gateway-unreachable fallback, & permission messages
       const originalConsoleError = console.error;
       console.error = function (...args: any[]) {
         const fullMsg = args.map((a) => (typeof a === 'string' ? a : a?.message || '')).join(' ');
         if (
           fullMsg.includes('WS_ABORT') ||
+          fullMsg.includes('CAN_NOT_GET_GATEWAY_SERVER') ||
+          fullMsg.includes('Joining channel failed, rollback') ||
           fullMsg.includes('PERMISSION_DENIED') ||
           fullMsg.includes('NotAllowedError') ||
           fullMsg.includes('track-mic') ||
           fullMsg.includes('track-cam') ||
-          (fullMsg.includes('AgoraRTCError') && (fullMsg.includes('WS_ABORT') || fullMsg.includes('PERMISSION_DENIED')))
+          (fullMsg.includes('AgoraRTCError') &&
+            (fullMsg.includes('WS_ABORT') ||
+              fullMsg.includes('PERMISSION_DENIED') ||
+              fullMsg.includes('CAN_NOT_GET_GATEWAY_SERVER')))
         ) {
-          console.warn('[Agora RTC] Handled device permission or internal event gracefully:', fullMsg.trim());
+          console.warn('[Agora RTC] Handled SDK network/permission event gracefully:', fullMsg.trim());
           return;
         }
         originalConsoleError.apply(console, args);

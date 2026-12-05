@@ -27,6 +27,45 @@ function resolveHostHdPhoto(host?: UserProfile | null, fallbackCover?: string): 
   return hostCover;
 }
 
+const MiniSeatAvatar: React.FC<{ user: UserProfile; isHostSeat?: boolean }> = ({
+  user,
+  isHostSeat = false,
+}) => {
+  const [failed, setFailed] = useState(false);
+  const avatarUrl = typeof user?.avatar === 'string' ? user.avatar.trim() : '';
+  const initial = (user?.name || 'U').trim().charAt(0).toUpperCase();
+
+  useEffect(() => {
+    setFailed(false);
+  }, [avatarUrl]);
+
+  return (
+    <div
+      title={user?.name || 'Seated User'}
+      className={`w-[22px] h-[22px] rounded-full overflow-hidden shrink-0 border-[1.5px] bg-[#24103B] flex items-center justify-center shadow-[0_2px_6px_rgba(0,0,0,0.65)] ${
+        isHostSeat
+          ? 'border-[#FFC84A] ring-1 ring-[#FFC84A]/50'
+          : 'border-[#120820] ring-1 ring-[#FA26A0]/55'
+      }`}
+    >
+      {avatarUrl && !failed ? (
+        <img
+          src={avatarUrl}
+          alt={user?.name || 'Seated'}
+          referrerPolicy="no-referrer"
+          loading="lazy"
+          onError={() => setFailed(true)}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        <span className="text-[9px] font-black text-white/90 leading-none select-none">
+          {initial}
+        </span>
+      )}
+    </div>
+  );
+};
+
 export const HDLiveRoomCard: React.FC<HDLiveRoomCardProps> = ({
   variant,
   stream,
@@ -73,11 +112,26 @@ export const HDLiveRoomCard: React.FC<HDLiveRoomCardProps> = ({
       ? Math.max(0, stream.numericViewers)
       : Math.max(0, parseInt(String(stream?.viewerCount || '0'), 10) || 0);
 
-  // Party seat metrics
+  // Party seat metrics & deduplicated seated users list for outside mini DPs
   const maxSeats = isParty && room ? normalizePartyMaxSeats(room.maxSeats, host?.level) : 0;
   const activeCapacity = isParty && room ? getActiveSeatCapacity(maxSeats, host?.level) : 0;
   const occupiedSeats =
     isParty && room ? countActiveOccupiedSeats(room.seats, maxSeats, host?.level) : 0;
+
+  const seatedUsers: UserProfile[] = [];
+  if (isParty && room && Array.isArray(room.seats)) {
+    const seenIds = new Set<string>();
+    const seatCap = Math.min(room.seats.length, Math.max(maxSeats, 16));
+    for (let i = 0; i < seatCap; i++) {
+      const occupant = room.seats[i];
+      if (occupant && occupant.id && !seenIds.has(occupant.id)) {
+        seenIds.add(occupant.id);
+        seatedUsers.push(occupant);
+      }
+    }
+  }
+  const visibleSeatedAvatars = seatedUsers.slice(0, 5);
+  const extraSeatedCount = Math.max(0, seatedUsers.length - visibleSeatedAvatars.length);
 
   // VIP / Super VIP badge detection
   const superVipLvl = Math.max(host?.superVipLevel || 0, host?.equippedSuperVipFrame || 0);
@@ -212,6 +266,26 @@ export const HDLiveRoomCard: React.FC<HDLiveRoomCardProps> = ({
               </span>
             ) : null}
           </div>
+
+          {/* Seated Users' Mini DPs (Party Cards Outside View — shows who is sitting on 4/8/16 seats) */}
+          {isParty && visibleSeatedAvatars.length > 0 && (
+            <div className="flex items-center gap-1 pt-0.5 min-w-0">
+              <div className="flex items-center -space-x-1.5 overflow-hidden">
+                {visibleSeatedAvatars.map((seatedUser, idx) => (
+                  <MiniSeatAvatar
+                    key={seatedUser.id}
+                    user={seatedUser}
+                    isHostSeat={idx === 0 && seatedUser.id === host?.id}
+                  />
+                ))}
+                {extraSeatedCount > 0 && (
+                  <span className="w-[22px] h-[22px] rounded-full bg-[#8B20FF]/90 border-[1.5px] border-[#120820] text-white text-[8px] font-black flex items-center justify-center shrink-0 shadow">
+                    +{extraSeatedCount}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Bottom Meta Row: Seats / Likes + Primary Action */}
           <div className="flex items-center justify-between gap-1.5 pt-0.5">

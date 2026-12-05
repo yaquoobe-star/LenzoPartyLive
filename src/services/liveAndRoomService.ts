@@ -836,7 +836,8 @@ class LiveAndRoomService {
   public async joinPartyRoom(
     roomId: string,
     user: UserProfile,
-    password?: string
+    password?: string,
+    roomMeta?: { host?: UserProfile; title?: string; maxSeats?: number; seats?: (UserProfile | null)[] }
   ): Promise<{
     room: PartyRoom;
     musicState?: PartyMusicState;
@@ -847,7 +848,7 @@ class LiveAndRoomService {
   }> {
     const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/join`, {
       method: 'POST',
-      body: JSON.stringify({ user, password }),
+      body: JSON.stringify({ user, password, roomMeta }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Failed to join party room' }));
@@ -1094,11 +1095,12 @@ class LiveAndRoomService {
     roomId: string,
     hostId: string,
     seatIndex: number,
-    user: UserProfile
+    user: UserProfile,
+    roomMeta?: { host?: UserProfile; title?: string; maxSeats?: number; seats?: (UserProfile | null)[] }
   ): Promise<(UserProfile | null)[]> {
     const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/take_seat`, {
       method: 'POST',
-      body: JSON.stringify({ hostId, seatIndex, user }),
+      body: JSON.stringify({ hostId, seatIndex, user, roomMeta }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Failed to assign seat' }));

@@ -1525,6 +1525,9 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                   cloudflareRtcService.setSpeakerMuted(isMutedRef.current);
                 }
               },
+              onAutoplayBlocked: () => {
+                if (isSubscribed) setAutoplayBlocked(true);
+              },
             }
           );
           if (!isSubscribed) {
