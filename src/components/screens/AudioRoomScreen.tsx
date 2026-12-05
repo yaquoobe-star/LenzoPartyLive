@@ -3058,6 +3058,13 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               onAutoplayBlocked: () => {
                 if (isMounted) setAutoplayBlocked(true);
               },
+              onRemoteAudioLevel: (remoteUid, level) => {
+                if (!isMounted) return;
+                const remoteSeatIdx = seatsRef.current.findIndex((s) => s && String(s.id) === String(remoteUid));
+                if (remoteSeatIdx !== -1) {
+                  recordSeatAudioLevel(remoteSeatIdx, level, 24, String(remoteUid));
+                }
+              },
               onRemoteParticipantsChange: () => {
                 if (!isMounted) return;
                 cloudflareRtcService.setSpeakerMuted(isSpeakerMutedRef.current);
@@ -3412,14 +3419,17 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               enableVideo: false,
             });
             if (!active) return;
+            cloudflareRtcService.setSpeakerMuted(isSpeakerMutedRef.current);
             if (switched) {
               activePublishedRoleRef.current = 'host';
-              setMicPermissionDenied(false);
               await cloudflareRtcService.setMicrophoneMuted(effectiveMuted);
               const cfStream = cloudflareRtcService.getLocalStream();
               if (cfStream && cfStream.getAudioTracks().length > 0) {
                 if (realMicAnalyserRef.current) realMicAnalyserRef.current.cleanup();
                 realMicAnalyserRef.current = createAudioAnalyser(cfStream);
+                setMicPermissionDenied(false);
+              } else {
+                setMicPermissionDenied(true);
               }
             } else {
               setMicPermissionDenied(true);
@@ -3465,6 +3475,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             await agoraRtcService.switchRole('audience', { enableVideo: false, enableAudio: false });
           } else if (voiceTransport === 'cloudflare_sfu') {
             await cloudflareRtcService.switchRole('audience', { enableAudio: false, enableVideo: false });
+            cloudflareRtcService.setSpeakerMuted(isSpeakerMutedRef.current);
           } else if (voiceTransport === 'webrtc') {
             webrtcMediaService.updatePartySpeakerRole(false, null);
           }

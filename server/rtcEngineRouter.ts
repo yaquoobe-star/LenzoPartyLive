@@ -2045,9 +2045,16 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
   function extractRtcToken(req: Request): string {
     const header = req.headers['x-rtc-session-token'];
     if (typeof header === 'string' && header.trim()) return header.trim();
-    if (typeof req.body?.rtcSessionToken === 'string') return req.body.rtcSessionToken.trim();
+    if (typeof req.body?.rtcSessionToken === 'string' && req.body.rtcSessionToken.trim()) {
+      return req.body.rtcSessionToken.trim();
+    }
+    if (typeof req.query?.rtcSessionToken === 'string' && req.query.rtcSessionToken.trim()) {
+      return req.query.rtcSessionToken.trim();
+    }
     return '';
   }
+
+  const cloudflareTrackPullFailures = new Map<string, number>();
 
   rtcRouter.post('/cloudflare/sessions', async (req: RtcAuthenticatedRequest, res: Response) => {
     const tokenCheck = verifyRoomRtcToken(extractRtcToken(req));
@@ -2078,6 +2085,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       for (const [tKey, tRec] of existingRoomTracks.entries()) {
         if (tRec.userId === userId && tRec.sessionId !== sessionId) {
           existingRoomTracks.delete(tKey);
+          cloudflareTrackPullFailures.delete(tKey);
         }
       }
     }
@@ -2156,12 +2164,26 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
         payload,
         8000
       );
+      const recordTrackPullFailure = (trackKey: string) => {
+        const roomTracksMap = cloudflareRoomTracks.get(ownership.roomId);
+        const rec = roomTracksMap?.get(trackKey);
+        if (!rec) return;
+        const count = (cloudflareTrackPullFailures.get(trackKey) || 0) + 1;
+        cloudflareTrackPullFailures.set(trackKey, count);
+        const ageMs = Date.now() - (rec.publishedAt || 0);
+        // CRITICAL: Never evict a fresh track while the publisher's ICE/DTLS is still connecting!
+        // Only evict a genuinely orphaned/dead track after 45s AND >= 8 consecutive pull failures.
+        if (ageMs >= 45_000 && count >= 8) {
+          roomTracksMap?.delete(trackKey);
+          cloudflareTrackPullFailures.delete(trackKey);
+        }
+      };
+
       if (!sfuResp.ok) {
-        // If pulling a single remote track failed (dead/expired publisher session), evict it immediately
         if (!hasLocalTracks && sanitizedTracks.length === 1) {
           const dead = sanitizedTracks[0] as any;
           if (dead?.location === 'remote' && dead.sessionId && dead.trackName) {
-            cloudflareRoomTracks.get(ownership.roomId)?.delete(`${dead.sessionId}:${dead.trackName}`);
+            recordTrackPullFailure(`${dead.sessionId}:${dead.trackName}`);
           }
         }
         totals.CLOUDFLARE_SFU.connectionFailures += 1;
@@ -2174,19 +2196,18 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
 
       ownership.lastActivityAt = Date.now();
 
-      // If Cloudflare returned per-track errorCode for any remote track, evict that stale track immediately
+      // Track per-track pull status: reset failure counter on healthy pull; only evict genuinely dead old tracks
       if (!hasLocalTracks && Array.isArray(sfuResp.data?.tracks)) {
-        const roomTracksForCleanup = cloudflareRoomTracks.get(ownership.roomId);
-        if (roomTracksForCleanup) {
-          sfuResp.data.tracks.forEach((returned: any, idx: number) => {
-            if (returned?.errorCode) {
-              const reqTrack = sanitizedTracks[idx] as any;
-              if (reqTrack?.location === 'remote' && reqTrack.sessionId && reqTrack.trackName) {
-                roomTracksForCleanup.delete(`${reqTrack.sessionId}:${reqTrack.trackName}`);
-              }
-            }
-          });
-        }
+        sfuResp.data.tracks.forEach((returned: any, idx: number) => {
+          const reqTrack = sanitizedTracks[idx] as any;
+          if (reqTrack?.location !== 'remote' || !reqTrack.sessionId || !reqTrack.trackName) return;
+          const trackKey = `${reqTrack.sessionId}:${reqTrack.trackName}`;
+          if (returned?.errorCode) {
+            recordTrackPullFailure(trackKey);
+          } else if (returned?.mid !== undefined && returned?.mid !== null && String(returned.mid).trim() !== '') {
+            cloudflareTrackPullFailures.delete(trackKey);
+          }
+        });
       }
 
       // Register published local tracks in room's live directory so remote participants can subscribe
@@ -2204,9 +2225,11 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
             for (const [oldKey, oldRec] of roomTracks.entries()) {
               if (oldRec.userId === ownership.userId && oldRec.kind === kind && oldKey !== `${sessionId}:${t.trackName}`) {
                 roomTracks.delete(oldKey);
+                cloudflareTrackPullFailures.delete(oldKey);
               }
             }
             const trackKey = `${sessionId}:${t.trackName}`;
+            cloudflareTrackPullFailures.delete(trackKey);
             roomTracks.set(trackKey, {
               userId: ownership.userId,
               userName: ownership.userName,

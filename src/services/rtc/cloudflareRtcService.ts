@@ -34,7 +34,7 @@ interface TokenMintResponse {
   error?: string;
 }
 
-const TRACK_DISCOVERY_POLL_MS = 1500;
+const TRACK_DISCOVERY_POLL_MS = 1200;
 const STATS_POLL_MS = 2000;
 const MAX_RECONNECT_ATTEMPTS = 4;
 
@@ -78,6 +78,7 @@ class CloudflareRtcService implements IRtcProvider {
   private midToTrackMeta = new Map<string, CloudflarePublishedTrackRecord>();
   private remoteParticipantsMap = new Map<string, RtcRemoteParticipant>();
   private hiddenAudioElements = new Map<string, HTMLAudioElement>();
+  private remoteAudioAnalysers = new Map<string, { cleanup: () => void }>();
   private localVideoContainer: HTMLElement | null = null;
   private remoteVideoContainers = new Map<string, HTMLElement>();
 
@@ -156,6 +157,7 @@ class CloudflareRtcService implements IRtcProvider {
         headers: await buildAuthHeaders(this.rtcSessionToken),
         body: JSON.stringify({
           userName: options.userName || options.userId,
+          rtcSessionToken: this.rtcSessionToken,
         }),
       });
       const sessionData = await sessionResp.json().catch(() => ({}));
@@ -418,6 +420,7 @@ class CloudflareRtcService implements IRtcProvider {
         this.reconnectAttempts = 0;
         this.updateState('connected');
         this.resumeRemoteAudio();
+        void this.pollAndSubscribeRemoteTracks();
       } else if (iceState === 'disconnected' || iceState === 'failed') {
         this.scheduleAutoReconnect(`ICE connection ${iceState}`);
       }
@@ -454,6 +457,7 @@ class CloudflareRtcService implements IRtcProvider {
         existing.hasAudio = true;
         existing.audioStream = audioStream;
         this.playRemoteAudio(userId, audioStream);
+        this.attachRemoteAudioLevelMonitor(userId, audioStream);
         // CRITICAL: WebRTC remote tracks start muted during setRemoteDescription and unmute when ICE/DTLS connects
         event.track.onunmute = () => {
           if (!this.isLeaving && this.pc === pc) {
@@ -589,15 +593,17 @@ class CloudflareRtcService implements IRtcProvider {
         kind,
       }));
 
+      const localSdp = this.pc.localDescription?.sdp || offer.sdp;
       const resp = await apiFetch(
         `/api/rtc/cloudflare/sessions/${encodeURIComponent(this.cfSessionId)}/tracks`,
         {
           method: 'POST',
           headers: await buildAuthHeaders(this.rtcSessionToken),
           body: JSON.stringify({
+            rtcSessionToken: this.rtcSessionToken,
             sessionDescription: {
               type: offer.type,
-              sdp: offer.sdp,
+              sdp: localSdp,
             },
             tracks: trackDescriptors,
           }),
@@ -610,6 +616,12 @@ class CloudflareRtcService implements IRtcProvider {
       }
 
       await this.pc.setRemoteDescription(new RTCSessionDescription(data.sessionDescription));
+      // Ensure local audio tracks stay live so RTP packets begin flowing immediately to Cloudflare SFU
+      for (const track of tracks) {
+        if (track.kind === 'audio') {
+          track.enabled = !this.micMuted;
+        }
+      }
     } finally {
       this.isNegotiating = false;
     }
@@ -629,6 +641,7 @@ class CloudflareRtcService implements IRtcProvider {
         method: 'POST',
         headers: await buildAuthHeaders(this.rtcSessionToken),
         body: JSON.stringify({
+          rtcSessionToken: this.rtcSessionToken,
           tracks: tracksToPull.map((t) => ({
             location: 'remote',
             sessionId: t.sessionId,
@@ -642,37 +655,56 @@ class CloudflareRtcService implements IRtcProvider {
       return false;
     }
 
-    // Map returned mids to remote participant metadata before applying remote offer so ontrack sees metadata immediately
+    // Map returned mids ONLY for tracks that succeeded (no errorCode & non-empty mid).
+    // If publisher's ICE is still warming up, Cloudflare returns errorCode='not_found_track_error' & mid=''.
+    // CRITICAL: Do NOT call setRemoteDescription/renegotiate when zero valid tracks were returned!
     const pendingSubscribedKeys: string[] = [];
     if (Array.isArray(pullData.tracks)) {
       pullData.tracks.forEach((returned: any, index: number) => {
         const meta = tracksToPull[index];
         if (!meta || returned?.errorCode) return;
+        const midStr =
+          returned?.mid !== undefined && returned?.mid !== null ? String(returned.mid).trim() : '';
+        if (!midStr) return;
         pendingSubscribedKeys.push(`${meta.sessionId}:${meta.trackName}`);
-        if (returned?.mid !== undefined && returned?.mid !== null) {
-          this.midToTrackMeta.set(String(returned.mid), meta);
-        }
+        this.midToTrackMeta.set(midStr, meta);
       });
     }
 
+    if (pendingSubscribedKeys.length === 0) {
+      return false;
+    }
+
     if (pullData.requiresImmediateRenegotiation && pullData.sessionDescription) {
-      await this.pc.setRemoteDescription(new RTCSessionDescription(pullData.sessionDescription));
-      const answer = await this.pc.createAnswer();
-      await this.pc.setLocalDescription(answer);
-      const renegotiateResp = await apiFetch(
-        `/api/rtc/cloudflare/sessions/${encodeURIComponent(this.cfSessionId)}/renegotiate`,
-        {
-          method: 'PUT',
-          headers: await buildAuthHeaders(this.rtcSessionToken),
-          body: JSON.stringify({
-            sessionDescription: {
-              type: answer.type,
-              sdp: answer.sdp,
-            },
-          }),
+      let appliedRemoteOffer = false;
+      try {
+        await this.pc.setRemoteDescription(new RTCSessionDescription(pullData.sessionDescription));
+        appliedRemoteOffer = true;
+        const answer = await this.pc.createAnswer();
+        await this.pc.setLocalDescription(answer);
+        const answerSdp = this.pc.localDescription?.sdp || answer.sdp;
+        const renegotiateResp = await apiFetch(
+          `/api/rtc/cloudflare/sessions/${encodeURIComponent(this.cfSessionId)}/renegotiate`,
+          {
+            method: 'PUT',
+            headers: await buildAuthHeaders(this.rtcSessionToken),
+            body: JSON.stringify({
+              rtcSessionToken: this.rtcSessionToken,
+              sessionDescription: {
+                type: answer.type,
+                sdp: answerSdp,
+              },
+            }),
+          }
+        );
+        if (!renegotiateResp.ok) {
+          return false;
         }
-      );
-      if (!renegotiateResp.ok) {
+      } catch (err) {
+        if (appliedRemoteOffer && this.pc && this.pc.signalingState !== 'stable') {
+          await this.pc.setLocalDescription({ type: 'rollback' } as RTCSessionDescriptionInit).catch(() => {});
+        }
+        console.warn('[Cloudflare SFU] Remote track renegotiation retryable error:', err);
         return false;
       }
     }
@@ -681,7 +713,10 @@ class CloudflareRtcService implements IRtcProvider {
       this.subscribedTrackKeys.add(key);
     }
     this.resumeRemoteAudio();
-    return pendingSubscribedKeys.length > 0;
+    setTimeout(() => {
+      if (!this.isLeaving) this.resumeRemoteAudio();
+    }, 450);
+    return true;
   }
 
   private async pollAndSubscribeRemoteTracks() {
@@ -699,7 +734,7 @@ class CloudflareRtcService implements IRtcProvider {
 
     try {
       const resp = await apiFetch(
-        `/api/rtc/rooms/${encodeURIComponent(this.currentRoomId)}/cloudflare-tracks`,
+        `/api/rtc/rooms/${encodeURIComponent(this.currentRoomId)}/cloudflare-tracks?rtcSessionToken=${encodeURIComponent(this.rtcSessionToken)}`,
         {
           method: 'GET',
           headers: await buildAuthHeaders(this.rtcSessionToken),
@@ -910,7 +945,14 @@ class CloudflareRtcService implements IRtcProvider {
       audioEl = document.createElement('audio');
       audioEl.autoplay = true;
       audioEl.setAttribute('playsinline', 'true');
-      audioEl.style.display = 'none';
+      audioEl.setAttribute('webkit-playsinline', 'true');
+      // Avoid display:none which some Android WebViews throttle for WebRTC audio elements
+      audioEl.style.position = 'fixed';
+      audioEl.style.width = '1px';
+      audioEl.style.height = '1px';
+      audioEl.style.opacity = '0';
+      audioEl.style.pointerEvents = 'none';
+      audioEl.style.left = '-9999px';
       document.body.appendChild(audioEl);
       this.hiddenAudioElements.set(userId, audioEl);
     }
@@ -934,7 +976,54 @@ class CloudflareRtcService implements IRtcProvider {
     }
   }
 
+  private attachRemoteAudioLevelMonitor(userId: string, stream: MediaStream) {
+    this.remoteAudioAnalysers.get(userId)?.cleanup();
+    this.remoteAudioAnalysers.delete(userId);
+    if (typeof window === 'undefined' || !this.callbacks.onRemoteAudioLevel) return;
+    const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      const ctx = new AudioCtx();
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      const dataArray = new Uint8Array(analyser.frequencyBinCount);
+      const timer = setInterval(() => {
+        if (this.isLeaving) return;
+        if (ctx.state === 'suspended') {
+          void ctx.resume().catch(() => {});
+        }
+        analyser.getByteTimeDomainData(dataArray);
+        let sum = 0;
+        for (let i = 0; i < dataArray.length; i++) {
+          const v = (dataArray[i] - 128) / 128;
+          sum += v * v;
+        }
+        const rms = Math.sqrt(sum / dataArray.length);
+        const level = Math.min(100, Math.round(rms * 320));
+        this.callbacks.onRemoteAudioLevel?.(userId, level);
+      }, 220);
+      this.remoteAudioAnalysers.set(userId, {
+        cleanup: () => {
+          clearInterval(timer);
+          try {
+            source.disconnect();
+            analyser.disconnect();
+            void ctx.close().catch(() => {});
+          } catch {
+            // Ignore audio context close error
+          }
+        },
+      });
+    } catch {
+      // Non-fatal: remote audio continues playing through <audio>
+    }
+  }
+
   private removeRemoteAudio(userId: string) {
+    this.remoteAudioAnalysers.get(userId)?.cleanup();
+    this.remoteAudioAnalysers.delete(userId);
     const audioEl = this.hiddenAudioElements.get(userId);
     if (audioEl) {
       audioEl.srcObject = null;
@@ -1019,6 +1108,10 @@ class CloudflareRtcService implements IRtcProvider {
     for (const userId of Array.from(this.hiddenAudioElements.keys())) {
       this.removeRemoteAudio(userId);
     }
+    for (const analyser of this.remoteAudioAnalysers.values()) {
+      analyser.cleanup();
+    }
+    this.remoteAudioAnalysers.clear();
     this.subscribedTrackKeys.clear();
     this.midToTrackMeta.clear();
     this.remoteParticipantsMap.clear();

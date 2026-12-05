@@ -45,6 +45,7 @@ export interface RtcRemoteParticipant {
 export interface RtcProviderCallbacks {
   onConnectionStateChange?: (state: RtcProviderConnectionState, detail?: string) => void;
   onRemoteParticipantsChange?: (participants: RtcRemoteParticipant[]) => void;
+  onRemoteAudioLevel?: (userId: string, level: number) => void;
   onNetworkQuality?: (stats: RtcConnectionQualityStats) => void;
   onAutoplayBlocked?: () => void;
   onError?: (message: string) => void;

@@ -169,7 +169,7 @@ app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Content-Type, Authorization, X-Requested-With, X-Platform, X-App-Version, X-App-Version-Code, X-Api-Compatibility-Version, Range'
+    'Content-Type, Authorization, X-Requested-With, X-Platform, X-App-Version, X-App-Version-Code, X-Api-Compatibility-Version, X-RTC-Session-Token, Range'
   );
   res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length');
   res.setHeader('Access-Control-Allow-Credentials', 'true');

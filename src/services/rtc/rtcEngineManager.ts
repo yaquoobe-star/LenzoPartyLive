@@ -84,24 +84,23 @@ class RtcEngineManager {
     roomId: string,
     explicitHint?: RtcEngineId | null
   ): Promise<RtcEngineId> {
+    try {
+      const resp = await apiFetch(`/api/rtc/rooms/${encodeURIComponent(roomId)}/engine`);
+      if (resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        const resolved = normalizeRtcEngineId(data?.rtcEngine, explicitHint || 'AGORA');
+        this.stickyRoomEngineMap.set(roomId, resolved);
+        return resolved;
+      }
+    } catch {
+      // Fall back to explicit hint or cached binding when server unreachable
+    }
     if (explicitHint === 'CLOUDFLARE_SFU' || explicitHint === 'AGORA') {
       this.rememberRoomEngine(roomId, explicitHint);
       return explicitHint;
     }
     const cached = this.stickyRoomEngineMap.get(roomId);
     if (cached) return cached;
-
-    try {
-      const resp = await apiFetch(`/api/rtc/rooms/${encodeURIComponent(roomId)}/engine`);
-      if (resp.ok) {
-        const data = await resp.json().catch(() => ({}));
-        const resolved = normalizeRtcEngineId(data?.rtcEngine, 'AGORA');
-        this.rememberRoomEngine(roomId, resolved);
-        return resolved;
-      }
-    } catch {
-      // Safe fallback to Agora when server unreachable
-    }
     return 'AGORA';
   }
 
