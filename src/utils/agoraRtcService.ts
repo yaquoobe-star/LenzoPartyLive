@@ -127,9 +127,32 @@ class AgoraRtcService {
   private diagnostics: VoicePipelineDiagnostics = createInitialVoiceDiagnostics('AGORA');
   private statsPollTimer: ReturnType<typeof setInterval> | null = null;
 
+  private static consolePatchInstalled = false;
+
   constructor() {
-    // Configure AgoraRTC client defaults - level 2 = WARNING (never hide real errors!)
-    AgoraRTC.setLogLevel(2);
+    // Configure AgoraRTC client defaults - level 3 = ERROR (real errors stay visible)
+    AgoraRTC.setLogLevel(3);
+    // Downgrade ONLY benign internal Agora SDK WebSocket queue-flush logs (ping/traffic_stats/restart_ice)
+    // emitted during normal leaveChannel() or transient WS reconnects. All real Agora errors
+    // (CAN_NOT_GET_GATEWAY_SERVER, INVALID_TOKEN, PERMISSION_DENIED, publish/subscribe failures) stay untouched.
+    if (typeof console !== 'undefined' && !AgoraRtcService.consolePatchInstalled) {
+      AgoraRtcService.consolePatchInstalled = true;
+      const origError = console.error.bind(console);
+      console.error = (...args: any[]) => {
+        const joined = args.map((a) => (typeof a === 'string' ? a : String(a?.message || ''))).join(' ');
+        if (
+          joined.includes('Agora-SDK [ERROR]') &&
+          joined.includes('WS_ABORT') &&
+          (joined.includes('type: ping') ||
+            joined.includes('type: traffic_stats') ||
+            joined.includes('type: restart_ice'))
+        ) {
+          console.warn('[Agora RTC] Transient WS queue flush:', joined.replace(/%c/g, ''));
+          return;
+        }
+        origError(...args);
+      };
+    }
     AgoraRTC.onAudioAutoplayFailed = () => {
       this.setStage('remoteAudioPlayback', 'failed', 'Browser/WebView blocked audio autoplay', 'REMOTE_AUDIO_PLAYBACK_FAILED');
       this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
@@ -187,7 +210,10 @@ class AgoraRtcService {
     this.diagnostics.isMicMuted = this.isMicMuted;
     this.diagnostics.isSpeakerMuted = this.isSpeakerMuted;
     this.diagnostics.isAudioActuallyPublished = this.isPublishingAudio();
-    this.diagnostics.remoteUsersCount = this.remoteHosts.size;
+    this.diagnostics.remoteUsersCount = Math.max(
+      this.remoteHosts.size,
+      this.client?.remoteUsers?.length || 0
+    );
     let playingCount = 0;
     this.remoteHosts.forEach((h) => {
       if (h.audioTrack && h.audioTrack.isPlaying) playingCount += 1;
@@ -805,6 +831,16 @@ class AgoraRtcService {
           // ignore
         }
       });
+    });
+
+    // 7. Surface non-fatal SDK runtime exceptions in diagnostics (e.g. audio send/recv bitrate 0)
+    client.on('exception', (evt: any) => {
+      if (this.client !== client || this.isLeaving) return;
+      const code = Number(evt?.code || 0);
+      const msg = String(evt?.msg || '');
+      if (code === 2001 || code === 1001 || code === 1002 || code === 2003) {
+        this.setStage('networkState', 'active', `Agora runtime notice (${code}): ${msg}`);
+      }
     });
   }
 

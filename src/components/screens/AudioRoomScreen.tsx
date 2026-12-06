@@ -3111,6 +3111,124 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           }
         };
 
+        const joinAgoraOrFallbackVoice = async () => {
+          if (!isMounted) return;
+          // Run previous-room cleanup IN PARALLEL with fetching a single 'broadcaster' RTC token
+          // (Broadcaster tokens support BOTH ultra-low-latency audience listening AND instant <200ms seat-up speaking!)
+          const prevChannelCleanup =
+            agoraRtcService.getCurrentChannel() && agoraRtcService.getCurrentChannel() !== partyAgoraChannel
+              ? agoraRtcService.leaveChannel().catch(() => {})
+              : Promise.resolve();
+
+          const [tokenData] = await Promise.all([
+            agoraRtcService.requestRtcToken(
+              partyAgoraChannel,
+              currentUser.id,
+              'broadcaster',
+              false,
+              3000
+            ),
+            prevChannelCleanup,
+          ]);
+          if (!isMounted) return;
+
+          const canJoinAgora =
+            Boolean(tokenData.configured && tokenData.appId) &&
+            (Boolean(tokenData.token) || tokenData.tokenRequired === false);
+
+          if (canJoinAgora) {
+            const latestSnap = computeSeatedAndMuted();
+            const joinRole: 'host' | 'audience' = latestSnap.seated ? 'host' : 'audience';
+            const joinToken = tokenData.token;
+            const joinAccount = tokenData.uid || currentUser.id;
+
+            let agoraJoined = false;
+            for (let attempt = 1; attempt <= 2; attempt++) {
+              try {
+                // Let Agora own the SINGLE hardware microphone capture (acquires mic in parallel with join!)
+                await agoraRtcService.joinChannel({
+                  appId: tokenData.appId,
+                  channelName: partyAgoraChannel,
+                  userAccount: joinAccount,
+                  role: joinRole,
+                  token: joinToken,
+                  enableVideo: false,
+                  enableAudio: joinRole === 'host',
+                  mediaStream: null,
+                  hasBroadcasterToken: true,
+                });
+                agoraJoined = true;
+                break;
+              } catch (agoraErr: any) {
+                const errCode = String(agoraErr?.code || '');
+                const errMsg = String(agoraErr?.message || '');
+                if (errMsg === 'AGORA_JOIN_SUPERSEDED' || !isMounted) return;
+                console.warn(`[Party Voice] Agora join attempt ${attempt} warning:`, agoraErr);
+                await agoraRtcService.leaveChannel(partyAgoraChannel).catch(() => {});
+                if (
+                  errCode === 'CAN_NOT_GET_GATEWAY_SERVER' ||
+                  errMsg.includes('CAN_NOT_GET_GATEWAY_SERVER') ||
+                  errCode === 'INVALID_VENDOR_KEY'
+                ) {
+                  break;
+                }
+                if (attempt < 2 && isMounted) {
+                  await new Promise((r) => setTimeout(r, 200));
+                  if (!isMounted) return;
+                }
+              }
+            }
+
+            if (agoraJoined) {
+              if (!isMounted) {
+                await agoraRtcService.leaveChannel(partyAgoraChannel).catch(() => {});
+                return;
+              }
+              const postSnap = computeSeatedAndMuted();
+              if (joinRole === 'host') {
+                const hasTrack = Boolean(agoraRtcService.getLocalAudioTrack());
+                setMicPermissionDenied(!hasTrack && agoraRtcService.getIsMicPermissionDenied());
+                if (hasTrack) {
+                  attachMicAnalyserFromAgora();
+                }
+                await agoraRtcService.setMicrophoneMuted(postSnap.muted);
+              }
+              voiceJoinedRef.current = true;
+              activePublishedRoleRef.current = joinRole;
+              setVoiceTransport('agora');
+              setVoiceDiagnostics(agoraRtcService.getDiagnostics());
+              setAgoraVoiceState('connected');
+              return;
+            }
+            const agoraDiag = agoraRtcService.getDiagnostics();
+            setPrimaryEngineFailure({
+              engine: 'AGORA',
+              code: String(agoraDiag.lastErrorCode || 'AGORA_CHANNEL_JOIN_FAILED'),
+              message:
+                agoraDiag.lastErrorMessage ||
+                'Agora channel join failed — automatically switched to WebRTC voice mesh.',
+            });
+          } else {
+            const agoraDiag = agoraRtcService.getDiagnostics();
+            setPrimaryEngineFailure({
+              engine: 'AGORA',
+              code: String(
+                agoraDiag.lastErrorCode ||
+                  (!tokenData.appId ? 'AGORA_APP_ID_MISSING' : 'AGORA_TOKEN_GENERATION_FAILED')
+              ),
+              message:
+                agoraDiag.lastErrorMessage ||
+                tokenData.error ||
+                'Agora token API unavailable — automatically switched to WebRTC voice mesh.',
+            });
+          }
+
+          if (!isMounted) return;
+
+          // WebRTC Real-Time Party Voice Mesh fallback (only acquires standalone mic stream if primary engine unavailable)
+          await startWebRtcFallbackVoice();
+        };
+
         // Sticky Dual RTC Engine Resolution:
         // Existing rooms & default production rooms stay 100% on Agora.
         // Only rooms explicitly assigned CLOUDFLARE_SFU by the server use Cloudflare Realtime SFU.
@@ -3121,6 +3239,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         if (stickyRoomEngine === 'CLOUDFLARE_SFU') {
           const latestSnap = computeSeatedAndMuted();
           const joinRole: 'host' | 'audience' = latestSnap.seated ? 'host' : 'audience';
+          let cfFailoverStarted = false;
           const cfResult = await cloudflareRtcService.joinRoom(
             {
               roomId: room.id,
@@ -3141,21 +3260,22 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                 } else if (
                   state === 'failed' &&
                   voiceTransportRef.current === 'cloudflare_sfu' &&
-                  !fallbackStarted
+                  !cfFailoverStarted
                 ) {
+                  cfFailoverStarted = true;
                   const cfDiag = cloudflareRtcService.getDiagnostics();
                   setPrimaryEngineFailure({
                     engine: 'CLOUDFLARE_SFU',
                     code: String(cfDiag.lastErrorCode || 'CLOUDFLARE_SFU_ICE_FAILED'),
                     message:
                       cfDiag.lastErrorMessage ||
-                      'Cloudflare SFU ICE failed after TURN relay retries — failed over to WebRTC voice mesh.',
+                      'Cloudflare SFU ICE failed — automatically failing over to Agora RTC.',
                   });
                   console.warn(
-                    '[Party Voice] Cloudflare SFU ICE failed after TURN relay retries — failing over to WebRTC voice mesh.'
+                    '[Party Voice] Cloudflare SFU ICE failed — failing over to Agora RTC (with WebRTC fallback).'
                   );
                   void cloudflareRtcService.leaveRoom(room.id).catch(() => {});
-                  void startWebRtcFallbackVoice();
+                  void joinAgoraOrFallbackVoice();
                 } else {
                   setAgoraVoiceState('disconnected');
                 }
@@ -3223,123 +3343,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             code: String(cfFailDiag.lastErrorCode || 'CLOUDFLARE_SFU_SESSION_FAILED'),
             message: cfResult.error || cfFailDiag.lastErrorMessage || 'Cloudflare SFU join failed',
           });
-          console.warn('[Party Voice] Cloudflare SFU join failed, falling back to room voice:', cfResult.error);
+          console.warn('[Party Voice] Cloudflare SFU join failed, falling back to Agora RTC:', cfResult.error);
         }
 
-        // Run previous-room cleanup IN PARALLEL with fetching a single 'broadcaster' RTC token
-        // (Broadcaster tokens support BOTH ultra-low-latency audience listening AND instant <200ms seat-up speaking!)
-        const prevChannelCleanup =
-          agoraRtcService.getCurrentChannel() && agoraRtcService.getCurrentChannel() !== partyAgoraChannel
-            ? agoraRtcService.leaveChannel().catch(() => {})
-            : Promise.resolve();
-
-        const [tokenData] = await Promise.all([
-          agoraRtcService.requestRtcToken(
-            partyAgoraChannel,
-            currentUser.id,
-            'broadcaster',
-            false,
-            3000
-          ),
-          prevChannelCleanup,
-        ]);
-        if (!isMounted) return;
-
-        const canJoinAgora =
-          Boolean(tokenData.configured && tokenData.appId) &&
-          (Boolean(tokenData.token) || tokenData.tokenRequired === false);
-
-        if (canJoinAgora) {
-          const latestSnap = computeSeatedAndMuted();
-          const joinRole: 'host' | 'audience' = latestSnap.seated ? 'host' : 'audience';
-          const joinToken = tokenData.token;
-          const joinAccount = tokenData.uid || currentUser.id;
-
-          let agoraJoined = false;
-          for (let attempt = 1; attempt <= 2; attempt++) {
-            try {
-              // Let Agora own the SINGLE hardware microphone capture (acquires mic in parallel with join!)
-              await agoraRtcService.joinChannel({
-                appId: tokenData.appId,
-                channelName: partyAgoraChannel,
-                userAccount: joinAccount,
-                role: joinRole,
-                token: joinToken,
-                enableVideo: false,
-                enableAudio: joinRole === 'host',
-                mediaStream: null,
-                hasBroadcasterToken: true,
-              });
-              agoraJoined = true;
-              break;
-            } catch (agoraErr: any) {
-              const errCode = String(agoraErr?.code || '');
-              const errMsg = String(agoraErr?.message || '');
-              if (errMsg === 'AGORA_JOIN_SUPERSEDED' || !isMounted) return;
-              console.warn(`[Party Voice] Agora join attempt ${attempt} warning:`, agoraErr);
-              await agoraRtcService.leaveChannel(partyAgoraChannel).catch(() => {});
-              if (
-                errCode === 'CAN_NOT_GET_GATEWAY_SERVER' ||
-                errMsg.includes('CAN_NOT_GET_GATEWAY_SERVER') ||
-                errCode === 'INVALID_VENDOR_KEY'
-              ) {
-                break;
-              }
-              if (attempt < 2 && isMounted) {
-                await new Promise((r) => setTimeout(r, 200));
-                if (!isMounted) return;
-              }
-            }
-          }
-
-          if (agoraJoined) {
-            if (!isMounted) {
-              await agoraRtcService.leaveChannel(partyAgoraChannel).catch(() => {});
-              return;
-            }
-            const postSnap = computeSeatedAndMuted();
-            if (joinRole === 'host') {
-              const hasTrack = Boolean(agoraRtcService.getLocalAudioTrack());
-              setMicPermissionDenied(!hasTrack && agoraRtcService.getIsMicPermissionDenied());
-              if (hasTrack) {
-                attachMicAnalyserFromAgora();
-              }
-              await agoraRtcService.setMicrophoneMuted(postSnap.muted);
-            }
-            voiceJoinedRef.current = true;
-            activePublishedRoleRef.current = joinRole;
-            setVoiceTransport('agora');
-            setVoiceDiagnostics(agoraRtcService.getDiagnostics());
-            setAgoraVoiceState('connected');
-            return;
-          }
-          const agoraDiag = agoraRtcService.getDiagnostics();
-          setPrimaryEngineFailure({
-            engine: 'AGORA',
-            code: String(agoraDiag.lastErrorCode || 'AGORA_CHANNEL_JOIN_FAILED'),
-            message:
-              agoraDiag.lastErrorMessage ||
-              'Agora channel join failed — automatically switched to WebRTC voice mesh.',
-          });
-        } else {
-          const agoraDiag = agoraRtcService.getDiagnostics();
-          setPrimaryEngineFailure({
-            engine: 'AGORA',
-            code: String(
-              agoraDiag.lastErrorCode ||
-                (!tokenData.appId ? 'AGORA_APP_ID_MISSING' : 'AGORA_TOKEN_GENERATION_FAILED')
-            ),
-            message:
-              agoraDiag.lastErrorMessage ||
-              tokenData.error ||
-              'Agora token API unavailable — automatically switched to WebRTC voice mesh.',
-          });
-        }
-
-        if (!isMounted) return;
-
-        // WebRTC Real-Time Party Voice Mesh fallback (only acquires standalone mic stream if primary engine unavailable)
-        await startWebRtcFallbackVoice();
+        await joinAgoraOrFallbackVoice();
       } catch (err) {
         console.warn('[Party Voice] Join warning:', err);
         if (isMounted) setAgoraVoiceState('disconnected');

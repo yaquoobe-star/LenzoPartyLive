@@ -1,9 +1,9 @@
 {
   "config": {
-    "activeEngine": "CLOUDFLARE_SFU",
-    "defaultEngine": "CLOUDFLARE_SFU",
-    "cloudflareEnabled": true,
-    "switchingMode": "CLOUDFLARE_ONLY",
+    "activeEngine": "AGORA",
+    "defaultEngine": "AGORA",
+    "cloudflareEnabled": false,
+    "switchingMode": "AGORA_ONLY",
     "maintenanceMode": false,
     "maintenanceMessage": "",
     "failoverThresholds": {
@@ -13,15 +13,15 @@
       "agoraMonthlyMinutesLimit": 9500,
       "warningPercent": 80
     },
-    "updatedAt": "2026-12-05T07:38:00.000Z",
-    "updatedBy": "admin-cloudflare-migration",
-    "version": 2
+    "updatedAt": "2026-12-06T21:24:00.000Z",
+    "updatedBy": "admin-return-to-agora",
+    "version": 3
   },
   "auditLogs": [],
   "trackedMinutesByMonth": {
     "monthKey": "2026-12",
     "AGORA": 0,
-    "CLOUDFLARE_SFU": 4.98
+    "CLOUDFLARE_SFU": 0
   },
   "totals": {
     "AGORA": {
@@ -31,10 +31,10 @@
       "reconnectCount": 0
     },
     "CLOUDFLARE_SFU": {
-      "totalRoomsCreated": 24,
-      "totalJoins": 22,
-      "connectionFailures": 7,
-      "reconnectCount": 2
+      "totalRoomsCreated": 0,
+      "totalJoins": 0,
+      "connectionFailures": 0,
+      "reconnectCount": 0
     }
   }
 }

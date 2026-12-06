@@ -224,17 +224,23 @@ async function main() {
   const cfEngineRes = await fetch(`${BASE_URL}/api/rtc/rooms/${encodeURIComponent(ROOM_1)}/engine`);
   assert(cfEngineRes.ok, `/api/rtc/rooms/:id/engine failed with ${cfEngineRes.status}`);
   const cfEngineJson: any = await cfEngineRes.json();
-  console.log(`  PASS: /api/rtc/rooms/:id/engine active=${cfEngineJson.engine} cloudflareConfigured=${cfEngineJson.cloudflareConfigured}`);
+  assert(cfEngineJson.rtcEngine === 'AGORA', `Expected default rtcEngine=AGORA, got ${cfEngineJson.rtcEngine}`);
+  console.log(`  PASS: /api/rtc/rooms/:id/engine rtcEngine=${cfEngineJson.rtcEngine} (provider=${cfEngineJson.rtcProvider})`);
 
-  const cfTokenRes = await fetch(`${BASE_URL}/api/rtc/rooms/${encodeURIComponent(ROOM_1)}/token`, {
+  const rtcTokenRes = await fetch(`${BASE_URL}/api/rtc/rooms/${encodeURIComponent(ROOM_1)}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ userId: 'host_e2e', role: 'host' }),
   });
-  assert(cfTokenRes.ok, `/api/rtc/rooms/:id/token failed with ${cfTokenRes.status}`);
-  const cfTokenJson: any = await cfTokenRes.json();
-  assert(Array.isArray(cfTokenJson.iceServers) && cfTokenJson.iceServers.length >= 3, 'Cloudflare SFU token missing TURN ICE servers');
-  console.log(`  PASS: /api/rtc/rooms/:id/token returned ${cfTokenJson.iceServers.length} ICE server entries (STUN + TURN UDP/TCP/TLS)`);
+  assert(rtcTokenRes.ok, `/api/rtc/rooms/:id/token failed with ${rtcTokenRes.status}`);
+  const rtcTokenJson: any = await rtcTokenRes.json();
+  if (rtcTokenJson.engine === 'CLOUDFLARE_SFU') {
+    assert(Array.isArray(rtcTokenJson.iceServers) && rtcTokenJson.iceServers.length >= 3, 'Cloudflare SFU token missing TURN ICE servers');
+    console.log(`  PASS: /api/rtc/rooms/:id/token returned Cloudflare SFU session with ${rtcTokenJson.iceServers.length} ICE server entries`);
+  } else {
+    assert(rtcTokenJson.engine === 'AGORA' && String(rtcTokenJson.token || '').startsWith('007'), `Expected AGORA 007 token, got ${JSON.stringify(rtcTokenJson)}`);
+    console.log(`  PASS: /api/rtc/rooms/:id/token returned live AGORA 007 token (channel=${rtcTokenJson.channelName})`);
+  }
 
   const browser = await chromium.launch({
     headless: true,

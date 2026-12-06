@@ -326,35 +326,37 @@ export function getCloudflareEnvStatus() {
 }
 
 function buildInitialConfigFromEnv(): RtcEngineConfig {
-  // Always default safely to Agora when Cloudflare credentials are missing or explicitly disabled.
-  // When valid Cloudflare SFU credentials are configured and not explicitly locked to Agora,
-  // allow Cloudflare SFU mode (resolveEngineForNewRoom still falls back to Agora if health check fails).
+  // Permanent production default: Agora RTC (`AGORA`, `AGORA_ONLY`) whenever AGORA_APP_ID is configured.
+  // Having Cloudflare credentials in env keeps Cloudflare available as an admin-controlled secondary engine,
+  // but NEVER silently overrides Agora into CLOUDFLARE_ONLY unless explicitly requested via RTC_SWITCHING_MODE
+  // or RTC_DEFAULT_ENGINE / RTC_ACTIVE_ENGINE.
   const cfEnvConfigured = getCloudflareEnvStatus().configured;
+  const agoraConfigured = Boolean((process.env.AGORA_APP_ID || '').trim());
   const rawSwitchingMode = (process.env.RTC_SWITCHING_MODE || '').trim();
   const explicitSwitchingMode = rawSwitchingMode
     ? normalizeRtcSwitchingMode(rawSwitchingMode, 'AGORA_ONLY')
     : null;
   const rawDefaultEngine = (process.env.RTC_DEFAULT_ENGINE || '').trim();
   const rawActiveEngine = (process.env.RTC_ACTIVE_ENGINE || '').trim();
-  const defaultEngine = normalizeRtcEngineId(
-    rawDefaultEngine,
-    cfEnvConfigured ? 'CLOUDFLARE_SFU' : 'AGORA'
-  );
-  const activeEngine = normalizeRtcEngineId(
-    rawActiveEngine,
-    cfEnvConfigured ? 'CLOUDFLARE_SFU' : 'AGORA'
-  );
+  const fallbackEngine: RtcEngineId = !agoraConfigured && cfEnvConfigured ? 'CLOUDFLARE_SFU' : 'AGORA';
+  const defaultEngine = normalizeRtcEngineId(rawDefaultEngine, fallbackEngine);
+  const activeEngine = normalizeRtcEngineId(rawActiveEngine, fallbackEngine);
   const rawCfEnabled = (process.env.RTC_CLOUDFLARE_ENABLED || '').trim().toLowerCase();
   const explicitlyLockedToAgora =
     rawCfEnabled === 'false' ||
     explicitSwitchingMode === 'AGORA_ONLY';
 
-  const cloudflareEnabled =
+  const explicitlyRequestedCloudflare =
     rawCfEnabled === 'true' ||
-    (!explicitlyLockedToAgora &&
-      (explicitSwitchingMode === 'CLOUDFLARE_ONLY' ||
-        explicitSwitchingMode === 'AUTOMATIC' ||
-        cfEnvConfigured));
+    explicitSwitchingMode === 'CLOUDFLARE_ONLY' ||
+    explicitSwitchingMode === 'AUTOMATIC' ||
+    rawDefaultEngine.toUpperCase() === 'CLOUDFLARE_SFU' ||
+    rawActiveEngine.toUpperCase() === 'CLOUDFLARE_SFU';
+
+  const cloudflareEnabled =
+    !explicitlyLockedToAgora &&
+    cfEnvConfigured &&
+    (explicitlyRequestedCloudflare || !agoraConfigured);
 
   const inferredSwitchingMode: RtcSwitchingMode =
     explicitSwitchingMode ||
