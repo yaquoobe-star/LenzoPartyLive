@@ -11,6 +11,14 @@ import AgoraRTC, {
 } from 'agora-rtc-sdk-ng';
 import { apiFetch } from './apiConfig';
 import { ensureNativeMediaPermissions } from './mediaDeviceHelper';
+import {
+  classifyAgoraError,
+  createInitialVoiceDiagnostics,
+  type VoiceDiagnosticErrorCode,
+  type VoicePipelineDiagnostics,
+  type VoicePipelineStages,
+  type VoiceStageStatus,
+} from '../shared/voiceDiagnostics';
 
 export interface AgoraConnectionStatus {
   state: ConnectionState;
@@ -50,6 +58,7 @@ export interface AgoraTokenResponse {
   configured: boolean;
   tokenRequired?: boolean;
   expiresAt?: number | null;
+  errorCode?: string;
   error?: string;
 }
 
@@ -114,11 +123,15 @@ class AgoraRtcService {
   private onVolumeCallbacks: Set<(volumes: AgoraVolumeInfo[]) => void> = new Set();
   private onAutoplayBlockedCallbacks: Set<() => void> = new Set();
   private onNetworkQualityCallbacks: Set<(q: { uplink: number; downlink: number }) => void> = new Set();
+  private onDiagnosticsCallbacks: Set<(diag: VoicePipelineDiagnostics) => void> = new Set();
+  private diagnostics: VoicePipelineDiagnostics = createInitialVoiceDiagnostics('AGORA');
+  private statsPollTimer: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
-    // Configure AgoraRTC client defaults - level 2 = WARNING
+    // Configure AgoraRTC client defaults - level 2 = WARNING (never hide real errors!)
     AgoraRTC.setLogLevel(2);
     AgoraRTC.onAudioAutoplayFailed = () => {
+      this.setStage('remoteAudioPlayback', 'failed', 'Browser/WebView blocked audio autoplay', 'REMOTE_AUDIO_PLAYBACK_FAILED');
       this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
     };
 
@@ -166,48 +179,85 @@ class AgoraRtcService {
           }
         });
       }
+    }
+  }
 
-      // Safeguard against Agora internal WS_ABORT, gateway unreachable, and device permission rejections
-      window.addEventListener('unhandledrejection', (event) => {
-        const reason = event.reason;
-        const msg = String(reason?.message || reason || '');
-        const code = String(reason?.code || '');
-        if (
-          code === 'WS_ABORT' ||
-          code === 'CAN_NOT_GET_GATEWAY_SERVER' ||
-          msg.includes('WS_ABORT') ||
-          msg.includes('CAN_NOT_GET_GATEWAY_SERVER') ||
-          msg.includes('PERMISSION_DENIED') ||
-          msg.includes('NotAllowedError') ||
-          msg.includes('track-mic') ||
-          msg.includes('track-cam')
-        ) {
-          event.preventDefault();
-        }
-      });
+  private emitDiagnostics(): void {
+    this.diagnostics.connectionState = this.client?.connectionState || 'DISCONNECTED';
+    this.diagnostics.isMicMuted = this.isMicMuted;
+    this.diagnostics.isSpeakerMuted = this.isSpeakerMuted;
+    this.diagnostics.isAudioActuallyPublished = this.isPublishingAudio();
+    this.diagnostics.remoteUsersCount = this.remoteHosts.size;
+    let playingCount = 0;
+    this.remoteHosts.forEach((h) => {
+      if (h.audioTrack && h.audioTrack.isPlaying) playingCount += 1;
+    });
+    this.diagnostics.remotePlayingCount = playingCount;
+    this.diagnostics.updatedAt = Date.now();
+    const snapshot: VoicePipelineDiagnostics = {
+      ...this.diagnostics,
+      stages: { ...this.diagnostics.stages },
+    };
+    this.onDiagnosticsCallbacks.forEach((cb) => {
+      try {
+        cb(snapshot);
+      } catch {
+        // ignore listener errors
+      }
+    });
+  }
 
-      // Intercept benign Agora SDK internal teardown, gateway-unreachable fallback, & permission messages
-      const originalConsoleError = console.error;
-      console.error = function (...args: any[]) {
-        const fullMsg = args.map((a) => (typeof a === 'string' ? a : a?.message || '')).join(' ');
-        if (
-          fullMsg.includes('WS_ABORT') ||
-          fullMsg.includes('CAN_NOT_GET_GATEWAY_SERVER') ||
-          fullMsg.includes('Joining channel failed, rollback') ||
-          fullMsg.includes('PERMISSION_DENIED') ||
-          fullMsg.includes('NotAllowedError') ||
-          fullMsg.includes('track-mic') ||
-          fullMsg.includes('track-cam') ||
-          (fullMsg.includes('AgoraRTCError') &&
-            (fullMsg.includes('WS_ABORT') ||
-              fullMsg.includes('PERMISSION_DENIED') ||
-              fullMsg.includes('CAN_NOT_GET_GATEWAY_SERVER')))
-        ) {
-          console.warn('[Agora RTC] Handled SDK network/permission event gracefully:', fullMsg.trim());
-          return;
+  private setStage(
+    stage: keyof VoicePipelineStages,
+    status: VoiceStageStatus,
+    detail?: string,
+    errorCode?: VoiceDiagnosticErrorCode | string | null
+  ): void {
+    this.diagnostics.stages[stage] = {
+      status,
+      ...(detail ? { detail } : {}),
+      ...(errorCode ? { errorCode } : {}),
+      updatedAt: Date.now(),
+    };
+    if (status === 'failed' && errorCode) {
+      this.diagnostics.lastErrorCode = errorCode;
+      this.diagnostics.lastErrorMessage = detail || errorCode;
+    }
+    this.emitDiagnostics();
+  }
+
+  private startRealAudioStatsPolling(client: IAgoraRTCClient): void {
+    if (this.statsPollTimer) {
+      clearInterval(this.statsPollTimer);
+      this.statsPollTimer = null;
+    }
+    this.statsPollTimer = setInterval(() => {
+      if (this.client !== client || client.connectionState !== 'CONNECTED') return;
+      try {
+        const localAudioStats = client.getLocalAudioStats?.();
+        const sentBytes = Number((localAudioStats as any)?.sendBytes ?? 0);
+        if (Number.isFinite(sentBytes) && sentBytes >= 0) {
+          this.diagnostics.bytesSentAudio = sentBytes;
         }
-        originalConsoleError.apply(console, args);
-      };
+        const remoteAudioStatsMap = client.getRemoteAudioStats?.() || {};
+        let recvBytes = 0;
+        Object.values(remoteAudioStatsMap).forEach((st: any) => {
+          const b = Number(st?.receiveBytes ?? 0);
+          if (Number.isFinite(b) && b > 0) recvBytes += b;
+        });
+        this.diagnostics.bytesRecvAudio = recvBytes;
+        this.diagnostics.iceConnectionState = client.connectionState;
+        this.emitDiagnostics();
+      } catch {
+        // ignore transient stats read error
+      }
+    }, 1500);
+  }
+
+  private stopRealAudioStatsPolling(): void {
+    if (this.statsPollTimer) {
+      clearInterval(this.statsPollTimer);
+      this.statsPollTimer = null;
     }
   }
 
@@ -341,10 +391,17 @@ class AgoraRtcService {
             configured: Boolean(data.configured),
             tokenRequired: data.tokenRequired !== false,
             expiresAt: data.expiresAt ?? null,
-            error: data.error,
+            errorCode: data.errorCode,
+            error: data.error || data.message,
           };
           if (parsed.configured && parsed.appId && (parsed.token || parsed.tokenRequired === false)) {
             this.tokenCache.set(cacheKey, { res: parsed, role, fetchedAt: Date.now() });
+            this.setStage('tokenApi', 'ok', `HTTP 200 (channel=${channelName})`);
+            this.setStage('tokenGeneration', 'ok', parsed.tokenRequired ? 'Signed RTC token received' : 'App-ID mode');
+          } else {
+            const errCode = parsed.errorCode || (!parsed.appId ? 'AGORA_APP_ID_MISSING' : 'AGORA_TOKEN_GENERATION_FAILED');
+            this.setStage('tokenApi', 'ok', `HTTP 200`);
+            this.setStage('tokenGeneration', 'failed', parsed.error || errCode, errCode);
           }
           return parsed;
         } catch (err: any) {
@@ -466,6 +523,7 @@ class AgoraRtcService {
             remote.audioTrack = user.audioTrack;
             remote.hasAudio = Boolean(user.audioTrack);
             remote.isMicMuted = false;
+            this.setStage('remoteAudioSubscribed', 'ok', `Subscribed to uid=${key}`);
             if (!this.isSpeakerMuted && user.audioTrack) {
               try {
                 if (typeof user.audioTrack.setVolume === 'function') {
@@ -475,14 +533,34 @@ class AgoraRtcService {
                 if (!user.audioTrack.isPlaying) {
                   const playResult: any = user.audioTrack.play();
                   if (playResult && typeof playResult.catch === 'function') {
-                    playResult.catch((e: any) => {
-                      console.warn('[Agora RTC] Remote audio play promise rejected:', e);
-                      this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
-                    });
+                    playResult
+                      .then(() => {
+                        this.setStage('remoteAudioPlayback', 'ok', `Playing remote audio uid=${key}`);
+                      })
+                      .catch((e: any) => {
+                        console.warn('[Agora RTC] Remote audio play promise rejected:', e);
+                        this.setStage(
+                          'remoteAudioPlayback',
+                          'failed',
+                          e?.message || 'Autoplay blocked',
+                          'REMOTE_AUDIO_PLAYBACK_FAILED'
+                        );
+                        this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
+                      });
+                  } else {
+                    this.setStage('remoteAudioPlayback', 'ok', `Playing remote audio uid=${key}`);
                   }
+                } else {
+                  this.setStage('remoteAudioPlayback', 'ok', `Playing remote audio uid=${key}`);
                 }
-              } catch (e) {
+              } catch (e: any) {
                 console.warn('[Agora RTC] Remote audio play blocked:', e);
+                this.setStage(
+                  'remoteAudioPlayback',
+                  'failed',
+                  e?.message || 'Audio playback blocked',
+                  'REMOTE_AUDIO_PLAYBACK_FAILED'
+                );
                 this.onAutoplayBlockedCallbacks.forEach((cb) => cb());
               }
             }
@@ -490,10 +568,18 @@ class AgoraRtcService {
 
           this.notifyRemoteTrackListeners(remote);
           return;
-        } catch (err) {
+        } catch (err: any) {
           if (attempt < 2 && this.client === client && client.connectionState === 'CONNECTED') {
             await new Promise((r) => setTimeout(r, 120 * attempt));
             continue;
+          }
+          if (mediaType === 'audio') {
+            this.setStage(
+              'remoteAudioSubscribed',
+              'failed',
+              err?.message || `Failed to subscribe audio for uid=${user?.uid}`,
+              'REMOTE_AUDIO_SUBSCRIBE_FAILED'
+            );
           }
           console.warn(`[Agora RTC] Subscribe ${mediaType} warning for uid=${user?.uid}:`, err);
         }
@@ -573,7 +659,9 @@ class AgoraRtcService {
     // 0. Remote user joined channel (defensive subscription check if track already flagged or raced)
     client.on('user-joined', (user) => {
       if (this.client !== client) return;
+      this.setStage('remoteUserJoined', 'ok', `Remote user joined uid=${user?.uid}`);
       if (user?.hasAudio) {
+        this.setStage('remoteAudioPublished', 'ok', `Remote audio published uid=${user?.uid}`);
         void this.handleRemoteSubscribe(client, user, 'audio');
       }
       if (user?.hasVideo) {
@@ -589,6 +677,10 @@ class AgoraRtcService {
     // 1. Remote user published media
     client.on('user-published', async (user, mediaType) => {
       if (this.client !== client) return;
+      if (mediaType === 'audio') {
+        this.setStage('remoteUserJoined', 'ok', `Remote user uid=${user?.uid}`);
+        this.setStage('remoteAudioPublished', 'ok', `Remote audio published uid=${user?.uid}`);
+      }
       if (mediaType === 'audio' || mediaType === 'video') {
         try {
           await this.handleRemoteSubscribe(client, user, mediaType);
@@ -660,6 +752,11 @@ class AgoraRtcService {
       if (curState === 'CONNECTED') {
         this.reconnectAttempts = 0;
         this.clearReconnectTimer();
+        this.setStage('networkState', 'ok', `CONNECTED (${reason || 'normal'})`);
+      } else if (curState === 'RECONNECTING') {
+        this.setStage('networkState', 'active', `RECONNECTING (${reason || 'network'})`);
+      } else if (curState === 'DISCONNECTED' && !this.isLeaving && reason !== 'LEAVE') {
+        this.setStage('networkState', 'failed', `DISCONNECTED (${reason || 'network'})`, 'AGORA_NETWORK_CONNECTION_FAILED');
       }
       if (curState === 'CONNECTED' && prevState === 'RECONNECTING' && !this.activeJoinPromise) {
         void this.syncAllRemoteSubscriptions();
@@ -878,6 +975,9 @@ class AgoraRtcService {
         }
         await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
         this.micPermissionDenied = false;
+        this.setStage('micPermission', 'ok', 'Microphone permission granted');
+        this.setStage('micCapture', 'ok', 'Audio capture active');
+        this.setStage('localAudioTrack', 'ok', 'Agora microphone track created');
       } catch (nativeErr: any) {
         // Retry with hardware AEC/ANS/AGC (without encoderConfig) before bare fallback
         try {
@@ -895,6 +995,9 @@ class AgoraRtcService {
           }
           await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
           this.micPermissionDenied = false;
+          this.setStage('micPermission', 'ok', 'Microphone permission granted');
+          this.setStage('micCapture', 'ok', 'Audio capture active (fallback constraints)');
+          this.setStage('localAudioTrack', 'ok', 'Agora microphone track created');
         } catch (minimalErr: any) {
           const liveAudioTrack = options?.mediaStream
             ?.getAudioTracks()
@@ -911,18 +1014,30 @@ class AgoraRtcService {
               }
               await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
               this.micPermissionDenied = false;
+              this.setStage('micPermission', 'ok', 'Microphone permission granted');
+              this.setStage('micCapture', 'ok', 'Custom MediaStream audio capture active');
+              this.setStage('localAudioTrack', 'ok', 'Agora custom audio track created');
             } catch (customErr: any) {
               console.warn('[Agora RTC] Fallback custom audio track failed:', customErr?.message || customErr);
               this.localAudioTrack = null;
               this.micPermissionDenied = true;
+              const classified = classifyAgoraError(customErr);
+              this.setStage('localAudioTrack', 'failed', classified.message, 'LOCAL_AUDIO_TRACK_FAILED');
             }
           } else {
+            const classified = classifyAgoraError(minimalErr || nativeErr);
             console.warn(
               '[Agora RTC] Microphone permission not granted or device unavailable:',
-              minimalErr?.message || nativeErr?.message || nativeErr
+              classified.code,
+              classified.message
             );
             this.localAudioTrack = null;
-            this.micPermissionDenied = true;
+            this.micPermissionDenied = classified.code === 'AUDIO_DEVICE_PERMISSION_DENIED';
+            if (classified.code === 'AUDIO_DEVICE_PERMISSION_DENIED') {
+              this.setStage('micPermission', 'failed', classified.message, 'AUDIO_DEVICE_PERMISSION_DENIED');
+            }
+            this.setStage('micCapture', 'failed', classified.message, classified.code);
+            this.setStage('localAudioTrack', 'failed', classified.message, 'LOCAL_AUDIO_TRACK_FAILED');
           }
         }
       }
@@ -1052,7 +1167,9 @@ class AgoraRtcService {
     const myGeneration = ++this.sessionGeneration;
     this.clearReconnectTimer();
     this.reconnectAttempts = 0;
+    this.diagnostics = createInitialVoiceDiagnostics('AGORA', params.channelName, params.userAccount, params.role);
     const client = this.getOrCreateClient();
+    this.setStage('sdkInit', 'ok', 'AgoraRTC live client initialized');
     this.currentChannel = params.channelName;
     this.currentUserAccount = params.userAccount;
     this.currentRole = params.role;
@@ -1129,10 +1246,14 @@ class AgoraRtcService {
       }
 
       if (!targetAppId) {
+        this.setStage('tokenValidation', 'failed', 'AGORA_APP_ID is not configured on backend server', 'AGORA_APP_ID_MISSING');
         throw new Error('Agora App ID is not configured on the server');
       }
 
       this.currentUserAccount = effectiveAccount;
+      this.diagnostics.localUid = effectiveAccount;
+      this.setStage('tokenApi', 'ok', `channel=${params.channelName}, uid=${effectiveAccount}`);
+      this.setStage('tokenGeneration', 'ok', targetToken ? 'Signed RTC token ready' : 'App-ID mode');
 
       // Set client role (level 2 = AUDIENCE_LEVEL_ULTRA_LOW_LATENCY for real-time interactive voice!)
       if (params.role === 'audience') {
@@ -1143,15 +1264,28 @@ class AgoraRtcService {
       await abortIfStale();
 
       // Join channel using the exact UID/userAccount signed into the RTC token
-      const uid = await client.join(
-        targetAppId,
-        params.channelName,
-        targetToken || null,
-        effectiveAccount
-      );
+      let uid: UID;
+      try {
+        uid = await client.join(
+          targetAppId,
+          params.channelName,
+          targetToken || null,
+          effectiveAccount
+        );
+      } catch (joinErr: any) {
+        const classified = classifyAgoraError(joinErr);
+        this.setStage('tokenValidation', classified.code === 'AGORA_INVALID_TOKEN' ? 'failed' : 'ok', classified.code === 'AGORA_INVALID_TOKEN' ? classified.message : 'Token accepted by Agora edge', classified.code === 'AGORA_INVALID_TOKEN' ? classified.code : null);
+        this.setStage('channelJoin', 'failed', classified.message, classified.code);
+        this.setStage('networkState', 'failed', classified.message, classified.code);
+        throw joinErr;
+      }
       await abortIfStale();
 
       this.currentUid = uid;
+      this.setStage('tokenValidation', 'ok', 'Agora gateway validated token & channel');
+      this.setStage('channelJoin', 'ok', `Joined ${params.channelName} as ${params.role} (uid=${uid})`);
+      this.setStage('networkState', 'ok', 'CONNECTED');
+      this.startRealAudioStatsPolling(client);
       console.log(`[Agora RTC] Joined channel=${params.channelName} role=${params.role} uid=${uid}`);
 
       // Start subscribing to ALL already-speaking remote users immediately (NON-BLOCKING parallel!)
@@ -1196,6 +1330,7 @@ class AgoraRtcService {
             if (this.localAudioTrack) {
               await this.localAudioTrack.setEnabled(!this.isMicMuted).catch(() => {});
             }
+            this.setStage('audioPublish', 'ok', 'Local audio track published to channel');
             console.log('[Agora RTC] Published local tracks:', tracksToPublish.map((t) => t.trackMediaType));
           } catch (pubErr) {
             if ((pubErr as Error)?.message === 'AGORA_JOIN_SUPERSEDED') throw pubErr;
@@ -1219,12 +1354,16 @@ class AgoraRtcService {
                 if (this.sessionGeneration === myGeneration && this.client === client) {
                   this.isPublishingAudioFlag = Boolean(this.localAudioTrack);
                   this.isPublishingVideoFlag = Boolean(this.localVideoTrack && params.enableVideo !== false);
+                  this.setStage('audioPublish', 'ok', 'Local audio published after token refresh');
                 }
-              }).catch((retryErr) => {
+              }).catch((retryErr: any) => {
                 console.warn('[Agora RTC] Retry publish warning:', retryErr);
+                this.setStage('audioPublish', 'failed', retryErr?.message || 'Audio publish failed', 'AUDIO_PUBLISH_FAILED');
               });
             }
           }
+        } else {
+          this.setStage('audioPublish', 'failed', 'No live local audio track available to publish', 'LOCAL_AUDIO_TRACK_FAILED');
         }
       }
 
@@ -1973,6 +2112,7 @@ class AgoraRtcService {
     }
     this.isLeaving = true;
     this.clearReconnectTimer();
+    this.stopRealAudioStatsPolling();
     this.reconnectAttempts = 0;
     this.lastJoinParams = null;
     this.isAutoReconnecting = false;
@@ -2067,7 +2207,31 @@ class AgoraRtcService {
   }
 
   isPublishingAudio(): boolean {
-    return this.isPublishingAudioFlag && Boolean(this.localAudioTrack) && !this.isMicMuted;
+    if (!this.isPublishingAudioFlag || !this.localAudioTrack || this.isMicMuted) return false;
+    if (this.client?.connectionState !== 'CONNECTED') return false;
+    const underlying = this.localAudioTrack.getMediaStreamTrack?.();
+    return Boolean(!underlying || (underlying.readyState === 'live' && underlying.enabled));
+  }
+
+  getDiagnostics(): VoicePipelineDiagnostics {
+    return {
+      ...this.diagnostics,
+      connectionState: this.client?.connectionState || 'DISCONNECTED',
+      isMicMuted: this.isMicMuted,
+      isSpeakerMuted: this.isSpeakerMuted,
+      isAudioActuallyPublished: this.isPublishingAudio(),
+      stages: { ...this.diagnostics.stages },
+    };
+  }
+
+  onDiagnosticsChange(cb: (diag: VoicePipelineDiagnostics) => void): () => void {
+    this.onDiagnosticsCallbacks.add(cb);
+    try {
+      cb(this.getDiagnostics());
+    } catch {
+      // ignore
+    }
+    return () => this.onDiagnosticsCallbacks.delete(cb);
   }
 
   isPublishingVideo(): boolean {

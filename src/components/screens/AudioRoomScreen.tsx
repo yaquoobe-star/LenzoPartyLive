@@ -116,6 +116,11 @@ import { buildPartyAgoraChannelName } from '../../utils/agoraChannel';
 import { webrtcMediaService } from '../../utils/webrtcMediaService';
 import { rtcEngineManager } from '../../services/rtc/rtcEngineManager';
 import { cloudflareRtcService } from '../../services/rtc/cloudflareRtcService';
+import {
+  VoicePipelineDiagnostics,
+  createInitialVoiceDiagnostics,
+} from '../../shared/voiceDiagnostics';
+import { VoiceDiagnosticsModal } from '../common/VoiceDiagnosticsModal';
 import { liveAndRoomService } from '../../services/liveAndRoomService';
 import {
   cancelFirestoreSeatRequest,
@@ -495,6 +500,15 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
   const [realMicVolume, setRealMicVolume] = useState(0);
   const [agoraVoiceState, setAgoraVoiceState] = useState<'connecting' | 'connected' | 'disconnected'>('connecting');
   const [voiceTransport, setVoiceTransport] = useState<'agora' | 'cloudflare_sfu' | 'webrtc' | 'connecting'>('connecting');
+  const [voiceDiagnostics, setVoiceDiagnostics] = useState<VoicePipelineDiagnostics>(() =>
+    createInitialVoiceDiagnostics('NONE')
+  );
+  const [showVoiceDiagnosticsModal, setShowVoiceDiagnosticsModal] = useState(false);
+  const [primaryEngineFailure, setPrimaryEngineFailure] = useState<{
+    engine: string;
+    code: string;
+    message: string;
+  } | null>(null);
 
   const realMicStreamRef = useRef<MediaStream | null>(null);
   const realMicAnalyserRef = useRef<AudioAnalyserController | null>(null);
@@ -3035,9 +3049,72 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           return { seated, muted };
         };
 
+        let fallbackStarted = false;
+        const startWebRtcFallbackVoice = async () => {
+          if (!isMounted || fallbackStarted) return;
+          fallbackStarted = true;
+          const fallbackSnap = computeSeatedAndMuted();
+          let fallbackMicStream: MediaStream | null = null;
+          if (fallbackSnap.seated) {
+            try {
+              fallbackMicStream = await acquireRealMicrophone();
+              if (!isMounted) {
+                stopMediaStream(fallbackMicStream);
+                return;
+              }
+              fallbackMicStream.getAudioTracks().forEach((t) => {
+                t.enabled = !fallbackSnap.muted;
+              });
+              realMicStreamRef.current = fallbackMicStream;
+              if (realMicAnalyserRef.current) {
+                realMicAnalyserRef.current.cleanup();
+              }
+              realMicAnalyserRef.current = createAudioAnalyser(fallbackMicStream);
+              setMicPermissionDenied(false);
+            } catch (micErr) {
+              console.warn('[Party Voice] Fallback mic acquisition notice:', micErr);
+              if (isMounted) setMicPermissionDenied(true);
+            }
+          }
+
+          webrtcMediaService.startPartyVoice(
+            room.id,
+            currentUser.id,
+            fallbackSnap.seated,
+            fallbackSnap.seated ? fallbackMicStream : null,
+            {
+              onStatusChange: (status) => {
+                if (!isMounted) return;
+                setAgoraVoiceState(
+                  status === 'connected' ? 'connected' : status === 'connecting' ? 'connecting' : 'disconnected'
+                );
+              },
+              onAutoplayBlocked: () => {
+                if (!isMounted) return;
+                setAutoplayBlocked(true);
+              },
+              onRemoteVolume: (peerId, level) => {
+                if (!isMounted) return;
+                const remoteSeatIdx = seatsRef.current.findIndex((s) => s && String(s.id) === String(peerId));
+                if (remoteSeatIdx !== -1) {
+                  recordSeatAudioLevel(remoteSeatIdx, level, 24, String(peerId));
+                }
+              },
+            }
+          );
+          voiceJoinedRef.current = true;
+          activePublishedRoleRef.current = fallbackSnap.seated ? 'host' : 'audience';
+          setVoiceTransport('webrtc');
+          if (isMounted) {
+            setVoiceDiagnostics(webrtcMediaService.getPartyVoiceDiagnostics());
+            setAgoraVoiceState('connected');
+          }
+        };
+
         // Sticky Dual RTC Engine Resolution:
         // Existing rooms & default production rooms stay 100% on Agora.
         // Only rooms explicitly assigned CLOUDFLARE_SFU by the server use Cloudflare Realtime SFU.
+        if (isMounted) setPrimaryEngineFailure(null);
         const stickyRoomEngine = await rtcEngineManager.resolveRoomEngine(room.id, room.rtcEngine);
         if (!isMounted) return;
 
@@ -3057,9 +3134,31 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             {
               onConnectionStateChange: (state) => {
                 if (!isMounted) return;
-                if (state === 'connected') setAgoraVoiceState('connected');
-                else if (state === 'connecting' || state === 'reconnecting') setAgoraVoiceState('connecting');
-                else setAgoraVoiceState('disconnected');
+                if (state === 'connected') {
+                  setAgoraVoiceState('connected');
+                } else if (state === 'connecting' || state === 'reconnecting') {
+                  setAgoraVoiceState('connecting');
+                } else if (
+                  state === 'failed' &&
+                  voiceTransportRef.current === 'cloudflare_sfu' &&
+                  !fallbackStarted
+                ) {
+                  const cfDiag = cloudflareRtcService.getDiagnostics();
+                  setPrimaryEngineFailure({
+                    engine: 'CLOUDFLARE_SFU',
+                    code: String(cfDiag.lastErrorCode || 'CLOUDFLARE_SFU_ICE_FAILED'),
+                    message:
+                      cfDiag.lastErrorMessage ||
+                      'Cloudflare SFU ICE failed after TURN relay retries — failed over to WebRTC voice mesh.',
+                  });
+                  console.warn(
+                    '[Party Voice] Cloudflare SFU ICE failed after TURN relay retries — failing over to WebRTC voice mesh.'
+                  );
+                  void cloudflareRtcService.leaveRoom(room.id).catch(() => {});
+                  void startWebRtcFallbackVoice();
+                } else {
+                  setAgoraVoiceState('disconnected');
+                }
               },
               onAutoplayBlocked: () => {
                 if (isMounted) setAutoplayBlocked(true);
@@ -3083,10 +3182,14 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           }
           if (cfResult.success) {
             cloudflareRtcService.setSpeakerMuted(isSpeakerMutedRef.current);
+            let hasLiveCfAudio = false;
             if (joinRole === 'host') {
               await cloudflareRtcService.setMicrophoneMuted(latestSnap.muted);
               const cfStream = cloudflareRtcService.getLocalStream();
-              if (cfStream && cfStream.getAudioTracks().length > 0) {
+              hasLiveCfAudio = Boolean(
+                cfStream?.getAudioTracks().some((t) => t.readyState === 'live')
+              );
+              if (hasLiveCfAudio) {
                 // NEVER wrap Cloudflare's live WebRTC mic stream in a separate AudioContext
                 // (breaks hardware AEC & audio capture on Android WebView). Volume is read natively from pc.getStats()!
                 const existingAnalyser = realMicAnalyserRef.current as AudioAnalyserController | null;
@@ -3100,11 +3203,26 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               }
             }
             voiceJoinedRef.current = true;
-            activePublishedRoleRef.current = joinRole;
+            activePublishedRoleRef.current =
+              joinRole === 'host' && hasLiveCfAudio ? 'host' : 'audience';
             setVoiceTransport('cloudflare_sfu');
-            setAgoraVoiceState('connected');
+            setVoiceDiagnostics(cloudflareRtcService.getDiagnostics());
+            const cfConnState = cloudflareRtcService.getConnectionState();
+            setAgoraVoiceState(
+              cfConnState === 'connected'
+                ? 'connected'
+                : cfConnState === 'failed' || cfConnState === 'disconnected'
+                ? 'disconnected'
+                : 'connecting'
+            );
             return;
           }
+          const cfFailDiag = cloudflareRtcService.getDiagnostics();
+          setPrimaryEngineFailure({
+            engine: 'CLOUDFLARE_SFU',
+            code: String(cfFailDiag.lastErrorCode || 'CLOUDFLARE_SFU_SESSION_FAILED'),
+            message: cfResult.error || cfFailDiag.lastErrorMessage || 'Cloudflare SFU join failed',
+          });
           console.warn('[Party Voice] Cloudflare SFU join failed, falling back to room voice:', cfResult.error);
         }
 
@@ -3191,62 +3309,37 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             voiceJoinedRef.current = true;
             activePublishedRoleRef.current = joinRole;
             setVoiceTransport('agora');
+            setVoiceDiagnostics(agoraRtcService.getDiagnostics());
             setAgoraVoiceState('connected');
             return;
           }
+          const agoraDiag = agoraRtcService.getDiagnostics();
+          setPrimaryEngineFailure({
+            engine: 'AGORA',
+            code: String(agoraDiag.lastErrorCode || 'AGORA_CHANNEL_JOIN_FAILED'),
+            message:
+              agoraDiag.lastErrorMessage ||
+              'Agora channel join failed — automatically switched to WebRTC voice mesh.',
+          });
+        } else {
+          const agoraDiag = agoraRtcService.getDiagnostics();
+          setPrimaryEngineFailure({
+            engine: 'AGORA',
+            code: String(
+              agoraDiag.lastErrorCode ||
+                (!tokenData.appId ? 'AGORA_APP_ID_MISSING' : 'AGORA_TOKEN_GENERATION_FAILED')
+            ),
+            message:
+              agoraDiag.lastErrorMessage ||
+              tokenData.error ||
+              'Agora token API unavailable — automatically switched to WebRTC voice mesh.',
+          });
         }
 
         if (!isMounted) return;
 
-        // WebRTC Real-Time Party Voice Mesh fallback (only acquires standalone mic stream if Agora unavailable)
-        const fallbackSnap = computeSeatedAndMuted();
-        let fallbackMicStream: MediaStream | null = null;
-        if (fallbackSnap.seated) {
-          try {
-            fallbackMicStream = await acquireRealMicrophone();
-            if (!isMounted) {
-              stopMediaStream(fallbackMicStream);
-              return;
-            }
-            fallbackMicStream.getAudioTracks().forEach((t) => {
-              t.enabled = !fallbackSnap.muted;
-            });
-            realMicStreamRef.current = fallbackMicStream;
-            realMicAnalyserRef.current = createAudioAnalyser(fallbackMicStream);
-            setMicPermissionDenied(false);
-          } catch (micErr) {
-            console.warn('[Party Voice] Fallback mic acquisition notice:', micErr);
-            if (isMounted) setMicPermissionDenied(true);
-          }
-        }
-
-        webrtcMediaService.startPartyVoice(
-          room.id,
-          currentUser.id,
-          fallbackSnap.seated,
-          fallbackSnap.seated ? fallbackMicStream : null,
-          {
-            onStatusChange: (status) => {
-              if (!isMounted) return;
-              setAgoraVoiceState(status === 'connected' ? 'connected' : status === 'connecting' ? 'connecting' : 'disconnected');
-            },
-            onAutoplayBlocked: () => {
-              if (!isMounted) return;
-              setAutoplayBlocked(true);
-            },
-            onRemoteVolume: (peerId, level) => {
-              if (!isMounted) return;
-              const remoteSeatIdx = seatsRef.current.findIndex((s) => s && String(s.id) === String(peerId));
-              if (remoteSeatIdx !== -1) {
-                recordSeatAudioLevel(remoteSeatIdx, level, 24, String(peerId));
-              }
-            },
-          }
-        );
-        voiceJoinedRef.current = true;
-        activePublishedRoleRef.current = fallbackSnap.seated ? 'host' : 'audience';
-        setVoiceTransport('webrtc');
-        if (isMounted) setAgoraVoiceState('connected');
+        // WebRTC Real-Time Party Voice Mesh fallback (only acquires standalone mic stream if primary engine unavailable)
+        await startWebRtcFallbackVoice();
       } catch (err) {
         console.warn('[Party Voice] Join warning:', err);
         if (isMounted) setAgoraVoiceState('disconnected');
@@ -3273,6 +3366,27 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       }
     });
 
+    const unsubAgoraDiag = agoraRtcService.onDiagnosticsChange((diag) => {
+      if (!isMounted) return;
+      if (voiceTransportRef.current === 'agora' || voiceTransportRef.current === 'connecting') {
+        setVoiceDiagnostics(diag);
+      }
+    });
+
+    const unsubCfDiag = cloudflareRtcService.onDiagnosticsChange((diag) => {
+      if (!isMounted) return;
+      if (voiceTransportRef.current === 'cloudflare_sfu' || (voiceTransportRef.current === 'connecting' && diag.engine === 'CLOUDFLARE_SFU')) {
+        setVoiceDiagnostics(diag);
+      }
+    });
+
+    const unsubWebRtcDiag = webrtcMediaService.onPartyDiagnosticsChange((diag) => {
+      if (!isMounted) return;
+      if (voiceTransportRef.current === 'webrtc') {
+        setVoiceDiagnostics(diag);
+      }
+    });
+
     const unsubVolumes = agoraRtcService.onVolumeIndicator((volumes) => {
       if (!isMounted || agoraRtcService.getCurrentChannel() !== partyAgoraChannel) return;
       for (const v of volumes) {
@@ -3281,7 +3395,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           const mySeatIdx = seatsRef.current.findIndex((s) => s && String(s.id) === String(currentUser.id));
           const locallyMuted = isMicMutedRef.current || (mySeatIdx !== -1 && mutedSeatIndicesRef.current.includes(mySeatIdx));
           if (mySeatIdx !== -1) {
-            if (!locallyMuted) {
+            if (!locallyMuted && agoraRtcService.isPublishingAudio()) {
               setRealMicVolume(v.level);
               recordSeatAudioLevel(mySeatIdx, v.level, 24, currentUser.id);
             } else {
@@ -3304,6 +3418,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       isRoleSyncInFlightRef.current = false;
       unsubAutoplay();
       unsubStatus();
+      unsubAgoraDiag();
+      unsubCfDiag();
+      unsubWebRtcDiag();
       unsubVolumes();
       webrtcMediaService.stopPartyVoice(room.id);
       agoraRtcService.leaveChannel(partyAgoraChannel).catch(() => {});
@@ -3385,11 +3502,20 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     const syncSeatRole = async () => {
       if (!voiceJoinedRef.current || voiceTransport === 'connecting') return;
       const targetRole: 'host' | 'audience' = isCurrentlySeated ? 'host' : 'audience';
+      const hasLiveLocalAudio =
+        voiceTransport === 'agora'
+          ? Boolean(agoraRtcService.getLocalAudioTrack())
+          : voiceTransport === 'cloudflare_sfu'
+          ? Boolean(
+              cloudflareRtcService
+                .getLocalStream()
+                ?.getAudioTracks()
+                .some((t) => t.readyState === 'live')
+            )
+          : true;
       if (
         activePublishedRoleRef.current === targetRole &&
-        (targetRole === 'audience' ||
-          voiceTransport !== 'agora' ||
-          Boolean(agoraRtcService.getLocalAudioTrack()))
+        (targetRole === 'audience' || hasLiveLocalAudio)
       ) {
         return;
       }
@@ -3533,7 +3659,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         roleDowngradeTimerRef.current = null;
       }
     };
-  }, [isCurrentlySeated, voiceTransport, agoraVoiceState]);
+  }, [isCurrentlySeated, voiceTransport]);
 
   // Lightweight local mute toggle & speaking volume meter (Zero track teardown & zero race with seat promotion!)
   useEffect(() => {
@@ -3564,9 +3690,28 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       voiceTransportRef.current === 'cloudflare_sfu' &&
       voiceJoinedRef.current &&
       !isRoleSyncInFlightRef.current &&
-      activePublishedRoleRef.current === 'host'
+      isCurrentlySeated
     ) {
-      void cloudflareRtcService.setMicrophoneMuted(effectiveMuted).catch(() => {});
+      const hasLiveCfMic = Boolean(
+        cloudflareRtcService
+          .getLocalStream()
+          ?.getAudioTracks()
+          .some((t) => t.readyState === 'live')
+      );
+      if (!effectiveMuted && !hasLiveCfMic) {
+        void cloudflareRtcService
+          .switchRole('host', { enableAudio: true, enableVideo: false })
+          .then((ok) => {
+            if (ok) {
+              activePublishedRoleRef.current = 'host';
+              setMicPermissionDenied(false);
+              void cloudflareRtcService.setMicrophoneMuted(false).catch(() => {});
+            }
+          })
+          .catch(() => {});
+      } else {
+        void cloudflareRtcService.setMicrophoneMuted(effectiveMuted).catch(() => {});
+      }
     }
     webrtcMediaService.setPartyMicMuted(effectiveMuted);
 
@@ -3577,14 +3722,19 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         if (!active) return;
         let vol = 0;
         if (voiceTransportRef.current === 'agora') {
-          const track = agoraRtcService.getLocalAudioTrack();
-          if (track && typeof track.getVolumeLevel === 'function') {
-            vol = Math.min(100, Math.round(track.getVolumeLevel() * 100));
+          if (agoraRtcService.isPublishingAudio()) {
+            const track = agoraRtcService.getLocalAudioTrack();
+            if (track && typeof track.getVolumeLevel === 'function') {
+              vol = Math.min(100, Math.round(track.getVolumeLevel() * 100));
+            }
           }
         } else if (voiceTransportRef.current === 'cloudflare_sfu') {
+          // Gated inside cloudflareRtcService on pc.iceConnectionState === 'connected' | 'completed'
           vol = cloudflareRtcService.getLocalAudioLevel();
-        } else if (realMicAnalyserRef.current) {
-          vol = realMicAnalyserRef.current.getVolumeLevel();
+        } else if (voiceTransportRef.current === 'webrtc') {
+          if (webrtcMediaService.isPartyPublishingAudio() && realMicAnalyserRef.current) {
+            vol = realMicAnalyserRef.current.getVolumeLevel();
+          }
         }
         if (vol !== lastReportedVol && (vol === 0 || Math.abs(vol - lastReportedVol) >= 4)) {
           lastReportedVol = vol;
@@ -6270,11 +6420,19 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       >
         {/* Announcement Strip + Live Likes & Voice Status + Join Notice */}
         <div className="max-w-md mx-auto w-full shrink-0 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#17092E]/85 border border-white/10 text-[10px] font-bold">
+          <button
+            type="button"
+            data-no-doubletap="true"
+            onClick={() => setShowVoiceDiagnosticsModal(true)}
+            title="Tap to inspect Real-Time Voice Diagnostics"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#17092E]/85 border border-white/10 hover:border-white/25 text-[10px] font-bold active:scale-[0.98] transition-colors"
+          >
             <span
               className={`w-1.5 h-1.5 rounded-full ${
                 agoraVoiceState === 'connected'
-                  ? 'bg-emerald-400'
+                  ? voiceDiagnostics.lastErrorCode
+                    ? 'bg-amber-400'
+                    : 'bg-emerald-400'
                   : agoraVoiceState === 'connecting'
                   ? 'bg-amber-400 animate-pulse'
                   : 'bg-rose-400'
@@ -6289,9 +6447,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
                   : 'Listening Live'
                 : agoraVoiceState === 'connecting'
                 ? 'Connecting Voice...'
+                : voiceDiagnostics.lastErrorCode
+                ? 'Voice Error • Details'
                 : 'Voice Reconnecting'}
             </span>
-          </div>
+          </button>
 
           <div className="flex items-center gap-1.5" data-no-doubletap="true">
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#240B3D]/85 border border-[#FA26A0]/35 text-[10px] font-black text-[#FFB3DE]">
@@ -9061,6 +9221,20 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         currentPresetId={backgroundId}
         currentCustomImage={backgroundImage}
         onSelectBackground={handleUpdatePartyBackground}
+      />
+
+      <VoiceDiagnosticsModal
+        isOpen={showVoiceDiagnosticsModal}
+        onClose={() => setShowVoiceDiagnosticsModal(false)}
+        diagnostics={voiceDiagnostics}
+        primaryEngineFailure={primaryEngineFailure}
+        onRetryMic={isCurrentlySeated ? () => void handleRetryPartyMic() : undefined}
+        onResumeAudio={() => {
+          agoraRtcService.resumeRemoteAudio();
+          cloudflareRtcService.resumeRemoteAudio();
+          webrtcMediaService.resumePartyRemoteAudio();
+          setAutoplayBlocked(false);
+        }}
       />
     </div>
   );

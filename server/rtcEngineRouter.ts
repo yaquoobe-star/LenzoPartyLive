@@ -1833,10 +1833,58 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     res.json({ success: true, room: binding });
   });
 
+  const roomClientDiagnostics = new Map<
+    string,
+    {
+      roomId: string;
+      iceConnectionState: string;
+      connectionState: string;
+      iceTransportPolicy: string;
+      audioBitrateKbps: number;
+      bytesSentAudio: number;
+      bytesRecvAudio: number;
+      hasLocalAudio: boolean;
+      remoteCount: number;
+      ts: number;
+    }
+  >();
+
   // Get sticky engine info for an existing room
   rtcRouter.get('/rooms/:roomId/engine', (req: RtcAuthenticatedRequest, res: Response) => {
     const roomId = sanitizeShortText(req.params.roomId, 128);
     const binding = roomBindings.get(roomId);
+    const liveTracks = pruneStaleCloudflareTracks(roomId);
+    const diagCutoff = Date.now() - 120_000;
+    const recentDiagnostics: Array<{
+      iceConnectionState: string;
+      connectionState: string;
+      iceTransportPolicy: string;
+      audioBitrateKbps: number;
+      bytesSentAudio: number;
+      bytesRecvAudio: number;
+      hasLocalAudio: boolean;
+      remoteCount: number;
+      ts: number;
+    }> = [];
+    for (const [key, entry] of Array.from(roomClientDiagnostics.entries())) {
+      if (entry.ts < diagCutoff) {
+        roomClientDiagnostics.delete(key);
+        continue;
+      }
+      if (entry.roomId === roomId) {
+        recentDiagnostics.push({
+          iceConnectionState: entry.iceConnectionState,
+          connectionState: entry.connectionState,
+          iceTransportPolicy: entry.iceTransportPolicy,
+          audioBitrateKbps: entry.audioBitrateKbps,
+          bytesSentAudio: entry.bytesSentAudio,
+          bytesRecvAudio: entry.bytesRecvAudio,
+          hasLocalAudio: entry.hasLocalAudio,
+          remoteCount: entry.remoteCount,
+          ts: entry.ts,
+        });
+      }
+    }
     if (binding) {
       return res.json({
         success: true,
@@ -1847,6 +1895,8 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
         rtcStatus: binding.rtcStatus,
         isTestRoom: binding.isTestRoom,
         createdAt: binding.createdAt,
+        publishedTrackCount: liveTracks.length,
+        recentDiagnostics,
       });
     }
     // Unbound/rehydrated room -> report current active engine policy (Agora when AGORA_ONLY/unhealthy, Cloudflare when healthy & active)
@@ -1930,7 +1980,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
   });
 
   // Generate secure RTC token for the room's sticky engine
-  rtcRouter.post('/rooms/:roomId/token', (req: RtcAuthenticatedRequest, res: Response) => {
+  rtcRouter.post('/rooms/:roomId/token', async (req: RtcAuthenticatedRequest, res: Response) => {
     const roomId = sanitizeShortText(req.params.roomId, 128);
     const userId = req.firebaseUser?.uid || sanitizeShortText(req.body?.userId, 128);
     const rawRole = String(req.body?.role || 'audience').toLowerCase();
@@ -1989,6 +2039,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       engine: 'CLOUDFLARE_SFU',
       isTestRoom: Boolean(binding?.isTestRoom),
     });
+    const iceServers = await buildIceServersForClient();
 
     return res.json({
       success: true,
@@ -1999,10 +2050,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       role,
       rtcSessionToken: signed.token,
       expiresAt: signed.expiresAt,
-      iceServers: [
-        { urls: 'stun:stun.cloudflare.com:3478' },
-        { urls: 'stun:stun.l.google.com:19302' },
-      ],
+      iceServers,
       proxyEndpoints: {
         createSession: '/api/rtc/cloudflare/sessions',
         tracksTemplate: '/api/rtc/cloudflare/sessions/:sessionId/tracks',
@@ -2033,6 +2081,26 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       qualitySamples[engine].push({ score, latencyMs, ts: Date.now() });
       if (qualitySamples[engine].length > 200) {
         qualitySamples[engine].shift();
+      }
+    }
+
+    if (roomId && typeof req.body?.iceConnectionState === 'string') {
+      const diagKey = `${roomId}:${req.firebaseUser?.uid || sanitizeShortText(req.body?.clientKey, 48) || 'anon'}`;
+      roomClientDiagnostics.set(diagKey, {
+        roomId,
+        iceConnectionState: sanitizeShortText(req.body.iceConnectionState, 32) || 'unknown',
+        connectionState: sanitizeShortText(req.body.connectionState, 32) || 'unknown',
+        iceTransportPolicy: sanitizeShortText(req.body.iceTransportPolicy, 16) || 'all',
+        audioBitrateKbps: Math.max(0, Number(req.body.audioBitrateKbps) || 0),
+        bytesSentAudio: Math.max(0, Number(req.body.bytesSentAudio) || 0),
+        bytesRecvAudio: Math.max(0, Number(req.body.bytesRecvAudio) || 0),
+        hasLocalAudio: Boolean(req.body.hasLocalAudio),
+        remoteCount: Math.max(0, Number(req.body.remoteCount) || 0),
+        ts: Date.now(),
+      });
+      if (roomClientDiagnostics.size > 100) {
+        const oldestKey = roomClientDiagnostics.keys().next().value;
+        if (oldestKey) roomClientDiagnostics.delete(oldestKey);
       }
     }
 
@@ -2104,12 +2172,59 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     }
   }
 
-  async function buildIceServersForClient(): Promise<Array<{ urls: string | string[]; username?: string; credential?: string }>> {
-    const fallbackStun: Array<{ urls: string | string[]; username?: string; credential?: string }> = [
+  async function buildIceServersForClient(): Promise<
+    Array<{ urls: string | string[]; username?: string; credential?: string }>
+  > {
+    const baseStun: Array<{ urls: string | string[]; username?: string; credential?: string }> = [
       { urls: 'stun:stun.cloudflare.com:3478' },
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun.relay.metered.ca:80' },
     ];
+
+    // Always provide TCP/TLS port 80 & 443 TURN relays so mobile 4G/5G CGNAT carriers
+    // that block/throttle UDP port 1473 to Cloudflare SFU still establish voice cleanly!
+    const fallbackTurn: Array<{ urls: string | string[]; username?: string; credential?: string }> = [];
+    const customTurnUrls = (process.env.TURN_URLS || '')
+      .split(',')
+      .map((u) => u.trim())
+      .filter(Boolean);
+    if (customTurnUrls.length > 0) {
+      fallbackTurn.push({
+        urls: customTurnUrls,
+        ...(process.env.TURN_USERNAME ? { username: process.env.TURN_USERNAME } : {}),
+        ...(process.env.TURN_CREDENTIAL ? { credential: process.env.TURN_CREDENTIAL } : {}),
+      });
+    } else {
+      fallbackTurn.push(
+        {
+          urls: 'turn:openrelay.metered.ca:80',
+          username: 'openrelayproject',
+          credential: 'openrelayproject',
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:80?transport=tcp',
+          username: 'openrelayproject',
+          credential: 'openrelayproject',
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443',
+          username: 'openrelayproject',
+          credential: 'openrelayproject',
+        },
+        {
+          urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+          username: 'openrelayproject',
+          credential: 'openrelayproject',
+        },
+        {
+          urls: 'turns:openrelay.metered.ca:443?transport=tcp',
+          username: 'openrelayproject',
+          credential: 'openrelayproject',
+        }
+      );
+    }
+
     const turnTokenId = stripWrappingQuotes(
       process.env.CLOUDFLARE_TURN_TOKEN_ID || process.env.CLOUDFLARE_TURN_KEY_ID
     );
@@ -2117,13 +2232,16 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       process.env.CLOUDFLARE_TURN_API_TOKEN || process.env.CLOUDFLARE_TURN_SECRET
     );
     if (!turnTokenId || !turnApiToken) {
-      return fallbackStun;
+      return [...baseStun, ...fallbackTurn];
     }
+
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 2200);
     try {
       const resp = await fetch(
-        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(turnTokenId)}/credentials/generate-ice-servers`,
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(
+          turnTokenId
+        )}/credentials/generate-ice-servers`,
         {
           method: 'POST',
           headers: {
@@ -2137,15 +2255,15 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       if (resp.ok) {
         const data: any = await resp.json().catch(() => null);
         if (Array.isArray(data?.iceServers) && data.iceServers.length > 0) {
-          return [...data.iceServers, ...fallbackStun];
+          return [...data.iceServers, ...baseStun, ...fallbackTurn];
         }
       }
     } catch {
-      // Fall back smoothly to STUN servers if TURN API is slow/unavailable
+      // Fall back smoothly to base STUN + TCP/TLS 443 TURN servers if Cloudflare TURN API is unavailable
     } finally {
       clearTimeout(timer);
     }
-    return fallbackStun;
+    return [...baseStun, ...fallbackTurn];
   }
 
   // Ultra-fast single-roundtrip Cloudflare SFU bootstrap:

@@ -12,6 +12,12 @@ import {
 } from '../services/firestoreRealtimeService';
 import { UserProfile } from '../types';
 import { apiFetch } from './apiConfig';
+import {
+  VoicePipelineDiagnostics,
+  VoicePipelineStages,
+  VoiceStageStatus,
+  createInitialVoiceDiagnostics,
+} from '../shared/voiceDiagnostics';
 
 export type WebRtcConnectionStatus =
   | 'idle'
@@ -21,21 +27,22 @@ export type WebRtcConnectionStatus =
   | 'disconnected'
   | 'failed';
 
-// Default STUN + Metered OpenRelay TURN servers for 4G/5G symmetric carrier NAT traversal
+// Default STUN + OpenRelay TURN (UDP + TCP + TLS 443) for 4G/5G symmetric carrier NAT traversal
 const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
   { urls: 'stun:stun2.l.google.com:19302' },
-  { urls: 'stun:stun.relay.metered.ca:80' },
+  { urls: 'stun:openrelay.metered.ca:80' },
   {
     urls: [
-      'turn:global.relay.metered.ca:80',
-      'turn:global.relay.metered.ca:80?transport=tcp',
-      'turn:global.relay.metered.ca:443',
-      'turns:global.relay.metered.ca:443?transport=tcp',
+      'turn:openrelay.metered.ca:80',
+      'turn:openrelay.metered.ca:80?transport=tcp',
+      'turn:openrelay.metered.ca:443',
+      'turn:openrelay.metered.ca:443?transport=tcp',
+      'turns:openrelay.metered.ca:443?transport=tcp',
     ],
-    username: 'e8dd65b92f6dde43c1b02764',
-    credential: 'uWdWNmkhvyqTWjsm',
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
   },
 ];
 
@@ -124,12 +131,10 @@ class WebRtcMediaService {
   private partyHandledAnswerSessions = new Map<string, string>();
   private partyPeerSessions = new Map<string, string>();
   private partyRemoteAudioEls = new Map<string, HTMLAudioElement>();
-  private sharedPartyAudioCtx: AudioContext | null = null;
-  private partyRemoteAnalysers = new Map<
-    string,
-    { source: MediaStreamAudioSourceNode; analyser: AnalyserNode; data: Uint8Array<ArrayBuffer> }
-  >();
   private partyVolumeTimer: ReturnType<typeof setInterval> | null = null;
+  private partyStatsTimer: ReturnType<typeof setInterval> | null = null;
+  private partyDiagnostics: VoicePipelineDiagnostics = createInitialVoiceDiagnostics('WEBRTC_MESH');
+  private partyDiagListeners = new Set<(diag: VoicePipelineDiagnostics) => void>();
   private partySpeakerMuted = false;
   private partyMicMuted = false;
   private partyMusicTrack: MediaStreamTrack | null = null;
@@ -982,6 +987,152 @@ class WebRtcMediaService {
     void this.createPartyOffer(peerId);
   }
 
+  private emitPartyDiagnostics() {
+    this.partyDiagnostics.updatedAt = Date.now();
+    const snapshot: VoicePipelineDiagnostics = {
+      ...this.partyDiagnostics,
+      stages: { ...this.partyDiagnostics.stages },
+    };
+    this.partyDiagListeners.forEach((cb) => {
+      try {
+        cb(snapshot);
+      } catch {
+        // ignore listener errors
+      }
+    });
+  }
+
+  private setPartyStage(
+    key: keyof VoicePipelineStages,
+    status: VoiceStageStatus,
+    detail: string,
+    errorCode?: string
+  ) {
+    this.partyDiagnostics.stages[key] = {
+      status,
+      detail,
+      errorCode: errorCode || null,
+      updatedAt: Date.now(),
+    };
+    if (status === 'failed' && errorCode) {
+      this.partyDiagnostics.lastErrorCode = errorCode;
+      this.partyDiagnostics.lastErrorMessage = detail;
+    }
+    this.emitPartyDiagnostics();
+  }
+
+  public getPartyVoiceDiagnostics(): VoicePipelineDiagnostics {
+    return {
+      ...this.partyDiagnostics,
+      stages: { ...this.partyDiagnostics.stages },
+    };
+  }
+
+  public onPartyDiagnosticsChange(cb: (diag: VoicePipelineDiagnostics) => void): () => void {
+    this.partyDiagListeners.add(cb);
+    cb(this.getPartyVoiceDiagnostics());
+    return () => {
+      this.partyDiagListeners.delete(cb);
+    };
+  }
+
+  private hasConnectedPartyPeer(): boolean {
+    for (const pc of this.partyPeers.values()) {
+      if (
+        pc.connectionState === 'connected' ||
+        pc.iceConnectionState === 'connected' ||
+        pc.iceConnectionState === 'completed'
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  public isPartyPublishingAudio(): boolean {
+    if (!this.partyRoomId || !this.partyIsSpeaker || this.partyMicMuted) return false;
+    const outbound = this.getOutboundPartyAudioStream();
+    if (!outbound) return false;
+    const hasEnabledLiveTrack = outbound
+      .getAudioTracks()
+      .some((t) => t.readyState === 'live' && t.enabled);
+    if (!hasEnabledLiveTrack) return false;
+    // If other peers exist in the room, require at least one connected peer before showing active voice waves
+    if (this.partyPeers.size > 0) {
+      return this.hasConnectedPartyPeer();
+    }
+    return true;
+  }
+
+  private async pollPartyWebRtcStats() {
+    if (!this.partyRoomId) return;
+    let totalSent = 0;
+    let totalRecv = 0;
+    let connectedPeers = 0;
+    let playingAudioCount = 0;
+
+    this.partyRemoteAudioEls.forEach((audioEl) => {
+      if (!audioEl.paused && !audioEl.muted && audioEl.srcObject) {
+        playingAudioCount += 1;
+      }
+    });
+
+    const entries = Array.from(this.partyPeers.entries());
+    for (const [peerId, pc] of entries) {
+      if (
+        pc.connectionState === 'connected' ||
+        pc.iceConnectionState === 'connected' ||
+        pc.iceConnectionState === 'completed'
+      ) {
+        connectedPeers += 1;
+      }
+      try {
+        const stats = await pc.getStats();
+        stats.forEach((report: any) => {
+          if (report.type === 'outbound-rtp' && (report.kind === 'audio' || report.mediaType === 'audio')) {
+            totalSent += Number(report.bytesSent || 0);
+          } else if (report.type === 'inbound-rtp' && (report.kind === 'audio' || report.mediaType === 'audio')) {
+            totalRecv += Number(report.bytesReceived || 0);
+            const rawLevel = Number(report.audioLevel ?? 0);
+            if (rawLevel > 0.015) {
+              this.partyCallbacks?.onRemoteVolume?.(peerId, Math.min(100, Math.round(rawLevel * 220)));
+            }
+          }
+        });
+      } catch {
+        // ignore closed pc
+      }
+    }
+
+    this.partyDiagnostics.bytesSentAudio = totalSent;
+    this.partyDiagnostics.bytesRecvAudio = totalRecv;
+    this.partyDiagnostics.remoteUsersCount = this.partyKnownPeers.size;
+    this.partyDiagnostics.remotePlayingCount = playingAudioCount;
+    this.partyDiagnostics.isMicMuted = this.partyMicMuted;
+    this.partyDiagnostics.isSpeakerMuted = this.partySpeakerMuted;
+    this.partyDiagnostics.isAudioActuallyPublished = this.isPartyPublishingAudio() && (this.partyPeers.size === 0 || totalSent > 0);
+    this.partyDiagnostics.connectionState =
+      connectedPeers > 0 ? 'connected' : this.partyPeers.size > 0 ? 'connecting' : 'ready';
+    this.partyDiagnostics.iceConnectionState =
+      connectedPeers > 0 ? 'connected' : this.partyPeers.size > 0 ? 'checking' : 'new';
+
+    if (totalSent > 0 && this.partyIsSpeaker && !this.partyMicMuted) {
+      this.partyDiagnostics.stages.audioPublish = {
+        status: 'ok',
+        detail: `Sending audio RTP (${totalSent} bytes to ${connectedPeers} peer${connectedPeers === 1 ? '' : 's'})`,
+        updatedAt: Date.now(),
+      };
+    }
+    if (totalRecv > 0 && playingAudioCount > 0) {
+      this.partyDiagnostics.stages.remoteAudioPlayback = {
+        status: 'ok',
+        detail: `Playing ${playingAudioCount} remote stream(s) (${totalRecv} bytes received)`,
+        updatedAt: Date.now(),
+      };
+    }
+    this.emitPartyDiagnostics();
+  }
+
   public startPartyVoice(
     roomId: string,
     userId: string,
@@ -990,10 +1141,18 @@ class WebRtcMediaService {
     callbacks: PartyVoiceCallbacks
   ) {
     this.stopPartyVoice();
+    this.partyDiagnostics = createInitialVoiceDiagnostics('WEBRTC_MESH', roomId, userId, isSpeaker ? 'host' : 'audience');
+
     if (typeof RTCPeerConnection === 'undefined') {
+      this.setPartyStage('sdkInit', 'failed', 'Browser does not support RTCPeerConnection', 'WEBRTC_MESH_ICE_FAILED');
       callbacks.onStatusChange?.('failed');
       return;
     }
+
+    this.setPartyStage('sdkInit', 'ok', 'WebRTC peer mesh initialized');
+    this.setPartyStage('tokenApi', 'ok', 'Signaling via Lenzo WS + Firestore (no external token required)');
+    this.setPartyStage('tokenGeneration', 'ok', 'Direct P2P/TURN session');
+    this.setPartyStage('tokenValidation', 'ok', 'Room signaling authorized');
 
     void this.refreshIceServers();
 
@@ -1005,32 +1164,79 @@ class WebRtcMediaService {
     this.partyLocalStream = localAudioStream;
     this.partyCallbacks = callbacks;
 
+    const hasMic = Boolean(localAudioStream?.getAudioTracks().some((t) => t.readyState === 'live'));
+    if (isSpeaker) {
+      this.setPartyStage(
+        'micPermission',
+        hasMic ? 'ok' : 'failed',
+        hasMic ? 'Microphone permission granted' : 'Microphone stream unavailable',
+        hasMic ? undefined : 'AUDIO_DEVICE_PERMISSION_DENIED'
+      );
+      this.setPartyStage(
+        'micCapture',
+        hasMic ? 'ok' : 'failed',
+        hasMic ? 'Capturing live microphone audio' : 'No live audio track captured',
+        hasMic ? undefined : 'LOCAL_AUDIO_TRACK_FAILED'
+      );
+      this.setPartyStage(
+        'localAudioTrack',
+        hasMic ? 'ok' : 'failed',
+        hasMic ? 'Local audio track ready for RTP publishing' : 'Local audio track missing',
+        hasMic ? undefined : 'LOCAL_AUDIO_TRACK_FAILED'
+      );
+      this.setPartyStage(
+        'audioPublish',
+        hasMic ? 'active' : 'failed',
+        hasMic ? 'Waiting for peer ICE handshake to deliver audio RTP...' : 'Cannot publish without mic track',
+        hasMic ? undefined : 'AUDIO_PUBLISH_FAILED'
+      );
+    } else {
+      this.setPartyStage('micPermission', 'skipped', 'Listener mode (mic not required)');
+      this.setPartyStage('micCapture', 'skipped', 'Listener mode');
+      this.setPartyStage('localAudioTrack', 'skipped', 'Listener mode');
+      this.setPartyStage('audioPublish', 'skipped', 'Listener mode');
+    }
+
+    this.partyDiagnostics.connectionState = 'connected';
+    this.setPartyStage('channelJoin', 'ok', `Joined room signaling channel ${roomId}`);
+    this.setPartyStage('networkState', 'active', 'Discovering peers & establishing ICE...');
+
     // Clear any stale rtcSignals left from a previous session in this room
     void clearFirestorePartyPeerSignals(roomId);
 
     callbacks.onStatusChange?.('connected');
 
-    // Poll remote WebRTC audio analysers so viewer UI lights up speaking rings for Host & Speakers
+    // Poll native WebRTC synchronization sources (NO WebAudio hijack!) so UI lights up speaking rings accurately
     this.partyVolumeTimer = setInterval(() => {
-      if (!this.partyRoomId || this.partyRemoteAnalysers.size === 0) return;
-      this.partyRemoteAnalysers.forEach((entry, peerId) => {
+      if (!this.partyRoomId || this.partyPeers.size === 0) return;
+      this.partyPeers.forEach((pc, peerId) => {
         try {
-          entry.analyser.getByteTimeDomainData(entry.data);
-          let sumSq = 0;
-          for (let i = 0; i < entry.data.length; i++) {
-            const v = (entry.data[i] - 128) / 128;
-            sumSq += v * v;
+          if (pc.connectionState !== 'connected' && pc.iceConnectionState !== 'connected' && pc.iceConnectionState !== 'completed') {
+            return;
           }
-          const rms = Math.sqrt(sumSq / entry.data.length);
-          const level = Math.min(100, Math.round(rms * 320));
-          if (level > 6) {
-            this.partyCallbacks?.onRemoteVolume?.(peerId, level);
+          const receivers = pc.getReceivers ? pc.getReceivers() : [];
+          for (const receiver of receivers) {
+            if (receiver.track && receiver.track.kind === 'audio' && typeof receiver.getSynchronizationSources === 'function') {
+              const sources = receiver.getSynchronizationSources();
+              if (sources && sources.length > 0) {
+                const maxLevel = sources.reduce((acc, s) => Math.max(acc, Number((s as any).audioLevel || 0)), 0);
+                const scaled = Math.min(100, Math.round(maxLevel * 220));
+                if (scaled > 6) {
+                  this.partyCallbacks?.onRemoteVolume?.(peerId, scaled);
+                }
+              }
+            }
           }
         } catch {
           // ignore
         }
       });
-    }, 180);
+    }, 220);
+
+    // Poll real RTP audio bytes & playback status every 1.2s
+    this.partyStatsTimer = setInterval(() => {
+      void this.pollPartyWebRtcStats();
+    }, 1200);
 
     // 1. WebSocket signaling listener
     this.partyUnsubscribeWs = liveAndRoomService.addEventListener((event, payload) => {
@@ -1209,6 +1415,40 @@ class WebRtcMediaService {
     if (roleChanged || (!hadLiveTrack && nowHasLiveTrack)) {
       this.announcePartyPresence();
     }
+
+    this.partyDiagnostics.role = isSpeaker ? 'host' : 'audience';
+    if (isSpeaker) {
+      this.setPartyStage(
+        'micPermission',
+        nowHasLiveTrack ? 'ok' : 'failed',
+        nowHasLiveTrack ? 'Microphone permission granted' : 'Microphone stream missing',
+        nowHasLiveTrack ? undefined : 'AUDIO_DEVICE_PERMISSION_DENIED'
+      );
+      this.setPartyStage(
+        'micCapture',
+        nowHasLiveTrack ? 'ok' : 'failed',
+        nowHasLiveTrack ? 'Capturing live microphone audio' : 'No live audio track',
+        nowHasLiveTrack ? undefined : 'LOCAL_AUDIO_TRACK_FAILED'
+      );
+      this.setPartyStage(
+        'localAudioTrack',
+        nowHasLiveTrack ? 'ok' : 'failed',
+        nowHasLiveTrack ? 'Local audio track active' : 'Local audio track missing',
+        nowHasLiveTrack ? undefined : 'LOCAL_AUDIO_TRACK_FAILED'
+      );
+      this.setPartyStage(
+        'audioPublish',
+        nowHasLiveTrack ? (this.hasConnectedPartyPeer() ? 'ok' : 'active') : 'failed',
+        nowHasLiveTrack
+          ? this.hasConnectedPartyPeer()
+            ? 'Publishing audio track to connected peers'
+            : 'Ready to publish when peer connects'
+          : 'Audio publish failed: no live track',
+        nowHasLiveTrack ? undefined : 'AUDIO_PUBLISH_FAILED'
+      );
+    } else {
+      this.setPartyStage('audioPublish', 'skipped', 'Listener mode (not publishing)');
+    }
   }
 
   private teardownPartyMixer() {
@@ -1352,9 +1592,6 @@ class WebRtcMediaService {
   }
 
   public resumePartyRemoteAudio() {
-    if (this.sharedPartyAudioCtx && this.sharedPartyAudioCtx.state === 'suspended') {
-      this.sharedPartyAudioCtx.resume().catch(() => {});
-    }
     this.partyRemoteAudioEls.forEach((audioEl) => {
       audioEl.muted = this.partySpeakerMuted;
       audioEl.volume = 1.0;
@@ -1436,7 +1673,19 @@ class WebRtcMediaService {
         return;
       }
       const stream = ev.streams && ev.streams[0] ? ev.streams[0] : new MediaStream([ev.track]);
+      this.setPartyStage('remoteUserJoined', 'ok', `${this.partyKnownPeers.size || 1} remote peer(s) in room`);
+      this.setPartyStage('remoteAudioPublished', 'ok', `Remote peer ${peerId} published audio track`);
+      this.setPartyStage('remoteAudioSubscribed', 'ok', `Subscribed to audio track from ${peerId}`);
       this.attachRemotePartyAudio(peerId, stream);
+      ev.track.onunmute = () => {
+        if (this.partySessionGen !== sessionGen || this.partyRoomId !== activeRoomId) return;
+        const audioEl = this.partyRemoteAudioEls.get(peerId);
+        if (audioEl && !this.partySpeakerMuted && audioEl.paused) {
+          audioEl.play().catch(() => {
+            this.partyCallbacks?.onAutoplayBlocked?.();
+          });
+        }
+      };
     };
 
     pc.onicecandidate = (ev) => {
@@ -1462,16 +1711,49 @@ class WebRtcMediaService {
       }
     };
 
-    pc.onconnectionstatechange = () => {
+    const syncPeerConnectivity = () => {
       if (this.partySessionGen !== sessionGen || this.partyRoomId !== activeRoomId) return;
-      if (pc.connectionState === 'connected') {
+      const isUp =
+        pc.connectionState === 'connected' ||
+        pc.iceConnectionState === 'connected' ||
+        pc.iceConnectionState === 'completed';
+      const isFailed = pc.connectionState === 'failed' || pc.iceConnectionState === 'failed';
+
+      if (isUp) {
         this.partyCallbacks?.onStatusChange?.('connected');
-      } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+        this.setPartyStage('remoteUserJoined', 'ok', `Connected to peer ${peerId}`);
+        this.setPartyStage('networkState', 'ok', `WebRTC ICE connected (${this.partyPeers.size} peer link(s))`);
+        if (this.partyIsSpeaker && this.hasLivePartyAudioTrack()) {
+          this.setPartyStage('audioPublish', 'ok', `Publishing local audio to connected peer(s)`);
+        }
+        const audioEl = this.partyRemoteAudioEls.get(peerId);
+        if (audioEl && !this.partySpeakerMuted && audioEl.paused) {
+          audioEl.play().catch(() => {
+            this.partyCallbacks?.onAutoplayBlocked?.();
+          });
+        }
+      } else if (isFailed || pc.connectionState === 'closed') {
+        if (isFailed) {
+          this.setPartyStage(
+            'networkState',
+            'failed',
+            `WebRTC ICE failed for peer ${peerId}`,
+            'WEBRTC_MESH_ICE_FAILED'
+          );
+          if (!this.hasConnectedPartyPeer()) {
+            this.partyCallbacks?.onStatusChange?.('failed');
+          }
+        }
         if (this.partyPeers.get(peerId) === pc) {
           this.closePartyPeer(peerId);
         }
+      } else if (pc.iceConnectionState === 'disconnected') {
+        this.setPartyStage('networkState', 'active', `Peer ${peerId} ICE interrupted, recovering...`);
       }
     };
+
+    pc.onconnectionstatechange = syncPeerConnectivity;
+    pc.oniceconnectionstatechange = syncPeerConnectivity;
 
     return pc;
   }
@@ -1666,15 +1948,16 @@ class WebRtcMediaService {
       audioEl.autoplay = true;
       (audioEl as any).playsInline = true;
       audioEl.setAttribute('playsinline', 'true');
-      audioEl.volume = this.partyIsSpeaker ? 0.85 : 1.0;
-      // Avoid display:none so Android WebView / mobile browsers never suspend audio decoding
+      audioEl.setAttribute('data-lenzo-voice-peer', peerId);
+      audioEl.volume = this.partyIsSpeaker ? 0.9 : 1.0;
+      // Keep inside viewport with near-zero opacity so Android WebView / Chrome never suspends decoding
       audioEl.style.position = 'fixed';
       audioEl.style.width = '1px';
       audioEl.style.height = '1px';
-      audioEl.style.opacity = '0';
+      audioEl.style.opacity = '0.001';
       audioEl.style.pointerEvents = 'none';
-      audioEl.style.left = '-10px';
-      audioEl.style.top = '-10px';
+      audioEl.style.left = '0px';
+      audioEl.style.top = '0px';
       document.body.appendChild(audioEl);
       this.partyRemoteAudioEls.set(peerId, audioEl);
     }
@@ -1688,35 +1971,32 @@ class WebRtcMediaService {
       audioEl.srcObject = stream;
     }
     audioEl.muted = this.partySpeakerMuted;
-    audioEl.volume = this.partyIsSpeaker ? 0.85 : 1.0;
+    audioEl.volume = this.partyIsSpeaker ? 0.9 : 1.0;
     if (audioEl.paused) {
-      audioEl.play().catch(() => {
-        this.partyCallbacks?.onAutoplayBlocked?.();
-      });
-    }
-
-    // Attach lightweight remote volume analyser using ONE shared AudioContext (avoids Chrome/Android 6-AudioContext crash!)
-    if (!this.partyRemoteAnalysers.has(peerId) && typeof window !== 'undefined') {
-      try {
-        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-        if (AudioCtx) {
-          if (!this.sharedPartyAudioCtx || this.sharedPartyAudioCtx.state === 'closed') {
-            this.sharedPartyAudioCtx = new AudioCtx();
-          }
-          const ctx = this.sharedPartyAudioCtx;
-          if (ctx.state === 'suspended') {
-            ctx.resume().catch(() => {});
-          }
-          const source = ctx.createMediaStreamSource(stream);
-          const analyser = ctx.createAnalyser();
-          analyser.fftSize = 256;
-          source.connect(analyser);
-          const data = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount));
-          this.partyRemoteAnalysers.set(peerId, { source, analyser, data });
-        }
-      } catch {
-        // Non-fatal: audio still plays via HTMLAudioElement
-      }
+      audioEl
+        .play()
+        .then(() => {
+          this.setPartyStage(
+            'remoteAudioPlayback',
+            'ok',
+            `Playing remote audio from ${peerId} (${this.partyRemoteAudioEls.size} active)`
+          );
+        })
+        .catch((err) => {
+          this.setPartyStage(
+            'remoteAudioPlayback',
+            'failed',
+            `Autoplay or playback blocked for ${peerId}: ${err?.message || 'tap to enable'}`,
+            'REMOTE_AUDIO_PLAYBACK_FAILED'
+          );
+          this.partyCallbacks?.onAutoplayBlocked?.();
+        });
+    } else {
+      this.setPartyStage(
+        'remoteAudioPlayback',
+        'ok',
+        `Playing remote audio from ${peerId} (${this.partyRemoteAudioEls.size} active)`
+      );
     }
 
     this.notifyPartySpeakers();
@@ -1734,6 +2014,7 @@ class WebRtcMediaService {
         pc.onicecandidate = null;
         pc.ontrack = null;
         pc.onconnectionstatechange = null;
+        pc.oniceconnectionstatechange = null;
         pc.close();
       } catch {
         // ignore
@@ -1745,16 +2026,6 @@ class WebRtcMediaService {
     this.partyOutboundIce.delete(peerId);
     this.partyOutboundSdp.delete(peerId);
     this.partyPeerSessions.delete(peerId);
-    const analyserEntry = this.partyRemoteAnalysers.get(peerId);
-    if (analyserEntry) {
-      try {
-        analyserEntry.source.disconnect();
-        analyserEntry.analyser.disconnect();
-      } catch {
-        // ignore
-      }
-      this.partyRemoteAnalysers.delete(peerId);
-    }
     const audioEl = this.partyRemoteAudioEls.get(peerId);
     if (audioEl) {
       try {
@@ -1790,6 +2061,10 @@ class WebRtcMediaService {
       clearInterval(this.partyVolumeTimer);
       this.partyVolumeTimer = null;
     }
+    if (this.partyStatsTimer) {
+      clearInterval(this.partyStatsTimer);
+      this.partyStatsTimer = null;
+    }
     this.partyIceFlushTimers.forEach((t) => clearTimeout(t));
     this.partyIceFlushTimers.clear();
     if (this.partyUnsubscribeWs) {
@@ -1819,23 +2094,6 @@ class WebRtcMediaService {
     this.partyHandledOfferSessions.clear();
     this.partyHandledAnswerSessions.clear();
     this.partyPeerSessions.clear();
-    this.partyRemoteAnalysers.forEach((entry) => {
-      try {
-        entry.source.disconnect();
-        entry.analyser.disconnect();
-      } catch {
-        // ignore
-      }
-    });
-    this.partyRemoteAnalysers.clear();
-    if (this.sharedPartyAudioCtx) {
-      try {
-        void this.sharedPartyAudioCtx.close();
-      } catch {
-        // ignore
-      }
-      this.sharedPartyAudioCtx = null;
-    }
     this.partyRemoteAudioEls.forEach((audioEl) => {
       try {
         audioEl.pause();
@@ -1856,6 +2114,8 @@ class WebRtcMediaService {
     this.partyUserId = null;
     this.partyIsSpeaker = false;
     this.partyStartedAt = 0;
+    this.partyDiagnostics = createInitialVoiceDiagnostics('WEBRTC_MESH');
+    this.emitPartyDiagnostics();
   }
 }
 

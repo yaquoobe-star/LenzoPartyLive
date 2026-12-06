@@ -171,19 +171,20 @@ public class MediaPermissionsPlugin extends Plugin {
                 AudioDeviceInfo[] outputs = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
                 for (AudioDeviceInfo dev : outputs) {
                     int type = dev.getType();
+                    // Only treat active voice headsets/earphones as external voice output;
+                    // idle Bluetooth A2DP speakers/car kits should not suppress voice speakerphone.
                     if (
                         type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
                         type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
                         type == AudioDeviceInfo.TYPE_USB_HEADSET ||
                         type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                        type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
                         (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_HEADSET)
                     ) {
                         return true;
                     }
                 }
             } else {
-                return audioManager.isWiredHeadsetOn() || audioManager.isBluetoothScoOn() || audioManager.isBluetoothA2dpOn();
+                return audioManager.isWiredHeadsetOn() || audioManager.isBluetoothScoOn();
             }
         } catch (Exception ignored) {
             // Fallback to default speaker routing
@@ -224,6 +225,16 @@ public class MediaPermissionsPlugin extends Plugin {
                     }
                     audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
                     audioManager.setMicrophoneMute(false);
+                    // Ensure voice-call stream isn't accidentally stuck at zero volume on devices with separate voice volume
+                    try {
+                        int curVoiceVol = audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL);
+                        int maxVoiceVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL);
+                        if (curVoiceVol == 0 && maxVoiceVol > 0) {
+                            audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, Math.max(1, maxVoiceVol / 2), 0);
+                        }
+                    } catch (Exception ignored) {
+                        // Best-effort volume check
+                    }
                     // Route to speakerphone when no wired or Bluetooth headset is connected (including Android 12+ API 31+)
                     boolean hasHeadset = isExternalHeadsetConnected(audioManager);
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -237,9 +248,8 @@ public class MediaPermissionsPlugin extends Plugin {
                             }
                             if (speakerDevice != null) {
                                 audioManager.setCommunicationDevice(speakerDevice);
-                            } else {
-                                audioManager.setSpeakerphoneOn(true);
                             }
+                            audioManager.setSpeakerphoneOn(true);
                         } else {
                             audioManager.clearCommunicationDevice();
                             audioManager.setSpeakerphoneOn(false);

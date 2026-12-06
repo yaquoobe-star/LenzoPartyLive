@@ -21,7 +21,7 @@
   "trackedMinutesByMonth": {
     "monthKey": "2026-12",
     "AGORA": 0,
-    "CLOUDFLARE_SFU": 0.1
+    "CLOUDFLARE_SFU": 4.98
   },
   "totals": {
     "AGORA": {
@@ -31,10 +31,10 @@
       "reconnectCount": 0
     },
     "CLOUDFLARE_SFU": {
-      "totalRoomsCreated": 16,
-      "totalJoins": 3,
-      "connectionFailures": 0,
-      "reconnectCount": 0
+      "totalRoomsCreated": 24,
+      "totalJoins": 22,
+      "connectionFailures": 7,
+      "reconnectCount": 2
     }
   }
 }

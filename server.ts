@@ -8378,27 +8378,32 @@ app.get('/api/rtc/ice-servers', (_req: Request, res: Response) => {
       ...(process.env.TURN_CREDENTIAL ? { credential: process.env.TURN_CREDENTIAL } : {}),
     });
   } else {
-    // Reliable public Metered OpenRelay fallback for 4G symmetric CGNAT devices
+    // Reliable public OpenRelay TURN fallback (UDP + TCP + TLS 443) for 4G symmetric CGNAT devices
     iceServers.push(
       {
-        urls: 'turn:global.relay.metered.ca:80',
-        username: 'e8dd65b92f6dde43c885f6f7',
-        credential: 'uWdWNmkhvyqTWjsm',
+        urls: 'turn:openrelay.metered.ca:80',
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
       },
       {
-        urls: 'turn:global.relay.metered.ca:80?transport=tcp',
-        username: 'e8dd65b92f6dde43c885f6f7',
-        credential: 'uWdWNmkhvyqTWjsm',
+        urls: 'turn:openrelay.metered.ca:80?transport=tcp',
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
       },
       {
-        urls: 'turn:global.relay.metered.ca:443',
-        username: 'e8dd65b92f6dde43c885f6f7',
-        credential: 'uWdWNmkhvyqTWjsm',
+        urls: 'turn:openrelay.metered.ca:443',
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
       },
       {
-        urls: 'turns:global.relay.metered.ca:443?transport=tcp',
-        username: 'e8dd65b92f6dde43c885f6f7',
-        credential: 'uWdWNmkhvyqTWjsm',
+        urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
+      },
+      {
+        urls: 'turns:openrelay.metered.ca:443?transport=tcp',
+        username: 'openrelayproject',
+        credential: 'openrelayproject',
       }
     );
   }
@@ -8417,6 +8422,7 @@ interface MintedAgoraToken {
   role: 'broadcaster' | 'audience';
   expiresAt: number | null;
   serverTime: number;
+  errorCode?: string;
   message?: string;
 }
 
@@ -8434,6 +8440,11 @@ function mintAgoraRtcToken(
   const serverTime = Math.floor(Date.now() / 1000);
 
   if (!appId) {
+    console.error('[Agora Token API] AGORA_APP_ID_MISSING', {
+      channelName,
+      uid: normalizedUid,
+      role: normalizedRole,
+    });
     return {
       configured: false,
       tokenRequired: true,
@@ -8444,12 +8455,18 @@ function mintAgoraRtcToken(
       role: normalizedRole,
       expiresAt: null,
       serverTime,
+      errorCode: 'AGORA_APP_ID_MISSING',
       message: 'AGORA_APP_ID is not configured on the backend server.',
     };
   }
 
   // Support App-ID-only testing mode when AGORA_APP_ID is set without certificate
   if (!appCertificate) {
+    console.warn('[Agora Token API] Running in App-ID-only mode (AGORA_APP_CERTIFICATE unset)', {
+      channelName,
+      uid: normalizedUid,
+      role: normalizedRole,
+    });
     return {
       configured: true,
       tokenRequired: false,
@@ -8478,6 +8495,27 @@ function mintAgoraRtcToken(
     expirationTimeInSeconds
   );
 
+  if (!token || typeof token !== 'string' || token.length < 32) {
+    console.error('[Agora Token API] AGORA_TOKEN_GENERATION_FAILED: empty or malformed token output', {
+      channelName,
+      uid: normalizedUid,
+      role: normalizedRole,
+    });
+    return {
+      configured: false,
+      tokenRequired: true,
+      token: null,
+      appId,
+      channelName,
+      uid: normalizedUid,
+      role: normalizedRole,
+      expiresAt: null,
+      serverTime,
+      errorCode: 'AGORA_TOKEN_GENERATION_FAILED',
+      message: 'Agora token builder returned an empty or malformed token.',
+    };
+  }
+
   return {
     configured: true,
     tokenRequired: true,
@@ -8501,6 +8539,7 @@ app.get('/api/agora/config', (_req: Request, res: Response) => {
     tokenRequired: hasCertificate,
     requiresCertificate: !hasCertificate,
     mode: !appId ? 'unconfigured' : hasCertificate ? 'certificate' : 'appid-only',
+    ...(configured ? {} : { errorCode: 'AGORA_APP_ID_MISSING' }),
   });
 });
 
@@ -8509,24 +8548,61 @@ const handleAgoraTokenRequest = (req: AuthenticatedRequest, res: Response) => {
   const cleanChannel = typeof channelName === 'string' ? channelName.trim() : '';
 
   if (!cleanChannel || cleanChannel.length > 64) {
-    return res.status(400).json({ error: 'Valid channelName (1-64 chars) is required.' });
+    console.warn('[Agora Token API] Invalid channelName in token request', {
+      channelLength: cleanChannel.length,
+      hasAuthUser: Boolean(req.firebaseUser?.uid),
+    });
+    return res.status(400).json({
+      success: false,
+      configured: false,
+      errorCode: 'AGORA_INVALID_CHANNEL',
+      error: 'Valid channelName (1-64 chars) is required.',
+    });
   }
 
-  const effectiveUid = String(req.firebaseUser?.uid || uid || '0').trim() || '0';
+  const requestedUid = String(uid || '').trim();
+  const effectiveUid = String(req.firebaseUser?.uid || requestedUid || '0').trim() || '0';
+  const uidMismatch = Boolean(req.firebaseUser?.uid && requestedUid && requestedUid !== req.firebaseUser.uid);
   const normalizedRole: 'broadcaster' | 'audience' =
     role === 'broadcaster' || role === 'host' ? 'broadcaster' : 'audience';
+
+  if (uidMismatch) {
+    console.warn('[Agora Token API] Client requested different UID than authenticated Firebase UID; enforcing Firebase UID', {
+      channelName: cleanChannel,
+      authenticatedUid: req.firebaseUser?.uid,
+      requestedUid,
+    });
+  }
 
   // Enforce block checks for hydrated party rooms & live streams
   if (cleanChannel.startsWith('party_')) {
     const roomId = cleanChannel.slice(6);
     const room = partyRoomsMap.get(roomId);
     if (room && effectiveUid !== room.host.id && isUserBlockedBy(room.host.id, effectiveUid)) {
-      return res.status(403).json({ error: 'Access denied: you are blocked by the room host.' });
+      console.warn('[Agora Token API] Blocked user denied party token', {
+        channelName: cleanChannel,
+        uid: effectiveUid,
+      });
+      return res.status(403).json({
+        success: false,
+        configured: false,
+        errorCode: 'AGORA_ACCESS_DENIED',
+        error: 'Access denied: you are blocked by the room host.',
+      });
     }
   } else {
     const stream = liveStreamsMap.get(cleanChannel);
     if (stream && effectiveUid !== stream.host.id && isUserBlockedBy(stream.host.id, effectiveUid)) {
-      return res.status(403).json({ error: 'Access denied: you are blocked by the host.' });
+      console.warn('[Agora Token API] Blocked user denied live token', {
+        channelName: cleanChannel,
+        uid: effectiveUid,
+      });
+      return res.status(403).json({
+        success: false,
+        configured: false,
+        errorCode: 'AGORA_ACCESS_DENIED',
+        error: 'Access denied: you are blocked by the host.',
+      });
     }
   }
 
@@ -8536,25 +8612,41 @@ const handleAgoraTokenRequest = (req: AuthenticatedRequest, res: Response) => {
       return res.json({
         ...minted,
         success: false,
+        error: minted.message || 'Agora RTC is not configured on backend server.',
       });
     }
+
+    console.info('[Agora Token API] Token minted', {
+      channelName: cleanChannel,
+      uid: effectiveUid,
+      role: normalizedRole,
+      tokenRequired: minted.tokenRequired,
+      expiresAt: minted.expiresAt,
+      uidEnforcedFromAuth: uidMismatch,
+    });
 
     res.json({
       ...minted,
       success: true,
     });
   } catch (err: any) {
-    console.error('[Agora] Error generating RTC token:', {
+    console.error('[Agora Token API] AGORA_TOKEN_GENERATION_FAILED', {
       channelName: cleanChannel,
       uid: effectiveUid,
       role: normalizedRole,
-      error: err?.message || err,
+      error: err?.message || String(err),
     });
-    res.status(500).json({ error: 'Failed to generate RTC token', details: err?.message || 'Unknown error' });
+    res.status(500).json({
+      success: false,
+      configured: false,
+      errorCode: 'AGORA_TOKEN_GENERATION_FAILED',
+      error: 'Failed to generate Agora RTC token on backend server.',
+    });
   }
 };
 
 app.post('/api/agora/token', handleAgoraTokenRequest);
+app.post('/api/agora/rtc-token', handleAgoraTokenRequest);
 app.post('/api/agora/refresh-token', handleAgoraTokenRequest);
 
 // ============================================================================
