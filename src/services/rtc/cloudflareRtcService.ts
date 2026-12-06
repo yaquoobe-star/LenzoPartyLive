@@ -8,6 +8,13 @@
  * - Zero Cloudflare API tokens or App Secrets exist on the client or APK.
  * - Authenticated via Firebase Bearer token + short-lived HMAC room RTC session token.
  * - Zero mock connections: fails honestly when backend credentials are unconfigured or SFU unreachable.
+ *
+ * AUDIO RELIABILITY:
+ * - Uses single-roundtrip /api/rtc/cloudflare/bootstrap in parallel with getUserMedia (~1s join).
+ * - Waits briefly for ICE candidate gathering before sending offer/answer SDP to Cloudflare SFU.
+ * - Reads local & remote speaking levels natively from WebRTC getStats()/getSynchronizationSources()
+ *   with ZERO Web Audio AudioContext wrapping so Android WebView AEC & <audio> playback never break.
+ * - Supports in-place seat role upgrades/downgrades without dropping remote speakers' voices.
  */
 
 import { auth } from '../../firebase';
@@ -34,8 +41,23 @@ interface TokenMintResponse {
   error?: string;
 }
 
-const TRACK_DISCOVERY_POLL_MS = 1200;
+interface BootstrapResponse {
+  success: boolean;
+  engine?: string;
+  roomId?: string;
+  sessionId?: string;
+  rtcSessionToken?: string;
+  expiresAt?: number;
+  iceServers?: RTCIceServer[];
+  tracks?: CloudflarePublishedTrackRecord[];
+  error?: string;
+}
+
+const TRACK_DISCOVERY_POLL_MS = 1100;
 const STATS_POLL_MS = 2000;
+const AUDIO_LEVEL_POLL_MS = 220;
+const ICE_GATHER_WAIT_MS = 600;
+const ICE_STALL_WATCHDOG_MS = 7500;
 const MAX_RECONNECT_ATTEMPTS = 4;
 
 async function buildAuthHeaders(rtcSessionToken?: string | null): Promise<Record<string, string>> {
@@ -56,12 +78,55 @@ async function buildAuthHeaders(rtcSessionToken?: string | null): Promise<Record
   return headers;
 }
 
+/**
+ * Waits briefly for local ICE candidate gathering so non-trickle SDPs sent to Cloudflare SFU
+ * carry real host/srflx/relay candidates on mobile 4G & Android WebView networks.
+ * Resolves immediately on 'complete' or as soon as a server-reflexive/relay candidate arrives,
+ * and never blocks longer than maxWaitMs.
+ */
+function waitForIceGathering(pc: RTCPeerConnection, maxWaitMs = ICE_GATHER_WAIT_MS): Promise<void> {
+  if (pc.iceGatheringState === 'complete') {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      pc.removeEventListener('icegatheringstatechange', onStateChange);
+      pc.removeEventListener('icecandidate', onCandidate);
+      resolve();
+    };
+    const onStateChange = () => {
+      if (pc.iceGatheringState === 'complete') {
+        finish();
+      }
+    };
+    const onCandidate = (ev: RTCPeerConnectionIceEvent) => {
+      if (!ev.candidate) {
+        finish();
+        return;
+      }
+      const cand = ev.candidate.candidate || '';
+      // Once we have a public srflx or relay candidate, give a tiny 90ms window for extra candidates then go
+      if (cand.includes(' typ srflx ') || cand.includes(' typ relay ')) {
+        setTimeout(finish, 90);
+      }
+    };
+    const timer = setTimeout(finish, maxWaitMs);
+    pc.addEventListener('icegatheringstatechange', onStateChange);
+    pc.addEventListener('icecandidate', onCandidate);
+  });
+}
+
 class CloudflareRtcService implements IRtcProvider {
   public readonly engineId = 'CLOUDFLARE_SFU' as const;
   public readonly providerSlug = 'cloudflare_sfu' as const;
 
   private pc: RTCPeerConnection | null = null;
   private localStream: MediaStream | null = null;
+  private localTransceivers: RTCRtpTransceiver[] = [];
   private rtcSessionToken: string | null = null;
   private cfSessionId: string | null = null;
   private currentRoomId: string | null = null;
@@ -76,25 +141,38 @@ class CloudflareRtcService implements IRtcProvider {
 
   private subscribedTrackKeys = new Set<string>();
   private midToTrackMeta = new Map<string, CloudflarePublishedTrackRecord>();
+  private trackIdToUserId = new Map<string, string>();
   private remoteParticipantsMap = new Map<string, RtcRemoteParticipant>();
   private hiddenAudioElements = new Map<string, HTMLAudioElement>();
-  private remoteAudioAnalysers = new Map<string, { cleanup: () => void }>();
   private localVideoContainer: HTMLElement | null = null;
   private remoteVideoContainers = new Map<string, HTMLElement>();
 
   private discoveryTimer: ReturnType<typeof setInterval> | null = null;
   private statsTimer: ReturnType<typeof setInterval> | null = null;
+  private audioLevelTimer: ReturnType<typeof setInterval> | null = null;
+  private iceWatchdogTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private gestureUnlockAttached = false;
+
+  private joinGeneration = 0;
   private reconnectAttempts = 0;
   private isLeaving = false;
   private isNegotiating = false;
+  private zeroOutboundAudioTicks = 0;
 
+  private localAudioLevel = 0;
   private lastBytesSentAudio = 0;
   private lastBytesSentVideo = 0;
   private lastBytesRecvAudio = 0;
   private lastBytesRecvVideo = 0;
   private lastStatsTs = 0;
   private latestStats: RtcConnectionQualityStats | null = null;
+
+  private readonly handleUserGestureUnlock = () => {
+    if (!this.isLeaving && !this.speakerMuted) {
+      this.resumeRemoteAudio();
+    }
+  };
 
   public async joinRoom(
     options: RtcJoinOptions,
@@ -106,106 +184,114 @@ class CloudflareRtcService implements IRtcProvider {
       return { success: false, error: msg };
     }
 
-    await this.leaveRoom();
+    const gen = ++this.joinGeneration;
+    const previousRoomId = this.currentRoomId;
+    const previousUserId = this.lastJoinOptions?.userId;
+
+    // Clean up local WebRTC resources immediately (0ms).
+    // Only notify server /leave in background if switching away from a DIFFERENT room.
+    this.cleanupLocalResourcesSync();
+    if (previousRoomId && previousUserId && previousRoomId !== options.roomId) {
+      void this.notifyServerLeave(previousRoomId, previousUserId);
+    }
+
     this.isLeaving = false;
     this.reconnectAttempts = 0;
+    this.zeroOutboundAudioTicks = 0;
     this.callbacks = callbacks;
     this.lastJoinOptions = { ...options };
     this.currentRoomId = options.roomId;
     this.currentFacing = options.cameraFacing || 'user';
     this.updateState('connecting');
+    this.attachGestureUnlockListeners();
+
+    const shouldPublish =
+      options.role !== 'audience' && (options.enableAudio || options.enableVideo);
+
+    let preAcquiredStream: MediaStream | null = null;
 
     try {
-      // 1. Register room join on server (sticky engine enforcement)
-      await apiFetch(`/api/rtc/rooms/${encodeURIComponent(options.roomId)}/join`, {
-        method: 'POST',
-        headers: await buildAuthHeaders(),
-        body: JSON.stringify({
-          userId: options.userId,
-          roomKind: options.roomKind || 'party',
-        }),
-      }).catch(() => {});
+      // Run single-roundtrip backend bootstrap IN PARALLEL with local microphone acquisition!
+      const [bootstrapResult, mediaStream] = await Promise.all([
+        this.bootstrapSession(options),
+        shouldPublish
+          ? this.acquireLocalMediaStream(
+              options.enableAudio,
+              options.enableVideo,
+              options.mediaStream || null
+            )
+          : Promise.resolve(null),
+      ]);
 
-      // 2. Request short-lived HMAC-signed room RTC token from backend
-      const tokenResp = await apiFetch(
-        `/api/rtc/rooms/${encodeURIComponent(options.roomId)}/token`,
-        {
-          method: 'POST',
-          headers: await buildAuthHeaders(),
-          body: JSON.stringify({
-            userId: options.userId,
-            role: options.role,
-          }),
-        }
-      );
-      const tokenData = (await tokenResp.json().catch(() => ({}))) as TokenMintResponse;
-      if (!tokenResp.ok || !tokenData.success || !tokenData.rtcSessionToken) {
-        throw new Error(
-          tokenData.error || 'Failed to obtain Cloudflare SFU room authorization token.'
-        );
+      preAcquiredStream = mediaStream;
+
+      // Abort cleanly if a newer joinRoom() or leaveRoom() superseded this one while awaiting
+      if (gen !== this.joinGeneration || this.isLeaving) {
+        this.stopStreamTracks(preAcquiredStream);
+        return { success: false, error: 'SUPERSEDED' };
       }
 
-      this.rtcSessionToken = tokenData.rtcSessionToken;
-      const iceServers: RTCIceServer[] =
-        Array.isArray(tokenData.iceServers) && tokenData.iceServers.length > 0
-          ? tokenData.iceServers
-          : [{ urls: 'stun:stun.cloudflare.com:3478' }];
+      this.rtcSessionToken = bootstrapResult.rtcSessionToken;
+      this.cfSessionId = bootstrapResult.sessionId;
+      const iceServers = bootstrapResult.iceServers;
 
-      // 3. Create real Cloudflare Realtime SFU session via backend proxy
-      const sessionResp = await apiFetch('/api/rtc/cloudflare/sessions', {
-        method: 'POST',
-        headers: await buildAuthHeaders(this.rtcSessionToken),
-        body: JSON.stringify({
-          userName: options.userName || options.userId,
-          rtcSessionToken: this.rtcSessionToken,
-        }),
-      });
-      const sessionData = await sessionResp.json().catch(() => ({}));
-      if (!sessionResp.ok || !sessionData.success || !sessionData.sessionId) {
-        throw new Error(
-          sessionData.error || 'Failed to establish Cloudflare Realtime SFU session.'
-        );
-      }
-      this.cfSessionId = String(sessionData.sessionId);
-
-      // 4. Create native WebRTC RTCPeerConnection
+      // Create native WebRTC RTCPeerConnection
       const pc = new RTCPeerConnection({
         iceServers,
         bundlePolicy: 'max-bundle',
       });
       this.pc = pc;
-      this.attachPeerConnectionHandlers(pc);
+      this.attachPeerConnectionHandlers(pc, gen);
 
-      // 5. Acquire (or reuse) local media & publish tracks if host or speaker
-      const shouldPublish = options.role !== 'audience' && (options.enableAudio || options.enableVideo);
-      if (shouldPublish) {
-        await this.acquireAndPublishLocalMedia(
-          options.enableAudio,
-          options.enableVideo,
-          options.mediaStream || null
-        );
+      // Publish local tracks immediately if seated speaker / host
+      if (shouldPublish && preAcquiredStream && preAcquiredStream.getTracks().length > 0) {
+        this.localStream = preAcquiredStream;
+        preAcquiredStream = null; // Ownership transferred to this.localStream
+        this.micMuted = !options.enableAudio;
+        this.cameraEnabled = options.enableVideo;
+        this.renderLocalVideo();
+
+        await this.publishTracksToCloudflare(this.localStream.getTracks(), gen);
+        if (gen !== this.joinGeneration || this.isLeaving) {
+          return { success: false, error: 'SUPERSEDED' };
+        }
+        this.armIceWatchdog(pc, gen);
       }
 
-      // 6. Start remote track discovery & real WebRTC stats telemetry
-      this.startTrackDiscoveryLoop();
-      this.startStatsMonitorLoop();
+      // Start remote track discovery, native WebRTC audio-level metering, & quality telemetry
+      this.startTrackDiscoveryLoop(gen);
+      this.startAudioLevelLoop(gen);
+      this.startStatsMonitorLoop(gen);
 
-      // Immediate first discovery pass
-      await this.pollAndSubscribeRemoteTracks();
+      // Immediately subscribe to remote tracks already returned by /bootstrap (0 extra round-trips!)
+      if (Array.isArray(bootstrapResult.initialTracks) && bootstrapResult.initialTracks.length > 0) {
+        await this.subscribeToTrackList(bootstrapResult.initialTracks, gen);
+      } else {
+        await this.pollAndSubscribeRemoteTracks(gen);
+      }
+
+      if (gen !== this.joinGeneration || this.isLeaving) {
+        return { success: false, error: 'SUPERSEDED' };
+      }
 
       this.updateState('connected');
       return { success: true };
     } catch (err: any) {
+      this.stopStreamTracks(preAcquiredStream);
+      if (gen !== this.joinGeneration || this.isLeaving) {
+        return { success: false, error: 'SUPERSEDED' };
+      }
       const msg = err?.message || 'Cloudflare WebRTC SFU connection failed.';
       this.reportTelemetry({ connectionFailed: true });
       this.updateState('failed', msg);
       this.callbacks.onError?.(msg);
-      await this.cleanupLocalResourcesOnly();
+      this.cleanupLocalResourcesSync();
       return { success: false, error: msg };
     }
   }
 
   public async leaveRoom(_roomId?: string): Promise<void> {
+    this.joinGeneration += 1;
     this.isLeaving = true;
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
@@ -215,53 +301,53 @@ class CloudflareRtcService implements IRtcProvider {
     const leavingRoomId = this.currentRoomId;
     const leavingUserId = this.lastJoinOptions?.userId;
 
-    await this.cleanupLocalResourcesOnly();
-
-    if (leavingRoomId && leavingUserId) {
-      await apiFetch(`/api/rtc/rooms/${encodeURIComponent(leavingRoomId)}/leave`, {
-        method: 'POST',
-        headers: await buildAuthHeaders(),
-        body: JSON.stringify({ userId: leavingUserId }),
-      }).catch(() => {});
-    }
+    this.detachGestureUnlockListeners();
+    this.cleanupLocalResourcesSync();
 
     this.currentRoomId = null;
     this.rtcSessionToken = null;
     this.cfSessionId = null;
+    this.localAudioLevel = 0;
     this.updateState('disconnected');
+
+    // Fire server cleanup with keepalive so UI exit is instantaneous (0ms block)
+    if (leavingRoomId && leavingUserId) {
+      void this.notifyServerLeave(leavingRoomId, leavingUserId);
+    }
   }
 
   public async reconnect(): Promise<boolean> {
     if (!this.lastJoinOptions) return false;
     this.updateState('reconnecting');
 
-    // Notify backend to record sticky reconnect on CLOUDFLARE_SFU
-    await apiFetch(
-      `/api/rtc/rooms/${encodeURIComponent(this.lastJoinOptions.roomId)}/reconnect`,
-      {
-        method: 'POST',
-        headers: await buildAuthHeaders(),
-        body: JSON.stringify({ userId: this.lastJoinOptions.userId }),
-      }
-    ).catch(() => {});
+    void buildAuthHeaders().then((headers) =>
+      apiFetch(
+        `/api/rtc/rooms/${encodeURIComponent(this.lastJoinOptions!.roomId)}/reconnect`,
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ userId: this.lastJoinOptions!.userId }),
+        }
+      ).catch(() => {})
+    );
 
     const res = await this.joinRoom(this.lastJoinOptions, this.callbacks);
     return res.success;
   }
 
-  /**
-   * Used by Admin Testing Console to verify real automatic reconnection after a simulated disconnect.
-   */
   public async simulateDisconnectAndRecover(): Promise<boolean> {
     if (!this.lastJoinOptions) return false;
     this.updateState('reconnecting', 'Simulated network drop — initiating automatic SFU recovery...');
-    await this.cleanupLocalResourcesOnly();
-    await new Promise((r) => setTimeout(r, 700));
+    this.cleanupLocalResourcesSync();
+    await new Promise((r) => setTimeout(r, 500));
     return this.reconnect();
   }
 
   public async setMicrophoneMuted(muted: boolean): Promise<void> {
     this.micMuted = muted;
+    if (muted) {
+      this.localAudioLevel = 0;
+    }
     if (this.localStream) {
       for (const track of this.localStream.getAudioTracks()) {
         track.enabled = !muted;
@@ -274,10 +360,11 @@ class CloudflareRtcService implements IRtcProvider {
     if (!this.localStream) {
       if (enabled && this.lastJoinOptions && this.lastJoinOptions.role !== 'audience') {
         try {
-          await this.acquireAndPublishLocalMedia(
-            this.lastJoinOptions.enableAudio,
-            true
-          );
+          const stream = await this.acquireLocalMediaStream(this.lastJoinOptions.enableAudio, true);
+          if (!stream) return false;
+          this.localStream = stream;
+          this.renderLocalVideo();
+          await this.publishTracksToCloudflare(stream.getTracks(), this.joinGeneration);
           return true;
         } catch (err: any) {
           this.callbacks.onError?.(err?.message || 'Could not enable camera.');
@@ -303,7 +390,7 @@ class CloudflareRtcService implements IRtcProvider {
         const newVideoTrack = camStream.getVideoTracks()[0];
         if (newVideoTrack) {
           this.localStream.addTrack(newVideoTrack);
-          await this.publishTracksToCloudflare([newVideoTrack]);
+          await this.publishTracksToCloudflare([newVideoTrack], this.joinGeneration);
           this.renderLocalVideo();
           return true;
         }
@@ -353,23 +440,124 @@ class CloudflareRtcService implements IRtcProvider {
   public resumeRemoteAudio(): void {
     for (const audioEl of this.hiddenAudioElements.values()) {
       audioEl.muted = this.speakerMuted;
-      if (!this.speakerMuted) {
+      audioEl.volume = 1.0;
+      if (!this.speakerMuted && audioEl.paused) {
         void audioEl.play().catch(() => {});
       }
     }
   }
 
+  /**
+   * Switches between seated speaker ('host'/'speaker') and listener ('audience').
+   * Uses in-place role upgrade/downgrade on the existing connected PeerConnection whenever possible
+   * so remote speakers' voices NEVER drop or glitch when a user steps onto or off a seat!
+   */
   public async switchRole(
     role: RtcClientRole,
     media?: { enableAudio?: boolean; enableVideo?: boolean }
   ): Promise<boolean> {
     if (!this.lastJoinOptions) return false;
+    const enableAudio = media?.enableAudio ?? role !== 'audience';
+    const enableVideo = media?.enableVideo ?? false;
     const nextOptions: RtcJoinOptions = {
       ...this.lastJoinOptions,
       role,
-      enableAudio: media?.enableAudio ?? role !== 'audience',
-      enableVideo: media?.enableVideo ?? false,
+      enableAudio,
+      enableVideo,
     };
+
+    const canMutateInPlace =
+      !this.isLeaving &&
+      Boolean(this.pc) &&
+      Boolean(this.cfSessionId) &&
+      Boolean(this.rtcSessionToken) &&
+      this.pc!.connectionState !== 'closed' &&
+      this.pc!.connectionState !== 'failed';
+
+    if (canMutateInPlace) {
+      const gen = this.joinGeneration;
+      try {
+        if (role === 'audience') {
+          // Step down to listener without dropping any remote audio!
+          this.lastJoinOptions = nextOptions;
+          this.stopLocalSendingTracks();
+          const roleResp = await apiFetch(
+            `/api/rtc/cloudflare/sessions/${encodeURIComponent(this.cfSessionId!)}/role`,
+            {
+              method: 'POST',
+              headers: await buildAuthHeaders(this.rtcSessionToken),
+              body: JSON.stringify({
+                role: 'audience',
+                rtcSessionToken: this.rtcSessionToken,
+              }),
+            }
+          );
+          if (gen !== this.joinGeneration || this.isLeaving) return false;
+          if (roleResp.ok) {
+            const roleData = await roleResp.json().catch(() => ({}));
+            if (roleData.rtcSessionToken) {
+              this.rtcSessionToken = roleData.rtcSessionToken;
+            }
+            return true;
+          }
+          // Fall back to clean rejoin if older server doesn't support /role
+        } else {
+          // Upgrade from audience -> seated speaker in place!
+          const [roleResp, stream] = await Promise.all([
+            apiFetch(
+              `/api/rtc/cloudflare/sessions/${encodeURIComponent(this.cfSessionId!)}/role`,
+              {
+                method: 'POST',
+                headers: await buildAuthHeaders(this.rtcSessionToken),
+                body: JSON.stringify({
+                  role,
+                  rtcSessionToken: this.rtcSessionToken,
+                }),
+              }
+            ),
+            this.acquireLocalMediaStream(enableAudio, enableVideo, null),
+          ]);
+
+          if (gen !== this.joinGeneration || this.isLeaving) {
+            this.stopStreamTracks(stream);
+            return false;
+          }
+
+          if (roleResp.ok) {
+            const roleData = await roleResp.json().catch(() => ({}));
+            if (roleData.rtcSessionToken) {
+              this.rtcSessionToken = roleData.rtcSessionToken;
+            }
+            this.lastJoinOptions = nextOptions;
+
+            if (!stream || stream.getTracks().length === 0) {
+              return false;
+            }
+
+            this.stopLocalSendingTracks();
+            this.localStream = stream;
+            this.micMuted = !enableAudio;
+            this.cameraEnabled = enableVideo;
+            this.renderLocalVideo();
+
+            await this.publishTracksToCloudflare(stream.getTracks(), gen);
+            if (gen !== this.joinGeneration || this.isLeaving) return false;
+            if (this.pc) {
+              this.armIceWatchdog(this.pc, gen);
+            }
+            return true;
+          }
+
+          // Server returned 404/error -> pass acquired stream into full joinRoom so we don't prompt twice
+          if (stream) {
+            nextOptions.mediaStream = stream;
+          }
+        }
+      } catch (err) {
+        console.warn('[Cloudflare SFU] In-place role switch falling back to clean rejoin:', err);
+      }
+    }
+
     const res = await this.joinRoom(nextOptions, this.callbacks);
     return res.success;
   }
@@ -392,6 +580,18 @@ class CloudflareRtcService implements IRtcProvider {
     return this.localStream;
   }
 
+  /**
+   * Real-time local microphone energy (0..100) sourced directly from WebRTC native stats
+   * (zero Web Audio AudioContext interference with Android WebView hardware AEC!).
+   */
+  public getLocalAudioLevel(): number {
+    if (this.micMuted || !this.localStream) return 0;
+    const hasLiveUnmuted = this.localStream
+      .getAudioTracks()
+      .some((t) => t.readyState === 'live' && t.enabled);
+    return hasLiveUnmuted ? this.localAudioLevel : 0;
+  }
+
   public getRemoteParticipants(): RtcRemoteParticipant[] {
     return Array.from(this.remoteParticipantsMap.values());
   }
@@ -409,26 +609,194 @@ class CloudflareRtcService implements IRtcProvider {
   }
 
   // ============================================================================
-  // INTERNAL WEBRTC + CLOUDFLARE REALTIME SFU NEGOTIATION
+  // INTERNAL FAST BOOTSTRAP & CLOUDFLARE SFU NEGOTIATION
   // ============================================================================
 
-  private attachPeerConnectionHandlers(pc: RTCPeerConnection) {
+  private async bootstrapSession(options: RtcJoinOptions): Promise<{
+    rtcSessionToken: string;
+    sessionId: string;
+    iceServers: RTCIceServer[];
+    initialTracks: CloudflarePublishedTrackRecord[];
+  }> {
+    const defaultIceServers: RTCIceServer[] = [
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+    ];
+    const headers = await buildAuthHeaders();
+
+    // Primary fast path: 1 single HTTP roundtrip for join + token + CF session + live room tracks
+    const bootResp = await apiFetch('/api/rtc/cloudflare/bootstrap', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        roomId: options.roomId,
+        userId: options.userId,
+        userName: options.userName || options.userId,
+        role: options.role,
+        roomKind: options.roomKind || 'party',
+      }),
+    });
+
+    if (bootResp.ok) {
+      const bootData = (await bootResp.json().catch(() => ({}))) as BootstrapResponse;
+      if (bootData.success && bootData.rtcSessionToken && bootData.sessionId) {
+        return {
+          rtcSessionToken: bootData.rtcSessionToken,
+          sessionId: String(bootData.sessionId),
+          iceServers:
+            Array.isArray(bootData.iceServers) && bootData.iceServers.length > 0
+              ? bootData.iceServers
+              : defaultIceServers,
+          initialTracks: Array.isArray(bootData.tracks) ? bootData.tracks : [],
+        };
+      }
+      throw new Error(bootData.error || 'Failed to bootstrap Cloudflare Realtime SFU session.');
+    }
+
+    // Only fall back to legacy 3-step handshake if server doesn't yet expose /bootstrap (404)
+    if (bootResp.status !== 404) {
+      const errData = await bootResp.json().catch(() => ({}));
+      throw new Error(errData?.error || `Cloudflare SFU bootstrap failed (HTTP ${bootResp.status}).`);
+    }
+
+    await apiFetch(`/api/rtc/rooms/${encodeURIComponent(options.roomId)}/join`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        userId: options.userId,
+        roomKind: options.roomKind || 'party',
+      }),
+    }).catch(() => {});
+
+    const tokenResp = await apiFetch(
+      `/api/rtc/rooms/${encodeURIComponent(options.roomId)}/token`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          userId: options.userId,
+          role: options.role,
+        }),
+      }
+    );
+    const tokenData = (await tokenResp.json().catch(() => ({}))) as TokenMintResponse;
+    if (!tokenResp.ok || !tokenData.success || !tokenData.rtcSessionToken) {
+      throw new Error(
+        tokenData.error || 'Failed to obtain Cloudflare SFU room authorization token.'
+      );
+    }
+
+    const sessionResp = await apiFetch('/api/rtc/cloudflare/sessions', {
+      method: 'POST',
+      headers: await buildAuthHeaders(tokenData.rtcSessionToken),
+      body: JSON.stringify({
+        userName: options.userName || options.userId,
+        rtcSessionToken: tokenData.rtcSessionToken,
+      }),
+    });
+    const sessionData = await sessionResp.json().catch(() => ({}));
+    if (!sessionResp.ok || !sessionData.success || !sessionData.sessionId) {
+      throw new Error(
+        sessionData.error || 'Failed to establish Cloudflare Realtime SFU session.'
+      );
+    }
+
+    return {
+      rtcSessionToken: tokenData.rtcSessionToken,
+      sessionId: String(sessionData.sessionId),
+      iceServers:
+        Array.isArray(tokenData.iceServers) && tokenData.iceServers.length > 0
+          ? tokenData.iceServers
+          : defaultIceServers,
+      initialTracks: [],
+    };
+  }
+
+  private async notifyServerLeave(roomId: string, userId: string): Promise<void> {
+    try {
+      const headers = await buildAuthHeaders();
+      await apiFetch(`/api/rtc/rooms/${encodeURIComponent(roomId)}/leave`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ userId }),
+        keepalive: true,
+      });
+    } catch {
+      // Best-effort cleanup
+    }
+  }
+
+  private attachGestureUnlockListeners() {
+    if (this.gestureUnlockAttached || typeof document === 'undefined') return;
+    this.gestureUnlockAttached = true;
+    document.addEventListener('pointerdown', this.handleUserGestureUnlock, { passive: true });
+    document.addEventListener('touchstart', this.handleUserGestureUnlock, { passive: true });
+    document.addEventListener('click', this.handleUserGestureUnlock, { passive: true });
+  }
+
+  private detachGestureUnlockListeners() {
+    if (!this.gestureUnlockAttached || typeof document === 'undefined') return;
+    this.gestureUnlockAttached = false;
+    document.removeEventListener('pointerdown', this.handleUserGestureUnlock);
+    document.removeEventListener('touchstart', this.handleUserGestureUnlock);
+    document.removeEventListener('click', this.handleUserGestureUnlock);
+  }
+
+  private armIceWatchdog(pc: RTCPeerConnection, gen: number) {
+    if (this.iceWatchdogTimer) {
+      clearTimeout(this.iceWatchdogTimer);
+      this.iceWatchdogTimer = null;
+    }
+    this.iceWatchdogTimer = setTimeout(() => {
+      this.iceWatchdogTimer = null;
+      if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) return;
+      const ice = pc.iceConnectionState;
+      if (ice !== 'connected' && ice !== 'completed') {
+        console.warn(`[Cloudflare SFU] ICE stalled in state "${ice}" after ${ICE_STALL_WATCHDOG_MS}ms; auto-recovering.`);
+        this.scheduleAutoReconnect(`ICE handshake stalled (${ice})`);
+      }
+    }, ICE_STALL_WATCHDOG_MS);
+  }
+
+  private attachPeerConnectionHandlers(pc: RTCPeerConnection, gen: number) {
     pc.oniceconnectionstatechange = () => {
-      if (this.isLeaving || this.pc !== pc) return;
+      if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) return;
       const iceState = pc.iceConnectionState;
       if (iceState === 'connected' || iceState === 'completed') {
+        if (this.iceWatchdogTimer) {
+          clearTimeout(this.iceWatchdogTimer);
+          this.iceWatchdogTimer = null;
+        }
         this.reconnectAttempts = 0;
+        this.zeroOutboundAudioTicks = 0;
         this.updateState('connected');
         this.resumeRemoteAudio();
-        void this.pollAndSubscribeRemoteTracks();
-      } else if (iceState === 'disconnected' || iceState === 'failed') {
-        this.scheduleAutoReconnect(`ICE connection ${iceState}`);
+        void this.pollAndSubscribeRemoteTracks(gen);
+      } else if (iceState === 'failed') {
+        this.scheduleAutoReconnect('ICE connection failed');
+      } else if (iceState === 'disconnected') {
+        // Give mobile 4G brief 2.5s self-healing window before reconnecting
+        setTimeout(() => {
+          if (
+            gen === this.joinGeneration &&
+            !this.isLeaving &&
+            this.pc === pc &&
+            (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed')
+          ) {
+            this.scheduleAutoReconnect(`ICE connection ${pc.iceConnectionState}`);
+          }
+        }, 2500);
       }
     };
 
     pc.onconnectionstatechange = () => {
-      if (this.isLeaving || this.pc !== pc) return;
+      if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) return;
       if (pc.connectionState === 'connected') {
+        if (this.iceWatchdogTimer) {
+          clearTimeout(this.iceWatchdogTimer);
+          this.iceWatchdogTimer = null;
+        }
         this.reconnectAttempts = 0;
         this.updateState('connected');
         this.resumeRemoteAudio();
@@ -438,9 +806,12 @@ class CloudflareRtcService implements IRtcProvider {
     };
 
     pc.ontrack = (event) => {
+      if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) return;
       const mid = event.transceiver?.mid || '';
       const meta = this.midToTrackMeta.get(mid);
       const userId = meta?.userId || `cf_remote_${mid || event.track.id}`;
+      this.trackIdToUserId.set(event.track.id, userId);
+
       const existing = this.remoteParticipantsMap.get(userId) || {
         userId,
         userName: meta?.userName || userId,
@@ -452,15 +823,15 @@ class CloudflareRtcService implements IRtcProvider {
       };
 
       if (event.track.kind === 'audio') {
-        // Always wrap remote audio in a dedicated audio-only MediaStream so audio playback never stalls
+        // Dedicated audio-only MediaStream — ZERO AudioContext attached so Android WebView plays cleanly!
         const audioStream = new MediaStream([event.track]);
         existing.hasAudio = true;
         existing.audioStream = audioStream;
         this.playRemoteAudio(userId, audioStream);
-        this.attachRemoteAudioLevelMonitor(userId, audioStream);
-        // CRITICAL: WebRTC remote tracks start muted during setRemoteDescription and unmute when ICE/DTLS connects
+
+        // WebRTC remote tracks often fire ontrack while muted and unmute once ICE/DTLS delivers first RTP packet
         event.track.onunmute = () => {
-          if (!this.isLeaving && this.pc === pc) {
+          if (gen === this.joinGeneration && !this.isLeaving && this.pc === pc) {
             this.playRemoteAudio(userId, audioStream);
           }
         };
@@ -471,6 +842,7 @@ class CloudflareRtcService implements IRtcProvider {
       }
 
       event.track.onended = () => {
+        this.trackIdToUserId.delete(event.track.id);
         if (event.track.kind === 'audio') existing.hasAudio = false;
         if (event.track.kind === 'video') existing.hasVideo = false;
         if (!existing.hasAudio && !existing.hasVideo) {
@@ -486,12 +858,11 @@ class CloudflareRtcService implements IRtcProvider {
     };
   }
 
-  private async acquireAndPublishLocalMedia(
+  private async acquireLocalMediaStream(
     enableAudio: boolean,
     enableVideo: boolean,
     providedStream?: MediaStream | null
-  ) {
-    let stream: MediaStream | null = null;
+  ): Promise<MediaStream | null> {
     if (providedStream) {
       const usableTracks = providedStream.getTracks().filter((t) => {
         if (t.readyState !== 'live') return false;
@@ -500,100 +871,129 @@ class CloudflareRtcService implements IRtcProvider {
         return true;
       });
       if (usableTracks.length > 0) {
-        stream = new MediaStream(usableTracks);
+        return new MediaStream(usableTracks);
       }
     }
 
-    if (!stream) {
-      if (!navigator.mediaDevices?.getUserMedia) {
-        console.warn('[Cloudflare SFU] getUserMedia unavailable; staying connected in listen-only mode.');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      console.warn('[Cloudflare SFU] getUserMedia unavailable; staying connected in listen-only mode.');
+      this.micMuted = true;
+      this.cameraEnabled = false;
+      return null;
+    }
+
+    const constraints: MediaStreamConstraints = {
+      audio: enableAudio
+        ? {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          }
+        : false,
+      video: enableVideo
+        ? {
+            facingMode: this.currentFacing,
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            frameRate: { ideal: 24 },
+          }
+        : false,
+    };
+
+    try {
+      return await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (mediaErr: any) {
+      const errName = String(mediaErr?.name || '');
+      const errMsg = String(mediaErr?.message || '');
+      if (
+        errName === 'NotAllowedError' ||
+        errName === 'PermissionDeniedError' ||
+        errName === 'NotFoundError' ||
+        errName === 'DevicesNotFoundError' ||
+        errName === 'NotReadableError' ||
+        errName === 'SecurityError' ||
+        errMsg.toLowerCase().includes('permission') ||
+        errMsg.toLowerCase().includes('not found')
+      ) {
+        console.warn(
+          '[Cloudflare SFU] Local mic/camera unavailable or denied; continuing connected in listen-only mode:',
+          errName || errMsg
+        );
         this.micMuted = true;
         this.cameraEnabled = false;
-        return;
+        return null;
       }
-
-      const constraints: MediaStreamConstraints = {
-        audio: enableAudio
-          ? {
-              echoCancellation: true,
-              noiseSuppression: true,
-              autoGainControl: true,
-            }
-          : false,
-        video: enableVideo
-          ? {
-              facingMode: this.currentFacing,
-              width: { ideal: 640 },
-              height: { ideal: 480 },
-              frameRate: { ideal: 24 },
-            }
-          : false,
-      };
-
-      try {
-        stream = await navigator.mediaDevices.getUserMedia(constraints);
-      } catch (mediaErr: any) {
-        const errName = String(mediaErr?.name || '');
-        const errMsg = String(mediaErr?.message || '');
-        if (
-          errName === 'NotAllowedError' ||
-          errName === 'PermissionDeniedError' ||
-          errName === 'NotFoundError' ||
-          errName === 'DevicesNotFoundError' ||
-          errName === 'NotReadableError' ||
-          errName === 'OverconstrainedError' ||
-          errName === 'SecurityError' ||
-          errMsg.toLowerCase().includes('permission') ||
-          errMsg.toLowerCase().includes('not found')
-        ) {
-          console.warn(
-            '[Cloudflare SFU] Local mic/camera unavailable or denied; continuing connected in listen-only mode:',
-            errName || errMsg
-          );
+      // Retry with minimal constraints for older Android WebViews (OverconstrainedError etc.)
+      if (enableAudio && !enableVideo) {
+        try {
+          return await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        } catch {
           this.micMuted = true;
-          this.cameraEnabled = false;
-          return;
+          return null;
         }
-        throw mediaErr;
       }
+      throw mediaErr;
     }
-
-    this.localStream = stream;
-    this.micMuted = !enableAudio;
-    this.cameraEnabled = enableVideo;
-    this.renderLocalVideo();
-
-    await this.publishTracksToCloudflare(stream.getTracks());
   }
 
-  private async publishTracksToCloudflare(tracks: MediaStreamTrack[]) {
-    if (!this.pc || !this.cfSessionId || !this.rtcSessionToken || tracks.length === 0) return;
+  private async publishTracksToCloudflare(tracks: MediaStreamTrack[], gen: number) {
+    if (
+      gen !== this.joinGeneration ||
+      this.isLeaving ||
+      !this.pc ||
+      !this.cfSessionId ||
+      !this.rtcSessionToken ||
+      tracks.length === 0
+    ) {
+      return;
+    }
 
     while (this.isNegotiating) {
-      await new Promise((r) => setTimeout(r, 80));
+      if (gen !== this.joinGeneration || this.isLeaving) return;
+      await new Promise((r) => setTimeout(r, 60));
     }
+    if (gen !== this.joinGeneration || this.isLeaving || !this.pc) return;
     this.isNegotiating = true;
 
     try {
-      const transceivers: Array<{ transceiver: RTCRtpTransceiver; trackName: string; kind: 'audio' | 'video' }> = [];
+      const pc = this.pc;
+      const transceivers: Array<{
+        transceiver: RTCRtpTransceiver;
+        trackName: string;
+        kind: 'audio' | 'video';
+      }> = [];
       for (const track of tracks) {
-        const transceiver = this.pc.addTransceiver(track, { direction: 'sendonly' });
+        const transceiver = pc.addTransceiver(track, { direction: 'sendonly' });
+        this.localTransceivers.push(transceiver);
         const kind: 'audio' | 'video' = track.kind === 'video' ? 'video' : 'audio';
-        const trackName = `${this.lastJoinOptions?.userId || 'user'}_${kind}_${Date.now()}`;
+        const trackName = `${this.lastJoinOptions?.userId || 'user'}_${kind}_${Date.now()}_${Math.random()
+          .toString(36)
+          .slice(2, 6)}`;
         transceivers.push({ transceiver, trackName, kind });
       }
 
-      const offer = await this.pc.createOffer();
-      await this.pc.setLocalDescription(offer);
+      const offer = await pc.createOffer();
+      if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) return;
+      await pc.setLocalDescription(offer);
 
-      const trackDescriptors = transceivers.map(({ transceiver, trackName, kind }) => ({
-        location: 'local',
-        mid: transceiver.mid,
-        trackName,
-        kind,
-      }));
+      // Gather initial ICE candidates briefly so mobile NAT SDPs include host/srflx candidates
+      await waitForIceGathering(pc, ICE_GATHER_WAIT_MS);
+      if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) return;
 
-      const localSdp = this.pc.localDescription?.sdp || offer.sdp;
+      const trackDescriptors = transceivers
+        .filter(({ transceiver }) => Boolean(transceiver.mid))
+        .map(({ transceiver, trackName, kind }) => ({
+          location: 'local',
+          mid: transceiver.mid,
+          trackName,
+          kind,
+        }));
+
+      if (trackDescriptors.length === 0) {
+        throw new Error('Failed to assign WebRTC media mid for local audio track.');
+      }
+
+      const localSdp = pc.localDescription?.sdp || offer.sdp;
       const resp = await apiFetch(
         `/api/rtc/cloudflare/sessions/${encodeURIComponent(this.cfSessionId)}/tracks`,
         {
@@ -610,13 +1010,15 @@ class CloudflareRtcService implements IRtcProvider {
         }
       );
 
+      if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) return;
+
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data.success || !data.sessionDescription) {
         throw new Error(data.error || 'Cloudflare SFU rejected local media track publish.');
       }
 
-      await this.pc.setRemoteDescription(new RTCSessionDescription(data.sessionDescription));
-      // Ensure local audio tracks stay live so RTP packets begin flowing immediately to Cloudflare SFU
+      await pc.setRemoteDescription(new RTCSessionDescription(data.sessionDescription));
+      // Keep local audio tracks active so RTP packets start flowing immediately to Cloudflare SFU
       for (const track of tracks) {
         if (track.kind === 'audio') {
           track.enabled = !this.micMuted;
@@ -627,11 +1029,22 @@ class CloudflareRtcService implements IRtcProvider {
     }
   }
 
-  private async pullRemoteTrackGroup(tracksToPull: CloudflarePublishedTrackRecord[]): Promise<boolean> {
-    if (!this.pc || !this.cfSessionId || !this.rtcSessionToken || tracksToPull.length === 0) {
+  private async pullRemoteTrackGroup(
+    tracksToPull: CloudflarePublishedTrackRecord[],
+    gen: number
+  ): Promise<boolean> {
+    if (
+      gen !== this.joinGeneration ||
+      this.isLeaving ||
+      !this.pc ||
+      !this.cfSessionId ||
+      !this.rtcSessionToken ||
+      tracksToPull.length === 0
+    ) {
       return false;
     }
-    if (this.pc.signalingState !== 'stable') {
+    const pc = this.pc;
+    if (pc.signalingState !== 'stable') {
       return false;
     }
 
@@ -650,6 +1063,11 @@ class CloudflareRtcService implements IRtcProvider {
         }),
       }
     );
+
+    if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) {
+      return false;
+    }
+
     const pullData = await pullResp.json().catch(() => ({}));
     if (!pullResp.ok || !pullData.success) {
       return false;
@@ -678,11 +1096,18 @@ class CloudflareRtcService implements IRtcProvider {
     if (pullData.requiresImmediateRenegotiation && pullData.sessionDescription) {
       let appliedRemoteOffer = false;
       try {
-        await this.pc.setRemoteDescription(new RTCSessionDescription(pullData.sessionDescription));
+        await pc.setRemoteDescription(new RTCSessionDescription(pullData.sessionDescription));
         appliedRemoteOffer = true;
-        const answer = await this.pc.createAnswer();
-        await this.pc.setLocalDescription(answer);
-        const answerSdp = this.pc.localDescription?.sdp || answer.sdp;
+        if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) return false;
+
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+
+        // Gather initial ICE candidates briefly before sending answer SDP to Cloudflare SFU
+        await waitForIceGathering(pc, ICE_GATHER_WAIT_MS);
+        if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) return false;
+
+        const answerSdp = pc.localDescription?.sdp || answer.sdp;
         const renegotiateResp = await apiFetch(
           `/api/rtc/cloudflare/sessions/${encodeURIComponent(this.cfSessionId)}/renegotiate`,
           {
@@ -700,9 +1125,12 @@ class CloudflareRtcService implements IRtcProvider {
         if (!renegotiateResp.ok) {
           return false;
         }
+        this.armIceWatchdog(pc, gen);
       } catch (err) {
-        if (appliedRemoteOffer && this.pc && this.pc.signalingState !== 'stable') {
-          await this.pc.setLocalDescription({ type: 'rollback' } as RTCSessionDescriptionInit).catch(() => {});
+        if (appliedRemoteOffer && this.pc === pc && pc.signalingState !== 'stable') {
+          await pc
+            .setLocalDescription({ type: 'rollback' } as RTCSessionDescriptionInit)
+            .catch(() => {});
         }
         console.warn('[Cloudflare SFU] Remote track renegotiation retryable error:', err);
         return false;
@@ -714,13 +1142,84 @@ class CloudflareRtcService implements IRtcProvider {
     }
     this.resumeRemoteAudio();
     setTimeout(() => {
-      if (!this.isLeaving) this.resumeRemoteAudio();
-    }, 450);
+      if (gen === this.joinGeneration && !this.isLeaving) this.resumeRemoteAudio();
+    }, 350);
     return true;
   }
 
-  private async pollAndSubscribeRemoteTracks() {
+  private async subscribeToTrackList(allTracks: CloudflarePublishedTrackRecord[], gen: number) {
     if (
+      gen !== this.joinGeneration ||
+      this.isLeaving ||
+      !this.pc ||
+      !this.cfSessionId ||
+      this.isNegotiating ||
+      this.pc.signalingState !== 'stable'
+    ) {
+      return;
+    }
+
+    // Clean up departed speakers whose tracks are no longer published in the room
+    const liveTrackKeySet = new Set(allTracks.map((t) => `${t.sessionId}:${t.trackName}`));
+    const liveRemoteUserIds = new Set(
+      allTracks.filter((t) => t.sessionId !== this.cfSessionId).map((t) => t.userId)
+    );
+    for (const subKey of Array.from(this.subscribedTrackKeys)) {
+      if (!liveTrackKeySet.has(subKey)) {
+        this.subscribedTrackKeys.delete(subKey);
+      }
+    }
+    let removedAnyParticipant = false;
+    for (const remoteUid of Array.from(this.remoteParticipantsMap.keys())) {
+      if (!remoteUid.startsWith('cf_remote_') && !liveRemoteUserIds.has(remoteUid)) {
+        this.remoteParticipantsMap.delete(remoteUid);
+        this.removeRemoteAudio(remoteUid);
+        removedAnyParticipant = true;
+      }
+    }
+    if (removedAnyParticipant) {
+      this.emitRemoteParticipants();
+    }
+
+    const newRemoteTracks = allTracks.filter((t) => {
+      if (t.sessionId === this.cfSessionId) return false;
+      if (t.userId && this.lastJoinOptions?.userId && t.userId === this.lastJoinOptions.userId) {
+        return false;
+      }
+      const key = `${t.sessionId}:${t.trackName}`;
+      return !this.subscribedTrackKeys.has(key);
+    });
+
+    if (newRemoteTracks.length === 0) return;
+
+    this.isNegotiating = true;
+    try {
+      const batchOk = await this.pullRemoteTrackGroup(newRemoteTracks, gen);
+      if (!batchOk && newRemoteTracks.length > 1) {
+        for (const singleTrack of newRemoteTracks) {
+          if (
+            gen !== this.joinGeneration ||
+            this.isLeaving ||
+            !this.pc ||
+            this.pc.signalingState !== 'stable'
+          ) {
+            break;
+          }
+          try {
+            await this.pullRemoteTrackGroup([singleTrack], gen);
+          } catch {
+            // Skip dead track and continue subscribing to healthy speakers
+          }
+        }
+      }
+    } finally {
+      this.isNegotiating = false;
+    }
+  }
+
+  private async pollAndSubscribeRemoteTracks(gen: number) {
+    if (
+      gen !== this.joinGeneration ||
       this.isLeaving ||
       !this.pc ||
       !this.cfSessionId ||
@@ -734,92 +1233,129 @@ class CloudflareRtcService implements IRtcProvider {
 
     try {
       const resp = await apiFetch(
-        `/api/rtc/rooms/${encodeURIComponent(this.currentRoomId)}/cloudflare-tracks?rtcSessionToken=${encodeURIComponent(this.rtcSessionToken)}`,
+        `/api/rtc/rooms/${encodeURIComponent(
+          this.currentRoomId
+        )}/cloudflare-tracks?rtcSessionToken=${encodeURIComponent(this.rtcSessionToken)}`,
         {
           method: 'GET',
           headers: await buildAuthHeaders(this.rtcSessionToken),
         }
       );
-      if (!resp.ok) return;
+      if (gen !== this.joinGeneration || this.isLeaving || !resp.ok) return;
       const data = await resp.json().catch(() => ({}));
       const allTracks: CloudflarePublishedTrackRecord[] = Array.isArray(data.tracks)
         ? data.tracks
         : [];
-
-      // Clean up departed speakers whose tracks are no longer published in the room
-      const liveTrackKeySet = new Set(allTracks.map((t) => `${t.sessionId}:${t.trackName}`));
-      const liveRemoteUserIds = new Set(
-        allTracks.filter((t) => t.sessionId !== this.cfSessionId).map((t) => t.userId)
-      );
-      for (const subKey of Array.from(this.subscribedTrackKeys)) {
-        if (!liveTrackKeySet.has(subKey)) {
-          this.subscribedTrackKeys.delete(subKey);
-        }
-      }
-      let removedAnyParticipant = false;
-      for (const remoteUid of Array.from(this.remoteParticipantsMap.keys())) {
-        if (!remoteUid.startsWith('cf_remote_') && !liveRemoteUserIds.has(remoteUid)) {
-          this.remoteParticipantsMap.delete(remoteUid);
-          this.removeRemoteAudio(remoteUid);
-          removedAnyParticipant = true;
-        }
-      }
-      if (removedAnyParticipant) {
-        this.emitRemoteParticipants();
-      }
-
-      const newRemoteTracks = allTracks.filter((t) => {
-        if (t.sessionId === this.cfSessionId) return false; // Never subscribe to own published tracks
-        if (t.userId && this.lastJoinOptions?.userId && t.userId === this.lastJoinOptions.userId) {
-          return false; // Never echo own user's stale session track
-        }
-        const key = `${t.sessionId}:${t.trackName}`;
-        return !this.subscribedTrackKeys.has(key);
-      });
-
-      if (newRemoteTracks.length === 0) return;
-
-      this.isNegotiating = true;
-      try {
-        const batchOk = await this.pullRemoteTrackGroup(newRemoteTracks);
-        // If batch pull failed with multiple tracks, isolate healthy tracks one-by-one so 1 stale session never silences the room!
-        if (!batchOk && newRemoteTracks.length > 1) {
-          for (const singleTrack of newRemoteTracks) {
-            if (this.isLeaving || !this.pc || this.pc.signalingState !== 'stable') break;
-            try {
-              await this.pullRemoteTrackGroup([singleTrack]);
-            } catch {
-              // Skip dead track and continue subscribing to all healthy speakers
-            }
-          }
-        }
-      } finally {
-        this.isNegotiating = false;
-      }
+      await this.subscribeToTrackList(allTracks, gen);
     } catch {
       // Transient polling errors retry on next tick
     }
   }
 
-  private startTrackDiscoveryLoop() {
+  private startTrackDiscoveryLoop(gen: number) {
     if (this.discoveryTimer) clearInterval(this.discoveryTimer);
     this.discoveryTimer = setInterval(() => {
-      void this.pollAndSubscribeRemoteTracks();
+      if (gen !== this.joinGeneration || this.isLeaving) return;
+      void this.pollAndSubscribeRemoteTracks(gen);
     }, TRACK_DISCOVERY_POLL_MS);
   }
 
-  private startStatsMonitorLoop() {
+  /**
+   * Reads native WebRTC local & remote audio levels WITHOUT creating any AudioContext!
+   * Works cleanly on Android Capacitor WebView + Chrome + Safari with zero AEC interference.
+   */
+  private startAudioLevelLoop(gen: number) {
+    if (this.audioLevelTimer) clearInterval(this.audioLevelTimer);
+    this.audioLevelTimer = setInterval(() => {
+      if (gen !== this.joinGeneration || this.isLeaving || !this.pc) return;
+      void this.sampleNativeAudioLevels(gen);
+    }, AUDIO_LEVEL_POLL_MS);
+  }
+
+  private async sampleNativeAudioLevels(gen: number) {
+    const pc = this.pc;
+    if (!pc || gen !== this.joinGeneration || this.isLeaving) return;
+
+    const reportedRemoteUsers = new Set<string>();
+
+    // 1. Fast zero-allocation remote audio levels via RTCRtpReceiver.getSynchronizationSources()
+    if (this.callbacks.onRemoteAudioLevel && typeof pc.getReceivers === 'function') {
+      try {
+        for (const receiver of pc.getReceivers()) {
+          if (receiver.track?.kind !== 'audio') continue;
+          const userId = this.trackIdToUserId.get(receiver.track.id);
+          if (!userId) continue;
+          if (typeof receiver.getSynchronizationSources === 'function') {
+            const sources = receiver.getSynchronizationSources();
+            if (sources && sources.length > 0 && typeof sources[0].audioLevel === 'number') {
+              const level = Math.min(100, Math.round(sources[0].audioLevel * 220));
+              reportedRemoteUsers.add(userId);
+              this.callbacks.onRemoteAudioLevel(userId, level);
+            }
+          }
+        }
+      } catch {
+        // Fallback to getStats below
+      }
+    }
+
+    // 2. Native local mic level (media-source.audioLevel) + fallback remote inbound-rtp.audioLevel
+    try {
+      const report = await pc.getStats();
+      if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) return;
+
+      let localLevelFound = false;
+      report.forEach((stat: any) => {
+        if (stat.type === 'media-source' && stat.kind === 'audio') {
+          if (typeof stat.audioLevel === 'number') {
+            this.localAudioLevel = this.micMuted
+              ? 0
+              : Math.min(100, Math.round(stat.audioLevel * 240));
+            localLevelFound = true;
+          }
+        } else if (
+          stat.type === 'inbound-rtp' &&
+          stat.kind === 'audio' &&
+          this.callbacks.onRemoteAudioLevel &&
+          typeof stat.audioLevel === 'number'
+        ) {
+          const mid = stat.mid !== undefined ? String(stat.mid) : '';
+          const meta = mid ? this.midToTrackMeta.get(mid) : undefined;
+          const uid =
+            meta?.userId ||
+            (stat.trackIdentifier ? this.trackIdToUserId.get(stat.trackIdentifier) : undefined);
+          if (uid && !reportedRemoteUsers.has(uid)) {
+            const level = Math.min(100, Math.round(stat.audioLevel * 220));
+            reportedRemoteUsers.add(uid);
+            this.callbacks.onRemoteAudioLevel(uid, level);
+          }
+        }
+      });
+
+      if (!localLevelFound && this.micMuted) {
+        this.localAudioLevel = 0;
+      }
+    } catch {
+      // Ignore transient getStats failure
+    }
+  }
+
+  private startStatsMonitorLoop(gen: number) {
     if (this.statsTimer) clearInterval(this.statsTimer);
     this.lastStatsTs = Date.now();
     this.statsTimer = setInterval(() => {
-      void this.collectWebRtcStats();
+      if (gen !== this.joinGeneration || this.isLeaving) return;
+      void this.collectWebRtcStats(gen);
     }, STATS_POLL_MS);
   }
 
-  private async collectWebRtcStats() {
-    if (!this.pc || this.isLeaving) return;
+  private async collectWebRtcStats(gen: number) {
+    const pc = this.pc;
+    if (!pc || gen !== this.joinGeneration || this.isLeaving) return;
     try {
-      const report = await this.pc.getStats();
+      const report = await pc.getStats();
+      if (gen !== this.joinGeneration || this.isLeaving || this.pc !== pc) return;
+
       let rttMs: number | null = null;
       let jitterMs: number | null = null;
       let packetsLost = 0;
@@ -830,7 +1366,11 @@ class CloudflareRtcService implements IRtcProvider {
       let bytesRecvVideo = 0;
 
       report.forEach((stat: any) => {
-        if (stat.type === 'candidate-pair' && stat.state === 'succeeded' && typeof stat.currentRoundTripTime === 'number') {
+        if (
+          stat.type === 'candidate-pair' &&
+          stat.state === 'succeeded' &&
+          typeof stat.currentRoundTripTime === 'number'
+        ) {
           rttMs = Math.round(stat.currentRoundTripTime * 1000);
         }
         if (stat.type === 'inbound-rtp') {
@@ -838,15 +1378,42 @@ class CloudflareRtcService implements IRtcProvider {
             jitterMs = Math.round(stat.jitter * 1000);
           }
           if (typeof stat.packetsLost === 'number') packetsLost += Math.max(0, stat.packetsLost);
-          if (typeof stat.packetsReceived === 'number') packetsTotal += Math.max(0, stat.packetsReceived);
-          if (stat.kind === 'audio' && typeof stat.bytesReceived === 'number') bytesRecvAudio += stat.bytesReceived;
-          if (stat.kind === 'video' && typeof stat.bytesReceived === 'number') bytesRecvVideo += stat.bytesReceived;
+          if (typeof stat.packetsReceived === 'number')
+            packetsTotal += Math.max(0, stat.packetsReceived);
+          if (stat.kind === 'audio' && typeof stat.bytesReceived === 'number')
+            bytesRecvAudio += stat.bytesReceived;
+          if (stat.kind === 'video' && typeof stat.bytesReceived === 'number')
+            bytesRecvVideo += stat.bytesReceived;
         }
         if (stat.type === 'outbound-rtp') {
-          if (stat.kind === 'audio' && typeof stat.bytesSent === 'number') bytesSentAudio += stat.bytesSent;
-          if (stat.kind === 'video' && typeof stat.bytesSent === 'number') bytesSentVideo += stat.bytesSent;
+          if (stat.kind === 'audio' && typeof stat.bytesSent === 'number')
+            bytesSentAudio += stat.bytesSent;
+          if (stat.kind === 'video' && typeof stat.bytesSent === 'number')
+            bytesSentVideo += stat.bytesSent;
         }
       });
+
+      // Outbound audio watchdog: if seated unmuted speaker sends 0 audio bytes for >8s on connected ICE, recover!
+      const isActiveUnmutedSpeaker =
+        this.lastJoinOptions?.role !== 'audience' &&
+        !this.micMuted &&
+        Boolean(this.localStream?.getAudioTracks().some((t) => t.readyState === 'live' && t.enabled));
+
+      if (
+        isActiveUnmutedSpeaker &&
+        (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed')
+      ) {
+        if (bytesSentAudio <= this.lastBytesSentAudio && bytesSentAudio === 0) {
+          this.zeroOutboundAudioTicks += 1;
+          if (this.zeroOutboundAudioTicks >= 4) {
+            this.zeroOutboundAudioTicks = 0;
+            console.warn('[Cloudflare SFU] Outbound audio sent 0 bytes for 8s — auto-reconnecting speaker session.');
+            this.scheduleAutoReconnect('Outbound audio stalled');
+          }
+        } else {
+          this.zeroOutboundAudioTicks = 0;
+        }
+      }
 
       const now = Date.now();
       const elapsedSec = Math.max(0.5, (now - this.lastStatsTs) / 1000);
@@ -875,7 +1442,6 @@ class CloudflareRtcService implements IRtcProvider {
       const packetLossPercent =
         totalExpected > 0 ? Number(((packetsLost / totalExpected) * 100).toFixed(2)) : 0;
 
-      // Score 1..5 from real RTT & packet loss
       let qualityScore = 5;
       if ((rttMs !== null && rttMs > 450) || packetLossPercent > 8) qualityScore = 1;
       else if ((rttMs !== null && rttMs > 280) || packetLossPercent > 4) qualityScore = 2;
@@ -884,8 +1450,8 @@ class CloudflareRtcService implements IRtcProvider {
 
       const stats: RtcConnectionQualityStats = {
         engine: 'CLOUDFLARE_SFU',
-        connectionState: this.pc.connectionState || this.state,
-        iceConnectionState: this.pc.iceConnectionState,
+        connectionState: pc.connectionState || this.state,
+        iceConnectionState: pc.iceConnectionState,
         rttMs,
         packetLossPercent,
         jitterMs,
@@ -906,10 +1472,15 @@ class CloudflareRtcService implements IRtcProvider {
     }
   }
 
-  private reportTelemetry(payload: { qualityScore?: number; rttMs?: number | null; connectionFailed?: boolean }) {
+  private reportTelemetry(payload: {
+    qualityScore?: number;
+    rttMs?: number | null;
+    connectionFailed?: boolean;
+  }) {
     if (!this.currentRoomId) return;
+    const roomId = this.currentRoomId;
     void buildAuthHeaders().then((headers) =>
-      apiFetch(`/api/rtc/rooms/${encodeURIComponent(this.currentRoomId!)}/telemetry`, {
+      apiFetch(`/api/rtc/rooms/${encodeURIComponent(roomId)}/telemetry`, {
         method: 'POST',
         headers,
         body: JSON.stringify({
@@ -922,17 +1493,24 @@ class CloudflareRtcService implements IRtcProvider {
 
   private scheduleAutoReconnect(reason: string) {
     if (this.isLeaving || !this.lastJoinOptions) return;
+    if (this.reconnectTimer) return; // Already scheduled
     if (this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
-      this.updateState('failed', `Reconnect failed after ${MAX_RECONNECT_ATTEMPTS} attempts (${reason}).`);
+      this.updateState(
+        'failed',
+        `Reconnect failed after ${MAX_RECONNECT_ATTEMPTS} attempts (${reason}).`
+      );
       this.callbacks.onError?.(`Cloudflare SFU disconnected: ${reason}`);
       return;
     }
     this.reconnectAttempts += 1;
-    const delayMs = Math.min(8000, 1200 * this.reconnectAttempts);
-    this.updateState('reconnecting', `Reconnecting (${this.reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}): ${reason}`);
+    const delayMs = Math.min(6000, 900 * this.reconnectAttempts);
+    this.updateState(
+      'reconnecting',
+      `Reconnecting (${this.reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}): ${reason}`
+    );
 
-    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
       if (!this.isLeaving) {
         void this.reconnect();
       }
@@ -946,7 +1524,7 @@ class CloudflareRtcService implements IRtcProvider {
       audioEl.autoplay = true;
       audioEl.setAttribute('playsinline', 'true');
       audioEl.setAttribute('webkit-playsinline', 'true');
-      // Avoid display:none which some Android WebViews throttle for WebRTC audio elements
+      // Avoid display:none which Android WebView throttles for WebRTC audio elements
       audioEl.style.position = 'fixed';
       audioEl.style.width = '1px';
       audioEl.style.height = '1px';
@@ -967,7 +1545,10 @@ class CloudflareRtcService implements IRtcProvider {
         if (playPromise && typeof playPromise.catch === 'function') {
           playPromise.catch((err: any) => {
             const name = String(err?.name || '');
-            if (name === 'NotAllowedError' || /autoplay|gesture|interact/i.test(String(err?.message || ''))) {
+            if (
+              name === 'NotAllowedError' ||
+              /autoplay|gesture|interact/i.test(String(err?.message || ''))
+            ) {
               this.callbacks.onAutoplayBlocked?.();
             }
           });
@@ -976,54 +1557,7 @@ class CloudflareRtcService implements IRtcProvider {
     }
   }
 
-  private attachRemoteAudioLevelMonitor(userId: string, stream: MediaStream) {
-    this.remoteAudioAnalysers.get(userId)?.cleanup();
-    this.remoteAudioAnalysers.delete(userId);
-    if (typeof window === 'undefined' || !this.callbacks.onRemoteAudioLevel) return;
-    const AudioCtx = (window as any).AudioContext || (window as any).webkitAudioContext;
-    if (!AudioCtx) return;
-    try {
-      const ctx = new AudioCtx();
-      const source = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      source.connect(analyser);
-      const dataArray = new Uint8Array(analyser.frequencyBinCount);
-      const timer = setInterval(() => {
-        if (this.isLeaving) return;
-        if (ctx.state === 'suspended') {
-          void ctx.resume().catch(() => {});
-        }
-        analyser.getByteTimeDomainData(dataArray);
-        let sum = 0;
-        for (let i = 0; i < dataArray.length; i++) {
-          const v = (dataArray[i] - 128) / 128;
-          sum += v * v;
-        }
-        const rms = Math.sqrt(sum / dataArray.length);
-        const level = Math.min(100, Math.round(rms * 320));
-        this.callbacks.onRemoteAudioLevel?.(userId, level);
-      }, 220);
-      this.remoteAudioAnalysers.set(userId, {
-        cleanup: () => {
-          clearInterval(timer);
-          try {
-            source.disconnect();
-            analyser.disconnect();
-            void ctx.close().catch(() => {});
-          } catch {
-            // Ignore audio context close error
-          }
-        },
-      });
-    } catch {
-      // Non-fatal: remote audio continues playing through <audio>
-    }
-  }
-
   private removeRemoteAudio(userId: string) {
-    this.remoteAudioAnalysers.get(userId)?.cleanup();
-    this.remoteAudioAnalysers.delete(userId);
     const audioEl = this.hiddenAudioElements.get(userId);
     if (audioEl) {
       audioEl.srcObject = null;
@@ -1058,7 +1592,7 @@ class CloudflareRtcService implements IRtcProvider {
     video.srcObject = participant.videoStream;
     video.autoplay = true;
     video.playsInline = true;
-    video.muted = true; // Audio is played cleanly via dedicated audio element
+    video.muted = true; // Audio plays cleanly via dedicated <audio> element
     video.style.width = '100%';
     video.style.height = '100%';
     video.style.objectFit = 'cover';
@@ -1075,7 +1609,33 @@ class CloudflareRtcService implements IRtcProvider {
     this.callbacks.onConnectionStateChange?.(state, detail);
   }
 
-  private async cleanupLocalResourcesOnly() {
+  private stopStreamTracks(stream: MediaStream | null) {
+    if (!stream) return;
+    for (const track of stream.getTracks()) {
+      try {
+        track.stop();
+      } catch {
+        // Ignore stop error
+      }
+    }
+  }
+
+  private stopLocalSendingTracks() {
+    for (const transceiver of this.localTransceivers) {
+      try {
+        void transceiver.sender?.replaceTrack(null).catch(() => {});
+        transceiver.direction = 'inactive';
+      } catch {
+        // Ignore transceiver error
+      }
+    }
+    this.localTransceivers = [];
+    this.stopStreamTracks(this.localStream);
+    this.localStream = null;
+    this.localAudioLevel = 0;
+  }
+
+  private cleanupLocalResourcesSync() {
     if (this.discoveryTimer) {
       clearInterval(this.discoveryTimer);
       this.discoveryTimer = null;
@@ -1084,6 +1644,16 @@ class CloudflareRtcService implements IRtcProvider {
       clearInterval(this.statsTimer);
       this.statsTimer = null;
     }
+    if (this.audioLevelTimer) {
+      clearInterval(this.audioLevelTimer);
+      this.audioLevelTimer = null;
+    }
+    if (this.iceWatchdogTimer) {
+      clearTimeout(this.iceWatchdogTimer);
+      this.iceWatchdogTimer = null;
+    }
+    this.isNegotiating = false;
+    this.localTransceivers = [];
     if (this.pc) {
       try {
         this.pc.oniceconnectionstatechange = null;
@@ -1095,25 +1665,15 @@ class CloudflareRtcService implements IRtcProvider {
       }
       this.pc = null;
     }
-    if (this.localStream) {
-      for (const track of this.localStream.getTracks()) {
-        try {
-          track.stop();
-        } catch {
-          // Ignore stop error
-        }
-      }
-      this.localStream = null;
-    }
+    this.stopStreamTracks(this.localStream);
+    this.localStream = null;
+    this.localAudioLevel = 0;
     for (const userId of Array.from(this.hiddenAudioElements.keys())) {
       this.removeRemoteAudio(userId);
     }
-    for (const analyser of this.remoteAudioAnalysers.values()) {
-      analyser.cleanup();
-    }
-    this.remoteAudioAnalysers.clear();
     this.subscribedTrackKeys.clear();
     this.midToTrackMeta.clear();
+    this.trackIdToUserId.clear();
     this.remoteParticipantsMap.clear();
     this.emitRemoteParticipants();
   }

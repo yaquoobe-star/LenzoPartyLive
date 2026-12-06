@@ -1539,9 +1539,9 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
             setAgoraConnected(true);
             setAgoraConnectionState('connected');
             if (role === 'host') {
-              const cfLocal = cloudflareRtcService.getLocalStream();
-              if (cfLocal && !audioAnalyserControllerRef.current && cfLocal.getAudioTracks().length > 0) {
-                audioAnalyserControllerRef.current = createAudioAnalyser(cfLocal);
+              if (audioAnalyserControllerRef.current) {
+                audioAnalyserControllerRef.current.cleanup();
+                audioAnalyserControllerRef.current = null;
               }
               if (localPlayerContainerRef.current && effectiveCameraOn) {
                 cloudflareRtcService.attachLocalVideo(localPlayerContainerRef.current);

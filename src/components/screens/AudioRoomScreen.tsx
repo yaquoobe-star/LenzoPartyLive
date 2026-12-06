@@ -2867,6 +2867,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           );
           webrtcMediaService.stopPartyVoice(room.id);
           agoraRtcService.leaveChannel(buildPartyAgoraChannelName(room.id)).catch(() => {});
+          if (cloudflareRtcService.getCurrentRoomId() === room.id) {
+            cloudflareRtcService.leaveRoom(room.id).catch(() => {});
+          }
           setTimeout(() => {
             if (active) onClose();
           }, 900);
@@ -2942,6 +2945,9 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         }
       }
       void releasePartyScreenWakeLock(`party_room_${room.id}_${currentUser.id}`);
+      if (cloudflareRtcService.getCurrentRoomId() === room.id) {
+        void cloudflareRtcService.leaveRoom(room.id).catch(() => {});
+      }
       void liveAndRoomService.leavePartyRoom(room.id, currentUser.id).catch(() => {});
       void leaveFirestoreRoomParticipant(room.id).catch(() => {});
     };
@@ -3081,8 +3087,13 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               await cloudflareRtcService.setMicrophoneMuted(latestSnap.muted);
               const cfStream = cloudflareRtcService.getLocalStream();
               if (cfStream && cfStream.getAudioTracks().length > 0) {
-                (realMicAnalyserRef.current as AudioAnalyserController | null)?.cleanup();
-                realMicAnalyserRef.current = createAudioAnalyser(cfStream);
+                // NEVER wrap Cloudflare's live WebRTC mic stream in a separate AudioContext
+                // (breaks hardware AEC & audio capture on Android WebView). Volume is read natively from pc.getStats()!
+                const existingAnalyser = realMicAnalyserRef.current as AudioAnalyserController | null;
+                if (existingAnalyser) {
+                  existingAnalyser.cleanup();
+                  realMicAnalyserRef.current = null;
+                }
                 setMicPermissionDenied(false);
               } else {
                 setMicPermissionDenied(true);
@@ -3342,7 +3353,6 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         }
         await cloudflareRtcService.setMicrophoneMuted(effectiveMuted);
         cloudflareRtcService.setSpeakerMuted(isSpeakerMutedRef.current);
-        realMicAnalyserRef.current = createAudioAnalyser(cfStream);
         activePublishedRoleRef.current = 'host';
         setMicPermissionDenied(false);
       } else {
@@ -3425,8 +3435,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
               await cloudflareRtcService.setMicrophoneMuted(effectiveMuted);
               const cfStream = cloudflareRtcService.getLocalStream();
               if (cfStream && cfStream.getAudioTracks().length > 0) {
-                if (realMicAnalyserRef.current) realMicAnalyserRef.current.cleanup();
-                realMicAnalyserRef.current = createAudioAnalyser(cfStream);
+                if (realMicAnalyserRef.current) {
+                  realMicAnalyserRef.current.cleanup();
+                  realMicAnalyserRef.current = null;
+                }
                 setMicPermissionDenied(false);
               } else {
                 setMicPermissionDenied(true);
@@ -3569,6 +3581,8 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
           if (track && typeof track.getVolumeLevel === 'function') {
             vol = Math.min(100, Math.round(track.getVolumeLevel() * 100));
           }
+        } else if (voiceTransportRef.current === 'cloudflare_sfu') {
+          vol = cloudflareRtcService.getLocalAudioLevel();
         } else if (realMicAnalyserRef.current) {
           vol = realMicAnalyserRef.current.getVolumeLevel();
         }
@@ -3888,7 +3902,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     showToast(`Room updated to ${safeMax}-seat layout`);
   };
 
-  // Cleanly exit party room (vacates seat — including Host Seat #1 — updates count & lifecycle, disconnects voice & leaves room)
+  // Instant 1-tap clean exit from party room (closes UI immediately while cleaning up voice, Cloudflare SFU, seat & room state in background)
   const handleCleanLeaveParty = async () => {
     setShowExitRoomModal(false);
     setShowSettingsSheet(false);
@@ -3902,8 +3916,12 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     const remainingParticipants = participantsListRef.current.filter((p) => p.userId !== currentUser.id);
     const remainingCount = remainingParticipants.length;
     const now = Date.now();
+    const roomIdToLeave = room.id;
+    const roomMaxSeats = maxSeatsRef.current;
+    const roomHostMeta = room.host;
+    const roomTitleMeta = room.title;
 
-    // Immediately reflect vacated seat & updated count in local UI + parent room directory
+    // 1. Immediately update local UI + parent room directory & stop local audio/mic synchronously
     setSeats(nextSeats);
     seatsRef.current = nextSeats;
     setParticipantsList(remainingParticipants);
@@ -3933,7 +3951,7 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
     }
 
     if (isRoomHost) {
-      await partyMusicEngine.stop().catch(() => {});
+      void partyMusicEngine.stop().catch(() => {});
       if (partyMusicStateRef.current.status === 'playing' || partyMusicStateRef.current.status === 'paused') {
         const stoppedState: PartyMusicState = {
           ...partyMusicStateRef.current,
@@ -3947,19 +3965,20 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
         };
         partyMusicStateRef.current = stoppedState;
         setPartyMusicState(stoppedState);
-        void syncFirestorePartyMusicState(room.id, true, stoppedState).catch(() => {});
+        void syncFirestorePartyMusicState(roomIdToLeave, true, stoppedState).catch(() => {});
         void liveAndRoomService
           .updateRoomMusicState({
-            roomId: room.id,
+            roomId: roomIdToLeave,
             hostId: currentUser.id,
             action: 'stop',
-            roomMeta: { host: room.host, title: room.title, maxSeats: maxSeatsRef.current },
+            roomMeta: { host: roomHostMeta, title: roomTitleMeta, maxSeats: roomMaxSeats },
           })
           .catch(() => {});
       }
     }
-    void releasePartyScreenWakeLock(`party_room_${room.id}_${currentUser.id}`);
-    webrtcMediaService.stopPartyVoice(room.id);
+
+    void releasePartyScreenWakeLock(`party_room_${roomIdToLeave}_${currentUser.id}`);
+    webrtcMediaService.stopPartyVoice(roomIdToLeave);
     if (realMicAnalyserRef.current) {
       realMicAnalyserRef.current.cleanup();
       realMicAnalyserRef.current = null;
@@ -3968,16 +3987,23 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
       stopMediaStream(realMicStreamRef.current);
       realMicStreamRef.current = null;
     }
-    await agoraRtcService.leaveChannel(buildPartyAgoraChannelName(room.id)).catch(() => {});
-    const [serverUpdatedRoom] = await Promise.all([
-      liveAndRoomService.leavePartyRoom(room.id, currentUser.id).catch(() => null),
+
+    // Disconnect BOTH Cloudflare SFU and Agora immediately (non-blocking)
+    void cloudflareRtcService.leaveRoom(roomIdToLeave).catch(() => {});
+    void agoraRtcService.leaveChannel(buildPartyAgoraChannelName(roomIdToLeave)).catch(() => {});
+
+    // 2. Exit the room view INSTANTLY on tap (0ms — never hang waiting on mobile network requests!)
+    onClose();
+
+    // 3. Complete backend & Firestore participant/seat cleanup cleanly in the background
+    void Promise.all([
+      liveAndRoomService.leavePartyRoom(roomIdToLeave, currentUser.id).catch(() => null),
       targetSeatIdx !== undefined
-        ? vacateFirestoreSeat(room.id, currentUser.id, targetSeatIdx, maxSeatsRef.current).catch(() => {})
+        ? vacateFirestoreSeat(roomIdToLeave, currentUser.id, targetSeatIdx, roomMaxSeats).catch(() => {})
         : Promise.resolve(),
-      leaveFirestoreRoomParticipant(room.id).catch(() => {}),
-      // ONLY the Host writes room-level empty/auto-close lifecycle to Firestore!
+      leaveFirestoreRoomParticipant(roomIdToLeave).catch(() => {}),
       isRoomHost
-        ? syncFirestorePartyRoomLifecycle(room.id, {
+        ? syncFirestorePartyRoomLifecycle(roomIdToLeave, {
             numericParticipants: remainingCount,
             hostPresent: false,
             status: 'empty',
@@ -3985,11 +4011,11 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             closesAt: now + PARTY_EMPTY_ROOM_CLEANUP_MS,
           }).catch(() => {})
         : Promise.resolve(),
-    ]);
-    if (serverUpdatedRoom) {
-      onUpdateRoom?.(serverUpdatedRoom);
-    }
-    onClose();
+    ]).then(([serverUpdatedRoom]) => {
+      if (serverUpdatedRoom) {
+        onUpdateRoom?.(serverUpdatedRoom);
+      }
+    });
   };
 
   // Seat Click Handler (with strict Host Seat #0 reservation)
@@ -6130,9 +6156,10 @@ export const AudioRoomScreen: React.FC<AudioRoomScreenProps> = ({
             </button>
           )}
 
-          {/* Dedicated Exit Button (Host & Audience Exit Menu) */}
+          {/* Dedicated 1-Tap Instant Exit Button */}
           <button
-            onClick={() => setShowExitRoomModal(true)}
+            type="button"
+            onClick={() => void handleCleanLeaveParty()}
             className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-rose-600/80 hover:bg-rose-600 border border-rose-400/40 flex items-center justify-center text-white transition-all active:scale-95 shrink-0"
             title="Exit Party Room"
           >

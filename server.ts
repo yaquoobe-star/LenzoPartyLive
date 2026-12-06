@@ -4648,6 +4648,7 @@ app.post('/api/rooms/:roomId/leave', (req: Request, res: Response) => {
 
   if (userId) {
     markPartyParticipantLeft(room, String(userId), 'explicit_leave');
+    rtcEngineController?.recordParticipantLeave(room.id, String(userId));
   }
 
   res.json({ success: true, room: serializePartyRoom(room) });

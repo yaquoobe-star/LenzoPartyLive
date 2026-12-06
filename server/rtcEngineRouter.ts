@@ -2056,6 +2056,267 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
 
   const cloudflareTrackPullFailures = new Map<string, number>();
 
+  const CLOUDFLARE_SESSION_IDLE_TTL_MS = 20 * 60_000;
+
+  function pruneStaleCloudflareTracks(roomId: string): CloudflarePublishedTrackRecord[] {
+    const roomTracks = cloudflareRoomTracks.get(roomId);
+    if (!roomTracks) return [];
+    const now = Date.now();
+    for (const [trackKey, rec] of Array.from(roomTracks.entries())) {
+      const session = cloudflareSessions.get(rec.sessionId);
+      if (!session || now - session.lastActivityAt > CLOUDFLARE_SESSION_IDLE_TTL_MS) {
+        roomTracks.delete(trackKey);
+        cloudflareTrackPullFailures.delete(trackKey);
+        if (session && now - session.lastActivityAt > CLOUDFLARE_SESSION_IDLE_TTL_MS) {
+          cloudflareSessions.delete(rec.sessionId);
+        }
+      }
+    }
+    if (roomTracks.size === 0) {
+      cloudflareRoomTracks.delete(roomId);
+      return [];
+    }
+    return Array.from(roomTracks.values());
+  }
+
+  function clearUserTracksInRoom(roomId: string, userId: string, keepSessionId?: string) {
+    if (!roomId || !userId) return;
+    const roomTracks = cloudflareRoomTracks.get(roomId);
+    if (roomTracks) {
+      for (const [tKey, tRec] of Array.from(roomTracks.entries())) {
+        if (tRec.userId === userId && (!keepSessionId || tRec.sessionId !== keepSessionId)) {
+          roomTracks.delete(tKey);
+          cloudflareTrackPullFailures.delete(tKey);
+        }
+      }
+      if (roomTracks.size === 0) {
+        cloudflareRoomTracks.delete(roomId);
+      }
+    }
+    for (const [oldSid, oldSession] of Array.from(cloudflareSessions.entries())) {
+      if (
+        oldSession.roomId === roomId &&
+        oldSession.userId === userId &&
+        (!keepSessionId || oldSid !== keepSessionId)
+      ) {
+        cloudflareSessions.delete(oldSid);
+      }
+    }
+  }
+
+  async function buildIceServersForClient(): Promise<Array<{ urls: string | string[]; username?: string; credential?: string }>> {
+    const fallbackStun: Array<{ urls: string | string[]; username?: string; credential?: string }> = [
+      { urls: 'stun:stun.cloudflare.com:3478' },
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+    ];
+    const turnTokenId = stripWrappingQuotes(
+      process.env.CLOUDFLARE_TURN_TOKEN_ID || process.env.CLOUDFLARE_TURN_KEY_ID
+    );
+    const turnApiToken = stripBearerPrefix(
+      process.env.CLOUDFLARE_TURN_API_TOKEN || process.env.CLOUDFLARE_TURN_SECRET
+    );
+    if (!turnTokenId || !turnApiToken) {
+      return fallbackStun;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2200);
+    try {
+      const resp = await fetch(
+        `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(turnTokenId)}/credentials/generate-ice-servers`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${turnApiToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ ttl: 3600 }),
+          signal: controller.signal,
+        }
+      );
+      if (resp.ok) {
+        const data: any = await resp.json().catch(() => null);
+        if (Array.isArray(data?.iceServers) && data.iceServers.length > 0) {
+          return [...data.iceServers, ...fallbackStun];
+        }
+      }
+    } catch {
+      // Fall back smoothly to STUN servers if TURN API is slow/unavailable
+    } finally {
+      clearTimeout(timer);
+    }
+    return fallbackStun;
+  }
+
+  // Ultra-fast single-roundtrip Cloudflare SFU bootstrap:
+  // Combines /join + /token + Cloudflare /sessions/new + current live room tracks into 1 HTTP request!
+  rtcRouter.post('/cloudflare/bootstrap', async (req: RtcAuthenticatedRequest, res: Response) => {
+    const roomId = sanitizeShortText(req.body?.roomId, 128);
+    const userId = req.firebaseUser?.uid || sanitizeShortText(req.body?.userId, 128);
+    const rawRole = String(req.body?.role || 'audience').toLowerCase();
+    const role: 'host' | 'speaker' | 'audience' =
+      rawRole === 'host' || rawRole === 'broadcaster'
+        ? 'host'
+        : rawRole === 'speaker'
+        ? 'speaker'
+        : 'audience';
+
+    if (!roomId || !userId) {
+      return res.status(400).json({ error: 'roomId and userId are required.' });
+    }
+
+    let binding = roomBindings.get(roomId);
+    if (!binding || binding.rtcStatus === 'ended') {
+      binding = ensureRoomBinding({
+        roomId,
+        roomKind: req.body?.roomKind === 'live' ? 'live' : 'party',
+        hostId: sanitizeShortText(req.body?.hostId, 128) || userId,
+      });
+    }
+
+    if (binding.isTestRoom && !deps.isVerifiedAdmin(req) && !req.firebaseUser) {
+      return res.status(401).json({ error: 'Sign in required to join an isolated RTC test room.' });
+    }
+
+    if (binding.hostId && userId !== binding.hostId && deps.isUserBlockedBy(binding.hostId, userId)) {
+      return res.status(403).json({ error: 'Access denied: you are blocked by the room host.' });
+    }
+
+    if (binding.rtcEngine !== 'CLOUDFLARE_SFU') {
+      return res.status(409).json({
+        success: false,
+        engine: binding.rtcEngine,
+        error: `Room is bound to ${binding.rtcEngine}, not CLOUDFLARE_SFU.`,
+      });
+    }
+
+    const cfEnv = getCloudflareEnvStatus();
+    if (!cfEnv.configured) {
+      return res.status(503).json({
+        success: false,
+        engine: 'CLOUDFLARE_SFU',
+        error: `Cloudflare Realtime SFU is not configured on backend server: ${cfEnv.missingEnvVars.join(', ')}`,
+      });
+    }
+
+    recordParticipantJoin(roomId, userId, 'CLOUDFLARE_SFU');
+
+    const [sfuResp, iceServers] = await Promise.all([
+      callCloudflareSfuApi('POST', '/sessions/new', undefined, 8000),
+      buildIceServersForClient(),
+    ]);
+
+    if (!sfuResp.ok || !sfuResp.data?.sessionId) {
+      totals.CLOUDFLARE_SFU.connectionFailures += 1;
+      persistState();
+      return res.status(sfuResp.status || 502).json({
+        success: false,
+        error: sfuResp.error || 'Failed to create Cloudflare Realtime SFU session.',
+      });
+    }
+
+    const sessionId = String(sfuResp.data.sessionId);
+    clearUserTracksInRoom(roomId, userId, sessionId);
+
+    const signed = signRoomRtcToken({
+      roomId,
+      userId,
+      role,
+      engine: 'CLOUDFLARE_SFU',
+      isTestRoom: Boolean(binding.isTestRoom),
+    });
+
+    cloudflareSessions.set(sessionId, {
+      sessionId,
+      roomId,
+      userId,
+      userName: sanitizeShortText(req.body?.userName, 64) || req.firebaseUser?.name || userId,
+      role,
+      createdAt: Date.now(),
+      lastActivityAt: Date.now(),
+    });
+
+    const tracks = pruneStaleCloudflareTracks(roomId);
+
+    return res.json({
+      success: true,
+      engine: 'CLOUDFLARE_SFU',
+      provider: 'cloudflare_sfu',
+      roomId,
+      userId,
+      role,
+      rtcSessionToken: signed.token,
+      expiresAt: signed.expiresAt,
+      sessionId,
+      iceServers,
+      tracks,
+      latencyMs: sfuResp.latencyMs,
+    });
+  });
+
+  // In-place seat role transition on an existing Cloudflare SFU session (zero disconnect / zero audio drop!)
+  rtcRouter.post(
+    '/cloudflare/sessions/:sessionId/role',
+    (req: RtcAuthenticatedRequest, res: Response) => {
+      const tokenCheck = verifyRoomRtcToken(extractRtcToken(req));
+      if (!tokenCheck.valid || !tokenCheck.payload) {
+        return res.status(401).json({ error: tokenCheck.error || 'Unauthorized RTC session token.' });
+      }
+      const sessionId = sanitizeShortText(req.params.sessionId, 160);
+      const ownership = cloudflareSessions.get(sessionId);
+      if (
+        !ownership ||
+        ownership.userId !== tokenCheck.payload.userId ||
+        ownership.roomId !== tokenCheck.payload.roomId
+      ) {
+        return res.status(403).json({ error: 'Cloudflare SFU session ownership mismatch.' });
+      }
+
+      const rawRole = String(req.body?.role || 'audience').toLowerCase();
+      const nextRole: 'host' | 'speaker' | 'audience' =
+        rawRole === 'host' || rawRole === 'broadcaster'
+          ? 'host'
+          : rawRole === 'speaker'
+          ? 'speaker'
+          : 'audience';
+
+      ownership.role = nextRole;
+      ownership.lastActivityAt = Date.now();
+
+      if (nextRole === 'audience') {
+        const roomTracks = cloudflareRoomTracks.get(ownership.roomId);
+        if (roomTracks) {
+          for (const [tKey, tRec] of Array.from(roomTracks.entries())) {
+            if (tRec.userId === ownership.userId) {
+              roomTracks.delete(tKey);
+              cloudflareTrackPullFailures.delete(tKey);
+            }
+          }
+          if (roomTracks.size === 0) {
+            cloudflareRoomTracks.delete(ownership.roomId);
+          }
+        }
+      }
+
+      const binding = roomBindings.get(ownership.roomId);
+      const refreshed = signRoomRtcToken({
+        roomId: ownership.roomId,
+        userId: ownership.userId,
+        role: nextRole,
+        engine: 'CLOUDFLARE_SFU',
+        isTestRoom: Boolean(binding?.isTestRoom),
+      });
+
+      return res.json({
+        success: true,
+        sessionId,
+        role: nextRole,
+        rtcSessionToken: refreshed.token,
+        expiresAt: refreshed.expiresAt,
+      });
+    }
+  );
+
   rtcRouter.post('/cloudflare/sessions', async (req: RtcAuthenticatedRequest, res: Response) => {
     const tokenCheck = verifyRoomRtcToken(extractRtcToken(req));
     if (!tokenCheck.valid || !tokenCheck.payload) {
@@ -2075,20 +2336,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
 
     // Prune any prior stale Cloudflare SFU sessions & published tracks for this same (roomId, userId)
     // so reconnecting or switching seat/role NEVER leaves dead tracks that poison remote listeners!
-    for (const [oldSid, oldSession] of cloudflareSessions.entries()) {
-      if (oldSid !== sessionId && oldSession.roomId === roomId && oldSession.userId === userId) {
-        cloudflareSessions.delete(oldSid);
-      }
-    }
-    const existingRoomTracks = cloudflareRoomTracks.get(roomId);
-    if (existingRoomTracks) {
-      for (const [tKey, tRec] of existingRoomTracks.entries()) {
-        if (tRec.userId === userId && tRec.sessionId !== sessionId) {
-          existingRoomTracks.delete(tKey);
-          cloudflareTrackPullFailures.delete(tKey);
-        }
-      }
-    }
+    clearUserTracksInRoom(roomId, userId, sessionId);
 
     cloudflareSessions.set(sessionId, {
       sessionId,
@@ -2222,7 +2470,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
             const kind: 'audio' | 'video' =
               t.kind === 'video' || String(t.trackName).includes('video') ? 'video' : 'audio';
             // Replace any prior track of the same (userId, kind) so listeners only pull the active track
-            for (const [oldKey, oldRec] of roomTracks.entries()) {
+            for (const [oldKey, oldRec] of Array.from(roomTracks.entries())) {
               if (oldRec.userId === ownership.userId && oldRec.kind === kind && oldKey !== `${sessionId}:${t.trackName}`) {
                 roomTracks.delete(oldKey);
                 cloudflareTrackPullFailures.delete(oldKey);
@@ -2302,8 +2550,14 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
         return res.status(403).json({ error: 'Room token does not match requested roomId.' });
       }
 
-      const roomTracks = cloudflareRoomTracks.get(roomId);
-      const tracks = roomTracks ? Array.from(roomTracks.values()) : [];
+      // Refresh requester's active session timestamp so long-running speakers never expire while polling
+      for (const session of cloudflareSessions.values()) {
+        if (session.roomId === roomId && session.userId === tokenCheck.payload.userId) {
+          session.lastActivityAt = Date.now();
+        }
+      }
+
+      const tracks = pruneStaleCloudflareTracks(roomId);
       res.json({
         success: true,
         roomId,
@@ -2322,6 +2576,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     ensureRoomBinding,
     recordParticipantJoin,
     recordParticipantLeave,
+    clearUserTracksInRoom,
     markRoomEnded,
     runAgoraHealthCheck,
     runCloudflareHealthCheck,
