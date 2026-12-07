@@ -1,23 +1,23 @@
 {
   "appId": "com.lenzoparty.app",
   "appName": "Lenzo Party Live",
-  "versionName": "1.5.0",
-  "versionCode": 17000000,
+  "versionName": "1.5.1",
+  "versionCode": 17000001,
   "minSupportedVersion": "1.1.0",
   "minSupportedVersionCode": 16843293,
-  "latestSupportedVersion": "1.5.0",
-  "latestSupportedVersionCode": 17000000,
-  "webVersion": "1.5.0",
+  "latestSupportedVersion": "1.5.1",
+  "latestSupportedVersionCode": 17000001,
+  "webVersion": "1.5.1",
   "minSupportedWebVersion": "1.0.0",
-  "latestSupportedWebVersion": "1.5.0",
+  "latestSupportedWebVersion": "1.5.1",
   "releaseChannel": "production",
-  "releaseDate": "2026-12-03",
+  "releaseDate": "2026-12-06",
   "apiCompatibilityVersion": "2",
   "roomSchemaVersion": 2,
   "playStoreUrl": "https://play.google.com/store/apps/details?id=com.lenzoparty.app",
   "updateMessage": "A new version of Lenzo Party is available. Please update for the latest features.",
   "mandatoryUpdateMessage": "Your app version is no longer supported. Please update Lenzo Party to continue.",
-  "lastPreparedReleaseId": "release-1.5.0-17000000",
+  "lastPreparedReleaseId": "release-1.5.1-17000001",
   "releaseHistory": [
     {
       "releaseId": "release-1.0.9-16843293",
@@ -112,6 +112,22 @@
         "Android OS heads-up push notifications & FCM support",
         "Party Room inbox chat with unread count",
         "Party Room seat persistence fix"
+      ],
+      "buildStatus": "prepared_ready_for_build",
+      "backendCompatibilityStatus": "verified_compatible"
+    },
+    {
+      "releaseId": "release-1.5.1-17000001",
+      "previousVersionName": "1.5.0",
+      "previousVersionCode": 17000000,
+      "versionName": "1.5.1",
+      "versionCode": 17000001,
+      "releaseDate": "2026-12-06",
+      "releaseChannel": "production",
+      "apiCompatibilityVersion": "2",
+      "changes": [
+        "Restored Agora RTC primary voice routing and added real-time 14-stage Voice Pipeline Diagnostics",
+        "Fixed Android speakerphone routing, WebRTC fallback audio playback, and OpenRelay TURN relays"
       ],
       "buildStatus": "prepared_ready_for_build",
       "backendCompatibilityStatus": "verified_compatible"
