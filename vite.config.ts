@@ -17,17 +17,32 @@ export default defineConfig(() => {
     build: {
       target: 'es2020',
       cssCodeSplit: true,
-      chunkSizeWarningLimit: 900,
-      rollupOptions: {
+      // Agora's official WebRTC SDK (vendor-agora) is ~1.55 MB minified as a single upstream bundle.
+      chunkSizeWarningLimit: 1650,
+      rolldownOptions: {
+        onwarn(warning, defaultHandler) {
+          // Third-party svgaplayerweb ships a prebuilt bundle containing eval; suppress only that vendor warning.
+          if (
+            warning.code === 'EVAL' &&
+            (warning.id?.includes('svgaplayerweb') ||
+              warning.loc?.file?.includes('svgaplayerweb') ||
+              warning.message?.includes('svgaplayerweb'))
+          ) {
+            return;
+          }
+          defaultHandler(warning);
+        },
         output: {
-          manualChunks(id) {
-            if (!id.includes('node_modules')) return undefined;
-            if (id.includes('agora-rtc-sdk-ng')) return 'vendor-agora';
-            if (id.includes('firebase') || id.includes('@firebase')) return 'vendor-firebase';
-            if (id.includes('framer-motion') || id.includes('/motion/')) return 'vendor-motion';
-            if (id.includes('lucide-react')) return 'vendor-icons';
-            if (id.includes('react-dom') || id.includes('/react/')) return 'vendor-react';
-            return undefined;
+          codeSplitting: {
+            groups: [
+              { name: 'vendor-agora', test: /node_modules[\\/]agora-rtc-sdk-ng/ },
+              { name: 'vendor-firebase', test: /node_modules[\\/](?:firebase|@firebase)[\\/]/ },
+              { name: 'vendor-motion', test: /node_modules[\\/](?:framer-motion|motion)[\\/]/ },
+              { name: 'vendor-icons', test: /node_modules[\\/]lucide-react[\\/]/ },
+              { name: 'vendor-svga', test: /node_modules[\\/]svgaplayerweb[\\/]/ },
+              { name: 'vendor-capacitor', test: /node_modules[\\/]@capacitor[\\/]/ },
+              { name: 'vendor-react', test: /node_modules[\\/](?:react|react-dom|scheduler)[\\/]/ },
+            ],
           },
         },
       },

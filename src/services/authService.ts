@@ -26,39 +26,16 @@ import {
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
-import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import { syncPublicProfile } from './firestoreService';
 import { apiFetch, DEFAULT_BACKEND_API_ORIGIN, getApiBaseUrl } from '../utils/apiConfig';
 import { UserProfile } from '../types';
 import { rememberAuthenticatedAccount } from './accountSwitcherService';
 import { getDeviceSummaryLabel, getOrCreateDeviceId, isAuthorizedAdminEmail } from '../utils/adminAuth';
+import { NativeGoogleAuth, NativeGoogleAuthDiagnostics } from './nativeGoogleAuthPlugin';
 
 import firebaseConfig from '../../firebase-applet-config.json';
-
-interface NativeGoogleAuthDiagnostics {
-  packageName?: string;
-  versionName?: string;
-  versionCode?: number;
-  webClientIdSource?: string;
-  webClientIdMasked?: string;
-  installedSigningSha1?: string;
-  installedSigningSha256?: string;
-}
-
-interface NativeGoogleAuthPlugin {
-  signIn(options?: { webClientId?: string }): Promise<{
-    idToken: string;
-    email?: string;
-    displayName?: string;
-    photoUrl?: string;
-    diagnostics?: NativeGoogleAuthDiagnostics;
-  }>;
-  getSigningDiagnostics?(options?: { webClientId?: string }): Promise<NativeGoogleAuthDiagnostics>;
-  signOut(options?: { webClientId?: string }): Promise<void>;
-}
-
-const NativeGoogleAuth = registerPlugin<NativeGoogleAuthPlugin>('NativeGoogleAuth');
 const EXPECTED_GOOGLE_WEB_CLIENT_ID =
   typeof firebaseConfig?.oAuthClientId === 'string' &&
   firebaseConfig.oAuthClientId.trim().endsWith('.apps.googleusercontent.com')

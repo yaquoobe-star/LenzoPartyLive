@@ -1,7 +1,8 @@
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
 import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { apiFetch } from '../utils/apiConfig';
+import { NativeGoogleAuth } from './nativeGoogleAuthPlugin';
 import {
   CENTRAL_RELEASE_CONFIG,
   ClientPlatform,
@@ -12,16 +13,6 @@ import {
   evaluateVersionCompatibility,
   getDefaultVersionPolicy,
 } from '../shared/versionConfig';
-
-interface NativeVersionDiagnosticsPlugin {
-  getSigningDiagnostics?: (options?: { webClientId?: string }) => Promise<{
-    packageName?: string;
-    versionName?: string;
-    versionCode?: number;
-  }>;
-}
-
-const NativeGoogleAuthDiagnostics = registerPlugin<NativeVersionDiagnosticsPlugin>('NativeGoogleAuth');
 
 export interface RuntimeClientVersionInfo {
   platform: ClientPlatform;
@@ -53,8 +44,8 @@ export async function getRuntimeClientVersion(): Promise<RuntimeClientVersionInf
   const isNative = Capacitor.isNativePlatform();
   if (isNative) {
     try {
-      if (typeof NativeGoogleAuthDiagnostics?.getSigningDiagnostics === 'function') {
-        const diag = await NativeGoogleAuthDiagnostics.getSigningDiagnostics();
+      if (typeof NativeGoogleAuth?.getSigningDiagnostics === 'function') {
+        const diag = await NativeGoogleAuth.getSigningDiagnostics();
         const nativeCode = Number(diag?.versionCode);
         const nativeName = typeof diag?.versionName === 'string' ? diag.versionName.trim() : '';
         if (nativeName && Number.isInteger(nativeCode) && nativeCode > 0) {

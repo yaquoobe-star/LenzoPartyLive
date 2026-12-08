@@ -1244,7 +1244,7 @@ export function subscribeUserDirectConversations(
   currentUserId: string,
   onUpdate: (conversations: Conversation[]) => void
 ) {
-  if (!currentUserId) {
+  if (!currentUserId || !auth.currentUser || auth.currentUser.uid !== currentUserId) {
     onUpdate([]);
     return () => {};
   }
@@ -1334,7 +1334,9 @@ export function subscribeUserDirectConversations(
       onUpdate(list);
     },
     (err) => {
-      console.warn('Direct conversations subscription notice:', err);
+      if ((err as { code?: string })?.code !== 'permission-denied' || auth.currentUser) {
+        console.warn('Direct conversations subscription notice:', err);
+      }
       onUpdate([]);
     }
   );

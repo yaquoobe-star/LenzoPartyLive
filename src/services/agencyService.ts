@@ -493,6 +493,11 @@ export function subscribeActiveAgencies(
   agencyType: DualAgencyType | 'all',
   onUpdate: (agencies: DualAgencyRecord[]) => void
 ) {
+  if (!auth.currentUser) {
+    onUpdate([]);
+    return () => {};
+  }
+
   const collRef = collection(db, 'agencies');
   const q = query(collRef, where('status', '==', 'active'));
 
@@ -512,7 +517,9 @@ export function subscribeActiveAgencies(
       onUpdate(list);
     },
     (err) => {
-      console.warn('Active agencies listener notice:', err);
+      if ((err as { code?: string })?.code !== 'permission-denied' || auth.currentUser) {
+        console.warn('Active agencies listener notice:', err);
+      }
       onUpdate([]);
     }
   );

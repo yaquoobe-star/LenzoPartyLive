@@ -150,12 +150,7 @@ import { SplashScreen } from './components/screens/SplashScreen';
 import { AuthScreen } from './components/screens/AuthScreen';
 import { HomeScreen } from './components/screens/HomeScreen';
 import { RoomsScreen } from './components/screens/RoomsScreen';
-import { ActiveLiveScreen } from './components/screens/ActiveLiveScreen';
-import { AudioRoomScreen } from './components/screens/AudioRoomScreen';
-import { MessagesScreen } from './components/screens/MessagesScreen';
-import { ProfileScreen } from './components/screens/ProfileScreen';
 import { PullToRefresh, PullToRefreshResult } from './components/common/PullToRefresh';
-import { VideoFeedScreen } from './components/screens/VideoFeedScreen';
 
 // Resilient lazy loader with automatic retry backoff to survive transient network drops or dev reloads
 function lazyWithRetry<T extends React.ComponentType<any>>(
@@ -179,6 +174,21 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
 }
 
 // Lazy-loaded secondary screens & heavy modals to reduce initial Web/Android WebView parse time
+const ActiveLiveScreen = lazyWithRetry(() =>
+  import('./components/screens/ActiveLiveScreen').then((m) => ({ default: m.ActiveLiveScreen }))
+);
+const AudioRoomScreen = lazyWithRetry(() =>
+  import('./components/screens/AudioRoomScreen').then((m) => ({ default: m.AudioRoomScreen }))
+);
+const MessagesScreen = lazyWithRetry(() =>
+  import('./components/screens/MessagesScreen').then((m) => ({ default: m.MessagesScreen }))
+);
+const ProfileScreen = lazyWithRetry(() =>
+  import('./components/screens/ProfileScreen').then((m) => ({ default: m.ProfileScreen }))
+);
+const VideoFeedScreen = lazyWithRetry(() =>
+  import('./components/screens/VideoFeedScreen').then((m) => ({ default: m.VideoFeedScreen }))
+);
 const CreateLiveScreen = lazyWithRetry(() =>
   import('./components/screens/CreateLiveScreen').then((m) => ({ default: m.CreateLiveScreen }))
 );
@@ -3277,7 +3287,8 @@ export default function App() {
       {/* Persistent Live Broadcast Overlay (stays mounted when minimized so audio/video/stream stay connected) */}
       {activeLiveStream && (
         <div className={isShowingFullLive ? 'fixed inset-0 z-50 w-full h-dvh-screen bg-black' : 'hidden'}>
-          <ActiveLiveScreen
+          <Suspense fallback={null}>
+            <ActiveLiveScreen
             key={activeLiveStream.id}
             stream={activeLiveStream}
             currentUser={currentUser}
@@ -3356,13 +3367,15 @@ export default function App() {
             blockedUserIds={blockedUserIds}
             blockedByUserIds={blockedByUserIds}
           />
+          </Suspense>
         </div>
       )}
 
       {/* Persistent Audio Party Room Overlay (stays mounted when minimized so seat, Agora/WebRTC audio & WS stay connected) */}
       {activeAudioRoom && (
         <div className={isShowingFullAudioRoom ? 'fixed inset-0 z-50 w-full h-dvh-screen bg-[#060212]' : 'hidden'}>
-          <AudioRoomScreen
+          <Suspense fallback={null}>
+            <AudioRoomScreen
             key={activeAudioRoom.id}
             room={activeAudioRoom}
             currentUser={currentUser}
@@ -3453,6 +3466,7 @@ export default function App() {
             conversations={conversations}
             unreadMessagesCount={unreadMessagesCount}
           />
+          </Suspense>
         </div>
       )}
 
@@ -3744,51 +3758,55 @@ export default function App() {
           )}
 
           {(currentScreen === 'messages' || currentScreen === 'chat' || currentScreen === 'inbox') && (
-            <MessagesScreen
-              currentUser={currentUser}
-              conversations={conversations}
-              onNavigate={(s) => setCurrentScreen(s)}
-              onSelectUser={(u) => setViewingProfileUser(u)}
-              onOpenGiftShop={(u) => {
-                setGiftRecipient(u);
-                setIsGiftShopOpen(true);
-              }}
-              activeChatUser={activeChatUser}
-              onCloseChat={() => setActiveChatUser(null)}
-              blockedUsers={blockedUsers}
-              blockedByUserIds={blockedByUserIds}
-              onBlockUser={handleBlockUser}
-              onUnblockUser={handleUnblockUser}
-            />
+            <Suspense fallback={null}>
+              <MessagesScreen
+                currentUser={currentUser}
+                conversations={conversations}
+                onNavigate={(s) => setCurrentScreen(s)}
+                onSelectUser={(u) => setViewingProfileUser(u)}
+                onOpenGiftShop={(u) => {
+                  setGiftRecipient(u);
+                  setIsGiftShopOpen(true);
+                }}
+                activeChatUser={activeChatUser}
+                onCloseChat={() => setActiveChatUser(null)}
+                blockedUsers={blockedUsers}
+                blockedByUserIds={blockedByUserIds}
+                onBlockUser={handleBlockUser}
+                onUnblockUser={handleUnblockUser}
+              />
+            </Suspense>
           )}
 
           {currentScreen === 'videos' && (
-            <VideoFeedScreen
-              videos={visibleVideos}
-              currentUser={currentUser}
-              onOpenGiftShop={(recipient) => {
-                setGiftRecipient(recipient);
-                setIsGiftShopOpen(true);
-              }}
-              onSelectUser={(u) => setViewingProfileUser(u)}
-              onUploadClick={handleOpenPlusUpload}
-              onUpdateVideo={(updated) => {
-                setVideos((prev) => prev.map((v) => (v.id === updated.id ? updated : v)));
-              }}
-              onDeleteVideo={(deletedId) => {
-                setFirestoreReels((prev) => prev.filter((v) => v.id !== deletedId));
-                setExtraPagedReels((prev) => prev.filter((v) => v.id !== deletedId));
-                setLegacyPostVideos((prev) => prev.filter((v) => v.id !== deletedId));
-                setVideos((prev) => prev.filter((v) => v.id !== deletedId));
-              }}
-              hasMoreVideos={hasMoreReels}
-              isLoadingMore={isLoadingMoreReels}
-              onLoadMoreVideos={handleLoadMoreReels}
-              activeGiftCelebration={
-                activeGiftCelebration?.screenScope === 'videos' ? activeGiftCelebration : null
-              }
-              onGiftCelebrationFinished={handleGiftCelebrationFinished}
-            />
+            <Suspense fallback={null}>
+              <VideoFeedScreen
+                videos={visibleVideos}
+                currentUser={currentUser}
+                onOpenGiftShop={(recipient) => {
+                  setGiftRecipient(recipient);
+                  setIsGiftShopOpen(true);
+                }}
+                onSelectUser={(u) => setViewingProfileUser(u)}
+                onUploadClick={handleOpenPlusUpload}
+                onUpdateVideo={(updated) => {
+                  setVideos((prev) => prev.map((v) => (v.id === updated.id ? updated : v)));
+                }}
+                onDeleteVideo={(deletedId) => {
+                  setFirestoreReels((prev) => prev.filter((v) => v.id !== deletedId));
+                  setExtraPagedReels((prev) => prev.filter((v) => v.id !== deletedId));
+                  setLegacyPostVideos((prev) => prev.filter((v) => v.id !== deletedId));
+                  setVideos((prev) => prev.filter((v) => v.id !== deletedId));
+                }}
+                hasMoreVideos={hasMoreReels}
+                isLoadingMore={isLoadingMoreReels}
+                onLoadMoreVideos={handleLoadMoreReels}
+                activeGiftCelebration={
+                  activeGiftCelebration?.screenScope === 'videos' ? activeGiftCelebration : null
+                }
+                onGiftCelebrationFinished={handleGiftCelebrationFinished}
+              />
+            </Suspense>
           )}
 
           {currentScreen === 'upload_video' && (
@@ -3820,59 +3838,61 @@ export default function App() {
           )}
 
           {currentScreen === 'profile' && (
-            <ProfileScreen
-              currentUser={currentUser}
-              viewingUser={navigatingProfileUser}
-              conversations={conversations}
-              onBack={() => {
-                setNavigatingProfileUser(null);
-                setCurrentScreen('home');
-              }}
-              onSelectUser={(u) => {
-                setNavigatingProfileUser(u);
-              }}
-              onSendMessage={handleSendMessageToUser}
-              onSendGift={(u) => {
-                setGiftRecipient(u);
-                setIsGiftShopOpen(true);
-              }}
-              onUpdateProfile={handleUpdateProfile}
-              onNavigate={(s) => {
-                if (s !== 'profile') {
+            <Suspense fallback={null}>
+              <ProfileScreen
+                currentUser={currentUser}
+                viewingUser={navigatingProfileUser}
+                conversations={conversations}
+                onBack={() => {
                   setNavigatingProfileUser(null);
-                }
-                setCurrentScreen(s);
-              }}
-              onOpenWallet={() => setIsWalletOpen(true)}
-              onOpenVIP={() => {
-                setLevelVIPInitialTab('vip');
-                setIsLevelVIPOpen(true);
-              }}
-              onOpenLevelVIP={(tab) => {
-                setLevelVIPInitialTab(tab || 'roadmap');
-                setIsLevelVIPOpen(true);
-              }}
-              isAdmin={isAuthorizedAdmin}
-              onOpenAdminPanel={() => setIsAdminProgressionOpen(true)}
-              userVideos={visibleVideos}
-              onSelectVideo={(_v) => setCurrentScreen('videos')}
-              onOpenUploadVideo={handleOpenPlusUpload}
-              onDeleteVideo={async (id) => {
-                const target = videos.find((v) => v.id === id);
-                if (target && (target.creatorUid === currentUser.id || target.creator.id === currentUser.id)) {
-                  await deleteOwnReel(target).catch(() => {});
-                }
-                setFirestoreReels((prev) => prev.filter((v) => v.id !== id));
-                setExtraPagedReels((prev) => prev.filter((v) => v.id !== id));
-                setLegacyPostVideos((prev) => prev.filter((v) => v.id !== id));
-                setVideos((prev) => prev.filter((v) => v.id !== id));
-              }}
-              onOpenAccountSwitcher={() => setIsAccountSwitcherOpen(true)}
-              blockedUsers={blockedUsers}
-              blockedByUserIds={blockedByUserIds}
-              onBlockUser={handleBlockUser}
-              onUnblockUser={handleUnblockUser}
-            />
+                  setCurrentScreen('home');
+                }}
+                onSelectUser={(u) => {
+                  setNavigatingProfileUser(u);
+                }}
+                onSendMessage={handleSendMessageToUser}
+                onSendGift={(u) => {
+                  setGiftRecipient(u);
+                  setIsGiftShopOpen(true);
+                }}
+                onUpdateProfile={handleUpdateProfile}
+                onNavigate={(s) => {
+                  if (s !== 'profile') {
+                    setNavigatingProfileUser(null);
+                  }
+                  setCurrentScreen(s);
+                }}
+                onOpenWallet={() => setIsWalletOpen(true)}
+                onOpenVIP={() => {
+                  setLevelVIPInitialTab('vip');
+                  setIsLevelVIPOpen(true);
+                }}
+                onOpenLevelVIP={(tab) => {
+                  setLevelVIPInitialTab(tab || 'roadmap');
+                  setIsLevelVIPOpen(true);
+                }}
+                isAdmin={isAuthorizedAdmin}
+                onOpenAdminPanel={() => setIsAdminProgressionOpen(true)}
+                userVideos={visibleVideos}
+                onSelectVideo={(_v) => setCurrentScreen('videos')}
+                onOpenUploadVideo={handleOpenPlusUpload}
+                onDeleteVideo={async (id) => {
+                  const target = videos.find((v) => v.id === id);
+                  if (target && (target.creatorUid === currentUser.id || target.creator.id === currentUser.id)) {
+                    await deleteOwnReel(target).catch(() => {});
+                  }
+                  setFirestoreReels((prev) => prev.filter((v) => v.id !== id));
+                  setExtraPagedReels((prev) => prev.filter((v) => v.id !== id));
+                  setLegacyPostVideos((prev) => prev.filter((v) => v.id !== id));
+                  setVideos((prev) => prev.filter((v) => v.id !== id));
+                }}
+                onOpenAccountSwitcher={() => setIsAccountSwitcherOpen(true)}
+                blockedUsers={blockedUsers}
+                blockedByUserIds={blockedByUserIds}
+                onBlockUser={handleBlockUser}
+                onUnblockUser={handleUnblockUser}
+              />
+            </Suspense>
           )}
 
           {currentScreen === 'settings' && (
