@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Mic, Users, Lock, Unlock, Sparkles, Loader2 } from 'lucide-react';
+import { ArrowLeft, Mic, Lock, Unlock, Loader2 } from 'lucide-react';
 import type { PartyRoom, UserProfile } from '../../types';
 import {
   SELECTABLE_PARTY_SEAT_COUNTS,

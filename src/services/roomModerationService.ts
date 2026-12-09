@@ -197,7 +197,7 @@ export async function kickUserFromRoom(params: {
   durationType: RoomKickDuration;
   maxSeats?: number;
 }): Promise<{ success: boolean; record?: RoomKickRecord; error?: string }> {
-  const { roomId, roomTitle = '', hostId, targetUser, durationType, maxSeats = 8 } = params;
+  const { roomId, roomTitle = '', hostId, targetUser, durationType } = params;
   if (!isValidId(roomId) || !isValidId(hostId) || !isValidId(targetUser?.id)) {
     return { success: false, error: 'Invalid room or user.' };
   }

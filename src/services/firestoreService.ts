@@ -26,23 +26,10 @@ import {
   UserProfile, 
   VideoItem, 
   LiveStream, 
-  PartyRoom, 
   Conversation, 
   ChatMessage, 
   NotificationItem, 
-  Transaction 
 } from '../types';
-import {
-  clampPartyMaxSeatsForHostLevel,
-  getActiveSeatCapacity,
-  isSeatLockedByHostLevel,
-  resolveSafeMaxSeats,
-  sanitizeUserLevel,
-} from '../utils/partySeatRules';
-import {
-  CURRENT_ROOM_SCHEMA_VERSION,
-  migratePartyRoomSchema,
-} from '../shared/roomSchemaMigration';
 
 /**
  * 1. REAL POSTS / VIDEOS FIRESTORE SERVICE
@@ -284,27 +271,6 @@ function toMillis(val: any, fallback = Date.now()): number {
 }
 
 const FIRESTORE_STALE_SESSION_TTL_MS = 15 * 60 * 1000;
-const FIRESTORE_EMPTY_ROOM_GRACE_MS = 5 * 1000;
-
-function isFirestoreRoomStillVisible(data: any, now = Date.now()): boolean {
-  if (!data) return false;
-  if (data.status === 'closed' || data.status === 'ended') return false;
-  if (data.status === 'empty') {
-    if (typeof data.closesAt === 'number' && data.closesAt <= now) {
-      return false;
-    }
-    const emptyBase = toMillis(data.emptySince ?? data.updatedAt ?? data.startTime, 0);
-    if (emptyBase > 0 && now - emptyBase >= FIRESTORE_EMPTY_ROOM_GRACE_MS) {
-      return false;
-    }
-  }
-  // Auto-hide abandoned/app-closed rooms whose host heartbeat stopped for >= 5 minutes
-  const lastActivity = toMillis(data.hostLastSeen ?? data.updatedAt ?? data.startTime ?? data.createdAt, 0);
-  if (lastActivity > 0 && now - lastActivity >= FIRESTORE_STALE_SESSION_TTL_MS) {
-    return false;
-  }
-  return true;
-}
 
 function isFirestoreStreamStillVisible(data: any, now = Date.now()): boolean {
   if (!data) return false;
@@ -319,87 +285,6 @@ function isFirestoreStreamStillVisible(data: any, now = Date.now()): boolean {
     return false;
   }
   return true;
-}
-
-function normalizeFirestorePartyRoom(id: string, data: any): PartyRoom {
-  const hostCard = sanitizeFirestoreUserCard(data?.host);
-  const hostLevel = sanitizeUserLevel(hostCard.level);
-  const rawSeats = Array.isArray(data?.seats) ? data.seats : [];
-  // Strictly preserve the persisted room seat count (4, 6, 8, 16) without auto-changing or shrinking below occupied seats
-  const requestedMaxSeats = typeof data?.maxSeats === 'number' && data.maxSeats > 0 ? data.maxSeats : rawSeats.length || 8;
-  const maxSeats = resolveSafeMaxSeats(requestedMaxSeats, rawSeats, 8);
-  const seats: (UserProfile | null)[] = Array(maxSeats).fill(null);
-  for (let i = 0; i < Math.min(maxSeats, rawSeats.length); i++) {
-    // Preserve every genuinely occupied seat — never knock a seated user off due to transient level hydration
-    seats[i] = rawSeats[i] ? sanitizeFirestoreUserCard(rawSeats[i]) : null;
-  }
-  const seatedCount = seats.filter(Boolean).length;
-  const numericParticipants =
-    typeof data?.numericParticipants === 'number'
-      ? Math.max(0, Math.floor(data.numericParticipants))
-      : typeof data?.viewersCount === 'number'
-        ? Math.max(0, Math.floor(data.viewersCount))
-        : seatedCount;
-
-  const hostPresent =
-    typeof data?.hostPresent === 'boolean'
-      ? data.hostPresent
-      : typeof data?.isOwnerPresent === 'boolean'
-        ? data.isOwnerPresent
-        : seats.some((s) => s?.id === hostCard.id);
-
-  const normalizedStatus: 'active' | 'empty' | 'closed' =
-    data?.status === 'closed' || data?.status === 'ended'
-      ? 'closed'
-      : data?.status === 'empty'
-        ? 'empty'
-        : 'active';
-
-  const baseNormalized: PartyRoom = {
-    id,
-    displayId: String(data?.displayId || id.replace(/[^0-9]/g, '').slice(-5) || '10001'),
-    title: String(data?.title || 'Party Voice Room'),
-    category: (data?.category || 'Party') as PartyRoom['category'],
-    host: hostCard,
-    coverImage: String(data?.coverImage || data?.host?.avatar || ''),
-    iconType: data?.iconType || 'heart',
-    participantCount: String(numericParticipants),
-    numericParticipants,
-    isAudioRoom: true,
-    maxSeats,
-    roomType: data?.roomType === 'private' ? 'private' : 'public',
-    ...(data?.password ? { password: String(data.password) } : {}),
-    announcement: String(data?.announcement || 'Welcome to my party voice room!'),
-    seats,
-    seatMeta: data?.seatMeta && typeof data.seatMeta === 'object' ? data.seatMeta : undefined,
-    mutedSeatIndices: Array.isArray(data?.mutedSeatIndices) ? data.mutedSeatIndices : [],
-    seatRequests: Array.isArray(data?.seatRequests) ? data.seatRequests : [],
-    isLocked: Boolean(data?.isLocked),
-    allowJoin: data?.allowJoin !== false,
-    isOwnerPresent: hostPresent,
-    hostPresent,
-    hostLastSeen: toMillis(data?.hostLastSeen ?? data?.updatedAt ?? data?.startTime ?? data?.createdAt),
-    updatedAt: toMillis(data?.updatedAt ?? data?.hostLastSeen ?? data?.startTime ?? data?.createdAt),
-    status: normalizedStatus,
-    emptySince: typeof data?.emptySince === 'number' ? data.emptySince : null,
-    closesAt: typeof data?.closesAt === 'number' ? data.closesAt : null,
-    startTime: toMillis(data?.startTime ?? data?.createdAt),
-    likesCount: typeof data?.likesCount === 'number' ? data.likesCount : 0,
-    backgroundType:
-      data?.backgroundType === 'host_dp' || data?.backgroundType === 'custom'
-        ? data.backgroundType
-        : 'preset',
-    backgroundId: typeof data?.backgroundId === 'string' && data.backgroundId.trim() ? data.backgroundId : 'royal_castle',
-    backgroundImage: typeof data?.backgroundImage === 'string' ? data.backgroundImage : '',
-    seatTheme: data?.seatTheme === 'gold' || data?.seatTheme === 'green' ? data.seatTheme : 'default',
-    seatDesign:
-      data?.seatDesign === 'crystal' || data?.seatDesign === 'cyber'
-        ? data.seatDesign
-        : 'throne',
-    roomSchemaVersion:
-      typeof data?.roomSchemaVersion === 'number' ? data.roomSchemaVersion : 1,
-  };
-  return migratePartyRoomSchema(baseNormalized).room;
 }
 
 function normalizeFirestoreLiveStream(id: string, data: any): LiveStream {
@@ -448,23 +333,6 @@ function normalizeFirestoreLiveStream(id: string, data: any): LiveStream {
 /**
  * 2. REAL PARTY ROOMS FIRESTORE SERVICE
  */
-function dedupePartyRoomsByHost(rooms: PartyRoom[]): PartyRoom[] {
-  const sorted = [...rooms].sort(
-    (a, b) =>
-      (b.hostLastSeen || b.updatedAt || b.startTime || 0) -
-        (a.hostLastSeen || a.updatedAt || a.startTime || 0) ||
-      (b.startTime || 0) - (a.startTime || 0)
-  );
-  const byHost = new Map<string, PartyRoom>();
-  for (const room of sorted) {
-    const hostKey = room.host?.id || room.id;
-    if (!byHost.has(hostKey)) {
-      byHost.set(hostKey, room);
-    }
-  }
-  return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
-}
-
 // Party Room Firestore operations removed (existing Firestore collections and records remain untouched).
 
 /**

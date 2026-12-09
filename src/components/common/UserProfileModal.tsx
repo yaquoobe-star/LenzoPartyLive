@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { 
   X, 
-  Crown, 
   UserPlus, 
   UserCheck, 
   MessageCircle, 
@@ -9,9 +8,6 @@ import {
   Share2, 
   ShieldAlert, 
   Ban, 
-  Check, 
-  Heart, 
-  Users,
   ChevronRight 
 } from 'lucide-react';
 import { UserProfile } from '../../types';

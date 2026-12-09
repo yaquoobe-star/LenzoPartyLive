@@ -85,7 +85,6 @@ class WebRtcMediaService {
   private liveViewerIceFlushTimer: ReturnType<typeof setTimeout> | null = null;
   private liveViewerSessionId: string = '';
   private liveViewerHandledOfferSession: string = '';
-  private liveViewerRemoteStream: MediaStream | null = null;
   private liveViewerCallbacks: LiveViewerCallbacks | null = null;
   private liveViewerRetryTimer: ReturnType<typeof setInterval> | null = null;
   private liveViewerRetryCount = 0;
@@ -685,7 +684,6 @@ class WebRtcMediaService {
     this.liveViewerSeenHostIce = new Set();
     this.liveViewerOutboundIce = [];
     const remoteStream = new MediaStream();
-    this.liveViewerRemoteStream = remoteStream;
 
     const emitRemoteSnapshot = () => {
       pc.getReceivers().forEach((r) => {
@@ -864,7 +862,6 @@ class WebRtcMediaService {
     this.liveViewerPendingIce = [];
     this.liveViewerSeenHostIce.clear();
     this.liveViewerOutboundIce = [];
-    this.liveViewerRemoteStream = null;
     this.liveViewerCallbacks = null;
     this.liveViewerUser = null;
     this.liveLocalStream = null;

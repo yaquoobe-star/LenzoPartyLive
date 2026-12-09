@@ -8,7 +8,6 @@ import {
   Moon,
   Lock,
   UserX,
-  Info,
   Trash2,
   LogOut,
   ChevronRight,

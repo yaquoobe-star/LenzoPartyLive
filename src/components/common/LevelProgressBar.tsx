@@ -2,7 +2,7 @@ import React from 'react';
 import { UserProfile } from '../../types';
 import { getUserLevelProgress } from '../../utils/levelSystem';
 import { LevelBadge } from './LevelBadge';
-import { Sparkles, ArrowRight, Zap } from 'lucide-react';
+import { ArrowRight, Zap } from 'lucide-react';
 
 interface LevelProgressBarProps {
   user: UserProfile;

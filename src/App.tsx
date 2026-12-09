@@ -8,7 +8,6 @@ import {
   GiftItem,
   GiftCelebrationEvent,
   Conversation,
-  PlatformViewMode,
   PKMatchSession,
   PKMatchInvitation,
   VideoItem,

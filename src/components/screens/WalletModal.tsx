@@ -2,31 +2,22 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { 
   X, 
   Wallet as WalletIcon, 
-  TrendingUp, 
   Coins, 
   ArrowUpRight, 
   ArrowDownLeft, 
   History, 
   Sparkles, 
   ShieldCheck, 
-  CreditCard, 
   Building2, 
   Smartphone, 
   CheckCircle2, 
   Clock, 
   AlertCircle, 
   ChevronRight, 
-  RefreshCw, 
   ArrowRightLeft, 
-  Zap, 
   Sliders, 
   DollarSign, 
-  Percent, 
-  FileText, 
   Check, 
-  ExternalLink,
-  ChevronDown,
-  Filter,
   Store,
   Phone,
   MessageCircle,
@@ -183,7 +174,7 @@ export const WalletModal: React.FC<WalletModalProps> = ({
   const [adminExchangeRateInput, setAdminExchangeRateInput] = useState<number>(settings.exchangeRatePkrPerCoin);
   const [adminMinWithdrawInput, setAdminMinWithdrawInput] = useState<number>(settings.minWithdrawalCoins);
   const [adminMaxWithdrawInput, setAdminMaxWithdrawInput] = useState<number>(settings.maxWithdrawalCoins);
-  const [adminSelectedReq, setAdminSelectedReq] = useState<WithdrawalRequest | null>(null);
+  const [, setAdminSelectedReq] = useState<WithdrawalRequest | null>(null);
   const [adminRemarksInput, setAdminRemarksInput] = useState('');
   const [adminRefInput, setAdminRefInput] = useState('');
 

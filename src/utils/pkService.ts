@@ -4,8 +4,7 @@ import {
   PKMatchSession, 
   PKMatchInvitation, 
   PKMatchHistoryItem, 
-  PKGiftEvent, 
-  PKLikeEvent 
+  PKGiftEvent,
 } from '../types';
 import { apiFetch, getWsUrl } from './apiConfig';
 

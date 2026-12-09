@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Bell, Plus, Crown, Sparkles } from 'lucide-react';
+import { Search, Bell, Plus } from 'lucide-react';
 import { UserProfile, ScreenType } from '../../types';
 import { AvatarWithFrame } from './AvatarWithFrame';
 import { LevelBadge } from './LevelBadge';

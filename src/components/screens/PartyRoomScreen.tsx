@@ -407,10 +407,6 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
   const isLocalSpeaker = myRole === 'host' || myRole === 'vip' || myRole === 'guest';
 
   const isLocalHostMuted = Boolean(room.hostMutedUserIds?.includes(currentUser.id));
-  const myParticipantRecord = useMemo(
-    () => participants.find((p) => p.user.id === currentUser.id) || null,
-    [participants, currentUser.id]
-  );
 
   const lockedSeatsSet = useMemo(
     () => new Set(room.lockedSeatIndices || []),
@@ -1050,7 +1046,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     setLayoutBusy(true);
     try {
       const res = await partyRoomService.changeSeatLayout(roomId, currentUser.id, targetCount);
-      if (!res.ok) {
+      if ('error' in res) {
         if (res.conflict) {
           setLayoutConflict(res.conflict);
           showToast(res.error);

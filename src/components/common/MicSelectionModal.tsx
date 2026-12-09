@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Video, Users, Sparkles, ChevronRight, Radio } from 'lucide-react';
+import { X, Video, Users, ChevronRight } from 'lucide-react';
 
 interface MicSelectionModalProps {
   isOpen: boolean;

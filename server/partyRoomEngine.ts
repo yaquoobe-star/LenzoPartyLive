@@ -501,7 +501,8 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     const headerUid = sanitizeText(req.headers['x-user-id'], 128);
     if (headerUid) return headerUid;
     const bodyUid = sanitizeText(req.body?.userId || req.body?.host?.id || req.body?.user?.id, 128);
-    return bodyUid;
+    if (bodyUid) return bodyUid;
+    return sanitizeText(req.query?.userId, 128);
   }
 
   function isHostOrAdmin(room: InternalPartyRoom, actorId: string, req: PartyAuthenticatedRequest): boolean {
@@ -1873,7 +1874,7 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     }
 
     const result = applyGuestSeatLayoutChange(room, rawCount);
-    if (!result.ok) {
+    if ('conflict' in result) {
       return res.status(409).json({
         error: `Cannot switch to ${rawCount} guest seats while ${result.conflict.occupiedCount} guests are seated. Remove or move ${result.conflict.excessCount} guest${result.conflict.excessCount === 1 ? '' : 's'} first.`,
         ...result.conflict,
@@ -2751,7 +2752,7 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
         });
       }
       const layoutRes = applyGuestSeatLayoutChange(room, requested);
-      if (!layoutRes.ok) {
+      if ('conflict' in layoutRes) {
         return res.status(409).json({
           error: `Cannot switch to ${requested} guest seats while ${layoutRes.conflict.occupiedCount} guests are seated. Remove or move ${layoutRes.conflict.excessCount} guest${layoutRes.conflict.excessCount === 1 ? '' : 's'} first.`,
           ...layoutRes.conflict,

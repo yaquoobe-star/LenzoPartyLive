@@ -52,7 +52,6 @@ import {
   VIP_FRAME_DEFINITIONS,
   calculateLevelProgression,
   evaluateAchievementBadges,
-  formatCoinsCompact,
 } from '../../utils/levelAndVipConfig';
 import { equipAchievementBadges } from '../../services/levelAndVipService';
 import { ProgressionModalTab } from './LevelAndVIPModal';

@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Building2,
   CheckCircle2,
-  Coins,
   Cpu,
   Flag,
   Gift,

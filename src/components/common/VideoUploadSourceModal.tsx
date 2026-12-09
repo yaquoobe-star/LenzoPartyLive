@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { X, Camera, Film, ChevronRight, Video, Image as ImageIcon } from 'lucide-react';
+import { X, Camera, Film, ChevronRight } from 'lucide-react';
 
 interface VideoUploadSourceModalProps {
   isOpen: boolean;

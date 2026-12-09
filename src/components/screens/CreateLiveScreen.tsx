@@ -4,13 +4,9 @@ import {
   Camera, 
   CameraOff,
   Video, 
-  Radio, 
-  Sparkles, 
-  Check, 
   ChevronDown, 
   Users, 
   Lock, 
-  Image as ImageIcon,
   RefreshCw,
   Mic,
   MicOff
@@ -48,7 +44,7 @@ export const CreateLiveScreen: React.FC<CreateLiveScreenProps> = ({
   const [isMicOn, setIsMicOn] = useState(true);
   const [isFrontCamera, setIsFrontCamera] = useState(true);
   const [hasWebcam, setHasWebcam] = useState(false);
-  const [hasMic, setHasMic] = useState(false);
+  const [, setHasMic] = useState(false);
   const [audioVolumeLevel, setAudioVolumeLevel] = useState<number>(0);
   const [isFlippingCamera, setIsFlippingCamera] = useState(false);
   const [isStartingLive, setIsStartingLive] = useState(false);

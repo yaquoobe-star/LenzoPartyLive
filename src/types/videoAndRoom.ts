@@ -1,4 +1,4 @@
-import { UserProfile, GiftItem } from './index';
+import { UserProfile } from './index';
 
 export interface VideoItem {
   id: string;

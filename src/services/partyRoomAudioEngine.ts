@@ -192,7 +192,6 @@ export class PartyRoomAudioEngine {
   private speakingLevels: Record<string, number> = {};
   private onLocalSpeakingLevel?: (level: number) => void;
   private onSfuTrackPublished?: (sessionId: string, trackName: string) => void;
-  private lastCredentials: PartyRtcCredentials | null = null;
 
   // Agora state (strictly isolated)
   private agoraClient: IAgoraRTCClient | null = null;
@@ -308,7 +307,6 @@ export class PartyRoomAudioEngine {
     this.userName = options.userName;
     this.role = options.role;
     this.engine = options.credentials.engine;
-    this.lastCredentials = options.credentials;
     this.isMicMuted = options.role === 'listener' ? true : Boolean(options.initialMuted);
     this.micPermissionDenied = false;
     this.autoplayBlocked = false;
@@ -335,7 +333,6 @@ export class PartyRoomAudioEngine {
 
     this.roomId = null;
     this.userId = null;
-    this.lastCredentials = null;
     this.connectionState = 'idle';
     this.isMicPublishing = false;
     this.autoplayBlocked = false;
@@ -363,9 +360,6 @@ export class PartyRoomAudioEngine {
       this.isMicMuted = options.muted;
     } else if (prevRole === 'listener') {
       this.isMicMuted = false;
-    }
-    if (freshCredentials) {
-      this.lastCredentials = freshCredentials;
     }
     this.emit();
 
@@ -1113,7 +1107,6 @@ export class PartyRoomAudioEngine {
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
-    if (this.userId) headers['X-User-Id'] = this.userId;
     if (this.sfuSessionToken) headers['X-RTC-Session-Token'] = this.sfuSessionToken;
     return headers;
   }

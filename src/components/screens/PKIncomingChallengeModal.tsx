@@ -2,13 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { 
   Swords, 
   X, 
-  Check, 
   Clock, 
-  Flame, 
-  ShieldAlert, 
-  Users 
 } from 'lucide-react';
-import { PKMatchInvitation, UserProfile } from '../../types';
+import { PKMatchInvitation } from '../../types';
 import { AvatarWithFrame } from '../common/AvatarWithFrame';
 import { LevelBadge } from '../common/LevelBadge';
 

@@ -9,7 +9,6 @@ import {
   Sparkles,
   Flame,
   Eye,
-  Heart,
   Mic,
   BadgeCheck,
   ShieldCheck,
@@ -27,11 +26,6 @@ import {
   ScreenType,
   UserProfile,
 } from '../../types';
-import {
-  countActiveOccupiedSeats,
-  getActiveSeatCapacity,
-  normalizePartyMaxSeats,
-} from '../../utils/partySeatRules';
 import { LevelBadge } from '../common/LevelBadge';
 import {
   DualAgencyRecord,

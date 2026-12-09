@@ -25,8 +25,8 @@ export const PKBattleModal: React.FC<PKBattleModalProps> = ({
   host2,
   onOpenGiftShop,
 }) => {
-  const [score1, setScore1] = useState(0);
-  const [score2, setScore2] = useState(0);
+  const [score1] = useState(0);
+  const [score2] = useState(0);
   const [timeLeft, setTimeLeft] = useState(180);
   const [battleFinished, setBattleFinished] = useState(false);
 

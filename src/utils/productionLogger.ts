@@ -97,7 +97,10 @@ export function sanitizeLogContext(
       continue;
     }
     if (value === undefined) continue;
-    if (value === null || typeof value === 'boolean') {
+    if (value === null) {
+      clean[safeKey] = null;
+      count += 1;
+    } else if (typeof value === 'boolean') {
       clean[safeKey] = value;
       count += 1;
     } else if (typeof value === 'number') {

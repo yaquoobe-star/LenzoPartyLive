@@ -6,9 +6,6 @@ import {
   MicOff, 
   RotateCcw, 
   ArrowRight, 
-  Play, 
-  Pause, 
-  AlertCircle,
   Video as VideoIcon
 } from 'lucide-react';
 import { acquireRealDeviceCamera, stopMediaStream } from '../../utils/mediaDeviceHelper';

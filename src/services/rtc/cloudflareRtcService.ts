@@ -101,7 +101,6 @@ class CloudflareRtcService implements IRtcProvider {
 
   private speakerMuted = false;
   private micMuted = false;
-  private cameraEnabled = false;
   private currentFacing: 'user' | 'environment' = 'user';
 
   private subscribedTrackKeys = new Set<string>();
@@ -330,7 +329,6 @@ class CloudflareRtcService implements IRtcProvider {
         this.localStream = preAcquiredStream;
         preAcquiredStream = null; // Ownership transferred to this.localStream
         this.micMuted = !options.enableAudio;
-        this.cameraEnabled = options.enableVideo;
         this.renderLocalVideo();
 
         await this.publishTracksToCloudflare(this.localStream.getTracks(), gen);
@@ -458,7 +456,6 @@ class CloudflareRtcService implements IRtcProvider {
   }
 
   public async setCameraEnabled(enabled: boolean): Promise<boolean> {
-    this.cameraEnabled = enabled;
     if (!this.localStream) {
       if (enabled && this.lastJoinOptions && this.lastJoinOptions.role !== 'audience') {
         try {
@@ -644,7 +641,6 @@ class CloudflareRtcService implements IRtcProvider {
             this.localStream = acquiredStream;
             acquiredStream = null; // Owned by this.localStream
             this.micMuted = !enableAudio;
-            this.cameraEnabled = enableVideo;
             this.renderLocalVideo();
 
             await this.publishTracksToCloudflare(this.localStream.getTracks(), gen);
@@ -991,7 +987,6 @@ class CloudflareRtcService implements IRtcProvider {
     if (!navigator.mediaDevices?.getUserMedia) {
       console.warn('[Cloudflare SFU] getUserMedia unavailable; staying connected in listen-only mode.');
       this.micMuted = true;
-      this.cameraEnabled = false;
       return null;
     }
 
@@ -1005,7 +1000,6 @@ class CloudflareRtcService implements IRtcProvider {
         console.warn('[Cloudflare SFU] Native Android microphone permission denied; listen-only mode.');
         this.setStage('micPermission', 'failed', 'Android RECORD_AUDIO permission denied', 'AUDIO_DEVICE_PERMISSION_DENIED');
         this.micMuted = true;
-        this.cameraEnabled = false;
         return null;
       }
       if (enableAudio) {
@@ -1066,7 +1060,6 @@ class CloudflareRtcService implements IRtcProvider {
           errName || errMsg
         );
         this.micMuted = true;
-        this.cameraEnabled = false;
         return null;
       }
       // Retry with minimal constraints for older Android WebViews (OverconstrainedError etc.)

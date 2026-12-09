@@ -2,14 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { 
   X, 
   Swords, 
-  Trophy, 
-  Flame, 
   Gift, 
   Heart, 
   Calendar, 
   Clock, 
-  ShieldCheck,
-  TrendingUp,
   RefreshCw
 } from 'lucide-react';
 import { UserProfile, PKMatchHistoryItem } from '../../types';

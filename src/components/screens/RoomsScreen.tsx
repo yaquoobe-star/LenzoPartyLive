@@ -2,23 +2,14 @@ import React, { useState } from 'react';
 import { 
   Search, 
   Bell, 
-  Plus, 
-  Users, 
-  Flame, 
   Radio, 
   SlidersHorizontal,
   X,
-  Sparkles,
-  ArrowRight,
   Mic,
   Trophy
 } from 'lucide-react';
 import { PartyRoom, ScreenType } from '../../types';
-import {
-  countActiveOccupiedSeats,
-  getActiveSeatCapacity,
-  normalizePartyMaxSeats,
-} from '../../utils/partySeatRules';
+import { normalizePartyMaxSeats } from '../../utils/partySeatRules';
 import { HDLiveRoomCard } from '../common/HDLiveRoomCard';
 
 interface RoomsScreenProps {

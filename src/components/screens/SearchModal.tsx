@@ -4,10 +4,6 @@ import {
   Search, 
   TrendingUp, 
   Clock, 
-  Radio, 
-  Video, 
-  User, 
-  Sparkles, 
   Trash2 
 } from 'lucide-react';
 import { LiveStream, PartyRoom, UserProfile } from '../../types';

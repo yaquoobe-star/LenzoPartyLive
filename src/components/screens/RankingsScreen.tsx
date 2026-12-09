@@ -27,7 +27,6 @@ import {
   UserProfile,
   ScreenType,
 } from '../../types';
-import { auth } from '../../firebase';
 import { isVerifiedAdminSession } from '../../utils/adminAuth';
 import { liveAndRoomService } from '../../services/liveAndRoomService';
 import { profileService } from '../../utils/profileService';

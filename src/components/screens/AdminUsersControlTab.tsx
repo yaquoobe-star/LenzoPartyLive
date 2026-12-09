@@ -13,7 +13,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Smartphone,
-  Sparkles,
   Unlock,
   Users,
   X,

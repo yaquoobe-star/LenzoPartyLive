@@ -11,9 +11,7 @@ import {
   User, 
   Settings, 
   Swords, 
-  PlusCircle, 
   Coins, 
-  Crown,
   LogOut,
   ShieldCheck
 } from 'lucide-react';

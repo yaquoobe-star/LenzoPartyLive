@@ -20,7 +20,6 @@ import {
   calculateLevelProgression,
   detectMilestoneUnlocks,
   getLevelDefinition,
-  getVipFrameDefinition,
 } from '../utils/levelAndVipConfig';
 import {
   EvaluatedAchievementBadge,

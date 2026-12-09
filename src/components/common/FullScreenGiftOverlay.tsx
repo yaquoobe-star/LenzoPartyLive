@@ -981,13 +981,8 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                         });
                       }
                     }}
-                    onPlaying={(e) => {
+                    onPlaying={() => {
                       setVideoReady(true);
-                      const v = e.currentTarget as HTMLVideoElement & {
-                        mozHasAudio?: boolean;
-                        webkitAudioDecodedByteCount?: number;
-                        audioTracks?: { length: number };
-                      };
                       const eventId = currentEvent.id;
                       if (notifiedPlayingIdRef.current !== eventId) {
                         notifiedPlayingIdRef.current = eventId;

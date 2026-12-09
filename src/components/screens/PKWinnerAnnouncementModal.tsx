@@ -1,6 +1,5 @@
 import React from 'react';
 import { 
-  Trophy, 
   Crown, 
   X, 
   Sparkles, 
@@ -8,12 +7,9 @@ import {
   Heart, 
   Swords, 
   RotateCcw, 
-  Flame,
-  CheckCircle2
 } from 'lucide-react';
 import { PKMatchSession, UserProfile } from '../../types';
 import { AvatarWithFrame } from '../common/AvatarWithFrame';
-import { LevelBadge } from '../common/LevelBadge';
 
 interface PKWinnerAnnouncementModalProps {
   session: PKMatchSession | null;
@@ -43,12 +39,6 @@ export const PKWinnerAnnouncementModal: React.FC<PKWinnerAnnouncementModalProps>
     : session.winnerId === host1.user.id 
       ? host1 
       : host2;
-
-  const loser = isDraw 
-    ? null 
-    : winner?.user.id === host1.user.id 
-      ? host2 
-      : host1;
 
   const totalScore = host1.score + host2.score || 1;
   const percent1 = Math.round((host1.score / totalScore) * 100);

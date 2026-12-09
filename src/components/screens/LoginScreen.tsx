@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Smartphone, Mail, Lock, CheckCircle2, Shield } from 'lucide-react';
+import { ArrowLeft, Smartphone } from 'lucide-react';
 import { LenzoLogo } from '../common/LenzoLogo';
 
 interface LoginScreenProps {

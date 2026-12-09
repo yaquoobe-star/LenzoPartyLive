@@ -33,7 +33,7 @@ import { apiFetch, DEFAULT_BACKEND_API_ORIGIN, getApiBaseUrl } from '../utils/ap
 import { UserProfile } from '../types';
 import { rememberAuthenticatedAccount } from './accountSwitcherService';
 import { getDeviceSummaryLabel, getOrCreateDeviceId, isAuthorizedAdminEmail } from '../utils/adminAuth';
-import { NativeGoogleAuth, NativeGoogleAuthDiagnostics } from './nativeGoogleAuthPlugin';
+import { NativeGoogleAuth } from './nativeGoogleAuthPlugin';
 
 import firebaseConfig from '../../firebase-applet-config.json';
 const EXPECTED_GOOGLE_WEB_CLIENT_ID =

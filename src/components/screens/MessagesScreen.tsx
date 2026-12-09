@@ -6,11 +6,9 @@ import {
   Smile, 
   Paperclip, 
   Mic, 
-  MicOff, 
   MoreVertical, 
   Check, 
   CheckCheck, 
-  User, 
   Users, 
   Phone, 
   Video, 
@@ -25,16 +23,12 @@ import {
   X, 
   Play, 
   Pause, 
-  Volume2, 
   ShieldAlert, 
-  Archive, 
-  ArchiveRestore, 
   BellOff, 
   UserX, 
   Plus, 
   Sparkles, 
   Radio, 
-  Share2,
   ChevronDown,
   Coins,
   BadgeCheck,
@@ -252,7 +246,6 @@ export const MessagesScreen: React.FC<MessagesScreenProps> = ({
   const [inputText, setInputText] = useState('');
   const [replyingTo, setReplyingTo] = useState<MessageReplyPreview | null>(null);
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-  const [isEmojiPickerOpen, setIsEmojiPickerOpen] = useState(false);
   const [isAttachmentOpen, setIsAttachmentOpen] = useState(false);
   const [activeMessageActionId, setActiveMessageActionId] = useState<string | null>(null);
   const [deleteConfirmModal, setDeleteConfirmModal] = useState<ChatMessage | null>(null);

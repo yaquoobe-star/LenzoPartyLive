@@ -50,7 +50,6 @@ import {
 } from './src/shared/financialEngine';
 import {
   DISCONNECT_GRACE_MS,
-  EMPTY_ROOM_CLEANUP_MS,
   HEARTBEAT_STALE_MS,
   PARTY_EMPTY_ROOM_CLEANUP_MS,
   RECENTLY_CLOSED_TTL_MS,
@@ -67,7 +66,6 @@ import {
 } from './src/shared/versionConfig';
 import {
   CURRENT_ROOM_SCHEMA_VERSION,
-  SEAT_ORPHAN_EXPIRY_MS,
 } from './src/shared/roomSchemaMigration';
 import {
   getR2ConfigStatus,
@@ -170,7 +168,7 @@ app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Content-Type, Authorization, X-Requested-With, X-Platform, X-App-Version, X-App-Version-Code, X-Api-Compatibility-Version, X-RTC-Session-Token, Range'
+    'Content-Type, Authorization, X-Requested-With, X-User-Id, X-Platform, X-App-Version, X-App-Version-Code, X-Api-Compatibility-Version, X-RTC-Session-Token, Range'
   );
   res.setHeader('Access-Control-Expose-Headers', 'Content-Range, Accept-Ranges, Content-Length');
   res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -608,10 +606,6 @@ interface RankingConfig {
   updatedBy?: string;
 }
 
-const SERVER_EMPTY_ROOM_CLEANUP_MS = Math.max(
-  1000,
-  Number(process.env.LENZO_EMPTY_ROOM_CLEANUP_MS) || EMPTY_ROOM_CLEANUP_MS
-);
 const SERVER_PARTY_EMPTY_ROOM_CLEANUP_MS = Math.max(
   1000,
   Number(process.env.LENZO_PARTY_EMPTY_ROOM_CLEANUP_MS) || PARTY_EMPTY_ROOM_CLEANUP_MS
@@ -939,50 +933,6 @@ function serializePartyMusicState(room: ServerPartyRoom) {
     updatedBy: state.updatedBy || room.host?.id || '',
     audioTransport: state.audioTransport || 'none',
   };
-}
-
-function sanitizeMusicTrackMeta(raw: any): ServerPartyMusicTrack | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const sourceType =
-    raw.sourceType === 'gallery_video' || raw.sourceType === 'youtube'
-      ? raw.sourceType
-      : 'gallery_audio';
-  const title = sanitizeText(raw.title || 'Untitled Track', 140) || 'Untitled Track';
-  const id = sanitizeText(raw.id || `trk_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, 128);
-  const durationSec = Number.isFinite(Number(raw.durationSec))
-    ? Math.max(0, Math.min(86400, Number(raw.durationSec)))
-    : 0;
-  const youtubeVideoId =
-    sourceType === 'youtube' && raw.youtubeVideoId
-      ? String(raw.youtubeVideoId).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20)
-      : undefined;
-  return {
-    id,
-    title,
-    ...(raw.artist ? { artist: sanitizeText(raw.artist, 100) } : {}),
-    sourceType,
-    durationSec,
-    ...(youtubeVideoId ? { youtubeVideoId } : {}),
-    ...(raw.thumbnailUrl ? { thumbnailUrl: sanitizeText(raw.thumbnailUrl, 400) } : {}),
-    ...(raw.mimeType ? { mimeType: sanitizeText(raw.mimeType, 80) } : {}),
-  };
-}
-
-function buildServerPartyAgoraChannel(roomId: string): string {
-  const raw = String(roomId || '').trim();
-  const clean = raw.replace(/[^a-zA-Z0-9_-]/g, '_');
-  const candidate = `party_${clean || 'room'}`;
-  if (candidate.length <= 64 && clean === raw && clean.length > 0) {
-    return candidate;
-  }
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < raw.length; i++) {
-    hash ^= raw.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  const suffix = `_${(hash >>> 0).toString(16).padStart(8, '0')}`;
-  const maxCoreLen = 64 - 'party_'.length - suffix.length;
-  return `party_${(clean || 'room').slice(0, Math.max(1, maxCoreLen))}${suffix}`;
 }
 
 const VALID_SERVER_SEAT_COUNTS = [4, 5, 6, 8, 10, 12, 16] as const;
@@ -1577,22 +1527,6 @@ function markLiveParticipantLeft(stream: ServerLiveStream, userId: string, reaso
   }
 }
 
-function schedulePartyDisconnectGrace(room: ServerPartyRoom, userId: string) {
-  if (!room || room.status === 'closed' || !room.participants.has(userId)) return;
-  clearRoomUserDisconnectTimer(room, userId);
-  const disconnectedAt = Date.now();
-  const timer = setTimeout(() => {
-    room.disconnectedUsers.delete(userId);
-    if (partyRoomsMap.get(room.id) !== room || room.status === 'closed') return;
-    if (hasOtherSocketInRoom(userId, room.id)) return;
-    const participant = room.participants.get(userId);
-    if (!participant) return;
-    if (participant.lastSeen > disconnectedAt) return;
-    markPartyParticipantLeft(room, userId, 'disconnect_timeout');
-  }, SERVER_DISCONNECT_GRACE_MS);
-  room.disconnectedUsers.set(userId, { timer, disconnectedAt });
-}
-
 function scheduleLiveDisconnectGrace(stream: ServerLiveStream, userId: string) {
   if (!stream || stream.status === 'closed') return;
   const isHost = userId === stream.host?.id;
@@ -1951,7 +1885,7 @@ pkWss.on('connection', (ws: ExtendedWebSocket) => {
 });
 
 // Periodic ping to keep WS alive
-const pingInterval = setInterval(() => {
+setInterval(() => {
   pkWss.clients.forEach((client: WebSocket) => {
     const extClient = client as ExtendedWebSocket;
     if (!extClient.isAlive) {
@@ -3097,7 +3031,7 @@ app.post('/api/auth/email/verify-otp', (req: Request, res: Response) => {
   }
 
   const verification = verifyEmailOtpChallenge(email, otp, challenge, cfg.emailOtpSecret);
-  if (!verification.ok) {
+  if ('code' in verification) {
     console.warn('[Email OTP] Verification failed', {
       email: maskedEmail,
       code: verification.code,
@@ -3513,7 +3447,9 @@ app.post('/api/client-logs', (req: AuthenticatedRequest, res: Response) => {
       if (!safeKey) continue;
       if (CLIENT_LOG_REDACT_KEY_RE.test(safeKey)) {
         cleanContext[safeKey] = '[REDACTED]';
-      } else if (v === null || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) {
+      } else if (v === null) {
+        cleanContext[safeKey] = null;
+      } else if (typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) {
         cleanContext[safeKey] = v;
       } else {
         cleanContext[safeKey] = sanitizeClientLogValue(v, 160);
@@ -3735,7 +3671,7 @@ app.post('/api/pk/invite', (req: Request, res: Response) => {
 
 // 3. Respond to Invitation (Accept / Reject)
 app.post('/api/pk/respond', (req: Request, res: Response) => {
-  const { inviteId, accept, responderId } = req.body;
+  const { inviteId, accept } = req.body;
   const invitation = pendingInvitations.get(inviteId);
 
   if (!invitation) {
@@ -3827,7 +3763,7 @@ app.post('/api/pk/respond', (req: Request, res: Response) => {
 
 // 4. Cancel Outgoing Invitation
 app.post('/api/pk/cancel_invite', (req: Request, res: Response) => {
-  const { inviteId, hostId } = req.body;
+  const { inviteId } = req.body;
   const invitation = pendingInvitations.get(inviteId);
   if (!invitation) {
     return res.status(404).json({ error: 'Invitation not found.' });
@@ -5896,14 +5832,6 @@ function getPeriodWindow(period: RankingPeriod): { since: number; resetAt: numbe
     default:
       return { since: 0, resetAt: null };
   }
-}
-
-function computeWeightedBroadcasterScore(rec: BroadcasterMetricRecord): number {
-  const giftPart = rec.giftsCoinValue * rankingConfig.giftValueWeight;
-  const viewerPart = rec.uniqueViewerIds.size * rankingConfig.uniqueViewerWeight;
-  const engagementPart = (rec.totalLikes + rec.totalComments * 3) * rankingConfig.engagementWeight;
-  const livePart = rec.isCurrentlyLive ? rankingConfig.activeLiveBoost : 0;
-  return Math.round(giftPart + viewerPart + engagementPart + livePart);
 }
 
 interface AggregatedUserRankingBucket {

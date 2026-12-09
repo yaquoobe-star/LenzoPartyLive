@@ -2,14 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { 
   X, 
   Swords, 
-  Users, 
   Flame, 
-  Sparkles, 
   Search, 
   Clock, 
   AlertCircle,
-  CheckCircle2,
-  ChevronRight
 } from 'lucide-react';
 import { UserProfile, PKMatchInvitation } from '../../types';
 import { pkService } from '../../utils/pkService';

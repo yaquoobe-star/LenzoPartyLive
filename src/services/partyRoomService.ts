@@ -181,14 +181,13 @@ function toUserPayload(user: UserProfile) {
   };
 }
 
-function buildHeaders(userId?: string): Record<string, string> {
-  const headers: Record<string, string> = {
+function buildHeaders(_userId?: string): Record<string, string> {
+  // Never attach custom X-User-Id header here: cross-origin preflights from Capacitor Android
+  // (https://localhost) and Cloudflare Web must only send headers allowed by api.lenzoparty.com CORS.
+  // Identity is sent via Firebase Bearer Authorization (apiFetch) and JSON body `userId`.
+  return {
     'Content-Type': 'application/json',
   };
-  if (userId) {
-    headers['X-User-Id'] = userId;
-  }
-  return headers;
 }
 
 async function parseJsonOrThrow<T>(res: Response, fallbackMsg: string): Promise<T> {

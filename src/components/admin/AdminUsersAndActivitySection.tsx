@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, Gift, History, Search, ShieldAlert, Users, Wallet } from 'lucide-react';
+import { Gift, History, Search, ShieldAlert, Users, Wallet } from 'lucide-react';
 import { AdminUserRecord } from '../../services/adminService';
 import {
   UserActivityHistory,

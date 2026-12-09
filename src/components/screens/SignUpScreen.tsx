@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, User, Mail, Lock, Eye, EyeOff, Camera, Sparkles, Check } from 'lucide-react';
+import { ArrowLeft, User, Mail, Lock, Eye, EyeOff, Camera, Sparkles } from 'lucide-react';
 
 interface SignUpScreenProps {
   onSuccess: () => void;
@@ -13,7 +13,7 @@ export const SignUpScreen: React.FC<SignUpScreenProps> = ({
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [confirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [selectedAvatar, setSelectedAvatar] = useState(
     'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=300&auto=format&fit=crop&q=80'

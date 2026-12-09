@@ -11,7 +11,6 @@ import {
   Sparkles, 
   X, 
   RefreshCw, 
-  Camera, 
   ShieldCheck,
   Check,
   Radio,
@@ -102,7 +101,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   // Registered user email state for verification screen
   const [registeredEmail, setRegisteredEmail] = useState('');
-  const [verificationSent, setVerificationSent] = useState(false);
+  const [, setVerificationSent] = useState(false);
   const [emailOtpChallenge, setEmailOtpChallenge] = useState('');
   const [emailOtpCode, setEmailOtpCode] = useState('');
   const [emailOtpVerified, setEmailOtpVerified] = useState(false);

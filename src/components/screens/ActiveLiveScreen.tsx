@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
-  Plus, 
-  Check, 
   Heart, 
   Gift, 
   Share2, 
@@ -10,28 +8,16 @@ import {
   Send, 
   Swords, 
   Sparkles, 
-  Users, 
   Volume2, 
   VolumeX, 
-  Flame,
   Flag,
-  RotateCcw,
   Camera,
   CameraOff,
   Mic,
   MicOff,
   RefreshCw,
   Crown,
-  Pin,
-  Sliders,
-  SlidersHorizontal,
-  Wand2,
-  Radio,
   Eye,
-  ShieldAlert,
-  ChevronDown,
-  CheckCircle2,
-  Info,
   Trophy,
   Minimize2
 } from 'lucide-react';
@@ -206,7 +192,6 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
   const [isMicMuted, setIsMicMuted] = useState<boolean>(false);
   const [activeFilter, setActiveFilter] = useState<VideoFilterType>('normal');
   const [showFilterPicker, setShowFilterPicker] = useState<boolean>(false);
-  const [showHostControlsSheet, setShowHostControlsSheet] = useState<boolean>(false);
   const [showEndLiveConfirm, setShowEndLiveConfirm] = useState<boolean>(false);
   const [hasWebcamStream, setHasWebcamStream] = useState<boolean>(false);
   const [isFlippingCamera, setIsFlippingCamera] = useState<boolean>(false);
@@ -244,8 +229,8 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
 
   // Realtime Device Camera & Audio Analyzer States
   const [audioVolumeLevel, setAudioVolumeLevel] = useState<number>(0);
-  const [cameraLabel, setCameraLabel] = useState<string>('Front Camera');
-  const [isRealBackCamera, setIsRealBackCamera] = useState<boolean>(false);
+  const [, setCameraLabel] = useState<string>('Front Camera');
+  const [, setIsRealBackCamera] = useState<boolean>(false);
   const [cameraPermissionDenied, setCameraPermissionDenied] = useState<boolean>(false);
 
   // Real-Time Live Subscription States (Agora RTC + WebRTC Fallback for Viewers & Broadcasters)
@@ -262,9 +247,9 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
 
   // Agora RTC Engine States
   const [agoraConfig, setAgoraConfig] = useState<{ configured: boolean; appId: string }>({ configured: false, appId: '' });
-  const [agoraConnected, setAgoraConnected] = useState<boolean>(false);
+  const [, setAgoraConnected] = useState<boolean>(false);
   const [hasAgoraLocalVideo, setHasAgoraLocalVideo] = useState<boolean>(false);
-  const [agoraRole, setAgoraRole] = useState<'host' | 'audience'>('audience');
+  const [, setAgoraRole] = useState<'host' | 'audience'>('audience');
 
   // References
   const videoElementRef = useRef<HTMLVideoElement>(null);

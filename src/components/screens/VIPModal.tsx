@@ -2,12 +2,7 @@ import React, { useState } from 'react';
 import { 
   X, 
   Crown, 
-  Sparkles, 
   Check, 
-  ShieldCheck, 
-  Zap, 
-  Flame, 
-  Star 
 } from 'lucide-react';
 import { UserProfile } from '../../types';
 
