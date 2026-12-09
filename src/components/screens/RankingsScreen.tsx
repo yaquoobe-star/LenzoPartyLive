@@ -370,7 +370,7 @@ export const RankingsScreen: React.FC<RankingsScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('create_live')}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-xs font-bold"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] hover:brightness-110 active:scale-95 text-white text-xs font-bold transition-all"
               >
                 Start Solo Live
               </button>

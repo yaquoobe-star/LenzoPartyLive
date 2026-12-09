@@ -216,7 +216,7 @@ export interface LiveStream {
 export type PartySofaTheme = 'default' | 'gold' | 'green';
 export type PartySeatDesign = 'throne' | 'crystal' | 'cyber';
 
-export type RoomKickDuration = 'session' | '24h' | '15d' | '30d';
+export type RoomKickDuration = 'session' | '24h' | '7d' | '15d' | '30d';
 
 export interface RoomKickRecord {
   id: string; // deterministic: `${roomId}_${targetUserId}`
@@ -301,9 +301,14 @@ export interface PartyRoom {
   numericParticipants: number;
   isAudioRoom: boolean;
   maxSeats: number;
+  guestSeatCount?: 4 | 8 | 12 | 16;
   roomType: 'public' | 'private' | 'secret';
   announcement?: string;
   seats: (UserProfile | null)[];
+  guestSeats?: (UserProfile | null)[];
+  vipSeat?: UserProfile | null;
+  allMuted?: boolean;
+  roomCode?: string;
   seatMeta?: Record<string, PartySeatMeta>;
   mutedSeatIndices?: number[];
   displayId?: string;

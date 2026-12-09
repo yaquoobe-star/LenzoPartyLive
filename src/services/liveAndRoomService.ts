@@ -4,9 +4,6 @@ import {
   GiftItem,
   LiveStream,
   LiveViewerInfo,
-  PartyMusicState,
-  PartyMusicTrackMeta,
-  PartyRoom,
   RankingCategory,
   RankingConfig,
   RankingEntry,
@@ -55,7 +52,6 @@ class LiveAndRoomService {
   private socket: WebSocket | null = null;
   private userId: string | null = null;
   private activeStreamId: string | null = null;
-  private activeRoomId: string | null = null;
   private listeners = new Set<RealtimeCallback>();
   private latencyListeners = new Set<LatencyCallback>();
   private pendingPings = new Map<string, PendingWsPing>();
@@ -106,8 +102,6 @@ class LiveAndRoomService {
   }
 
   public subscribeLive(streamId: string, userId?: string) {
-    // Strictly clear any previous party room subscription so WS reconnect can NEVER re-attach both
-    this.activeRoomId = null;
     this.activeStreamId = streamId;
     if (userId) this.userId = userId;
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
@@ -119,23 +113,6 @@ class LiveAndRoomService {
     this.activeStreamId = null;
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify({ type: 'unsubscribe_live' }));
-    }
-  }
-
-  public subscribeRoom(roomId: string, userId?: string) {
-    // Strictly clear any previous live stream subscription so WS reconnect can NEVER re-attach both
-    this.activeStreamId = null;
-    this.activeRoomId = roomId;
-    if (userId) this.userId = userId;
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify({ type: 'subscribe_room', roomId, userId: this.userId }));
-    }
-  }
-
-  public unsubscribeRoom() {
-    this.activeRoomId = null;
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify({ type: 'unsubscribe_room' }));
     }
   }
 
@@ -179,59 +156,6 @@ class LiveAndRoomService {
       streamId,
       hostId,
       ...state,
-    });
-  }
-
-  /**
-   * Zero-hop instant WebSocket gift broadcast to every connected Host, Guest, and Viewer in this Party Room.
-   * Uses the already-open persistent WebSocket connection (no HTTP POST round trip).
-   */
-  public emitRoomGiftRealtime(
-    roomId: string,
-    sender: UserProfile,
-    recipient: UserProfile,
-    gift: GiftItem,
-    quantity: number,
-    eventId: string
-  ) {
-    this.sendRaw({
-      type: 'room:gift_emit',
-      roomId,
-      eventId,
-      sender: {
-        id: sender.id,
-        name: sender.name,
-        avatar: sender.avatar,
-        level: sender.level,
-        vipLevel: sender.vipLevel,
-        superVipLevel: sender.superVipLevel,
-        isVIP: sender.isVIP,
-      },
-      recipient: {
-        id: recipient.id,
-        name: recipient.name,
-        avatar: recipient.avatar,
-      },
-      gift: {
-        id: gift.id,
-        name: gift.name,
-        icon: gift.icon,
-        coins: gift.coins,
-        levelValue: gift.levelValue,
-        thumbnailUrl:
-          gift.thumbnailUrl && gift.thumbnailUrl.length <= 4000 ? gift.thumbnailUrl : undefined,
-        videoUrl: gift.videoUrl,
-        svgaUrl: gift.svgaUrl,
-        animationFormat: gift.animationFormat,
-        opacity: gift.opacity,
-        blendMode: gift.blendMode,
-        featherEdges: gift.featherEdges,
-        soundEnabled: gift.soundEnabled,
-        volume: gift.volume,
-        hasNativeAudio: gift.hasNativeAudio,
-      },
-      quantity: Math.max(1, Math.floor(quantity || 1)),
-      timestamp: Date.now(),
     });
   }
 
@@ -566,11 +490,6 @@ class LiveAndRoomService {
             JSON.stringify({ type: 'subscribe_live', streamId: this.activeStreamId, userId: this.userId })
           );
         }
-        if (this.activeRoomId) {
-          this.socket?.send(
-            JSON.stringify({ type: 'subscribe_room', roomId: this.activeRoomId, userId: this.userId })
-          );
-        }
         if (this.pendingMessages.length > 0 && this.socket?.readyState === WebSocket.OPEN) {
           const queued = this.pendingMessages.splice(0, this.pendingMessages.length);
           queued.forEach((raw) => {
@@ -583,7 +502,6 @@ class LiveAndRoomService {
         }
         if (wasReconnect) {
           this.notify('realtime:reconnected', {
-            roomId: this.activeRoomId,
             streamId: this.activeStreamId,
             reconnectedAt: Date.now(),
           });
@@ -805,420 +723,6 @@ class LiveAndRoomService {
     }).catch(() => {});
   }
 
-  // --- PARTY ROOMS API ---
-
-  public async fetchActiveRooms(): Promise<PartyRoom[]> {
-    try {
-      const res = await apiFetch('/api/rooms');
-      if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
-        const data = await res.json();
-        return Array.isArray(data.rooms) ? data.rooms : [];
-      }
-    } catch (err) {
-      console.warn('[Rooms] fetchActiveRooms error:', err);
-    }
-    return [];
-  }
-
-  public async createPartyRoom(room: PartyRoom): Promise<PartyRoom> {
-    const res = await apiFetch('/api/rooms/create', {
-      method: 'POST',
-      body: JSON.stringify(room),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: 'Failed to create room' }));
-      throw new Error(err.error || 'Failed to create room');
-    }
-    const data = await res.json();
-    return data.room || room;
-  }
-
-  public async joinPartyRoom(
-    roomId: string,
-    user: UserProfile,
-    password?: string,
-    roomMeta?: { host?: UserProfile; title?: string; maxSeats?: number; seats?: (UserProfile | null)[] }
-  ): Promise<{
-    room: PartyRoom;
-    musicState?: PartyMusicState;
-    participants?: LiveViewerInfo[];
-    pendingRequests: any[];
-    pendingSeatInvite?: any;
-    messages: ChatMessage[];
-  }> {
-    const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/join`, {
-      method: 'POST',
-      body: JSON.stringify({ user, password, roomMeta }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: 'Failed to join party room' }));
-      throw new Error(err.error || 'Failed to join party room');
-    }
-    return await res.json();
-  }
-
-  public async fetchRoomMusicState(roomId: string): Promise<PartyMusicState | null> {
-    try {
-      const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/music`);
-      if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
-        const data = await res.json();
-        return (data?.musicState as PartyMusicState) || null;
-      }
-    } catch {
-      // ignore transient fetch failure
-    }
-    return null;
-  }
-
-  public async updateRoomMusicState(params: {
-    roomId: string;
-    hostId: string;
-    action: 'play' | 'load' | 'pause' | 'resume' | 'stop' | 'close' | 'seek' | 'next' | 'previous' | 'volume' | 'queue_update';
-    track?: PartyMusicTrackMeta | null;
-    queue?: PartyMusicTrackMeta[];
-    currentIndex?: number;
-    positionSec?: number;
-    volume?: number;
-    audioTransport?: 'agora' | 'webrtc' | 'youtube_sync' | 'none';
-    roomMeta?: { host?: UserProfile; title?: string; maxSeats?: number };
-  }): Promise<{ success: boolean; musicState?: PartyMusicState; error?: string }> {
-    try {
-      const res = await apiFetch(`/api/rooms/${encodeURIComponent(params.roomId)}/music`, {
-        method: 'POST',
-        body: JSON.stringify({
-          hostId: params.hostId,
-          action: params.action,
-          track: params.track,
-          queue: params.queue,
-          currentIndex: params.currentIndex,
-          positionSec: params.positionSec,
-          volume: params.volume,
-          audioTransport: params.audioTransport,
-          roomMeta: params.roomMeta,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        return { success: false, error: data.error || 'Failed to update party music state' };
-      }
-      return { success: true, musicState: data.musicState as PartyMusicState };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Network error updating party music' };
-    }
-  }
-
-  public async sendRoomHeartbeat(
-    roomId: string,
-    userId: string,
-    options?: { user?: UserProfile; seatIndex?: number }
-  ): Promise<void> {
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      try {
-        this.socket.send(
-          JSON.stringify({
-            type: 'room:heartbeat',
-            roomId,
-            userId,
-            ...(typeof options?.seatIndex === 'number' && options.seatIndex >= 0
-              ? { seatIndex: options.seatIndex }
-              : {}),
-          })
-        );
-      } catch {
-        // ignore transient WS send error
-      }
-    }
-    await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/heartbeat`, {
-      method: 'POST',
-      body: JSON.stringify({
-        userId,
-        ...(options?.user ? { user: options.user } : {}),
-        ...(typeof options?.seatIndex === 'number' && options.seatIndex >= 0
-          ? { seatIndex: options.seatIndex }
-          : {}),
-      }),
-    }).catch(() => {});
-  }
-
-  public async leavePartyRoom(roomId: string, userId: string): Promise<PartyRoom | null> {
-    try {
-      const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/leave`, {
-        method: 'POST',
-        body: JSON.stringify({ userId }),
-        keepalive: true,
-      });
-      if (res.ok) {
-        const data = await res.json().catch(() => null);
-        return (data?.room as PartyRoom) || null;
-      }
-    } catch {
-      // ignore transient network errors on exit
-    }
-    return null;
-  }
-
-  public async endPartyRoom(roomId: string, hostId: string): Promise<void> {
-    const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/end`, {
-      method: 'POST',
-      body: JSON.stringify({ hostId }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: 'Failed to end room' }));
-      throw new Error(err.error || 'Failed to end room');
-    }
-  }
-
-  public async fetchRoomParticipants(
-    roomId: string,
-    page = 1,
-    limit = 20
-  ): Promise<{ participants: LiveViewerInfo[]; totalCount: number; hasMore: boolean }> {
-    const res = await apiFetch(
-      `/api/rooms/${encodeURIComponent(roomId)}/participants?page=${page}&limit=${limit}`
-    );
-    if (!res.ok) return { participants: [], totalCount: 0, hasMore: false };
-    return await res.json();
-  }
-
-  public async sendRoomChat(
-    roomId: string,
-    sender: UserProfile,
-    text: string
-  ): Promise<ChatMessage> {
-    const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/chat`, {
-      method: 'POST',
-      body: JSON.stringify({ sender, text }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: 'Failed to send message' }));
-      throw new Error(err.error || 'Failed to send message');
-    }
-    const data = await res.json();
-    return data.message;
-  }
-
-  public async editRoomChat(
-    roomId: string,
-    userId: string,
-    messageId: string,
-    text: string
-  ): Promise<boolean> {
-    try {
-      const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/chat/edit`, {
-        method: 'POST',
-        body: JSON.stringify({ userId, messageId, text }),
-      });
-      return res.ok;
-    } catch {
-      return false;
-    }
-  }
-
-  public async sendRoomHeart(
-    roomId: string,
-    senderId: string,
-    count = 1,
-    options?: {
-      senderName?: string;
-      x?: number;
-      y?: number;
-      roomHostId?: string;
-      roomMeta?: { host?: UserProfile; title?: string; maxSeats?: number };
-    }
-  ): Promise<number> {
-    try {
-      const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/heart`, {
-        method: 'POST',
-        body: JSON.stringify({
-          senderId,
-          count,
-          senderName: options?.senderName,
-          x: options?.x,
-          y: options?.y,
-          roomHostId: options?.roomHostId,
-          roomMeta: options?.roomMeta,
-        }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        return data.likesCount || 0;
-      }
-    } catch {
-      // ignore
-    }
-    return 0;
-  }
-
-  public async recordRoomGift(
-    roomId: string,
-    sender: UserProfile,
-    recipient: UserProfile,
-    gift: GiftItem,
-    quantity: number,
-    eventId?: string
-  ): Promise<void> {
-    await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/gift`, {
-      method: 'POST',
-      body: JSON.stringify({ sender, recipient, gift, quantity, eventId }),
-    }).catch(() => {});
-  }
-
-  public async muteRoomSeat(
-    roomId: string,
-    hostId: string,
-    seatIndex: number,
-    muted: boolean
-  ): Promise<number[]> {
-    const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/mute_seat`, {
-      method: 'POST',
-      body: JSON.stringify({ hostId, seatIndex, muted }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: 'Failed to mute seat' }));
-      throw new Error(err.error || 'Failed to mute seat');
-    }
-    const data = await res.json();
-    return data.mutedSeatIndices || [];
-  }
-
-  public async leaveOwnSeat(roomId: string, userId: string): Promise<(UserProfile | null)[]> {
-    const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/leave_seat`, {
-      method: 'POST',
-      body: JSON.stringify({ userId }),
-    });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.seats || [];
-  }
-
-  public async takeSeatDirect(
-    roomId: string,
-    hostId: string,
-    seatIndex: number,
-    user: UserProfile,
-    roomMeta?: { host?: UserProfile; title?: string; maxSeats?: number; seats?: (UserProfile | null)[] }
-  ): Promise<(UserProfile | null)[]> {
-    const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/take_seat`, {
-      method: 'POST',
-      body: JSON.stringify({ hostId, seatIndex, user, roomMeta }),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({ error: 'Failed to assign seat' }));
-      throw new Error(err.error || 'Failed to assign seat');
-    }
-    const data = await res.json();
-    return data.seats || [];
-  }
-
-  public async acceptSeatInvite(
-    roomId: string,
-    userId: string,
-    seatIndex: number,
-    user: UserProfile,
-    roomMeta?: { host?: UserProfile; title?: string; maxSeats?: number }
-  ): Promise<{
-    success: boolean;
-    conflict?: boolean;
-    seats?: (UserProfile | null)[];
-    agoraToken?: string | null;
-    error?: string;
-  }> {
-    try {
-      const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/accept_invite`, {
-        method: 'POST',
-        body: JSON.stringify({ userId, seatIndex, user, roomMeta }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        return {
-          success: false,
-          conflict: res.status === 409,
-          seats: Array.isArray(data.seats) ? data.seats : undefined,
-          error: data.error || 'Could not accept seat invitation',
-        };
-      }
-      return {
-        success: true,
-        seats: Array.isArray(data.seats) ? data.seats : undefined,
-        agoraToken: data.agoraToken ?? null,
-      };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Could not accept seat invitation' };
-    }
-  }
-
-  public async sendRoomInvite(params: {
-    roomId: string;
-    hostId: string;
-    targetUserId: string;
-    targetUser?: UserProfile;
-    seatIndex?: number;
-    inviteType?: 'seat' | 'room';
-    roomMeta?: { host?: UserProfile; title?: string; maxSeats?: number };
-  }): Promise<{ success: boolean; invite?: any; error?: string }> {
-    try {
-      const res = await apiFetch(`/api/rooms/${encodeURIComponent(params.roomId)}/invite`, {
-        method: 'POST',
-        body: JSON.stringify({
-          hostId: params.hostId,
-          targetUserId: params.targetUserId,
-          targetUser: params.targetUser,
-          seatIndex: params.seatIndex,
-          inviteType: params.inviteType || 'seat',
-          roomMeta: params.roomMeta,
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        return { success: false, error: data.error || 'Could not send invitation' };
-      }
-      return { success: true, invite: data.invite };
-    } catch (err: any) {
-      return { success: false, error: err?.message || 'Could not send invitation' };
-    }
-  }
-
-  public async declineSeatInvite(
-    roomId: string,
-    userId: string,
-    userName?: string,
-    seatIndex?: number
-  ): Promise<{ success: boolean }> {
-    try {
-      const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/decline_invite`, {
-        method: 'POST',
-        body: JSON.stringify({ userId, userName, seatIndex }),
-      });
-      return { success: res.ok };
-    } catch {
-      return { success: false };
-    }
-  }
-
-  public async updateRoomSettings(
-    roomId: string,
-    hostId: string,
-    settings: {
-      isLocked?: boolean;
-      allowJoin?: boolean;
-      announcement?: string;
-      maxSeats?: number;
-      backgroundType?: 'preset' | 'host_dp' | 'custom';
-      backgroundId?: string;
-      backgroundImage?: string;
-      seatTheme?: 'default' | 'gold' | 'green';
-      seatDesign?: 'throne' | 'crystal' | 'cyber';
-    }
-  ): Promise<PartyRoom | null> {
-    const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/settings`, {
-      method: 'POST',
-      body: JSON.stringify({ hostId, ...settings }),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.room || null;
-  }
-
   // --- RANKINGS & ADMIN CONFIG API ---
 
   public async fetchTopBroadcasters(): Promise<{
@@ -1337,56 +841,6 @@ class LiveAndRoomService {
     }
     const data = await res.json();
     return data.config;
-  }
-
-  public async fetchAuthoritativeRoomState(roomId: string): Promise<{
-    existsOnServer: boolean;
-    roomSchemaVersion: number;
-    serverTime: number;
-    status: string;
-    hostId?: string;
-    hostPresent?: boolean;
-    hostExplicitlyLeft?: boolean;
-    maxSeats?: number;
-    seats: (UserProfile | null)[];
-    mutedSeatIndices?: number[];
-    connectedParticipantIds: string[];
-    lastSeenByUserId: Record<string, number>;
-    numericParticipants?: number;
-  } | null> {
-    if (!roomId) return null;
-    try {
-      const res = await apiFetch(`/api/rooms/${encodeURIComponent(roomId)}/authoritative-state`, {
-        method: 'GET',
-        cache: 'no-store',
-        timeoutMs: 6000,
-      });
-      if (!res.ok) return null;
-      const data = await res.json().catch(() => null);
-      if (!data || typeof data !== 'object') return null;
-      return {
-        existsOnServer: Boolean(data.existsOnServer),
-        roomSchemaVersion: Number(data.roomSchemaVersion || 2),
-        serverTime: Number(data.serverTime || Date.now()),
-        status: String(data.status || 'active'),
-        hostId: typeof data.hostId === 'string' ? data.hostId : undefined,
-        hostPresent: typeof data.hostPresent === 'boolean' ? data.hostPresent : undefined,
-        hostExplicitlyLeft: typeof data.hostExplicitlyLeft === 'boolean' ? data.hostExplicitlyLeft : undefined,
-        maxSeats: typeof data.maxSeats === 'number' ? data.maxSeats : undefined,
-        seats: Array.isArray(data.seats) ? data.seats : [],
-        mutedSeatIndices: Array.isArray(data.mutedSeatIndices) ? data.mutedSeatIndices : undefined,
-        connectedParticipantIds: Array.isArray(data.connectedParticipantIds)
-          ? data.connectedParticipantIds.map((id: unknown) => String(id))
-          : [],
-        lastSeenByUserId:
-          data.lastSeenByUserId && typeof data.lastSeenByUserId === 'object'
-            ? (data.lastSeenByUserId as Record<string, number>)
-            : {},
-        numericParticipants: typeof data.numericParticipants === 'number' ? data.numericParticipants : undefined,
-      };
-    } catch {
-      return null;
-    }
   }
 
   public async syncUser(user: UserProfile): Promise<void> {

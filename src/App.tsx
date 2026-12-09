@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo, lazy, Suspense } from 'react';
-import { Mic, MicOff, Maximize2, X, Radio, Download, RefreshCw, AlertTriangle } from 'lucide-react';
+import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
+import { Maximize2, X, Radio, Download, RefreshCw, AlertTriangle, Mic, MicOff } from 'lucide-react';
 import { 
   ScreenType, 
   UserProfile, 
@@ -7,14 +7,12 @@ import {
   PartyRoom, 
   GiftItem,
   GiftCelebrationEvent,
-  SeatedGiftRecipient,
   Conversation,
   PlatformViewMode,
   PKMatchSession,
   PKMatchInvitation,
   VideoItem,
   BroadcasterRankingEntry,
-  RoomKickRecord,
   HostModeratorRecord,
   NotificationItem,
   NotificationCategory,
@@ -63,28 +61,21 @@ import {
   isNativeAndroidApp,
   requestOneTimeInstallMediaPermissions,
 } from './utils/mediaDeviceHelper';
-import { agoraRtcService } from './utils/agoraRtcService';
-import { buildPartyAgoraChannelName } from './utils/agoraChannel';
 import { 
   subscribeFirestoreLiveStreams, 
-  subscribeFirestorePartyRooms, 
   subscribeFirestoreVideos,
   createFirestoreLiveStream,
-  createFirestorePartyRoom,
   endFirestoreLiveStream,
-  deleteFirestorePartyRoom,
   cleanupStaleOwnFirestoreSessions,
   syncFirestoreFollow
 } from './services/firestoreService';
 import {
   sendFirestoreLiveGiftEvent,
-  sendFirestoreRoomGiftEvent,
 } from './services/firestoreRealtimeService';
 import { liveAndRoomService } from './services/liveAndRoomService';
-import { EMPTY_ROOM_CLEANUP_MS, PARTY_EMPTY_ROOM_CLEANUP_MS } from './shared/roomLifecycleConfig';
+import { PARTY_EMPTY_ROOM_CLEANUP_MS } from './shared/roomLifecycleConfig';
 import {
   processBatchGiftTransaction,
-  processGiftTransaction,
   subscribeUserWallet,
   subscribeUserEarnings,
   subscribeWalletSettings,
@@ -100,17 +91,11 @@ import {
   subscribeBlockedMe,
 } from './services/blockService';
 import {
-  subscribeMyActiveRoomKicks,
-  getActiveKickForRoom,
-  formatRemainingKickTime,
+  assignHostModerator,
+  MAX_HOST_MODERATORS,
   subscribeHostModerators,
   removeHostModerator,
 } from './services/roomModerationService';
-import {
-  clampPartyMaxSeatsForHostLevel,
-  enforcePartyRoomSeatPolicy,
-  isSeatLockedByHostLevel,
-} from './utils/partySeatRules';
 import { getFirebaseUserEmail, getOrCreateDeviceId, isAuthorizedAdminEmail } from './utils/adminAuth';
 import { BannedDeviceRecord, subscribeDeviceBanStatus } from './services/adminService';
 import {
@@ -177,9 +162,6 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
 const ActiveLiveScreen = lazyWithRetry(() =>
   import('./components/screens/ActiveLiveScreen').then((m) => ({ default: m.ActiveLiveScreen }))
 );
-const AudioRoomScreen = lazyWithRetry(() =>
-  import('./components/screens/AudioRoomScreen').then((m) => ({ default: m.AudioRoomScreen }))
-);
 const MessagesScreen = lazyWithRetry(() =>
   import('./components/screens/MessagesScreen').then((m) => ({ default: m.MessagesScreen }))
 );
@@ -192,8 +174,11 @@ const VideoFeedScreen = lazyWithRetry(() =>
 const CreateLiveScreen = lazyWithRetry(() =>
   import('./components/screens/CreateLiveScreen').then((m) => ({ default: m.CreateLiveScreen }))
 );
-const CreateRoomScreen = lazyWithRetry(() =>
-  import('./components/screens/CreateRoomScreen').then((m) => ({ default: m.CreateRoomScreen }))
+const CreatePartyRoomScreen = lazyWithRetry(() =>
+  import('./components/screens/CreatePartyRoomScreen').then((m) => ({ default: m.CreatePartyRoomScreen }))
+);
+const PartyRoomScreen = lazyWithRetry(() =>
+  import('./components/screens/PartyRoomScreen').then((m) => ({ default: m.PartyRoomScreen }))
 );
 const RankingsScreen = lazyWithRetry(() =>
   import('./components/screens/RankingsScreen').then((m) => ({ default: m.RankingsScreen }))
@@ -216,6 +201,16 @@ const LevelAndVIPModal = lazyWithRetry(() =>
 const AdminProgressionModal = lazyWithRetry(() =>
   import('./components/screens/AdminProgressionModal').then((m) => ({ default: m.AdminProgressionModal }))
 );
+import {
+  partyRoomService,
+  subscribePartyDirectorySocket,
+  type PartyRoomJoinPayload,
+  type PartyRoomState,
+} from './services/partyRoomService';
+import {
+  partyRoomAudioEngine,
+  type PartyAudioSnapshot,
+} from './services/partyRoomAudioEngine';
 
 // Modals
 import { GiftShopModal } from './components/screens/GiftShopModal';
@@ -244,36 +239,26 @@ import { AccountSwitcherModal } from './components/profile/AccountSwitcherModal'
 import { SecureAccountPasswordCard } from './components/auth/SecureAccountPasswordCard';
 
 /**
- * Monitors `partyRooms` and `liveStreams` and automatically removes any record
+ * Monitors `liveStreams` and automatically removes any record
  * that has remained in `'empty'` status for more than 5 seconds (`PARTY_EMPTY_ROOM_CLEANUP_MS`).
  */
 function useAutoRemoveEmptySessions({
-  partyRooms,
   liveStreams,
-  setPartyRooms,
   setLiveStreams,
-  onRoomPruned,
   onLivePruned,
   emptyTimeoutMs = PARTY_EMPTY_ROOM_CLEANUP_MS,
 }: {
-  partyRooms: PartyRoom[];
   liveStreams: LiveStream[];
-  setPartyRooms: React.Dispatch<React.SetStateAction<PartyRoom[]>>;
   setLiveStreams: React.Dispatch<React.SetStateAction<LiveStream[]>>;
-  onRoomPruned?: (roomId: string) => void;
   onLivePruned?: (streamId: string) => void;
   emptyTimeoutMs?: number;
 }) {
-  const emptyRoomSinceRef = useRef<Map<string, number>>(new Map());
   const emptyLiveSinceRef = useRef<Map<string, number>>(new Map());
-  const onRoomPrunedRef = useRef(onRoomPruned);
   const onLivePrunedRef = useRef(onLivePruned);
-  onRoomPrunedRef.current = onRoomPruned;
   onLivePrunedRef.current = onLivePruned;
 
   useEffect(() => {
     const now = Date.now();
-    const roomTracker = emptyRoomSinceRef.current;
     const liveTracker = emptyLiveSinceRef.current;
 
     const getExpiryAt = (
@@ -296,11 +281,6 @@ function useAutoRemoveEmptySessions({
       return emptyDeadline;
     };
 
-    const currentRoomIds = new Set(partyRooms.map((r) => r.id));
-    for (const id of roomTracker.keys()) {
-      if (!currentRoomIds.has(id)) roomTracker.delete(id);
-    }
-
     const currentLiveIds = new Set(liveStreams.map((s) => s.id));
     for (const id of liveTracker.keys()) {
       if (!currentLiveIds.has(id)) liveTracker.delete(id);
@@ -308,17 +288,6 @@ function useAutoRemoveEmptySessions({
 
     let earliestExpiryAt = Infinity;
     let hasImmediateExpiry = false;
-
-    for (const room of partyRooms) {
-      const expiryAt = getExpiryAt(room, roomTracker);
-      if (expiryAt !== null) {
-        if (expiryAt <= now) {
-          hasImmediateExpiry = true;
-        } else if (expiryAt < earliestExpiryAt) {
-          earliestExpiryAt = expiryAt;
-        }
-      }
-    }
 
     for (const stream of liveStreams) {
       const expiryAt = getExpiryAt(stream, liveTracker);
@@ -332,33 +301,6 @@ function useAutoRemoveEmptySessions({
     }
 
     const pruneExpired = (checkNow: number) => {
-      const expiredRoomIds = new Set<string>();
-      for (const r of partyRooms) {
-        if (r.status !== 'empty') continue;
-        const startedAt =
-          typeof r.emptySince === 'number' && r.emptySince > 0
-            ? r.emptySince
-            : roomTracker.get(r.id) ?? checkNow;
-        const deadline =
-          typeof r.closesAt === 'number' && r.closesAt > 0
-            ? Math.min(startedAt + emptyTimeoutMs, r.closesAt)
-            : startedAt + emptyTimeoutMs;
-        if (deadline <= checkNow) {
-          expiredRoomIds.add(r.id);
-        }
-      }
-
-      if (expiredRoomIds.size > 0) {
-        expiredRoomIds.forEach((id) => {
-          roomTracker.delete(id);
-          onRoomPrunedRef.current?.(id);
-        });
-        setPartyRooms((prev) => {
-          const next = prev.filter((r) => !(expiredRoomIds.has(r.id) && r.status === 'empty'));
-          return next.length === prev.length ? prev : next;
-        });
-      }
-
       const expiredLiveIds = new Set<string>();
       for (const s of liveStreams) {
         if (s.status !== 'empty') continue;
@@ -404,14 +346,22 @@ function useAutoRemoveEmptySessions({
     return () => {
       clearTimeout(timer);
     };
-  }, [partyRooms, liveStreams, setPartyRooms, setLiveStreams, emptyTimeoutMs]);
+  }, [liveStreams, setLiveStreams, emptyTimeoutMs]);
 }
+
+const DISABLED_BROADCAST_SCREENS: ReadonlySet<ScreenType> = new Set<ScreenType>([]);
 
 export default function App() {
   // Navigation & Screen State
   const [currentScreen, setCurrentScreen] = useState<ScreenType>('splash');
-  const [viewMode, setViewMode] = useState<PlatformViewMode>('responsive');
   const [refreshTick, setRefreshTick] = useState<number>(0);
+
+  const navigateSafely = useCallback((screen: ScreenType) => {
+    if (DISABLED_BROADCAST_SCREENS.has(screen)) {
+      return;
+    }
+    setCurrentScreen(screen);
+  }, []);
 
   // Reset root scroll cleanly whenever navigating between screens
   useEffect(() => {
@@ -424,27 +374,17 @@ export default function App() {
   // Application Data States (live backend + Cloud Firestore)
   const [currentUser, setCurrentUser] = useState<UserProfile>(getInitialUserProfile);
   const [liveStreams, setLiveStreams] = useState<LiveStream[]>([]);
-  const [partyRooms, setPartyRooms] = useState<PartyRoom[]>([]);
   const [videos, setVideos] = useState<VideoItem[]>([]);
   const [topBroadcasters, setTopBroadcasters] = useState<BroadcasterRankingEntry[]>([]);
   const endedLiveIdsRef = useRef<Set<string>>(new Set());
-  const endedRoomIdsRef = useRef<Set<string>>(new Set());
   const backendLiveIdsRef = useRef<Set<string>>(new Set());
-  const backendRoomIdsRef = useRef<Set<string>>(new Set());
-  const hostLeftRoomCleanupTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const hostLeftLiveCleanupTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
 
-  // Automatically remove any partyRoom or liveStream that stays in 'empty' status for > 5 seconds
+  // Automatically remove any liveStream that stays in 'empty' status for > 5 seconds
   useAutoRemoveEmptySessions({
-    partyRooms,
     liveStreams,
-    setPartyRooms,
     setLiveStreams,
     emptyTimeoutMs: PARTY_EMPTY_ROOM_CLEANUP_MS,
-    onRoomPruned: (roomId) => {
-      endedRoomIdsRef.current.add(roomId);
-      backendRoomIdsRef.current.delete(roomId);
-    },
     onLivePruned: (streamId) => {
       endedLiveIdsRef.current.add(streamId);
       backendLiveIdsRef.current.delete(streamId);
@@ -454,14 +394,20 @@ export default function App() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [gifts, setGifts] = useState<GiftItem[]>(ALL_500_GIFTS);
 
-  // Active Broadcast State
+  // Active Broadcast & Party Room State
+  const [partyRooms, setPartyRooms] = useState<PartyRoomState[]>([]);
+  const [activePartyRoom, setActivePartyRoom] = useState<PartyRoomState | null>(null);
+  const [activePartyJoinPayload, setActivePartyJoinPayload] = useState<PartyRoomJoinPayload | null>(null);
+  const [isPartyRoomMinimized, setIsPartyRoomMinimized] = useState(false);
+  const [partyRoomExitSignal, setPartyRoomExitSignal] = useState(0);
+  const [partyAudioSnap, setPartyAudioSnap] = useState<PartyAudioSnapshot | null>(null);
+  const activePartyRoomRef = useRef<PartyRoomState | null>(null);
+  activePartyRoomRef.current = activePartyRoom;
+
   const [activeLiveStream, setActiveLiveStream] = useState<LiveStream | null>(null);
-  const [activeAudioRoom, setActiveAudioRoom] = useState<PartyRoom | null>(null);
   const activeLiveStreamRef = useRef<LiveStream | null>(null);
-  const activeAudioRoomRef = useRef<PartyRoom | null>(null);
   const currentScreenRef = useRef<ScreenType>(currentScreen);
   activeLiveStreamRef.current = activeLiveStream;
-  activeAudioRoomRef.current = activeAudioRoom;
   currentScreenRef.current = currentScreen;
 
   // Modals & Sheets Visibility
@@ -499,31 +445,9 @@ export default function App() {
   const [navigatingProfileUser, setNavigatingProfileUser] = useState<UserProfile | null>(null);
   const [activeChatUser, setActiveChatUser] = useState<UserProfile | null>(null);
 
-  // Live & Party Room Minimize State (keeps room mounted & connected while navigating other screens)
-  const [isAudioRoomMinimized, setIsAudioRoomMinimized] = useState(false);
+  // Solo Live Minimize State
   const [isLiveStreamMinimized, setIsLiveStreamMinimized] = useState(false);
-  const [audioRoomMiniMeta, setAudioRoomMiniMeta] = useState({
-    isSeated: false,
-    isMicMuted: false,
-    participantCount: 1,
-    seatedCount: 1,
-  });
-  const [audioRoomExitSignal, setAudioRoomExitSignal] = useState(0);
-  const [audioRoomToggleMicSignal, setAudioRoomToggleMicSignal] = useState(0);
   const [liveStreamExitSignal, setLiveStreamExitSignal] = useState(0);
-  const handleAudioMiniStateChange = useCallback(
-    (next: { isSeated: boolean; isMicMuted: boolean; participantCount: number; seatedCount: number }) => {
-      setAudioRoomMiniMeta((prev) =>
-        prev.isSeated === next.isSeated &&
-        prev.isMicMuted === next.isMicMuted &&
-        prev.participantCount === next.participantCount &&
-        prev.seatedCount === next.seatedCount
-          ? prev
-          : next
-      );
-    },
-    []
-  );
 
   // Reels Pagination & Merged Feed State
   const [firestoreReels, setFirestoreReels] = useState<VideoItem[]>([]);
@@ -534,10 +458,9 @@ export default function App() {
   const [isLoadingMoreReels, setIsLoadingMoreReels] = useState(false);
   const previousAuthUidRef = useRef<string | null>(auth.currentUser?.uid || null);
 
-  // User Blocking & Party Room Kick Moderation State (Real-time Firestore + Backend Sync)
+  // User Blocking & Moderation State (Real-time Firestore + Backend Sync)
   const [blockedUsers, setBlockedUsers] = useState<BlockedUserRecord[]>([]);
   const [blockedByUserIds, setBlockedByUserIds] = useState<string[]>([]);
-  const [activeRoomKicks, setActiveRoomKicks] = useState<RoomKickRecord[]>([]);
   const [appToast, setAppToast] = useState<string | null>(null);
   const appToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const walletSettingsRef = useRef(DEFAULT_WALLET_SETTINGS);
@@ -554,9 +477,7 @@ export default function App() {
   });
   const seenPushBannerIdsRef = useRef<Set<string>>(new Set());
   const liveStreamsRef = useRef<LiveStream[]>([]);
-  const partyRoomsRef = useRef<PartyRoom[]>([]);
   liveStreamsRef.current = liveStreams;
-  partyRoomsRef.current = partyRooms;
 
   const showAppToast = (msg: string) => {
     setAppToast(msg);
@@ -668,13 +589,12 @@ export default function App() {
     };
   }, [runVersionCompatibilityCheck]);
 
-  // Subscribe to current user's blocked list, users who blocked current user, active party room kicks & lifetime moderators
+  // Subscribe to current user's blocked list, users who blocked current user & lifetime moderators
   useEffect(() => {
     const uid = authenticatedUid;
     if (!uid) {
       setBlockedUsers([]);
       setBlockedByUserIds([]);
-      setActiveRoomKicks([]);
       setMyModerators([]);
       return;
     }
@@ -685,11 +605,9 @@ export default function App() {
     const unsubBlockedMe = subscribeBlockedMe(uid, (ids) => {
       setBlockedByUserIds(ids);
     });
-    const unsubRoomKicks = subscribeMyActiveRoomKicks(uid, (kicks) => {
-      setActiveRoomKicks(kicks);
-    });
     const unsubMyMods = subscribeHostModerators(uid, (mods) => {
       setMyModerators(mods);
+      void partyRoomService.syncHostModerators(uid, mods).catch(() => {});
     });
 
     // Also react immediately to real-time WebSocket block/unblock push events
@@ -706,7 +624,6 @@ export default function App() {
     return () => {
       unsubByMe();
       unsubBlockedMe();
-      unsubRoomKicks();
       unsubMyMods();
       unsubWsBlocks();
     };
@@ -729,7 +646,6 @@ export default function App() {
 
       if (action === 'open_chat' || (!action && payload.type === 'messages')) {
         setActiveLiveStream(null);
-        setActiveAudioRoom(null);
         setCurrentScreen('messages');
         if (senderId && senderId !== currentUser.id) {
           profileService.getUserProfile(senderId).then((u) => {
@@ -744,7 +660,6 @@ export default function App() {
           (s) => s.id === targetId || (senderId && s.host.id === senderId)
         );
         if (match) {
-          setActiveAudioRoom(null);
           setActiveLiveStream(match);
           setCurrentScreen('live_active');
         } else {
@@ -754,16 +669,7 @@ export default function App() {
       }
 
       if (action === 'open_room') {
-        const match = partyRoomsRef.current.find(
-          (r) => r.id === targetId || (senderId && r.host.id === senderId)
-        );
-        if (match) {
-          setActiveLiveStream(null);
-          setActiveAudioRoom(match);
-          setCurrentScreen('audio_room');
-        } else {
-          setCurrentScreen('rooms');
-        }
+        setCurrentScreen('rooms');
         return;
       }
 
@@ -774,21 +680,18 @@ export default function App() {
 
       if (action === 'open_store') {
         setActiveLiveStream(null);
-        setActiveAudioRoom(null);
         setCurrentScreen('store');
         return;
       }
 
       if (action === 'open_reels') {
         setActiveLiveStream(null);
-        setActiveAudioRoom(null);
         setCurrentScreen('videos');
         return;
       }
 
       if (action === 'open_agency') {
         setActiveLiveStream(null);
-        setActiveAudioRoom(null);
         setNavigatingProfileUser(null);
         setCurrentScreen('profile');
         return;
@@ -814,14 +717,12 @@ export default function App() {
           profileService.getUserProfile(lookupId).then((u) => {
             if (u) {
               setActiveLiveStream(null);
-              setActiveAudioRoom(null);
               setNavigatingProfileUser(u);
               setCurrentScreen('profile');
             }
           }).catch(() => {});
         } else {
           setActiveLiveStream(null);
-          setActiveAudioRoom(null);
           setNavigatingProfileUser(null);
           setCurrentScreen('profile');
         }
@@ -977,7 +878,7 @@ export default function App() {
     return () => unbind();
   }, [handleNotificationDeepAction]);
 
-  // Real-time ejection if the host of an active live stream or party room blocks the current user
+  // Real-time ejection if the host of an active live stream blocks the current user
   useEffect(() => {
     if (
       activeLiveStream &&
@@ -990,37 +891,6 @@ export default function App() {
       showAppToast('You can no longer view or interact with this live stream.');
     }
   }, [activeLiveStream, blockedByUserIds, currentUser.id]);
-
-  useEffect(() => {
-    if (
-      activeAudioRoom &&
-      activeAudioRoom.host.id !== currentUser.id &&
-      blockedByUserIds.includes(activeAudioRoom.host.id)
-    ) {
-      setActiveAudioRoom(null);
-      setCurrentScreen('rooms');
-      showAppToast('You have been blocked by this host and cannot access their party room.');
-    }
-  }, [activeAudioRoom, blockedByUserIds, currentUser.id]);
-
-  // Real-time ejection if the host kicks the current user from an active party room
-  useEffect(() => {
-    if (!activeAudioRoom || activeAudioRoom.host.id === currentUser.id) return;
-    const activeKick = getActiveKickForRoom(
-      activeRoomKicks,
-      activeAudioRoom.id,
-      activeAudioRoom.host.id
-    );
-    if (activeKick) {
-      setActiveAudioRoom(null);
-      setCurrentScreen('rooms');
-      showAppToast(
-        activeKick.durationType === 'session'
-          ? 'You were kicked from this party stream and cannot re-enter this session.'
-          : `You were kicked from this party room (${formatRemainingKickTime(activeKick)}).`
-      );
-    }
-  }, [activeAudioRoom, activeRoomKicks, currentUser.id]);
 
   const handleBlockUser = async (target: UserProfile) => {
     if (!target?.id || target.id === currentUser.id) return;
@@ -1060,16 +930,68 @@ export default function App() {
     showAppToast(`Unblocked ${targetName || 'user'}.`);
   };
 
+  const handleAddModerator = async (
+    targetUser: UserProfile
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!targetUser?.id || !currentUser?.id || targetUser.id === currentUser.id) {
+      return { success: false, error: 'Invalid user selected.' };
+    }
+    if (myModerators.some((m) => m.moderatorUserId === targetUser.id)) {
+      return { success: false, error: `${targetUser.name} is already one of your Moderators.` };
+    }
+    if (myModerators.length >= MAX_HOST_MODERATORS) {
+      const err = `Maximum ${MAX_HOST_MODERATORS} permanent moderators reached. Remove one first.`;
+      showAppToast(err);
+      return { success: false, error: err };
+    }
+
+    let record: HostModeratorRecord = {
+      id: `${currentUser.id}_${targetUser.id}`,
+      hostId: currentUser.id,
+      moderatorUserId: targetUser.id,
+      moderatorName: targetUser.name || 'Moderator',
+      moderatorUsername: targetUser.username || '',
+      moderatorDisplayId: targetUser.displayId || '',
+      moderatorAvatar: targetUser.avatar || '',
+      assignedByName: currentUser.name || 'Host',
+      assignedAt: Date.now(),
+    };
+
+    if (auth.currentUser?.uid === currentUser.id) {
+      const res = await assignHostModerator({
+        hostId: currentUser.id,
+        hostName: currentUser.name,
+        targetUser,
+      });
+      if (!res.success) {
+        if (res.error) showAppToast(res.error);
+        return { success: false, error: res.error };
+      }
+      if (res.record) record = res.record;
+    }
+
+    const updatedList = [
+      record,
+      ...myModerators.filter((m) => m.moderatorUserId !== targetUser.id),
+    ].slice(0, MAX_HOST_MODERATORS);
+    setMyModerators(updatedList);
+    void partyRoomService.syncHostModerators(currentUser.id, updatedList).catch(() => {});
+    showAppToast(`Added ${targetUser.name} as a Permanent Moderator! 🛡️`);
+    return { success: true };
+  };
+
   const handleRemoveModerator = async (moderatorUserId: string, moderatorName?: string) => {
     if (!moderatorUserId || !currentUser?.id) return;
-    const res = await removeHostModerator({
-      hostId: currentUser.id,
-      moderatorUserId,
-    });
-    if (res.success) {
-      setMyModerators((prev) => prev.filter((m) => m.moderatorUserId !== moderatorUserId));
-      showAppToast(`Removed ${moderatorName || 'user'} from your Moderators.`);
+    if (auth.currentUser?.uid === currentUser.id) {
+      await removeHostModerator({
+        hostId: currentUser.id,
+        moderatorUserId,
+      });
     }
+    const updatedList = myModerators.filter((m) => m.moderatorUserId !== moderatorUserId);
+    setMyModerators(updatedList);
+    void partyRoomService.syncHostModerators(currentUser.id, updatedList).catch(() => {});
+    showAppToast(`Removed ${moderatorName || 'user'} from your Moderators.`);
   };
 
   // PK Battle Real-Time States
@@ -1150,13 +1072,12 @@ export default function App() {
             currentScreenRef.current === 'live_active' &&
             (curLive.host?.id === h1Id || curLive.host?.id === h2Id)
         );
-        // CRITICAL: NEVER hijack users seated inside a Party Room or browsing other screens into a Live Broadcast!
         if (isParticipatingHost || isWatchingPKHostLive) {
           setActivePKSession(sess);
           setIsPKInviteModalOpen(false);
           setIsPKModalOpen(false);
           setIncomingPKInvite(null);
-          if (isParticipatingHost && !activeAudioRoomRef.current) {
+          if (isParticipatingHost) {
             setCurrentScreen('live_active');
           }
         }
@@ -1234,24 +1155,14 @@ export default function App() {
 
   const handleOpenPKFromNav = () => {
     if (activeLiveStream) {
-      // Only the actual host who started this live stream can initiate a PK invitation
       if (currentUser.id === activeLiveStream.host.id) {
         setIsPKInviteModalOpen(true);
         setCurrentScreen('live_active');
       } else {
-        // Ordinary viewer cannot send PK invitations on behalf of host
         console.warn('Only the live broadcast host can initiate a PK battle.');
       }
     } else {
-      // If user has their own live stream, open it; otherwise navigate to Create Live
-      const myStream = liveStreams.find((s) => s.host.id === currentUser.id);
-      if (myStream) {
-        setActiveLiveStream(myStream);
-        setIsPKInviteModalOpen(true);
-        setCurrentScreen('live_active');
-      } else {
-        setCurrentScreen('create_live');
-      }
+      setIsPKModalOpen(true);
     }
   };
 
@@ -1290,11 +1201,6 @@ export default function App() {
         setCurrentScreen('home');
         return true;
       }
-      if (currentScreen === 'audio_room') {
-        setActiveAudioRoom(null);
-        setCurrentScreen('rooms');
-        return true;
-      }
 
       // 3. Navigate back to Home from child screens
       if ([
@@ -1302,7 +1208,6 @@ export default function App() {
         'settings',
         'upload_video',
         'create_live',
-        'create_room',
         'rankings',
         'messages',
         'chat',
@@ -1348,7 +1253,11 @@ export default function App() {
     setBlockedByUserIds([]);
     setConversations([]);
     setActiveLiveStream(null);
-    setActiveAudioRoom(null);
+    setActivePartyRoom(null);
+    setActivePartyJoinPayload(null);
+    setIsPartyRoomMinimized(false);
+    setPartyAudioSnap(null);
+    void partyRoomAudioEngine.disconnect().catch(() => {});
     setActivePKSession(null);
     setIncomingPKInvite(null);
     setPkWinnerSession(null);
@@ -1401,6 +1310,74 @@ export default function App() {
     return () => unsubscribe();
   }, [maybePromptGooglePasswordLink]);
 
+  // Real-Time Party Room Directory Sync (Backend REST + Live WebSocket + Firestore Card Mirror)
+  useEffect(() => {
+    let active = true;
+    const backendRoomsMap = new Map<string, PartyRoomState>();
+    const firestoreRoomsMap = new Map<string, PartyRoomState>();
+
+    const publishMergedRooms = () => {
+      if (!active) return;
+      const merged = new Map<string, PartyRoomState>();
+      firestoreRoomsMap.forEach((room, id) => {
+        if (room && room.status !== 'closed' && room.status !== 'empty') {
+          merged.set(id, room);
+        }
+      });
+      // Backend engine state is authoritative when present
+      backendRoomsMap.forEach((room, id) => {
+        if (room && room.status !== 'closed' && room.status !== 'empty') {
+          merged.set(id, room);
+        } else {
+          merged.delete(id);
+        }
+      });
+      const list = Array.from(merged.values()).sort(
+        (a, b) => (b.numericParticipants || 0) - (a.numericParticipants || 0) || (b.startTime || 0) - (a.startTime || 0)
+      );
+      setPartyRooms(list);
+    };
+
+    partyRoomService
+      .listRooms()
+      .then((rooms) => {
+        if (!active) return;
+        backendRoomsMap.clear();
+        rooms.forEach((r) => {
+          if (r?.id && r.status !== 'closed') backendRoomsMap.set(r.id, r);
+        });
+        publishMergedRooms();
+      })
+      .catch(() => {});
+
+    const unsubWs = subscribePartyDirectorySocket((evt) => {
+      if (!evt?.roomId) return;
+      if (evt.action === 'closed' || !evt.room || evt.room.status === 'closed' || evt.room.status === 'empty') {
+        backendRoomsMap.delete(evt.roomId);
+        firestoreRoomsMap.delete(evt.roomId);
+      } else {
+        backendRoomsMap.set(evt.roomId, evt.room);
+      }
+      publishMergedRooms();
+    });
+
+    const unsubFs = partyRoomService.subscribeFirestorePartyRooms((rooms) => {
+      firestoreRoomsMap.clear();
+      rooms.forEach((r) => {
+        if (r?.id && r.status !== 'closed' && r.status !== 'empty') {
+          firestoreRoomsMap.set(r.id, r);
+        }
+      });
+      publishMergedRooms();
+    });
+
+    return () => {
+      active = false;
+      unsubWs();
+      unsubFs();
+    };
+  }, []);
+
   // Real-Time Backend Discovery & WebSocket Broadcast Sync
   useEffect(() => {
     let active = true;
@@ -1447,76 +1424,15 @@ export default function App() {
       setActiveLiveStream((prev) => (prev && prev.id === incoming.id ? { ...prev, ...incoming } : prev));
     };
 
-    const dedupePartyRoomsByHost = (items: PartyRoom[]): PartyRoom[] => {
-      const now = Date.now();
-      const sorted = [...items]
-        .filter((r) => {
-          if (!r?.id || endedRoomIdsRef.current.has(r.id) || r.status === 'closed') return false;
-          if (r.status === 'empty' && typeof r.closesAt === 'number' && r.closesAt <= now) return false;
-          const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
-          if (lastBeat > 0 && now - lastBeat >= EMPTY_ROOM_CLEANUP_MS) return false;
-          return true;
-        })
-        .sort(
-          (a, b) =>
-            (b.hostLastSeen || b.updatedAt || b.startTime || 0) -
-              (a.hostLastSeen || a.updatedAt || a.startTime || 0) ||
-            (b.startTime || 0) - (a.startTime || 0)
-        );
-      const byHost = new Map<string, PartyRoom>();
-      for (const r of sorted) {
-        const hostKey = r.host?.id || r.id;
-        if (!byHost.has(hostKey)) {
-          byHost.set(hostKey, enforcePartyRoomSeatPolicy(r));
-        }
-      }
-      return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
-    };
-
-    const upsertRoom = (rawIncoming: PartyRoom) => {
-      if (!rawIncoming?.id || endedRoomIdsRef.current.has(rawIncoming.id)) return;
-      const incoming = enforcePartyRoomSeatPolicy(rawIncoming);
-      if (incoming.status === 'closed') {
-        backendRoomIdsRef.current.delete(incoming.id);
-        setPartyRooms((prev) => prev.filter((r) => r.id !== incoming.id));
-        return;
-      }
-      backendRoomIdsRef.current.add(incoming.id);
-      setPartyRooms((prev) => {
-        const exists = prev.some((r) => r.id === incoming.id);
-        const updated = exists
-          ? prev.map((r) => (r.id === incoming.id ? enforcePartyRoomSeatPolicy({ ...r, ...incoming }) : r))
-          : [incoming, ...prev];
-        return dedupePartyRoomsByHost(updated);
-      });
-      setActiveAudioRoom((prev) => {
-        if (!prev || prev.id !== incoming.id) return prev;
-        // CRITICAL: Never let a stale/empty Express directory snapshot overwrite seated occupants in activeAudioRoom!
-        const prevSeats = Array.isArray(prev.seats) ? prev.seats : [];
-        const incSeats = Array.isArray(incoming.seats) ? incoming.seats : [];
-        const prevOccupied = prevSeats.filter(Boolean).length;
-        const incOccupied = incSeats.filter(Boolean).length;
-        const preservedSeats =
-          prevOccupied > incOccupied && prevOccupied > 0 ? prevSeats : incoming.seats;
-        return enforcePartyRoomSeatPolicy({
-          ...prev,
-          ...incoming,
-          seats: preservedSeats,
-        });
-      });
-    };
-
     const loadRealtimeBackendState = async () => {
       try {
-        const [streams, rooms, rankings] = await Promise.all([
+        const [streams, rankings] = await Promise.all([
           liveAndRoomService.fetchActiveStreams(),
-          liveAndRoomService.fetchActiveRooms(),
           liveAndRoomService.fetchTopBroadcasters(),
         ]);
         if (!active) return;
 
         backendLiveIdsRef.current = new Set(streams.map((s) => s.id));
-        backendRoomIdsRef.current = new Set(rooms.map((r) => r.id));
 
         setLiveStreams((prev) => {
           const mergedMap = new Map<string, LiveStream>();
@@ -1527,17 +1443,6 @@ export default function App() {
             if (!endedLiveIdsRef.current.has(s.id)) mergedMap.set(s.id, s);
           });
           return dedupeLiveStreamsByHost(Array.from(mergedMap.values()));
-        });
-
-        setPartyRooms((prev) => {
-          const mergedMap = new Map<string, PartyRoom>();
-          prev.forEach((r) => {
-            if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
-          });
-          rooms.forEach((r) => {
-            if (!endedRoomIdsRef.current.has(r.id)) mergedMap.set(r.id, enforcePartyRoomSeatPolicy(r));
-          });
-          return dedupePartyRoomsByHost(Array.from(mergedMap.values()));
         });
 
         setTopBroadcasters(rankings.broadcasters);
@@ -1630,95 +1535,12 @@ export default function App() {
               : s
           )
         );
-      } else if (event === 'room:directory_updated' && payload) {
-        if (payload.action === 'ended' && payload.roomId) {
-          endedRoomIdsRef.current.add(payload.roomId);
-          backendRoomIdsRef.current.delete(payload.roomId);
-          setPartyRooms((prev) => prev.filter((r) => r.id !== payload.roomId));
-          if (activeAudioRoomRef.current?.id === payload.roomId) {
-            setActiveAudioRoom(null);
-            if (currentScreenRef.current === 'audio_room') {
-              setCurrentScreen('rooms');
-            }
-          }
-        } else if (payload.room) {
-          endedRoomIdsRef.current.delete(payload.room.id);
-          upsertRoom(payload.room as PartyRoom);
-        }
-      } else if (event === 'room:closed' && payload?.roomId) {
-        endedRoomIdsRef.current.add(payload.roomId);
-        backendRoomIdsRef.current.delete(payload.roomId);
-        setPartyRooms((prev) => prev.filter((r) => r.id !== payload.roomId));
-        if (activeAudioRoomRef.current?.id === payload.roomId) {
-          setActiveAudioRoom(null);
-          if (currentScreenRef.current === 'audio_room') {
-            setCurrentScreen('rooms');
-          }
-        }
-      } else if (
-        (event === 'room:updated' ||
-          event === 'room:state_updated' ||
-          event === 'room:participant_joined' ||
-          event === 'room:participant_left' ||
-          event === 'room:seat_occupied' ||
-          event === 'room:seat_vacated' ||
-          event === 'room:empty_countdown_started' ||
-          event === 'room:reactivated') &&
-        payload?.room
-      ) {
-        upsertRoom(payload.room as PartyRoom);
-      } else if (event === 'room:seat_muted' && payload?.roomId && Array.isArray(payload.mutedSeatIndices)) {
-        setPartyRooms((prev) =>
-          prev.map((r) =>
-            r.id === payload.roomId ? { ...r, mutedSeatIndices: payload.mutedSeatIndices } : r
-          )
-        );
-        setActiveAudioRoom((prev) =>
-          prev && prev.id === payload.roomId
-            ? { ...prev, mutedSeatIndices: payload.mutedSeatIndices }
-            : prev
-        );
-      } else if (event === 'room:room_invited' && payload?.roomId) {
-        setActivePushBanner({
-          id: payload.id || `room_inv_${Date.now()}`,
-          type: 'rooms',
-          title: 'Party Room Invitation',
-          message: `${payload.fromHost?.name || 'Host'} invited you to join "${payload.roomTitle || 'Party Room'}"`,
-          avatar: payload.fromHost?.avatar || '',
-          senderId: payload.fromHost?.id,
-          senderName: payload.fromHost?.name,
-          actionType: 'open_room',
-          targetId: payload.roomId,
-          priority: 'high',
-          createdAtMs: Date.now(),
-        });
       }
     });
 
-    // Lightweight client safety sweep: hide explicitly closed rooms or truly abandoned orphaned Firestore docs
-    // CRITICAL: Never drop active rooms confirmed by the backend (backendRoomIdsRef) and never permanently
-    // blacklist a room into endedRoomIdsRef from a stale timestamp guess!
     const ORPHAN_FIRESTORE_STALE_MS = 15 * 60 * 1000;
     const expirySweep = setInterval(() => {
       const now = Date.now();
-      setPartyRooms((prev) => {
-        const filtered = prev.filter((r) => {
-          if (r.status === 'closed') {
-            endedRoomIdsRef.current.add(r.id);
-            backendRoomIdsRef.current.delete(r.id);
-            return false;
-          }
-          if (backendRoomIdsRef.current.has(r.id)) {
-            return true;
-          }
-          const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
-          if (lastBeat > 0 && now - lastBeat >= ORPHAN_FIRESTORE_STALE_MS) {
-            return false;
-          }
-          return true;
-        });
-        return filtered.length === prev.length ? prev : filtered;
-      });
       setLiveStreams((prev) => {
         const filtered = prev.filter((s) => {
           if (s.status === 'empty') {
@@ -1919,87 +1741,8 @@ export default function App() {
       });
     });
 
-    // Clean up ONLY genuinely stale/abandoned room or live cards left behind from a prior closed session
-    // (never deletes active or recently started broadcasts)
-    void cleanupStaleOwnFirestoreSessions(activeAudioRoom?.id || null, activeLiveStream?.id || null);
-
-    const unsubRooms = subscribeFirestorePartyRooms((remoteRooms) => {
-      // Merge Firestore party rooms with authoritative backend lifecycle state & enforce strictly 1 card per host.id
-      const now = Date.now();
-      const ORPHAN_FIRESTORE_STALE_MS = 15 * 60 * 1000;
-      setPartyRooms((prev) => {
-        const merged = new Map<string, PartyRoom>();
-        remoteRooms.forEach((r) => {
-          const isBackendLive = backendRoomIdsRef.current.has(r.id);
-          const lastBeat = r.hostLastSeen || r.updatedAt || r.startTime || 0;
-          if (
-            !endedRoomIdsRef.current.has(r.id) &&
-            r.status !== 'closed' &&
-            !(r.status === 'empty' && typeof r.closesAt === 'number' && r.closesAt <= now) &&
-            (isBackendLive || !(lastBeat > 0 && now - lastBeat >= ORPHAN_FIRESTORE_STALE_MS))
-          ) {
-            merged.set(r.id, enforcePartyRoomSeatPolicy(r));
-          }
-        });
-        prev.forEach((existing) => {
-          if (endedRoomIdsRef.current.has(existing.id) || existing.status === 'closed') return;
-          if (existing.status === 'empty' && typeof existing.closesAt === 'number' && existing.closesAt <= now) return;
-          const isBackendLive = backendRoomIdsRef.current.has(existing.id);
-          const lastBeat = existing.hostLastSeen || existing.updatedAt || existing.startTime || 0;
-          if (!isBackendLive && lastBeat > 0 && now - lastBeat >= ORPHAN_FIRESTORE_STALE_MS) return;
-          if (isBackendLive) {
-            const fsItem = merged.get(existing.id);
-            if (fsItem) {
-              const fsSeats = Array.isArray(fsItem.seats) ? fsItem.seats : [];
-              const exSeats = Array.isArray(existing.seats) ? existing.seats : [];
-              const fsSeatedCount = fsSeats.filter(Boolean).length;
-              const exSeatedCount = exSeats.filter(Boolean).length;
-              const bestSeats = fsSeatedCount >= exSeatedCount ? fsSeats : exSeats;
-              const bestMaxSeats =
-                typeof fsItem.maxSeats === 'number' && fsItem.maxSeats >= bestSeats.length
-                  ? fsItem.maxSeats
-                  : existing.maxSeats;
-              const bestParticipants = Math.max(
-                typeof existing.numericParticipants === 'number' ? existing.numericParticipants : 0,
-                typeof fsItem.numericParticipants === 'number' ? fsItem.numericParticipants : 0,
-                bestSeats.filter(Boolean).length
-              );
-              merged.set(
-                existing.id,
-                enforcePartyRoomSeatPolicy({
-                  ...fsItem,
-                  ...existing,
-                  maxSeats: bestMaxSeats,
-                  seats: bestSeats,
-                  hostLastSeen: Math.max(fsItem.hostLastSeen || 0, existing.hostLastSeen || 0, now),
-                  updatedAt: Math.max(fsItem.updatedAt || 0, existing.updatedAt || 0, now),
-                  numericParticipants: bestParticipants,
-                  participantCount: String(bestParticipants),
-                })
-              );
-            } else {
-              merged.set(existing.id, enforcePartyRoomSeatPolicy(existing));
-            }
-          }
-        });
-        // Strictly collapse to ONE newest card per host.id
-        const byHost = new Map<string, PartyRoom>();
-        Array.from(merged.values())
-          .sort(
-            (a, b) =>
-              (b.hostLastSeen || b.updatedAt || b.startTime || 0) -
-                (a.hostLastSeen || a.updatedAt || a.startTime || 0) ||
-              (b.startTime || 0) - (a.startTime || 0)
-          )
-          .forEach((r) => {
-            const hostKey = r.host?.id || r.id;
-            if (!byHost.has(hostKey)) {
-              byHost.set(hostKey, r);
-            }
-          });
-        return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
-      });
-    });
+    // Clean up ONLY genuinely stale/abandoned live cards left behind from a prior closed session
+    void cleanupStaleOwnFirestoreSessions(null, activeLiveStream?.id || null);
 
     const unsubReels = subscribeReelsFeed(authenticatedUid, REELS_PAGE_SIZE, (snapshot) => {
       setFirestoreReels(snapshot.reels);
@@ -2025,15 +1768,13 @@ export default function App() {
       unsubGiftCatalog();
       unsubLevels();
       unsubStreams();
-      unsubRooms();
       unsubReels();
       unsubVideos();
     };
   }, [authenticatedUid, currentDeviceId]);
 
-  // Global Pull-to-Refresh handler: refreshes Solo Live, Party Rooms,
-  // Rankings, User Profile/Wallet/Levels, and notifies the active screen to re-fetch fresh data
-  // without tearing down active Firestore onSnapshot streams.
+  // Global Pull-to-Refresh handler: refreshes Solo Live, Rankings, User Profile/Wallet/Levels,
+  // and notifies the active screen to re-fetch fresh data without tearing down active Firestore streams.
   const handleGlobalAppRefresh = useCallback(async (): Promise<PullToRefreshResult> => {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       return { offline: true, message: 'No internet connection' };
@@ -2043,9 +1784,17 @@ export default function App() {
       // 1. Refresh real-time backend live streams, party rooms & rankings in parallel
       const [streams, rooms, rankings] = await Promise.all([
         liveAndRoomService.fetchActiveStreams().catch(() => null),
-        liveAndRoomService.fetchActiveRooms().catch(() => null),
+        partyRoomService.listRooms().catch(() => null),
         liveAndRoomService.fetchTopBroadcasters().catch(() => null),
       ]);
+
+      if (Array.isArray(rooms)) {
+        setPartyRooms(
+          rooms
+            .filter((r) => r && r.status !== 'closed' && r.status !== 'empty')
+            .sort((a, b) => (b.numericParticipants || 0) - (a.numericParticipants || 0) || (b.startTime || 0) - (a.startTime || 0))
+        );
+      }
 
       if (Array.isArray(streams)) {
         backendLiveIdsRef.current = new Set(streams.map((s) => s.id));
@@ -2067,27 +1816,6 @@ export default function App() {
           return Array.from(byHost.values()).sort(
             (a, b) => (b.numericViewers || 0) - (a.numericViewers || 0) || (b.startTime || 0) - (a.startTime || 0)
           );
-        });
-      }
-
-      if (Array.isArray(rooms)) {
-        backendRoomIdsRef.current = new Set(rooms.map((r) => r.id));
-        setPartyRooms((prev) => {
-          const mergedMap = new Map<string, PartyRoom>();
-          prev.forEach((r) => {
-            if (!endedRoomIdsRef.current.has(r.id) && r.status !== 'closed') mergedMap.set(r.id, r);
-          });
-          rooms.forEach((r) => {
-            if (!endedRoomIdsRef.current.has(r.id) && r.status !== 'closed') mergedMap.set(r.id, r);
-          });
-          const byHost = new Map<string, PartyRoom>();
-          Array.from(mergedMap.values())
-            .sort((a, b) => (b.startTime || 0) - (a.startTime || 0))
-            .forEach((r) => {
-              const hostKey = r.host?.id || r.id;
-              if (!byHost.has(hostKey)) byHost.set(hostKey, r);
-            });
-          return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
         });
       }
 
@@ -2113,7 +1841,7 @@ export default function App() {
         }
       }
 
-      // 4. If user is inside an active Solo Live or Party Room, refresh its snapshot cleanly without disconnecting Agora
+      // 4. If user is inside an active Solo Live, refresh its snapshot cleanly
       if (activeLiveStream?.id) {
         try {
           const liveRef = doc(db, 'live_streams', activeLiveStream.id);
@@ -2124,19 +1852,6 @@ export default function App() {
           }
         } catch {
           // keep active stream intact
-        }
-      }
-
-      if (activeAudioRoom?.id) {
-        try {
-          const roomRef = doc(db, 'party_rooms', activeAudioRoom.id);
-          const roomSnap = await getDocFromServer(roomRef).catch(() => getDoc(roomRef));
-          if (roomSnap.exists()) {
-            const data = roomSnap.data() as Partial<PartyRoom>;
-            setActiveAudioRoom((prev) => (prev && prev.id === activeAudioRoom.id ? { ...prev, ...data } : prev));
-          }
-        } catch {
-          // keep active room intact
         }
       }
 
@@ -2155,7 +1870,7 @@ export default function App() {
         message: typeof navigator !== 'undefined' && navigator.onLine === false ? 'No internet connection' : 'Refreshed',
       };
     }
-  }, [authenticatedUid, activeLiveStream?.id, activeAudioRoom?.id, currentScreen]);
+  }, [authenticatedUid, activeLiveStream?.id, currentScreen]);
 
   // One-time install Camera & Microphone permission onboarding:
   // Asks ONCE after app install/first login (both Android APK & installed Web App/PWA),
@@ -2336,58 +2051,37 @@ export default function App() {
       setCurrentScreen('live_active');
       return;
     }
-    // Close any active minimized audio room before joining a video live stream
-    if (activeAudioRoom) {
-      setActiveAudioRoom(null);
-      setIsAudioRoomMinimized(false);
+    if (activePartyRoomRef.current) {
+      setPartyRoomExitSignal((n) => n + 1);
+      setActivePartyRoom(null);
+      setActivePartyJoinPayload(null);
+      setIsPartyRoomMinimized(false);
     }
     setActiveLiveStream(stream);
     setIsLiveStreamMinimized(false);
     setCurrentScreen('live_active');
   };
 
-  // Handler: Select & Open an Audio Party Room
+  // Instant Party Room Join (with prefetch cache + audio collision guard)
   const handleSelectRoom = (room: PartyRoom) => {
-    if (room.host.id !== currentUser.id && isBlockedRelationship(room.host.id)) {
-      showAppToast(
-        isBlockedByMe(room.host.id)
-          ? `Unblock ${room.host.name} to join their party room.`
-          : 'You cannot join or interact with this party room.'
-      );
-      return;
-    }
-    if (room.host.id !== currentUser.id) {
-      const activeKick = getActiveKickForRoom(activeRoomKicks, room.id, room.host.id, Date.now(), currentUser.id);
-      if (activeKick) {
-        showAppToast(
-          activeKick.durationType === 'session'
-            ? 'You were kicked from this party stream and cannot re-enter this session.'
-            : `You are kicked from this room (${formatRemainingKickTime(activeKick)}).`
-        );
-        return;
-      }
-    }
-    // If tapping the currently minimized party room, restore full screen seamlessly with zero reconnect!
-    if (activeAudioRoom && activeAudioRoom.id === room.id) {
-      setIsAudioRoomMinimized(false);
+    if (!room?.id) return;
+    // Already in this Party Room (minimized or active) -> restore instantaneously
+    if (activePartyRoomRef.current && activePartyRoomRef.current.id === room.id) {
+      setIsPartyRoomMinimized(false);
       setCurrentScreen('audio_room');
       return;
     }
-    // Close any active minimized live stream before entering a party room
-    if (activeLiveStream) {
+    // Close any active Solo Live before entering a Party Room so audio channels never collide
+    if (activeLiveStreamRef.current) {
+      setLiveStreamExitSignal((n) => n + 1);
       setActiveLiveStream(null);
       setIsLiveStreamMinimized(false);
     }
-    // Cancel any pending 5-second host-left cleanup timer if Host re-enters their room in time
-    const pendingHostCleanup = hostLeftRoomCleanupTimersRef.current.get(room.id);
-    if (pendingHostCleanup) {
-      clearTimeout(pendingHostCleanup);
-      hostLeftRoomCleanupTimersRef.current.delete(room.id);
-    }
-    // Prefetch Agora broadcaster token immediately on room tap so voice connects in ~1s!
-    agoraRtcService.prefetchRtcToken(buildPartyAgoraChannelName(room.id), currentUser.id, 'broadcaster');
-    setActiveAudioRoom(room);
-    setIsAudioRoomMinimized(false);
+    // Start immediate prefetch so join + RTC credentials resolve in parallel with screen mount
+    partyRoomService.prefetchJoinRoom(room.id, currentUser);
+    setActivePartyJoinPayload(null);
+    setActivePartyRoom(room as PartyRoomState);
+    setIsPartyRoomMinimized(false);
     setCurrentScreen('audio_room');
   };
 
@@ -2483,8 +2177,6 @@ export default function App() {
         ...prev.filter((s) => s.id !== finalStream.id && s.host?.id !== activeUid),
       ];
     });
-    setActiveAudioRoom(null);
-    setIsAudioRoomMinimized(false);
     setActiveLiveStream(finalStream);
     setCurrentScreen('live_active');
 
@@ -2521,142 +2213,7 @@ export default function App() {
       .catch(() => {});
   };
 
-  // Handler: Create / Refresh Party Room (Canonical single ID per host — refreshes same card, zero duplicates!)
-  const handleCreateRoom = async (newRoom: PartyRoom) => {
-    const activeUid = auth.currentUser?.uid || newRoom.host.id;
-    const canonicalRoomId = `party_${activeUid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 96) || Date.now()}`;
-    const pendingRoomCleanup = hostLeftRoomCleanupTimersRef.current.get(canonicalRoomId);
-    if (pendingRoomCleanup) {
-      clearTimeout(pendingRoomCleanup);
-      hostLeftRoomCleanupTimersRef.current.delete(canonicalRoomId);
-    }
-    const normalizedHost: UserProfile = {
-      ...newRoom.host,
-      id: activeUid,
-    };
-    const safeMaxSeats = clampPartyMaxSeatsForHostLevel(newRoom.maxSeats, normalizedHost.level);
-    const normalizedSeats: (UserProfile | null)[] = Array(safeMaxSeats).fill(null);
-    if (Array.isArray(newRoom.seats)) {
-      for (let idx = 0; idx < Math.min(safeMaxSeats, newRoom.seats.length); idx++) {
-        const seat = newRoom.seats[idx];
-        if (seat && !isSeatLockedByHostLevel(idx, normalizedHost.level)) {
-          normalizedSeats[idx] = idx === 0 || seat.id === newRoom.host.id ? normalizedHost : seat;
-        }
-      }
-    }
-    if (!normalizedSeats[0]) {
-      normalizedSeats[0] = normalizedHost;
-    }
-
-    const now = Date.now();
-    const normalizedRoom: PartyRoom = {
-      ...newRoom,
-      id: canonicalRoomId,
-      maxSeats: safeMaxSeats,
-      host: normalizedHost,
-      seats: normalizedSeats,
-      status: 'active',
-      hostPresent: true,
-      isOwnerPresent: true,
-      emptySince: null,
-      closesAt: null,
-      startTime: now,
-      updatedAt: now,
-      hostLastSeen: now,
-    };
-
-    endedRoomIdsRef.current.delete(normalizedRoom.id);
-    backendRoomIdsRef.current.add(normalizedRoom.id);
-
-    const withTimeout = <T,>(promise: Promise<T>, ms: number, fallback: T): Promise<T> =>
-      new Promise<T>((resolve) => {
-        let settled = false;
-        const timer = setTimeout(() => {
-          if (!settled) {
-            settled = true;
-            resolve(fallback);
-          }
-        }, ms);
-        promise
-          .then((res) => {
-            if (!settled) {
-              settled = true;
-              clearTimeout(timer);
-              resolve(res);
-            }
-          })
-          .catch(() => {
-            if (!settled) {
-              settled = true;
-              clearTimeout(timer);
-              resolve(fallback);
-            }
-          });
-      });
-
-    const firestoreRoomPromise = createFirestorePartyRoom(normalizedRoom).catch((err) => {
-      console.error('[Firestore] Party room card creation failed:', err);
-      return null;
-    });
-
-    const [confirmedRoom] = await Promise.all([
-      withTimeout(liveAndRoomService.createPartyRoom(normalizedRoom), 3000, normalizedRoom),
-      withTimeout(firestoreRoomPromise, 4000, null),
-    ]);
-
-    const finalRoom: PartyRoom = enforcePartyRoomSeatPolicy({
-      ...normalizedRoom,
-      ...confirmedRoom,
-      id: normalizedRoom.id,
-      maxSeats: safeMaxSeats,
-      status: 'active',
-      hostPresent: true,
-      isOwnerPresent: true,
-      emptySince: null,
-      closesAt: null,
-      hostLastSeen: now,
-      updatedAt: now,
-      host: {
-        ...(confirmedRoom.host || normalizedHost),
-        id: activeUid,
-        level: normalizedHost.level,
-      },
-      seats: normalizedRoom.seats,
-    });
-
-    // Replace any older card for the same host.id so strictly 1 Party Room card exists per host
-    setPartyRooms((prev) => {
-      prev.forEach((old) => {
-        if (old.id !== finalRoom.id && old.host?.id === activeUid) {
-          endedRoomIdsRef.current.add(old.id);
-          backendRoomIdsRef.current.delete(old.id);
-          void deleteFirestorePartyRoom(old.id).catch(() => {});
-        }
-      });
-      return [
-        finalRoom,
-        ...prev.filter((r) => r.id !== finalRoom.id && r.host?.id !== activeUid),
-      ];
-    });
-    agoraRtcService.prefetchRtcToken(buildPartyAgoraChannelName(finalRoom.id), activeUid, 'broadcaster');
-    setActiveLiveStream(null);
-    setIsLiveStreamMinimized(false);
-    setActivePKSession(null);
-    setActiveAudioRoom(finalRoom);
-    setCurrentScreen('audio_room');
-
-    // Notify all followers that this host opened a Party Room
-    void notifyFollowersOfLiveOrRoom({
-      hostId: activeUid,
-      hostName: finalRoom.host.name,
-      hostAvatar: finalRoom.host.avatar,
-      mode: 'room',
-      targetId: finalRoom.id,
-      sessionTitle: finalRoom.title,
-    }).catch(() => {});
-  };
-
-  // Handlers for Mic Button & Plus Button workflows
+  // Handlers for Plus Button (Video Upload) workflow — Broadcast / Room launch menu disabled
   const handleCameraRecordingComplete = (blob: Blob, url: string) => {
     setStagedVideoData({ url, file: blob });
     setCurrentScreen('upload_video');
@@ -2739,32 +2296,6 @@ export default function App() {
   const liveCoinsGuardRef = useRef<number>(currentUser.coins);
   liveCoinsGuardRef.current = currentUser.coins;
 
-  // Live seated participants in the active Party Room for the Gift Drawer DP selector (Send to All / 1-by-1)
-  const partySeatedRecipients: SeatedGiftRecipient[] = useMemo(() => {
-    const inParty = Boolean(activeAudioRoom && !isAudioRoomMinimized && currentScreen === 'audio_room');
-    if (!inParty || !activeAudioRoom) return [];
-    const seen = new Set<string>();
-    const list: SeatedGiftRecipient[] = [];
-    const rawSeats = Array.isArray(activeAudioRoom.seats) ? activeAudioRoom.seats : [];
-    rawSeats.forEach((occupant, idx) => {
-      if (!occupant || !occupant.id || seen.has(occupant.id)) return;
-      seen.add(occupant.id);
-      list.push({
-        user: occupant,
-        seatIndex: idx,
-        isHost: idx === 0 || occupant.id === activeAudioRoom.host?.id,
-      });
-    });
-    if (list.length === 0 && activeAudioRoom.host?.id) {
-      list.push({
-        user: activeAudioRoom.host,
-        seatIndex: 0,
-        isHost: true,
-      });
-    }
-    return list;
-  }, [activeAudioRoom, isAudioRoomMinimized, currentScreen]);
-
   // Handler: Send Gift (Strict atomic wallet settlement FIRST; zero free gifts; exact combo clamping; VIP decoupled)
   const handleSendGift = async (
     gift: GiftItem,
@@ -2774,6 +2305,7 @@ export default function App() {
       isSendToAll?: boolean;
       comboCount?: number;
       comboGroupId?: string;
+      roomId?: string;
     }
   ): Promise<SendGiftSettlementResult> => {
     const rawRecipients = Array.isArray(recipientOrList) ? recipientOrList : [recipientOrList];
@@ -2840,16 +2372,14 @@ export default function App() {
     // Unique idempotency key for this gift / combo step
     const giftEventId = `gift_${currentUser.id.slice(0, 8)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const senderSnapshot = currentUser;
-    const inActiveLive = Boolean(activeLiveStream && !isLiveStreamMinimized && currentScreen === 'live_active');
-    const inActivePartyRoom = Boolean(activeAudioRoom && !isAudioRoomMinimized && currentScreen === 'audio_room');
-    const inVideosScreen = currentScreen === 'videos';
-    const targetRoomId = inActivePartyRoom && activeAudioRoom ? activeAudioRoom.id : undefined;
+    const targetPartyRoomId = options?.roomId || undefined;
+    const inActiveLive = !targetPartyRoomId && Boolean(activeLiveStream && !isLiveStreamMinimized && currentScreen === 'live_active');
+    const inVideosScreen = !targetPartyRoomId && currentScreen === 'videos';
     const targetStreamId = inActiveLive && activeLiveStream ? activeLiveStream.id : undefined;
-    const targetRoomHostId = inActivePartyRoom && activeAudioRoom ? activeAudioRoom.host.id : undefined;
     const targetStreamHostId = inActiveLive && activeLiveStream ? activeLiveStream.host.id : undefined;
 
     // 1. MANDATORY FIRST STEP: Authoritative Atomic Wallet Deduction & Multi-Recipient / Combo Clamping
-    //    No animation, no room broadcast, no PK score, and no level gain may happen until this succeeds.
+    //    No animation, no broadcast, no PK score, and no level gain may happen until this succeeds.
     const settlement = await processBatchGiftTransaction(
       senderSnapshot,
       allowedRecipients,
@@ -2857,8 +2387,8 @@ export default function App() {
       requestedQuantity,
       walletSettingsRef.current,
       {
-        context: targetRoomId ? 'party_room' : targetStreamId ? 'live_stream' : 'direct',
-        roomId: targetRoomId || targetStreamId || '',
+        context: targetPartyRoomId ? 'party_room' : targetStreamId ? 'live_stream' : 'direct',
+        roomId: targetPartyRoomId || targetStreamId || '',
         idempotencyKey: giftEventId,
         isCombo: isComboSend,
         comboCount,
@@ -2903,30 +2433,31 @@ export default function App() {
     }
 
     // 2. Full-Screen Gift Animation (Triggered ONLY AFTER confirmed atomic Coin deduction)
-    setActiveGiftCelebration({
-      id: confirmedTxId,
-      gift,
-      sender: senderSnapshot.name,
-      senderId: senderSnapshot.id,
-      senderAvatar: senderSnapshot.avatar,
-      recipient: recipientDisplayLabel,
-      recipientId: primaryRecipient.id,
-      ...(recipientCount > 1 ? { recipientCount } : {}),
-      ...(isSendToAll ? { isSendToAll: true } : {}),
-      ...(comboCount ? { comboCount } : {}),
-      ...(comboGroupId ? { comboGroupId } : {}),
-      quantity: confirmedTotalGifts,
-      timestamp: Date.now(),
-      ...(targetRoomId
-        ? { roomId: targetRoomId, screenScope: 'party_room' as const }
-        : targetStreamId
+    //    Party Rooms render their own voice-safe synchronized overlay inside PartyRoomScreen.
+    if (!targetPartyRoomId) {
+      setActiveGiftCelebration({
+        id: confirmedTxId,
+        gift,
+        sender: senderSnapshot.name,
+        senderId: senderSnapshot.id,
+        senderAvatar: senderSnapshot.avatar,
+        recipient: recipientDisplayLabel,
+        recipientId: primaryRecipient.id,
+        ...(recipientCount > 1 ? { recipientCount } : {}),
+        ...(isSendToAll ? { isSendToAll: true } : {}),
+        ...(comboCount ? { comboCount } : {}),
+        ...(comboGroupId ? { comboGroupId } : {}),
+        quantity: confirmedTotalGifts,
+        timestamp: Date.now(),
+        ...(targetStreamId
           ? { streamId: targetStreamId, screenScope: 'live_stream' as const }
           : inVideosScreen
             ? { screenScope: 'videos' as const }
             : { screenScope: 'global' as const }),
-    });
+      });
+    }
 
-    // 3. Real-Time Broadcast to Host, Seated Guests, and Audience Viewers (Confirmed Quantity Only)
+    // 3. Real-Time Broadcast to Host and Audience Viewers (Confirmed Quantity Only)
     const displayRecipientProfile: UserProfile =
       recipientCount > 1
         ? { ...primaryRecipient, name: recipientDisplayLabel }
@@ -2954,36 +2485,6 @@ export default function App() {
         .recordLiveGift(targetStreamId, senderSnapshot, displayRecipientProfile, gift, confirmedTotalGifts, confirmedTxId)
         .then(() => liveAndRoomService.fetchTopBroadcasters())
         .then(({ broadcasters }) => setTopBroadcasters(broadcasters))
-        .catch(() => {});
-    } else if (targetRoomId) {
-      liveAndRoomService.emitRoomGiftRealtime(
-        targetRoomId,
-        senderSnapshot,
-        displayRecipientProfile,
-        gift,
-        confirmedTotalGifts,
-        confirmedTxId
-      );
-      void sendFirestoreRoomGiftEvent(
-        targetRoomId,
-        senderSnapshot,
-        primaryRecipient,
-        gift,
-        confirmedTotalGifts,
-        confirmedTxId,
-        senderSnapshot.id === targetRoomHostId,
-        {
-          allRecipientIds: allowedRecipients.map((r) => r.id),
-          recipientDisplayLabel,
-          recipientCount,
-          isSendToAll,
-          comboCount,
-          comboGroupId,
-          perRecipientQuantity: confirmedRounds,
-        }
-      );
-      liveAndRoomService
-        .recordRoomGift(targetRoomId, senderSnapshot, displayRecipientProfile, gift, confirmedTotalGifts, confirmedTxId)
         .catch(() => {});
     }
 
@@ -3148,8 +2649,10 @@ export default function App() {
           eventKey: 'new_follower',
         }).catch(() => {});
       }
+      return result.isFollowing;
     } catch (err) {
       console.warn('Toggle follow notice:', err);
+      return undefined;
     }
   };
 
@@ -3164,17 +2667,17 @@ export default function App() {
       return;
     }
     setViewingProfileUser(null);
-    if (activeAudioRoom && !isAudioRoomMinimized) {
-      setIsAudioRoomMinimized(true);
-    }
     if (activeLiveStream && !isLiveStreamMinimized) {
       setIsLiveStreamMinimized(true);
+    }
+    if (activePartyRoom && !isPartyRoomMinimized) {
+      setIsPartyRoomMinimized(true);
     }
     setActiveChatUser(user);
     setCurrentScreen('messages');
   };
 
-  // Filter out streams, party rooms, videos, and hosts belonging to users who permanently blocked the current user
+  // Filter out streams, rooms, videos, and hosts belonging to users who permanently blocked the current user
   // Also enforce strict active-broadcast check on Live cards so no offline/stale/empty cards appear
   const visibleLiveStreams = liveStreams.filter(
     (s) =>
@@ -3184,8 +2687,11 @@ export default function App() {
       s.hostPresent !== false &&
       (s.host.id === currentUser.id || !blockedByUserIds.includes(s.host.id))
   );
-  const visiblePartyRooms = partyRooms.filter(
-    (r) => r.host.id === currentUser.id || !blockedByUserIds.includes(r.host.id)
+  const visiblePartyRooms: PartyRoom[] = partyRooms.filter(
+    (r) =>
+      r.status !== 'closed' &&
+      r.status !== 'empty' &&
+      (r.host?.id === currentUser.id || !blockedByUserIds.includes(r.host?.id || ''))
   );
   const visibleVideos = videos.filter((v) => {
     const ownerId = v.creatorUid || v.creator?.id;
@@ -3279,8 +2785,8 @@ export default function App() {
   }
 
   const isShowingFullLive = Boolean(activeLiveStream && !isLiveStreamMinimized && currentScreen === 'live_active');
-  const isShowingFullAudioRoom = Boolean(activeAudioRoom && !isAudioRoomMinimized && currentScreen === 'audio_room');
-  isInActiveBroadcastRef.current = isShowingFullLive || isShowingFullAudioRoom;
+  const isShowingFullParty = Boolean(activePartyRoom && !isPartyRoomMinimized && currentScreen === 'audio_room');
+  isInActiveBroadcastRef.current = isShowingFullLive || isShowingFullParty;
 
   return (
     <div className="min-h-dvh-screen w-full bg-[#090611] text-white flex flex-col md:flex-row antialiased selection:bg-[#F328D5]/30">
@@ -3371,185 +2877,137 @@ export default function App() {
         </div>
       )}
 
-      {/* Persistent Audio Party Room Overlay (stays mounted when minimized so seat, Agora/WebRTC audio & WS stay connected) */}
-      {activeAudioRoom && (
-        <div className={isShowingFullAudioRoom ? 'fixed inset-0 z-50 w-full h-dvh-screen bg-[#060212]' : 'hidden'}>
+      {/* Persistent Party Room Overlay (stays mounted when minimized so real-time voice remains connected) */}
+      {activePartyRoom && (
+        <div className={isShowingFullParty ? 'fixed inset-0 z-50 w-full h-dvh-screen bg-[#090611]' : 'hidden'}>
           <Suspense fallback={null}>
-            <AudioRoomScreen
-            key={activeAudioRoom.id}
-            room={activeAudioRoom}
-            currentUser={currentUser}
-            isMinimized={!isShowingFullAudioRoom}
-            onMinimize={() => {
-              setActiveGiftCelebration(null);
-              setIsAudioRoomMinimized(true);
-              setCurrentScreen('home');
-            }}
-            onMiniStateChange={handleAudioMiniStateChange}
-            exitSignal={audioRoomExitSignal}
-            toggleMicSignal={audioRoomToggleMicSignal}
-            onClose={() => {
-              setActiveGiftCelebration(null);
-              setActiveAudioRoom(null);
-              setIsAudioRoomMinimized(false);
-              setCurrentScreen((prev) => (prev === 'audio_room' ? 'rooms' : prev));
-            }}
-            onUpdateRoom={(updatedRoom) => {
-              const enforced = enforcePartyRoomSeatPolicy(updatedRoom);
-              setActiveAudioRoom(enforced);
-              setPartyRooms((prev) =>
-                enforced.status === 'closed'
-                  ? prev.filter((r) => r.id !== enforced.id)
-                  : prev.map((r) => (r.id === enforced.id ? enforced : r))
-              );
-              // When the Host leaves their own Party Room, guarantee 5-second automatic Firestore room closure
-              if (enforced.host?.id === currentUser.id) {
-                const existingTimer = hostLeftRoomCleanupTimersRef.current.get(enforced.id);
-                if (enforced.status === 'empty' && enforced.hostPresent === false) {
-                  if (!existingTimer) {
-                    const delayMs =
-                      typeof enforced.closesAt === 'number' && enforced.closesAt > 0
-                        ? Math.max(0, Math.min(enforced.closesAt - Date.now(), PARTY_EMPTY_ROOM_CLEANUP_MS))
-                        : PARTY_EMPTY_ROOM_CLEANUP_MS;
-                    const timer = setTimeout(() => {
-                      hostLeftRoomCleanupTimersRef.current.delete(enforced.id);
-                      endedRoomIdsRef.current.add(enforced.id);
-                      backendRoomIdsRef.current.delete(enforced.id);
-                      setPartyRooms((prev) => prev.filter((r) => r.id !== enforced.id));
-                      deleteFirestorePartyRoom(enforced.id).catch((err) => {
-                        console.warn('[Firestore] Auto-close empty party room notice:', err);
-                      });
-                      liveAndRoomService.endPartyRoom(enforced.id, currentUser.id).catch(() => {});
-                    }, delayMs);
-                    hostLeftRoomCleanupTimersRef.current.set(enforced.id, timer);
+            <PartyRoomScreen
+              key={activePartyRoom.id}
+              initialRoom={activePartyRoom}
+              initialJoinPayload={
+                activePartyJoinPayload?.room.id === activePartyRoom.id ? activePartyJoinPayload : null
+              }
+              currentUser={currentUser}
+              isAdmin={isAuthorizedAdmin}
+              isMinimized={!isShowingFullParty}
+              exitSignal={partyRoomExitSignal}
+              onMinimize={() => {
+                setIsPartyRoomMinimized(true);
+                setCurrentScreen('rooms');
+              }}
+              onClose={() => {
+                setActivePartyRoom(null);
+                setActivePartyJoinPayload(null);
+                setIsPartyRoomMinimized(false);
+                setPartyAudioSnap(null);
+                setCurrentScreen((prev) => (prev === 'audio_room' ? 'rooms' : prev));
+              }}
+              onRoomUpdated={(updatedRoom) => {
+                setActivePartyRoom((prev) => (prev && prev.id === updatedRoom.id ? updatedRoom : prev));
+                setPartyRooms((prev) => {
+                  if (updatedRoom.status === 'closed' || updatedRoom.status === 'empty') {
+                    return prev.filter((r) => r.id !== updatedRoom.id);
                   }
-                } else if (enforced.status === 'active' && enforced.hostPresent === true && existingTimer) {
-                  clearTimeout(existingTimer);
-                  hostLeftRoomCleanupTimersRef.current.delete(enforced.id);
-                }
-              }
-            }}
-            onCloseRoom={(roomId) => {
-              const pendingTimer = hostLeftRoomCleanupTimersRef.current.get(roomId);
-              if (pendingTimer) {
-                clearTimeout(pendingTimer);
-                hostLeftRoomCleanupTimersRef.current.delete(roomId);
-              }
-              setActiveGiftCelebration(null);
-              endedRoomIdsRef.current.add(roomId);
-              backendRoomIdsRef.current.delete(roomId);
-              setPartyRooms((prev) => prev.filter((r) => r.id !== roomId));
-              setActiveAudioRoom(null);
-              setIsAudioRoomMinimized(false);
-              setCurrentScreen((prev) => (prev === 'audio_room' ? 'rooms' : prev));
-              deleteFirestorePartyRoom(roomId).catch((err) => {
-                console.warn('[Firestore] Party room delete notice:', err);
-              });
-            }}
-            onOpenGiftShop={(recipient) => {
-              setGiftRecipient(recipient);
-              setIsGiftShopOpen(true);
-            }}
-            onOpenWallet={() => setIsWalletOpen(true)}
-            onSelectUser={(u) => setViewingProfileUser(u)}
-            onOpenPK={handleOpenPKFromNav}
-            activeGiftCelebration={
-              activeGiftCelebration?.roomId === activeAudioRoom.id ? activeGiftCelebration : null
-            }
-            onGiftCelebrationFinished={handleGiftCelebrationFinished}
-            blockedUserIds={blockedUserIds}
-            blockedByUserIds={blockedByUserIds}
-            blockedUsers={blockedUsers}
-            activeRoomKicks={activeRoomKicks}
-            onBlockUser={handleBlockUser}
-            onUnblockUser={handleUnblockUser}
-            conversations={conversations}
-            unreadMessagesCount={unreadMessagesCount}
-          />
+                  const exists = prev.some((r) => r.id === updatedRoom.id);
+                  return exists
+                    ? prev.map((r) => (r.id === updatedRoom.id ? updatedRoom : r))
+                    : [updatedRoom, ...prev];
+                });
+              }}
+              onAudioStateChange={(snap) => setPartyAudioSnap(snap)}
+              onSelectUser={(u) => setViewingProfileUser(u)}
+              onToggleFollow={handleToggleFollow}
+              onOpenWallet={() => setIsWalletOpen(true)}
+              onBlockUser={handleBlockUser}
+              onKickedOut={(reason) => showAppToast(reason)}
+              onSendGift={handleSendGift}
+            />
           </Suspense>
         </div>
       )}
 
-      {/* Compact Blue Neon Floating Mini-Player Bar (Party Room Minimized) */}
-      {activeAudioRoom && !isShowingFullAudioRoom && (
+      {/* Compact Minimized Party Room Floating Mini-Bar */}
+      {activePartyRoom && !isShowingFullParty && (
         <div className="fixed bottom-[76px] md:bottom-5 right-3 left-3 sm:left-auto sm:w-80 z-[48] animate-fade-in">
-          <div className="flex items-center gap-2.5 p-2 pr-2.5 rounded-2xl bg-[#07152F]/95 backdrop-blur-xl border border-[#00D4FF]/60 shadow-[0_8px_28px_rgba(0,168,255,0.4)]">
+          <div className="flex items-center gap-2.5 p-2 pr-2.5 rounded-2xl bg-[#140A29]/95 backdrop-blur-xl border border-[#F328D5]/55 shadow-[0_8px_28px_rgba(243,40,213,0.32)]">
             <button
               type="button"
               onClick={() => {
-                setIsAudioRoomMinimized(false);
+                setIsPartyRoomMinimized(false);
                 setCurrentScreen('audio_room');
               }}
               className="flex items-center gap-2.5 flex-1 min-w-0 text-left"
               title="Tap to return to Party Room"
             >
               <div className="relative shrink-0">
-                {activeAudioRoom.host?.avatar ? (
+                {activePartyRoom.host?.avatar ? (
                   <img
-                    src={activeAudioRoom.host.avatar}
-                    alt={activeAudioRoom.title}
-                    className="w-10 h-10 rounded-full object-cover ring-2 ring-[#00D4FF] shadow-[0_0_12px_rgba(0,212,255,0.65)]"
+                    src={activePartyRoom.host.avatar}
+                    alt={activePartyRoom.title}
+                    className="w-10 h-10 rounded-full object-cover ring-2 ring-[#F328D5]"
                   />
                 ) : (
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#00A8FF] to-[#2563EB] ring-2 ring-[#00D4FF] flex items-center justify-center text-xs font-black">
-                    {(activeAudioRoom.title || 'P').charAt(0).toUpperCase()}
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#F328D5] to-[#7C3AED] ring-2 ring-[#F328D5] flex items-center justify-center text-xs font-black">
+                    {(activePartyRoom.host?.name || 'P').charAt(0).toUpperCase()}
                   </div>
                 )}
-                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full bg-emerald-400 border-2 border-[#07152F] animate-pulse" />
+                <span className="absolute -bottom-0.5 -right-0.5 px-1 rounded-full bg-emerald-500 text-[7px] font-black text-white border border-[#140A29]">
+                  VOICE
+                </span>
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-black text-white truncate leading-tight">
-                  {activeAudioRoom.title}
+                  {activePartyRoom.title}
                 </p>
-                <p className="text-[10px] font-bold text-cyan-300 truncate flex items-center gap-1 mt-0.5">
-                  <Radio className="w-3 h-3 text-[#00D4FF] shrink-0 animate-pulse" />
+                <p className="text-[10px] font-bold text-fuchsia-300 truncate flex items-center gap-1 mt-0.5">
+                  <Radio className="w-3 h-3 text-[#F328D5] shrink-0" />
                   <span>
-                    {audioRoomMiniMeta.isSeated
-                      ? audioRoomMiniMeta.isMicMuted
-                        ? 'On Seat • Mic Muted'
-                        : 'On Seat • Mic Live'
-                      : `Party Live • ${audioRoomMiniMeta.participantCount} online`}
+                    {partyAudioSnap?.connectionState === 'connected'
+                      ? `${activePartyRoom.numericParticipants || 1} in room • Live`
+                      : partyAudioSnap?.connectionState === 'reconnecting'
+                        ? 'Reconnecting voice…'
+                        : 'Connecting voice…'}
                   </span>
                 </p>
               </div>
             </button>
 
-            {audioRoomMiniMeta.isSeated && (
+            {(partyAudioSnap?.role === 'host' || partyAudioSnap?.role === 'guest') && (
               <button
                 type="button"
-                onClick={() => setAudioRoomToggleMicSignal((n) => n + 1)}
+                onClick={() => {
+                  const nextMuted = !partyAudioSnap.isMicMuted;
+                  void partyRoomAudioEngine.setMicMuted(nextMuted).catch(() => {});
+                  void partyRoomService.setSelfMicMuted(activePartyRoom.id, currentUser.id, nextMuted).catch(() => {});
+                }}
                 className={`w-8 h-8 rounded-full border flex items-center justify-center shrink-0 transition-all active:scale-95 ${
-                  audioRoomMiniMeta.isMicMuted
-                    ? 'bg-rose-950/90 border-rose-500/60 text-rose-300'
-                    : 'bg-[#0C2A57] border-[#00D4FF]/60 text-cyan-200'
+                  partyAudioSnap.isMicMuted
+                    ? 'bg-rose-600/30 border-rose-400/50 text-rose-200'
+                    : 'bg-emerald-500/25 border-emerald-400/50 text-emerald-200'
                 }`}
-                title={audioRoomMiniMeta.isMicMuted ? 'Unmute Mic' : 'Mute Mic'}
+                title={partyAudioSnap.isMicMuted ? 'Unmute Mic' : 'Mute Mic'}
               >
-                {audioRoomMiniMeta.isMicMuted ? (
-                  <MicOff className="w-3.5 h-3.5" />
-                ) : (
-                  <Mic className="w-3.5 h-3.5" />
-                )}
+                {partyAudioSnap.isMicMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
               </button>
             )}
 
             <button
               type="button"
               onClick={() => {
-                setIsAudioRoomMinimized(false);
+                setIsPartyRoomMinimized(false);
                 setCurrentScreen('audio_room');
               }}
-              className="w-8 h-8 rounded-full bg-[#0C2A57] hover:bg-[#133C7A] border border-[#00D4FF]/55 text-cyan-200 flex items-center justify-center shrink-0 transition-all active:scale-95"
-              title="Restore Full Screen"
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-white flex items-center justify-center shrink-0 transition-all active:scale-95"
+              title="Restore Party Room"
             >
               <Maximize2 className="w-3.5 h-3.5" />
             </button>
 
             <button
               type="button"
-              onClick={() => setAudioRoomExitSignal((n) => n + 1)}
+              onClick={() => setPartyRoomExitSignal((n) => n + 1)}
               className="w-8 h-8 rounded-full bg-rose-600/80 hover:bg-rose-600 border border-rose-400/45 text-white flex items-center justify-center shrink-0 transition-all active:scale-95"
-              title="Exit Party Room"
+              title={activePartyRoom.host?.id === currentUser.id ? 'End Party Room' : 'Leave Party Room'}
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -3629,14 +3087,10 @@ export default function App() {
           if (screen === 'profile') {
             setNavigatingProfileUser(null);
           }
-          setCurrentScreen(screen);
+          navigateSafely(screen);
         }}
-        onOpenCreateLive={() => {
-          setCurrentScreen('create_live');
-        }}
-        onOpenCreateRoom={() => {
-          setCurrentScreen('create_room');
-        }}
+        onOpenCreateLive={() => setCurrentScreen('create_live')}
+        onOpenCreateRoom={() => setCurrentScreen('create_room')}
         onOpenWallet={() => setIsWalletOpen(true)}
         onOpenGiftShop={() => {
           setGiftRecipient(null);
@@ -3665,7 +3119,7 @@ export default function App() {
               onSelectLive={handleSelectLive}
               onSelectRoom={handleSelectRoom}
               onSelectUser={(u) => setViewingProfileUser(u)}
-              onNavigate={(s) => setCurrentScreen(s)}
+              onNavigate={navigateSafely}
               onOpenPK={handleOpenPKFromNav}
               onOpenGiftShop={() => {
                 setGiftRecipient(null);
@@ -3685,7 +3139,7 @@ export default function App() {
             <RoomsScreen
               partyRooms={visiblePartyRooms}
               onSelectRoom={handleSelectRoom}
-              onNavigate={(s) => setCurrentScreen(s)}
+              onNavigate={navigateSafely}
               onOpenCreateRoom={() => setCurrentScreen('create_room')}
               onOpenSearch={() => setIsSearchOpen(true)}
               onOpenMicMenu={handleOpenMicMenu}
@@ -3706,10 +3160,34 @@ export default function App() {
 
           {currentScreen === 'create_room' && (
             <Suspense fallback={null}>
-              <CreateRoomScreen
+              <CreatePartyRoomScreen
                 currentUser={currentUser}
+                isAdmin={isAuthorizedAdmin}
                 onClose={() => setCurrentScreen('rooms')}
-                onCreateRoom={handleCreateRoom}
+                onRoomCreated={(payload) => {
+                  if (activeLiveStreamRef.current) {
+                    setLiveStreamExitSignal((n) => n + 1);
+                    setActiveLiveStream(null);
+                    setIsLiveStreamMinimized(false);
+                  }
+                  setPartyRooms((prev) => [
+                    payload.room,
+                    ...prev.filter((r) => r.id !== payload.room.id),
+                  ]);
+                  setActivePartyJoinPayload(payload);
+                  setActivePartyRoom(payload.room);
+                  setIsPartyRoomMinimized(false);
+                  setCurrentScreen('audio_room');
+                  // Notify followers that host started a Party Room
+                  void notifyFollowersOfLiveOrRoom({
+                    hostId: currentUser.id,
+                    hostName: currentUser.name,
+                    hostAvatar: currentUser.avatar,
+                    mode: 'room',
+                    targetId: payload.room.id,
+                    sessionTitle: payload.room.title,
+                  }).catch(() => {});
+                }}
               />
             </Suspense>
           )}
@@ -3718,7 +3196,7 @@ export default function App() {
             <Suspense fallback={null}>
               <RankingsScreen
                 currentUser={currentUser}
-                onNavigate={(s) => setCurrentScreen(s)}
+                onNavigate={navigateSafely}
                 onSelectUser={(u) => setViewingProfileUser(u)}
               />
             </Suspense>
@@ -3728,7 +3206,7 @@ export default function App() {
             <Suspense fallback={null}>
               <StoreScreen
                 currentUser={currentUser}
-                onNavigate={(s) => setCurrentScreen(s)}
+                onNavigate={navigateSafely}
                 onOpenWallet={() => setIsWalletOpen(true)}
                 onOpenVIP={() => setIsVIPOpen(true)}
                 onUpdateUserBalance={(newCoins, newDiamonds) => {
@@ -3762,7 +3240,7 @@ export default function App() {
               <MessagesScreen
                 currentUser={currentUser}
                 conversations={conversations}
-                onNavigate={(s) => setCurrentScreen(s)}
+                onNavigate={navigateSafely}
                 onSelectUser={(u) => setViewingProfileUser(u)}
                 onOpenGiftShop={(u) => {
                   setGiftRecipient(u);
@@ -3860,7 +3338,7 @@ export default function App() {
                   if (s !== 'profile') {
                     setNavigatingProfileUser(null);
                   }
-                  setCurrentScreen(s);
+                  navigateSafely(s);
                 }}
                 onOpenWallet={() => setIsWalletOpen(true)}
                 onOpenVIP={() => {
@@ -3899,7 +3377,7 @@ export default function App() {
             <Suspense fallback={null}>
               <SettingsScreen
                 currentUser={currentUser}
-                onNavigate={(s) => setCurrentScreen(s)}
+                onNavigate={navigateSafely}
                 onLogout={handleLogout}
                 onOpenWallet={() => setIsWalletOpen(true)}
                 onOpenAccountSwitcher={() => setIsAccountSwitcherOpen(true)}
@@ -3908,6 +3386,7 @@ export default function App() {
                 blockedUsers={blockedUsers}
                 onUnblockUser={handleUnblockUser}
                 moderators={myModerators}
+                onAddModerator={handleAddModerator}
                 onRemoveModerator={handleRemoveModerator}
                 onUpdateProfile={(updated) => {
                   setCurrentUser(updated);
@@ -3927,7 +3406,7 @@ export default function App() {
             if (screen === 'profile') {
               setNavigatingProfileUser(null);
             }
-            setCurrentScreen(screen);
+            navigateSafely(screen);
           }}
           onOpenCreate={handleOpenPlusUpload}
           unreadMessagesCount={unreadMessagesCount}
@@ -3937,16 +3416,12 @@ export default function App() {
 
       {/* Global Modals & Interactive Sheets */}
       
-      {/* 1. Microphone Button Selection Modal: Exactly 2 options (1. GO LIVE, 2. CREATE ROOM) */}
+      {/* 1. Microphone Button Selection Modal (Go Live & Create Party Room) */}
       <MicSelectionModal
         isOpen={isMicSelectionOpen}
         onClose={() => setIsMicSelectionOpen(false)}
-        onSelectGoLive={() => {
-          setCurrentScreen('create_live');
-        }}
-        onSelectCreateRoom={() => {
-          setCurrentScreen('create_room');
-        }}
+        onSelectGoLive={() => setCurrentScreen('create_live')}
+        onSelectCreateRoom={() => setCurrentScreen('create_room')}
       />
 
       {/* 2. Plus (+) Button Selection Modal: Dedicated to Video Upload only (1. CAMERA, 2. GALLERY) */}
@@ -3970,14 +3445,14 @@ export default function App() {
         onClose={() => setIsGiftShopOpen(false)}
         currentUser={currentUser}
         recipientUser={giftRecipient}
-        seatedRecipients={partySeatedRecipients}
+        seatedRecipients={[]}
         gifts={gifts}
         onSendGift={handleSendGift}
         onOpenWallet={() => setIsWalletOpen(true)}
       />
 
-      {/* Fallback Full-Screen Gift Overlay ONLY for gifts sent outside Party Room / Live / Reels */}
-      {!isShowingFullAudioRoom && !isShowingFullLive && currentScreen !== 'videos' && (
+      {/* Fallback Full-Screen Gift Overlay ONLY for gifts sent outside Live / Reels */}
+      {!isShowingFullLive && currentScreen !== 'videos' && (
         <FullScreenGiftOverlay
           latestEvent={activeGiftCelebration?.screenScope === 'global' ? activeGiftCelebration : null}
           positionMode="fixed"
@@ -4161,23 +3636,23 @@ export default function App() {
             return;
           }
           setViewingProfileUser(null);
-          if (activeAudioRoom && !isAudioRoomMinimized) {
-            setIsAudioRoomMinimized(true);
-          }
           if (activeLiveStream && !isLiveStreamMinimized) {
             setIsLiveStreamMinimized(true);
+          }
+          if (activePartyRoom && !isPartyRoomMinimized) {
+            setIsPartyRoomMinimized(true);
           }
           setNavigatingProfileUser(u);
           setCurrentScreen('profile');
         }}
       />
 
-      {/* 8b. PK Host Invite Modal (for Live / Party PK battles) */}
+      {/* 8b. PK Host Invite Modal */}
       <PKHostInviteModal
         isOpen={isPKInviteModalOpen}
         onClose={() => setIsPKInviteModalOpen(false)}
         currentUser={currentUser}
-        activeHost={activeLiveStream?.host || activeAudioRoom?.host || currentUser}
+        activeHost={activeLiveStream?.host || currentUser}
         onMatchStarted={(session) => {
           setActivePKSession(session);
           setIsPKInviteModalOpen(false);

@@ -4,12 +4,54 @@ export type PartySeatCount = 4 | 5 | 6 | 8 | 10 | 12 | 16;
 
 export const VALID_PARTY_SEAT_COUNTS: readonly PartySeatCount[] = [4, 5, 6, 8, 10, 12, 16] as const;
 
-export const SELECTABLE_PARTY_SEAT_COUNTS: readonly PartySeatCount[] = [4, 6, 8, 16] as const;
+export type GuestSeatCount = 4 | 8 | 12 | 16;
+
+export const VALID_GUEST_SEAT_COUNTS: readonly GuestSeatCount[] = [4, 8, 12, 16] as const;
+
+export const SELECTABLE_PARTY_SEAT_COUNTS: readonly GuestSeatCount[] = [4, 8, 12, 16] as const;
+
+export function isValidGuestSeatCount(value: unknown): value is GuestSeatCount {
+  return typeof value === 'number' && (VALID_GUEST_SEAT_COUNTS as readonly number[]).includes(value);
+}
+
+export function normalizeGuestSeatCount(raw?: number | null): GuestSeatCount {
+  const num = Number(raw);
+  if (num === 4 || num === 8 || num === 12 || num === 16) return num;
+  if (Number.isFinite(num)) {
+    if (num > 12) return 16;
+    if (num > 8) return 12;
+    if (num > 4) return 8;
+    if (num > 0) return 4;
+  }
+  return 8;
+}
+
+export const GUEST_SEAT_REQUIRED_LEVEL: Record<GuestSeatCount, number> = {
+  4: 0,
+  8: 0,
+  12: 10,
+  16: 15,
+};
+
+export function getRequiredLevelForGuestSeats(count: GuestSeatCount): number {
+  return GUEST_SEAT_REQUIRED_LEVEL[count] ?? 0;
+}
+
+export function isGuestSeatLayoutUnlocked(
+  count: GuestSeatCount,
+  rawHostLevel?: number | null,
+  isAdmin = false
+): boolean {
+  if (isAdmin) return true;
+  const required = getRequiredLevelForGuestSeats(count);
+  if (required <= 0) return true;
+  return sanitizeUserLevel(rawHostLevel) >= required;
+}
 
 export interface PartySeatTierInfo {
   tierNumber: 1 | 2 | 3 | 4;
   tierLabel: string;
-  maxSeats: PartySeatCount;
+  maxSeats: GuestSeatCount;
   minLevel: number;
   title: string;
   shortLabel: string;
@@ -24,34 +66,34 @@ export const PARTY_SEAT_TIERS: PartySeatTierInfo[] = [
     minLevel: 0,
     title: '4 Seats',
     shortLabel: '4 Seats',
-    description: 'Intimate 4-seat VIP party stage',
+    description: 'Compact 4-guest voice lounge',
   },
   {
     tierNumber: 2,
-    tierLabel: '6 Seats',
-    maxSeats: 6,
-    minLevel: 0,
-    title: '6 Seats',
-    shortLabel: '6 Seats',
-    description: 'Balanced 6-seat party stage',
-  },
-  {
-    tierNumber: 3,
     tierLabel: '8 Seats',
     maxSeats: 8,
     minLevel: 0,
     title: '8 Seats',
     shortLabel: '8 Seats',
-    description: 'Classic 8-seat party stage',
+    description: 'Classic 8-guest party stage (Host + VIP + 8)',
+  },
+  {
+    tierNumber: 3,
+    tierLabel: '12 Seats',
+    maxSeats: 12,
+    minLevel: 10,
+    title: '12 Seats',
+    shortLabel: '12 Seats',
+    description: 'Auto-unlocks at Host Level 10',
   },
   {
     tierNumber: 4,
     tierLabel: '16 Seats',
     maxSeats: 16,
-    minLevel: 0,
+    minLevel: 15,
     title: '16 Seats',
     shortLabel: '16 Seats',
-    description: 'Grand 16-seat mega party stage',
+    description: 'Auto-unlocks at Host Level 15',
   },
 ];
 
@@ -83,21 +125,31 @@ export function getAllowedSeatTierForLevel(rawHostLevel?: number | null): {
   maxUnlockedSeats: PartySeatCount;
   isCoHostSeatUnlocked: boolean;
   canSelect8Seats: boolean;
+  canSelect12Seats: boolean;
   canSelect16Seats: boolean;
   unlockedOptions: PartySeatCount[];
 } {
   const hostLevel = sanitizeUserLevel(rawHostLevel);
+  const canSelect12Seats = hostLevel >= GUEST_SEAT_REQUIRED_LEVEL[12];
+  const canSelect16Seats = hostLevel >= GUEST_SEAT_REQUIRED_LEVEL[16];
+  const unlockedOptions: PartySeatCount[] = [4, 8];
+  if (canSelect12Seats) unlockedOptions.push(12);
+  if (canSelect16Seats) unlockedOptions.push(16);
+  const maxUnlockedSeats: PartySeatCount = canSelect16Seats ? 16 : canSelect12Seats ? 12 : 8;
   return {
     hostLevel,
-    maxUnlockedSeats: 16,
+    maxUnlockedSeats,
     isCoHostSeatUnlocked: true,
     canSelect8Seats: true,
-    canSelect16Seats: true,
-    unlockedOptions: [4, 6, 8, 16],
+    canSelect12Seats,
+    canSelect16Seats,
+    unlockedOptions,
   };
 }
 
-export function isSeatModeUnlockedForLevel(_seats: PartySeatCount, _rawHostLevel?: number | null): boolean {
+export function isSeatModeUnlockedForLevel(seats: PartySeatCount, rawHostLevel?: number | null): boolean {
+  if (seats === 16) return sanitizeUserLevel(rawHostLevel) >= GUEST_SEAT_REQUIRED_LEVEL[16];
+  if (seats === 12) return sanitizeUserLevel(rawHostLevel) >= GUEST_SEAT_REQUIRED_LEVEL[12];
   return true;
 }
 

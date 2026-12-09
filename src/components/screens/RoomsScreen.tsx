@@ -115,11 +115,12 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
               <Trophy className="w-4 h-4" />
             </button>
 
-            {/* Microphone Button (Triggers Go Live vs Create Room) */}
+            {/* Microphone Broadcast & Party Room Launcher */}
             <button
-              onClick={onOpenMicMenu || onOpenCreateRoom}
-              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-tr from-[#FF007A] to-[#FA26A0] hover:opacity-90 flex items-center justify-center text-white shadow-md shadow-pink-900/40 transition-all active:scale-95 shrink-0"
-              title="Broadcast (Go Live / Create Room)"
+              type="button"
+              onClick={() => (onOpenMicMenu ? onOpenMicMenu() : onOpenCreateRoom())}
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gradient-to-tr from-[#FF007A] to-[#FA26A0] flex items-center justify-center text-white shadow-md shadow-pink-900/40 hover:brightness-110 active:scale-95 transition-all shrink-0"
+              title="Start Party Room or Go Live"
             >
               <Mic className="w-4 h-4 stroke-[2.2]" />
             </button>
@@ -195,8 +196,9 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
                 Create or join voice rooms and make new friends
               </p>
               <button
+                type="button"
                 onClick={onOpenCreateRoom}
-                className="px-4 py-2 rounded-full bg-[#FA26A0] hover:bg-[#e01d8b] text-white text-xs font-black shadow-lg shadow-[#FA26A0]/40 flex items-center gap-1.5 active:scale-95 transition-all"
+                className="px-4 py-2 rounded-full bg-[#FA26A0] hover:bg-[#ff3cad] active:scale-95 text-white text-xs font-black shadow-lg shadow-[#FA26A0]/40 flex items-center gap-1.5 transition-all"
               >
                 <span>Create Room</span>
                 <span className="text-sm font-bold leading-none">+</span>
@@ -338,8 +340,9 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
               Be the first to start a party voice room!
             </p>
             <button
+              type="button"
               onClick={onOpenCreateRoom}
-              className="px-5 py-2.5 rounded-full bg-[#FA26A0] text-white text-xs font-bold shadow-lg shadow-[#FA26A0]/40"
+              className="px-5 py-2.5 rounded-full bg-[#FA26A0] hover:bg-[#ff3cad] active:scale-95 text-white text-xs font-bold shadow-lg shadow-[#FA26A0]/40 transition-all"
             >
               Create Room Now
             </button>
@@ -348,13 +351,13 @@ export const RoomsScreen: React.FC<RoomsScreenProps> = ({
 
       </div>
 
-      {/* ========================================================
       {/* 7. FLOATING MICROPHONE BROADCAST BUTTON (Bottom-Right) */}
       <div className="fixed bottom-20 right-5 z-30 sm:hidden">
         <button
-          onClick={onOpenMicMenu || onOpenCreateRoom}
-          aria-label="Microphone Broadcast & Rooms"
-          className="w-13 h-13 rounded-full bg-gradient-to-tr from-[#FF007A] to-[#FA26A0] text-white flex items-center justify-center shadow-[0_6px_25px_rgba(250,38,160,0.6)] hover:scale-105 active:scale-95 transition-all"
+          type="button"
+          onClick={() => (onOpenMicMenu ? onOpenMicMenu() : onOpenCreateRoom())}
+          aria-label="Start Party Room or Go Live"
+          className="w-13 h-13 rounded-full bg-gradient-to-tr from-[#FF007A] to-[#FA26A0] text-white flex items-center justify-center shadow-[0_6px_25px_rgba(250,38,160,0.6)] hover:brightness-110 active:scale-95 transition-all"
         >
           <Mic className="w-6 h-6 stroke-[2.5]" />
         </button>

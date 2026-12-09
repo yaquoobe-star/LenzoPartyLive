@@ -465,191 +465,7 @@ function dedupePartyRoomsByHost(rooms: PartyRoom[]): PartyRoom[] {
   return Array.from(byHost.values()).sort((a, b) => (b.startTime || 0) - (a.startTime || 0));
 }
 
-export async function fetchFirestorePartyRooms(): Promise<PartyRoom[]> {
-  const collPath = 'party_rooms';
-  try {
-    const q = query(collection(db, collPath), limit(100));
-    const snap = await getDocs(q);
-    const now = Date.now();
-    const visible = snap.docs
-      .filter((d) => isFirestoreRoomStillVisible(d.data(), now))
-      .map((d) => normalizeFirestorePartyRoom(d.id, d.data()));
-    return dedupePartyRoomsByHost(visible);
-  } catch (err) {
-    console.warn('[Firestore] fetchFirestorePartyRooms notice:', err);
-    return [];
-  }
-}
-
-export function subscribeFirestorePartyRooms(onUpdate: (rooms: PartyRoom[]) => void) {
-  const collPath = 'party_rooms';
-  const q = query(collection(db, collPath), limit(100));
-  return onSnapshot(
-    q,
-    (snap) => {
-      const now = Date.now();
-      const visible = snap.docs
-        .filter((d) => isFirestoreRoomStillVisible(d.data(), now))
-        .map((d) => normalizeFirestorePartyRoom(d.id, d.data()));
-      onUpdate(dedupePartyRoomsByHost(visible));
-    },
-    (err) => {
-      console.warn('[Firestore] subscribeFirestorePartyRooms notice:', err);
-    }
-  );
-}
-
-export async function createFirestorePartyRoom(room: PartyRoom | Omit<PartyRoom, 'id'>): Promise<string> {
-  const collPath = 'party_rooms';
-  const uid = auth.currentUser?.uid;
-  if (!uid) {
-    throw new Error('Authentication required to create a party room.');
-  }
-
-  try {
-    const rawId = 'id' in room && room.id ? String(room.id) : `party_${uid}`;
-    const safeId = VALID_DOC_ID_REGEX.test(rawId) ? rawId : `party_${uid}`;
-    const safeHost = sanitizeFirestoreUserCard(room.host, uid);
-    const maxSeats = clampPartyMaxSeatsForHostLevel(room.maxSeats, safeHost.level);
-    const rawSeats = Array.isArray(room.seats) ? room.seats : Array(maxSeats).fill(null);
-    const safeSeats: (UserProfile | null)[] = Array(maxSeats).fill(null);
-    for (let i = 0; i < Math.min(maxSeats, rawSeats.length); i++) {
-      const occupant = rawSeats[i];
-      if (occupant && !isSeatLockedByHostLevel(i, safeHost.level)) {
-        const isHostOccupant = i === 0 || occupant.id === room.host?.id || occupant.id === uid;
-        safeSeats[i] = sanitizeFirestoreUserCard(occupant, isHostOccupant ? uid : occupant.id);
-      }
-    }
-
-    // Delete any older/duplicate party_rooms docs owned by this host so strictly ONE Party Room card exists per host
-    try {
-      const existingSnap = await getDocs(query(collection(db, collPath), limit(100)));
-      const staleDeletes: Promise<void>[] = [];
-      existingSnap.docs.forEach((docSnap) => {
-        const data = docSnap.data();
-        if (docSnap.id !== safeId && data?.host?.id === uid) {
-          staleDeletes.push(deleteDoc(doc(db, collPath, docSnap.id)).catch(() => {}));
-        }
-      });
-      if (staleDeletes.length > 0) {
-        await Promise.all(staleDeletes);
-      }
-    } catch {
-      // Non-fatal cleanup
-    }
-
-    const now = Date.now();
-    const payload: Record<string, any> = stripUndefinedDeep({
-      id: safeId,
-      displayId: room.displayId || String(Math.floor(10000 + Math.random() * 90000)),
-      title: String(room.title || 'Party Voice Room').trim().slice(0, 100),
-      category: String(room.category || 'Party'),
-      host: safeHost,
-      coverImage: safeImageUrlForCard(room.coverImage, 160000) || safeHost.avatar || '',
-      iconType: room.iconType || 'heart',
-      participantCount: String(
-        room.participantCount || `1/${getActiveSeatCapacity(maxSeats, safeHost.level)}`
-      ),
-      numericParticipants: typeof room.numericParticipants === 'number' ? room.numericParticipants : 1,
-      viewersCount: typeof room.numericParticipants === 'number' ? room.numericParticipants : 1,
-      isAudioRoom: true,
-      maxSeats,
-      roomType: room.roomType === 'private' ? 'private' : 'public',
-      announcement: String(room.announcement || 'Welcome to my party voice room!').slice(0, 200),
-      seats: safeSeats,
-      mutedSeatIndices: Array.isArray(room.mutedSeatIndices) ? room.mutedSeatIndices : [],
-      seatRequests: [],
-      isLocked: Boolean(room.isLocked),
-      allowJoin: room.allowJoin !== false,
-      startTime: typeof room.startTime === 'number' ? room.startTime : now,
-      updatedAt: now,
-      hostLastSeen: now,
-      likesCount: typeof room.likesCount === 'number' ? room.likesCount : 0,
-      backgroundType:
-        room.backgroundType === 'host_dp' || room.backgroundType === 'custom'
-          ? room.backgroundType
-          : 'preset',
-      backgroundId:
-        typeof room.backgroundId === 'string' && room.backgroundId.trim()
-          ? room.backgroundId.trim().slice(0, 48)
-          : 'royal_castle',
-      backgroundImage:
-        room.backgroundType === 'host_dp'
-          ? safeImageUrlForCard(room.backgroundImage || safeHost.avatar, 160000) || ''
-          : room.backgroundType === 'custom'
-          ? safeImageUrlForCard(room.backgroundImage, 160000) || ''
-          : '',
-      seatTheme: room.seatTheme === 'gold' || room.seatTheme === 'green' ? room.seatTheme : 'default',
-      seatDesign:
-        room.seatDesign === 'crystal' || room.seatDesign === 'cyber'
-          ? room.seatDesign
-          : 'throne',
-      status: 'active',
-      hostPresent: true,
-      isOwnerPresent: true,
-      emptySince: null,
-      closesAt: null,
-      roomSchemaVersion: CURRENT_ROOM_SCHEMA_VERSION,
-    });
-
-    if (room.roomType === 'private' && room.password && room.password.trim()) {
-      payload.password = room.password.trim();
-    }
-
-    await setDoc(doc(db, collPath, safeId), {
-      ...payload,
-      createdAt: serverTimestamp(),
-    });
-    return safeId;
-  } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, collPath);
-    throw err;
-  }
-}
-
-export async function updateFirestorePartyRoom(roomId: string, updates: Partial<PartyRoom>): Promise<void> {
-  if (!auth.currentUser || !VALID_DOC_ID_REGEX.test(roomId)) return;
-  const docRef = doc(db, 'party_rooms', roomId);
-  try {
-    const cleanUpdates: Record<string, any> = stripUndefinedDeep({ ...updates });
-    const updateHostLevel =
-      updates.host && typeof updates.host.level === 'number'
-        ? sanitizeUserLevel(updates.host.level)
-        : undefined;
-    if (typeof updates.maxSeats === 'number' && updateHostLevel !== undefined) {
-      cleanUpdates.maxSeats = clampPartyMaxSeatsForHostLevel(updates.maxSeats, updateHostLevel);
-    }
-    if (Array.isArray(updates.seats)) {
-      const clampedSeats = updates.seats.map((s, idx) =>
-        s && (updateHostLevel === undefined || !isSeatLockedByHostLevel(idx, updateHostLevel))
-          ? sanitizeFirestoreUserCard(s)
-          : null
-      );
-      cleanUpdates.seats =
-        typeof cleanUpdates.maxSeats === 'number'
-          ? clampedSeats.slice(0, cleanUpdates.maxSeats)
-          : clampedSeats;
-    }
-    if (updates.host) {
-      cleanUpdates.host = sanitizeFirestoreUserCard(updates.host);
-    }
-    delete cleanUpdates.id;
-    if (Object.keys(cleanUpdates).length === 0) return;
-    await updateDoc(docRef, cleanUpdates);
-  } catch (err) {
-    console.warn(`[Firestore] updateFirestorePartyRoom (${roomId}) notice:`, err);
-  }
-}
-
-export async function deleteFirestorePartyRoom(roomId: string): Promise<void> {
-  if (!auth.currentUser || !VALID_DOC_ID_REGEX.test(roomId)) return;
-  const docRef = doc(db, 'party_rooms', roomId);
-  try {
-    await deleteDoc(docRef);
-  } catch (err) {
-    console.warn(`[Firestore] deleteFirestorePartyRoom (${roomId}) notice:`, err);
-  }
-}
+// Party Room Firestore operations removed (existing Firestore collections and records remain untouched).
 
 /**
  * 3. REAL LIVE STREAMS FIRESTORE SERVICE
@@ -802,33 +618,18 @@ export async function endFirestoreLiveStream(streamId: string): Promise<void> {
  * (e.g., if they force-closed the app or stayed away >5 minutes in an earlier session).
  */
 export async function cleanupStaleOwnFirestoreSessions(
-  activeRoomId?: string | null,
+  _activeRoomId?: string | null,
   activeStreamId?: string | null
 ): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) return;
   const now = Date.now();
   try {
-    const [roomsSnap, streamsSnap] = await Promise.all([
-      getDocs(query(collection(db, 'party_rooms'), limit(100))),
-      getDocs(query(collection(db, 'live_streams'), limit(100))),
-    ]);
+    const streamsSnap = await getDocs(query(collection(db, 'live_streams'), limit(100)));
 
     const deletes: Promise<void>[] = [];
 
     const FRESH_SESSION_GUARD_MS = 60_000;
-
-    const ownRooms = roomsSnap.docs.filter((d) => d.data()?.host?.id === uid);
-    ownRooms.forEach((docSnap) => {
-      if (activeRoomId && docSnap.id === activeRoomId) return;
-      const data = docSnap.data();
-      const recentTs = toMillis(data.updatedAt ?? data.hostLastSeen ?? data.startTime ?? data.createdAt, 0);
-      if (recentTs > 0 && now - recentTs < FRESH_SESSION_GUARD_MS) return;
-      // Delete only genuinely stale/abandoned rooms left from a prior closed session
-      if (!isFirestoreRoomStillVisible(data, now) || (!activeRoomId && recentTs > 0 && now - recentTs >= FRESH_SESSION_GUARD_MS)) {
-        deletes.push(deleteDoc(doc(db, 'party_rooms', docSnap.id)).catch(() => {}));
-      }
-    });
 
     const ownStreams = streamsSnap.docs.filter((d) => d.data()?.host?.id === uid);
     ownStreams.forEach((docSnap) => {

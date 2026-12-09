@@ -678,9 +678,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('create_live')}
-            className="group relative overflow-hidden rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-[#8B20FF] via-[#B91CE5] to-[#F328D5] border border-pink-300/35 shadow-lg shadow-[#F328D5]/25 text-left flex items-center gap-3 active:scale-[0.98] transition-all"
+            className="group relative overflow-hidden rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-[#8B20FF] via-[#B91CE5] to-[#F328D5] border border-pink-300/35 shadow-lg shadow-[#F328D5]/25 text-left flex items-center gap-3 hover:brightness-110 active:scale-[0.98] transition-all"
           >
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-black/25 border border-white/20 flex items-center justify-center text-white shrink-0 group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-black/25 border border-white/20 flex items-center justify-center text-white shrink-0">
               <Video className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -696,9 +696,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('create_room')}
-            className="group relative overflow-hidden rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-[#231042] via-[#3A1464] to-[#6B177C] border border-[#FA26A0]/50 shadow-lg shadow-[#8B20FF]/25 text-left flex items-center gap-3 active:scale-[0.98] transition-all"
+            className="group relative overflow-hidden rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-[#231042] via-[#3A1464] to-[#6B177C] border border-[#FA26A0]/50 shadow-lg shadow-[#8B20FF]/25 text-left flex items-center gap-3 hover:brightness-110 active:scale-[0.98] transition-all"
           >
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-tr from-[#FA26A0] to-[#8B20FF] flex items-center justify-center text-white shrink-0 shadow group-hover:scale-105 transition-transform">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-tr from-[#FA26A0] to-[#8B20FF] flex items-center justify-center text-white shrink-0 shadow">
               <Mic className="w-5 h-5" />
             </div>
             <div className="min-w-0">
@@ -747,7 +747,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('create_live')}
-                className="px-4 py-2 rounded-full bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-xs font-bold shrink-0 active:scale-95 transition-transform"
+                className="px-4 py-2 rounded-full bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-xs font-bold shrink-0 hover:brightness-110 active:scale-95 transition-all"
               >
                 Go Live to Claim #1
               </button>
@@ -941,7 +941,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => onNavigate('create_live')}
-                  className="px-5 py-2 rounded-full bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-xs font-bold shadow-lg shadow-[#F328D5]/30 active:scale-95 transition-all"
+                  className="px-5 py-2 rounded-full bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-white text-xs font-bold shadow-lg shadow-[#F328D5]/30 hover:brightness-110 active:scale-95 transition-all"
                 >
                   Go Live Now
                 </button>
@@ -984,7 +984,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('create_room')}
-                className="px-5 py-2 rounded-full bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] text-white text-xs font-bold shadow-lg shadow-[#8B20FF]/35 active:scale-95 transition-all"
+                className="px-5 py-2 rounded-full bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] text-white text-xs font-bold shadow-lg shadow-[#8B20FF]/35 hover:brightness-110 active:scale-95 transition-all"
               >
                 Create Party Room
               </button>

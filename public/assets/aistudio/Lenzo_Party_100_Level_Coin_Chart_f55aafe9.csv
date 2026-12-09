@@ -1,4 +1,4 @@
-﻿level,vip_tier,required_coins,start_coins,end_coins,level_value_pkr,cumulative_value_pkr
+level,vip_tier,required_coins,start_coins,end_coins,level_value_pkr,cumulative_value_pkr
 1,Bronze,50000,0,50000,1500.00,1500.00
 2,Bronze,30000,50000,80000,900.00,2400.00
 3,Bronze,50000,80000,130000,1500.00,3900.00

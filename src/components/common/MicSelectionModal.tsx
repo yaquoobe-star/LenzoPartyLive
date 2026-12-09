@@ -49,23 +49,24 @@ export const MicSelectionModal: React.FC<MicSelectionModalProps> = ({
           </button>
         </div>
 
-        {/* EXACTLY TWO OPTIONS: 1. GO LIVE, 2. CREATE ROOM */}
+        {/* Room & Live Launch Options */}
         <div className="space-y-3 mb-2">
           {/* Option 1: GO LIVE */}
           <button
+            type="button"
             onClick={() => {
               onClose();
               onSelectGoLive();
             }}
-            className="w-full p-4 rounded-2xl bg-[#1A102B] hover:bg-[#23153A] border border-white/10 hover:border-[#FA26A0] flex items-center justify-between transition-all group active:scale-[0.98] shadow-lg"
+            className="w-full p-4 rounded-2xl bg-[#1A102B] hover:bg-[#24153B] border border-white/10 hover:border-[#FA26A0]/50 flex items-center justify-between transition-all active:scale-[0.98] shadow-lg"
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#FF007A] to-[#FA26A0] flex items-center justify-center text-white shadow-lg shadow-pink-600/30 shrink-0 group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#FF007A] to-[#FA26A0] flex items-center justify-center text-white shadow-lg shadow-pink-600/30 shrink-0">
                 <Video className="w-6 h-6 stroke-[2.2]" />
               </div>
               <div className="flex flex-col text-left min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-black text-white group-hover:text-[#FA26A0] transition-colors">
+                  <span className="text-sm font-black text-white">
                     GO LIVE
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[9px] font-bold uppercase tracking-wider">
@@ -77,24 +78,25 @@ export const MicSelectionModal: React.FC<MicSelectionModalProps> = ({
                 </span>
               </div>
             </div>
-            <ChevronRight className="w-5 h-5 text-[#9E97AA] group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
+            <ChevronRight className="w-5 h-5 text-[#9E97AA] shrink-0 ml-2" />
           </button>
 
           {/* Option 2: CREATE ROOM */}
           <button
+            type="button"
             onClick={() => {
               onClose();
               onSelectCreateRoom();
             }}
-            className="w-full p-4 rounded-2xl bg-[#1A102B] hover:bg-[#23153A] border border-white/10 hover:border-[#8B20FF] flex items-center justify-between transition-all group active:scale-[0.98] shadow-lg"
+            className="w-full p-4 rounded-2xl bg-[#1A102B] hover:bg-[#24153B] border border-white/10 hover:border-[#8B20FF]/60 flex items-center justify-between transition-all active:scale-[0.98] shadow-lg"
           >
             <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#8B20FF] to-[#6366F1] flex items-center justify-center text-white shadow-lg shadow-purple-600/30 shrink-0 group-hover:scale-105 transition-transform">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#8B20FF] to-[#6366F1] flex items-center justify-center text-white shadow-lg shadow-purple-600/30 shrink-0">
                 <Users className="w-6 h-6 stroke-[2.2]" />
               </div>
               <div className="flex flex-col text-left min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-black text-white group-hover:text-[#8B20FF] transition-colors">
+                  <span className="text-sm font-black text-white">
                     CREATE ROOM
                   </span>
                   <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[9px] font-bold uppercase tracking-wider">
@@ -102,11 +104,11 @@ export const MicSelectionModal: React.FC<MicSelectionModalProps> = ({
                   </span>
                 </div>
                 <span className="text-xs text-[#9E97AA] truncate mt-0.5">
-                  Host an 8-Seat or 16-Seat voice party room with friends
+                  Host a 4, 6, 8, or 16-Seat live voice party room
                 </span>
               </div>
             </div>
-            <ChevronRight className="w-5 h-5 text-[#9E97AA] group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0 ml-2" />
+            <ChevronRight className="w-5 h-5 text-[#9E97AA] shrink-0 ml-2" />
           </button>
         </div>
 

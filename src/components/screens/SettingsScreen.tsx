@@ -27,6 +27,9 @@ import {
   Volume2,
   Vibrate,
   Send,
+  Search,
+  UserPlus,
+  Loader2,
 } from 'lucide-react';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
@@ -63,6 +66,8 @@ import {
   RuntimeClientVersionInfo,
 } from '../../services/versionService';
 import { CENTRAL_RELEASE_CONFIG } from '../../shared/versionConfig';
+import { searchUsersForChat } from '../../services/firestoreService';
+import { MAX_HOST_MODERATORS } from '../../services/roomModerationService';
 
 interface SettingsScreenProps {
   currentUser: UserProfile;
@@ -75,6 +80,7 @@ interface SettingsScreenProps {
   blockedUsers?: BlockedUserRecord[];
   onUnblockUser?: (targetUserId: string, targetName?: string) => Promise<void> | void;
   moderators?: HostModeratorRecord[];
+  onAddModerator?: (targetUser: UserProfile) => Promise<{ success: boolean; error?: string } | void>;
   onRemoveModerator?: (moderatorUserId: string, moderatorName?: string) => Promise<void> | void;
   onUpdateProfile?: (updated: UserProfile) => void;
 }
@@ -90,6 +96,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   blockedUsers = [],
   onUnblockUser,
   moderators = [],
+  onAddModerator,
   onRemoveModerator,
   onUpdateProfile,
 }) => {
@@ -120,6 +127,10 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [isBlockedModalOpen, setIsBlockedModalOpen] = useState(false);
   const [isModeratorsModalOpen, setIsModeratorsModalOpen] = useState(false);
   const [removingModId, setRemovingModId] = useState<string | null>(null);
+  const [modSearchQuery, setModSearchQuery] = useState('');
+  const [modSearchResults, setModSearchResults] = useState<UserProfile[]>([]);
+  const [isSearchingMods, setIsSearchingMods] = useState(false);
+  const [addingModId, setAddingModId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [runtimeVersion, setRuntimeVersion] = useState<RuntimeClientVersionInfo | null>(null);
 
@@ -129,6 +140,42 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     void getPushPermissionState().then(setPushPermission);
     void getRuntimeClientVersion().then(setRuntimeVersion).catch(() => {});
   }, []);
+
+  // Live search users by Name, @username, or Lenzo ID when adding permanent moderators
+  useEffect(() => {
+    if (!isModeratorsModalOpen) {
+      setModSearchQuery('');
+      setModSearchResults([]);
+      return;
+    }
+    const q = modSearchQuery.trim();
+    if (!q) {
+      setModSearchResults([]);
+      setIsSearchingMods(false);
+      return;
+    }
+    let cancelled = false;
+    setIsSearchingMods(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const found = await searchUsersForChat(q, currentUser.id);
+        if (!cancelled) {
+          const existingIds = new Set(moderators.map((m) => m.moderatorUserId));
+          setModSearchResults(
+            found.filter((u) => u.id !== currentUser.id && !existingIds.has(u.id)).slice(0, 8)
+          );
+        }
+      } catch {
+        if (!cancelled) setModSearchResults([]);
+      } finally {
+        if (!cancelled) setIsSearchingMods(false);
+      }
+    }, 260);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isModeratorsModalOpen, modSearchQuery, currentUser.id, moderators]);
 
   // Hydrate and subscribe to Firestore user_settings/{uid}
   useEffect(() => {
@@ -914,6 +961,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
           {/* Moderation & Lifetime Moderators */}
           <div
+            data-testid="settings-moderators-row"
             onClick={() => setIsModeratorsModalOpen(true)}
             className="flex items-center justify-between p-4 rounded-2xl bg-[#160C25] hover:bg-[#211333] border border-cyan-500/20 hover:border-cyan-400/40 transition-all cursor-pointer group"
           >
@@ -922,13 +970,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <div>
                 <span className="text-sm font-semibold text-white block">Moderation &amp; Moderators</span>
                 <span className="text-[10px] text-[#B9AECF]">
-                  Manage lifetime moderators for your Party Rooms
+                  Manage up to {MAX_HOST_MODERATORS} permanent moderators for your Party Rooms
                 </span>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-[11px] font-bold text-cyan-300">
-                {moderators.length}
+              <span className="px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/30 text-[11px] font-bold text-cyan-300 tabular-nums">
+                {moderators.length}/{MAX_HOST_MODERATORS}
               </span>
               <ChevronRight className="w-4 h-4 text-[#B9AECF]" />
             </div>
@@ -952,16 +1000,27 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* Manage Lifetime Moderators Modal */}
           {isModeratorsModalOpen && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-4">
-              <div className="w-full max-w-md rounded-3xl bg-[#140A24] border border-cyan-500/30 shadow-2xl overflow-hidden flex flex-col max-h-[82vh]">
+              <div
+                data-testid="settings-moderators-modal"
+                className="w-full max-w-md rounded-3xl bg-[#140A24] border border-cyan-500/30 shadow-2xl overflow-hidden flex flex-col max-h-[85vh]"
+              >
                 <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-gradient-to-r from-cyan-950/60 via-[#1A0D30] to-indigo-950/60">
                   <div className="flex items-center gap-2.5">
                     <div className="w-9 h-9 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center">
                       <ShieldCheck className="w-5 h-5 text-cyan-300" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-black text-white">My Room Moderators</h3>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-sm font-black text-white">My Room Moderators</h3>
+                        <span
+                          data-testid="settings-moderators-count"
+                          className="px-2 py-0.5 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-[10px] font-black text-cyan-200 tabular-nums"
+                        >
+                          {moderators.length}/{MAX_HOST_MODERATORS}
+                        </span>
+                      </div>
                       <p className="text-[11px] text-cyan-200/80">
-                        Active for life across all your broadcasts until removed
+                        Permanent across all your broadcasts until removed
                       </p>
                     </div>
                   </div>
@@ -973,17 +1032,104 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   </button>
                 </div>
 
+                {/* Add Moderator Search Bar (Up to 10 Permanent Moderators) */}
+                {onAddModerator && (
+                  <div className="px-4 pt-3 pb-2.5 border-b border-white/10 bg-white/[0.02] space-y-2">
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-cyan-300/75 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        data-testid="settings-add-mod-search"
+                        value={modSearchQuery}
+                        disabled={moderators.length >= MAX_HOST_MODERATORS}
+                        onChange={(e) => setModSearchQuery(e.target.value)}
+                        placeholder={
+                          moderators.length >= MAX_HOST_MODERATORS
+                            ? `Limit reached (${MAX_HOST_MODERATORS}/${MAX_HOST_MODERATORS}) — remove a moderator first`
+                            : 'Search by Name, @username, or Lenzo ID to add...'
+                        }
+                        className="w-full h-10 pl-9 pr-3 rounded-2xl bg-white/[0.06] border border-cyan-400/25 focus:border-cyan-400/60 text-xs text-white placeholder:text-white/45 outline-none disabled:opacity-55"
+                      />
+                    </div>
+
+                    {isSearchingMods && (
+                      <div className="flex items-center gap-2 text-[11px] text-cyan-200/80 px-1 py-1">
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Searching users...</span>
+                      </div>
+                    )}
+
+                    {!isSearchingMods && modSearchQuery.trim().length > 0 && modSearchResults.length === 0 && (
+                      <p className="text-[11px] text-[#B9AECF] px-1 py-1">
+                        No matching users found. Try a name, @username, or Lenzo ID.
+                      </p>
+                    )}
+
+                    {modSearchResults.length > 0 && (
+                      <div className="space-y-1.5 max-h-40 overflow-y-auto pr-0.5">
+                        {modSearchResults.map((candidate) => (
+                          <div
+                            key={candidate.id}
+                            className="flex items-center justify-between gap-2 p-2 rounded-xl bg-cyan-500/10 border border-cyan-400/25"
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <img
+                                src={
+                                  candidate.avatar ||
+                                  `https://ui-avatars.com/api/?name=${encodeURIComponent(candidate.name || 'U')}&background=0891b2&color=fff`
+                                }
+                                alt={candidate.name}
+                                className="w-8 h-8 rounded-full object-cover border border-cyan-300/60 shrink-0"
+                              />
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-white truncate">{candidate.name}</p>
+                                <p className="text-[10px] text-cyan-200/75 truncate">
+                                  {candidate.username || ''}
+                                  {candidate.displayId ? ` · ID: ${candidate.displayId}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              disabled={addingModId === candidate.id || moderators.length >= MAX_HOST_MODERATORS}
+                              onClick={async () => {
+                                setAddingModId(candidate.id);
+                                try {
+                                  const res = await onAddModerator(candidate);
+                                  if (res && !res.success) {
+                                    showToast(res.error || 'Could not add moderator.');
+                                  } else {
+                                    setModSearchQuery('');
+                                    setModSearchResults([]);
+                                    showToast(`${candidate.name} added as a Permanent Moderator! 🛡️`);
+                                  }
+                                } finally {
+                                  setAddingModId(null);
+                                }
+                              }}
+                              className="shrink-0 px-2.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-[11px] font-black flex items-center gap-1 disabled:opacity-50"
+                            >
+                              <UserPlus className="w-3 h-3" />
+                              <span>{addingModId === candidate.id ? 'Adding...' : 'Add Mod'}</span>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="p-4 overflow-y-auto flex-1 space-y-2.5">
                   {moderators.length === 0 ? (
-                    <div className="py-10 px-4 text-center space-y-2">
+                    <div className="py-8 px-4 text-center space-y-2">
                       <div className="w-12 h-12 mx-auto rounded-2xl bg-cyan-500/10 border border-cyan-400/25 flex items-center justify-center">
                         <ShieldCheck className="w-6 h-6 text-cyan-300/70" />
                       </div>
                       <p className="text-sm font-bold text-white">No Moderators Assigned Yet</p>
                       <p className="text-xs text-[#B9AECF] leading-relaxed">
-                        Open your Party Room, tap any user on a seat, comment, or audience list, and choose{' '}
-                        <span className="text-cyan-300 font-bold">Make Moderator</span>. They will keep Moderator
-                        powers across all your future rooms until you remove them here.
+                        Search above or tap any user inside your Party Room and choose{' '}
+                        <span className="text-cyan-300 font-bold">Make Permanent Moderator</span> (up to{' '}
+                        {MAX_HOST_MODERATORS}). They keep Moderator powers across all your streams until removed.
                       </p>
                     </div>
                   ) : (
@@ -1013,7 +1159,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                             </div>
                             <p className="text-[10px] text-[#B9AECF] truncate">
                               {mod.moderatorUsername ? `${mod.moderatorUsername} · ` : ''}
-                              {mod.moderatorDisplayId ? `ID: ${mod.moderatorDisplayId}` : 'Lifetime Moderator'}
+                              {mod.moderatorDisplayId ? `ID: ${mod.moderatorDisplayId}` : 'Permanent Moderator'}
                             </p>
                             <p className="text-[9.5px] text-white/45 mt-0.5">
                               Added {new Date(mod.assignedAt || Date.now()).toLocaleDateString()}
@@ -1043,7 +1189,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 </div>
 
                 <div className="px-4 py-3 border-t border-white/10 bg-white/[0.02] text-[10.5px] text-[#B9AECF] leading-relaxed">
-                  Moderators can control seats, accept requests, kick or block users (except the Host), and delete or clear chat history.
+                  Moderators can manage seats, music, delete or clear chat, and kick/block users — but can never kick, mute, or block the Host or other Moderators.
                 </div>
               </div>
             </div>

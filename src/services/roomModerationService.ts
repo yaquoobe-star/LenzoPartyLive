@@ -3,6 +3,8 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  limit,
   onSnapshot,
   query,
   setDoc,
@@ -11,11 +13,6 @@ import {
 import { auth, db } from '../firebase';
 import { sendPushNotification } from './pushNotificationService';
 import { HostModeratorRecord, RoomKickDuration, RoomKickRecord, UserProfile } from '../types';
-import {
-  cancelFirestoreSeatRequest,
-  evictFirestoreRoomParticipant,
-  vacateFirestoreSeat,
-} from './firestoreRealtimeService';
 
 const VALID_ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
 
@@ -31,34 +28,36 @@ export interface RoomKickOption {
   durationMs: number | null; // null = current stream/session
 }
 
+export const MAX_HOST_MODERATORS = 10;
+
 export const ROOM_KICK_OPTIONS: RoomKickOption[] = [
   {
     type: 'session',
     label: 'Kick (This Stream Only)',
     shortLabel: 'This Stream',
-    description: 'User cannot re-enter while this party session is live',
+    description: 'Removed from this broadcast — can join your next stream',
     durationMs: null,
   },
   {
     type: '24h',
     label: 'Kick for 24 Hours',
     shortLabel: '24 Hours',
-    description: 'Cannot enter or interact in this room for 24 hours',
+    description: 'Cannot enter your party room for 24 hours',
     durationMs: 24 * 60 * 60 * 1000,
+  },
+  {
+    type: '7d',
+    label: 'Kick for 7 Days',
+    shortLabel: '7 Days',
+    description: 'Cannot enter your party room for 7 days',
+    durationMs: 7 * 24 * 60 * 60 * 1000,
   },
   {
     type: '15d',
     label: 'Kick for 15 Days',
     shortLabel: '15 Days',
-    description: 'Cannot enter or interact in this room for 15 days',
+    description: 'Cannot enter your party room for 15 days',
     durationMs: 15 * 24 * 60 * 60 * 1000,
-  },
-  {
-    type: '30d',
-    label: 'Kick for 30 Days',
-    shortLabel: '30 Days',
-    description: 'Cannot enter or interact in this room for 30 days',
-    durationMs: 30 * 24 * 60 * 60 * 1000,
   },
 ];
 
@@ -132,6 +131,8 @@ export function formatKickDurationLabel(durationType: RoomKickDuration): string 
       return 'this stream session';
     case '24h':
       return '24 Hours';
+    case '7d':
+      return '7 Days';
     case '15d':
       return '15 Days';
     case '30d':
@@ -163,7 +164,7 @@ export function formatRemainingKickTime(kick: RoomKickRecord, now: number = Date
 function mapKickDoc(id: string, raw: Record<string, any>): RoomKickRecord {
   const rawDuration = String(raw.durationType || 'session');
   const durationType: RoomKickDuration =
-    rawDuration === '24h' || rawDuration === '15d' || rawDuration === '30d'
+    rawDuration === '24h' || rawDuration === '7d' || rawDuration === '15d' || rawDuration === '30d'
       ? rawDuration
       : 'session';
   return {
@@ -262,12 +263,7 @@ export async function kickUserFromRoom(params: {
       };
     }
 
-    // Immediately remove from seat, pending seat requests, and active participants
-    await Promise.all([
-      vacateFirestoreSeat(roomId, targetUser.id, undefined, maxSeats).catch(() => null),
-      cancelFirestoreSeatRequest(roomId, targetUser.id).catch(() => null),
-      evictFirestoreRoomParticipant(roomId, targetUser.id).catch(() => null),
-    ]);
+    return { success: true, record };
   }
 
   return { success: true, record };
@@ -426,6 +422,33 @@ export async function assignHostModerator(params: {
   }
   if (!auth.currentUser || auth.currentUser.uid !== hostId) {
     return { success: false, error: 'Only the room Host can assign moderators.' };
+  }
+
+  // Enforce maximum 10 permanent moderators per host
+  try {
+    const existingSnap = await getDocs(
+      query(
+        collection(db, 'host_moderators'),
+        where('hostId', '==', hostId),
+        limit(MAX_HOST_MODERATORS + 5)
+      )
+    );
+    const alreadyExists = existingSnap.docs.some((d) => d.data()?.moderatorUserId === targetUser.id);
+    if (!alreadyExists && existingSnap.size >= MAX_HOST_MODERATORS) {
+      return {
+        success: false,
+        error: `Maximum ${MAX_HOST_MODERATORS} moderators allowed. Remove one first in Settings → Moderation.`,
+      };
+    }
+  } catch {
+    const localExisting = readLocalModerators(hostId);
+    const alreadyLocal = localExisting.some((m) => m.moderatorUserId === targetUser.id);
+    if (!alreadyLocal && localExisting.length >= MAX_HOST_MODERATORS) {
+      return {
+        success: false,
+        error: `Maximum ${MAX_HOST_MODERATORS} moderators allowed. Remove one first in Settings → Moderation.`,
+      };
+    }
   }
 
   const modId = getHostModeratorDocId(hostId, targetUser.id);

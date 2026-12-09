@@ -73,6 +73,15 @@ export interface RtcRouterDependencies {
   getActiveLiveStreamCounts: () => {
     streams: Array<{ id: string; hostId: string; participantCount: number; rtcEngine?: RtcEngineId }>;
   };
+  /**
+   * Optional server-authoritative role resolver for Party Rooms.
+   * When returning a non-null role, strictly overrides client-supplied `req.body.role`
+   * so unseated listeners can NEVER mint broadcaster/speaker publish grants.
+   */
+  resolveAuthoritativeRoomRole?: (
+    roomId: string,
+    userId: string
+  ) => 'host' | 'speaker' | 'audience' | null;
   stateFilePath?: string;
 }
 
@@ -1986,7 +1995,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     const roomId = sanitizeShortText(req.params.roomId, 128);
     const userId = req.firebaseUser?.uid || sanitizeShortText(req.body?.userId, 128);
     const rawRole = String(req.body?.role || 'audience').toLowerCase();
-    const role: 'host' | 'speaker' | 'audience' =
+    const requestedRole: 'host' | 'speaker' | 'audience' =
       rawRole === 'host' || rawRole === 'broadcaster'
         ? 'host'
         : rawRole === 'speaker'
@@ -1996,6 +2005,9 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     if (!roomId || !userId) {
       return res.status(400).json({ error: 'roomId and userId are required.' });
     }
+
+    const authoritativeRole = deps.resolveAuthoritativeRoomRole?.(roomId, userId) ?? null;
+    const role: 'host' | 'speaker' | 'audience' = authoritativeRole || requestedRole;
 
     let binding = roomBindings.get(roomId);
     if (!binding || binding.rtcStatus === 'ended') {
@@ -2019,6 +2031,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
         success: minted.configured,
         engine: 'AGORA',
         provider: 'agora',
+        canPublish: role !== 'audience',
         ...minted,
       });
     }
@@ -2274,7 +2287,7 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     const roomId = sanitizeShortText(req.body?.roomId, 128);
     const userId = req.firebaseUser?.uid || sanitizeShortText(req.body?.userId, 128);
     const rawRole = String(req.body?.role || 'audience').toLowerCase();
-    const role: 'host' | 'speaker' | 'audience' =
+    const requestedRole: 'host' | 'speaker' | 'audience' =
       rawRole === 'host' || rawRole === 'broadcaster'
         ? 'host'
         : rawRole === 'speaker'
@@ -2284,6 +2297,9 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     if (!roomId || !userId) {
       return res.status(400).json({ error: 'roomId and userId are required.' });
     }
+
+    const authoritativeRole = deps.resolveAuthoritativeRoomRole?.(roomId, userId) ?? null;
+    const role: 'host' | 'speaker' | 'audience' = authoritativeRole || requestedRole;
 
     let binding = roomBindings.get(roomId);
     if (!binding || binding.rtcStatus === 'ended') {
@@ -2393,12 +2409,16 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
       }
 
       const rawRole = String(req.body?.role || 'audience').toLowerCase();
-      const nextRole: 'host' | 'speaker' | 'audience' =
+      const requestedNextRole: 'host' | 'speaker' | 'audience' =
         rawRole === 'host' || rawRole === 'broadcaster'
           ? 'host'
           : rawRole === 'speaker'
           ? 'speaker'
           : 'audience';
+
+      const authoritativeNextRole =
+        deps.resolveAuthoritativeRoomRole?.(ownership.roomId, ownership.userId) ?? null;
+      const nextRole: 'host' | 'speaker' | 'audience' = authoritativeNextRole || requestedNextRole;
 
       ownership.role = nextRole;
       ownership.lastActivityAt = Date.now();
@@ -2701,5 +2721,9 @@ export function createRtcEngineController(deps: RtcRouterDependencies) {
     runAgoraHealthCheck,
     runCloudflareHealthCheck,
     getRoomBinding: (roomId: string) => roomBindings.get(roomId) || null,
+    issueSignedRoomToken: signRoomRtcToken,
+    buildIceServersForClient,
+    getCloudflareRoomTracks: (roomId: string) => pruneStaleCloudflareTracks(roomId),
+    isCloudflareConfigured: () => getCloudflareEnvStatus().configured,
   };
 }

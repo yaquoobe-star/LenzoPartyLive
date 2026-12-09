@@ -818,7 +818,7 @@
         "targetUserId": { "type": "string", "maxLength": 128 },
         "targetUserName": { "type": "string", "maxLength": 64 },
         "targetUserAvatar": { "type": "string", "maxLength": 1500 },
-        "durationType": { "type": "string", "enum": ["session", "24h", "15d", "30d"] },
+        "durationType": { "type": "string", "enum": ["session", "24h", "7d", "15d", "30d"] },
         "kickedAt": { "type": "number" },
         "expiresAt": { "type": "number" }
       },

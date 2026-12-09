@@ -20,13 +20,13 @@
   "auditLogs": [],
   "trackedMinutesByMonth": {
     "monthKey": "2026-12",
-    "AGORA": 0,
+    "AGORA": 46.19,
     "CLOUDFLARE_SFU": 0
   },
   "totals": {
     "AGORA": {
-      "totalRoomsCreated": 2,
-      "totalJoins": 0,
+      "totalRoomsCreated": 59,
+      "totalJoins": 132,
       "connectionFailures": 0,
       "reconnectCount": 0
     },

@@ -142,12 +142,14 @@ class AgoraRtcService {
         const joined = args.map((a) => (typeof a === 'string' ? a : String(a?.message || ''))).join(' ');
         if (
           joined.includes('Agora-SDK [ERROR]') &&
-          joined.includes('WS_ABORT') &&
-          (joined.includes('type: ping') ||
-            joined.includes('type: traffic_stats') ||
-            joined.includes('type: restart_ice'))
+          ((joined.includes('WS_ABORT') &&
+            (joined.includes('type: ping') ||
+              joined.includes('type: traffic_stats') ||
+              joined.includes('type: restart_ice'))) ||
+            joined.includes('PERMISSION_DENIED') ||
+            joined.includes('NotAllowedError'))
         ) {
-          console.warn('[Agora RTC] Transient WS queue flush:', joined.replace(/%c/g, ''));
+          console.warn('[Agora RTC] Handled SDK notice:', joined.replace(/%c/g, ''));
           return;
         }
         origError(...args);
@@ -1015,15 +1017,29 @@ class AgoraRtcService {
         this.setStage('micCapture', 'ok', 'Audio capture active');
         this.setStage('localAudioTrack', 'ok', 'Agora microphone track created');
       } catch (nativeErr: any) {
-        // Retry with hardware AEC/ANS/AGC (without encoderConfig) before bare fallback
+        const nativeMsg = String(nativeErr?.message || nativeErr || '');
+        const isPermDenied =
+          nativeErr?.code === 'PERMISSION_DENIED' ||
+          nativeErr?.name === 'NotAllowedError' ||
+          /PERMISSION_DENIED|NotAllowedError|Permission denied/i.test(nativeMsg);
+        // Retry with hardware AEC/ANS/AGC (without encoderConfig) ONLY when it is NOT a permission denial
         try {
+          if (isPermDenied) throw nativeErr;
           try {
             this.localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack({
               AEC: true,
               ANS: true,
               AGC: true,
             });
-          } catch {
+          } catch (secondErr: any) {
+            const secondMsg = String(secondErr?.message || secondErr || '');
+            if (
+              secondErr?.code === 'PERMISSION_DENIED' ||
+              secondErr?.name === 'NotAllowedError' ||
+              /PERMISSION_DENIED|NotAllowedError|Permission denied/i.test(secondMsg)
+            ) {
+              throw secondErr;
+            }
             this.localAudioTrack = await AgoraRTC.createMicrophoneAudioTrack();
           }
           if (typeof this.localAudioTrack.setVolume === 'function') {

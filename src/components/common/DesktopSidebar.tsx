@@ -139,15 +139,17 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         {/* Quick Broadcast Launch CTAs */}
         <div className="grid grid-cols-2 gap-2">
           <button
+            type="button"
             onClick={onOpenCreateLive}
-            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] hover:opacity-95 text-white text-xs font-bold shadow-md shadow-[#F328D5]/20 active:scale-98 transition-all"
+            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#F328D5] hover:brightness-110 active:scale-95 text-white text-xs font-bold shadow-md shadow-[#F328D5]/20 transition-all"
           >
             <Video className="w-4 h-4" />
             <span>Go Live</span>
           </button>
           <button
+            type="button"
             onClick={onOpenCreateRoom}
-            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#211333] hover:bg-[#2d1b46] border border-[#8B20FF]/40 text-white text-xs font-bold active:scale-98 transition-all"
+            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#211333] hover:bg-[#2d1a47] border border-[#8B20FF]/40 text-white text-xs font-bold active:scale-95 transition-all"
           >
             <Radio className="w-4 h-4 text-[#FFC84A]" />
             <span>New Room</span>

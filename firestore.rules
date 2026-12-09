@@ -1439,7 +1439,7 @@ service cloud.firestore {
         && data.hostId != data.targetUserId
         && data.targetUserName is string && data.targetUserName.size() > 0 && data.targetUserName.size() <= 64
         && (!('targetUserAvatar' in data) || (data.targetUserAvatar is string && data.targetUserAvatar.size() <= 1500))
-        && data.durationType in ['session', '24h', '15d', '30d']
+        && data.durationType in ['session', '24h', '7d', '15d', '30d']
         && data.kickedAt is number && data.kickedAt > 0
         && (!('expiresAt' in data) || (data.expiresAt is number && data.expiresAt > data.kickedAt));
     }
