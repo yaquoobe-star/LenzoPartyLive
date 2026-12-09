@@ -271,13 +271,20 @@ export interface PartyMusicState {
   audioTransport: 'agora' | 'webrtc' | 'youtube_sync' | 'none';
 }
 
+export type SeatFlowStatus = 'pending' | 'accepted' | 'rejected' | 'expired' | 'cancelled';
+
 export interface SeatInviteEntry {
   id: string;
   seatIndex: number;
   toUserId: string;
+  toUserName?: string;
+  toUserAvatar?: string;
   fromHost: UserProfile;
   createdAt: number;
   expiresAt: number;
+  status?: SeatFlowStatus;
+  resolvedAt?: number;
+  assignedSeatIndex?: number;
 }
 
 export interface PartySeatMeta {
@@ -317,6 +324,8 @@ export interface PartyRoom {
   allowJoin?: boolean;
   seatRequests?: SeatRequest[];
   seatInvites?: SeatInviteEntry[];
+  seatRequestHistory?: SeatRequest[];
+  seatInviteHistory?: SeatInviteEntry[];
   isOwnerPresent?: boolean;
   startTime?: number;
   likesCount?: number;
@@ -385,6 +394,10 @@ export interface SeatRequest {
   user: UserProfile;
   seatIndex: number;
   requestedAt: number;
+  status?: SeatFlowStatus;
+  resolvedAt?: number;
+  resolvedByName?: string;
+  assignedSeatIndex?: number;
 }
 
 export interface SeatInvitation {

@@ -98,7 +98,7 @@ export interface PartyChatMessage {
   vipLevel?: number;
   isModerator?: boolean;
   text: string;
-  type: 'chat' | 'system' | 'gift' | 'join';
+  type: 'chat' | 'system' | 'gift' | 'join' | 'leave';
   timestamp: number;
   isEdited?: boolean;
   editedAt?: number;
@@ -472,8 +472,9 @@ export const partyRoomService = {
     roomId: string,
     hostId: string,
     targetUserId: string,
-    seatIndex?: number
-  ): Promise<{ room: PartyRoomState; invite: SeatInviteEntry }> {
+    seatIndex?: number,
+    cancel = false
+  ): Promise<{ room: PartyRoomState; invite?: SeatInviteEntry; cancelled?: boolean }> {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/seats/invite`, {
       method: 'POST',
       headers: buildHeaders(hostId),
@@ -482,9 +483,10 @@ export const partyRoomService = {
         userId: hostId,
         targetUserId,
         ...(typeof seatIndex === 'number' ? { seatIndex } : {}),
+        ...(cancel ? { cancel: true } : {}),
       }),
     });
-    return parseJsonOrThrow(res, 'Could not send seat invite');
+    return parseJsonOrThrow(res, cancel ? 'Could not cancel seat invite' : 'Could not send seat invite');
   },
 
   async respondSeat(
@@ -984,7 +986,11 @@ export interface PartyRoomSocketHandlers {
     isModerator?: boolean;
     joinMessage?: PartyChatMessage | null;
   }) => void;
-  onParticipantLeft?: (payload: { userId: string; reason?: string }) => void;
+  onParticipantLeft?: (payload: {
+    userId: string;
+    reason?: string;
+    leaveMessage?: PartyChatMessage | null;
+  }) => void;
   onChat?: (message: PartyChatMessage) => void;
   onChatUpdated?: (message: PartyChatMessage) => void;
   onChatDeleted?: (payload: { messageId: string; deletedBy?: string }) => void;
@@ -993,6 +999,12 @@ export interface PartyRoomSocketHandlers {
   onSpeaking?: (payload: { userId: string; speaking: boolean; level: number }) => void;
   onMicUpdated?: (payload: { userId: string; isMuted: boolean; hostMuted: boolean; byHost: boolean }) => void;
   onSeatInvite?: (invite: SeatInviteEntry) => void;
+  onSeatInviteResult?: (payload: {
+    accepted: boolean;
+    userId: string;
+    userName: string;
+    seatIndex?: number;
+  }) => void;
   onSeatRequest?: (request: SeatRequest) => void;
   onSeatRequestResult?: (payload: { accepted: boolean; seatIndex?: number }) => void;
   onSeatRemoved?: (payload: { targetUserId: string; reason?: string }) => void;
@@ -1093,6 +1105,9 @@ export class PartyRoomSocketClient {
               break;
             case 'party:seat_invite':
               if (payload.invite) this.handlers.onSeatInvite?.(payload.invite);
+              break;
+            case 'party:seat_invite_result':
+              this.handlers.onSeatInviteResult?.(payload);
               break;
             case 'party:seat_request':
               if (payload.request) this.handlers.onSeatRequest?.(payload.request);

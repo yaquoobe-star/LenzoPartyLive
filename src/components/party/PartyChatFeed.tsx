@@ -3,6 +3,8 @@ import {
   AtSign,
   CornerUpLeft,
   Crown,
+  LogIn,
+  LogOut,
   Pencil,
   Sparkles,
   Trash2,
@@ -28,9 +30,22 @@ interface PartyChatFeedProps {
   onSelectUserFromMessage?: (message: PartyChatMessage) => void;
 }
 
+const READABLE_TEXT_SHADOW =
+  '[text-shadow:0_1px_4px_rgba(0,0,0,0.95),0_0_2px_rgba(0,0,0,0.92)]';
+
 function getInitial(name?: string): string {
   const clean = (name || 'U').trim();
   return clean ? clean.charAt(0).toUpperCase() : 'U';
+}
+
+function formatMessageTime(ts?: number): string {
+  if (!ts || !Number.isFinite(ts)) return '';
+  try {
+    const d = new Date(ts);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
 }
 
 function renderMessageTextWithMentions(text: string): React.ReactNode {
@@ -39,7 +54,7 @@ function renderMessageTextWithMentions(text: string): React.ReactNode {
     part.startsWith('@') && part.length > 1 ? (
       <span
         key={idx}
-        className="text-cyan-300 font-bold bg-cyan-500/15 px-1 rounded"
+        className={`text-cyan-300 font-extrabold ${READABLE_TEXT_SHADOW}`}
       >
         {part}
       </span>
@@ -112,6 +127,8 @@ const SwipeableChatItem: React.FC<SwipeableChatItemProps> = ({
     touchStartY.current = null;
   };
 
+  const timeLabel = formatMessageTime(message.timestamp);
+
   return (
     <div
       data-testid={`party-chat-msg-${message.id}`}
@@ -123,7 +140,7 @@ const SwipeableChatItem: React.FC<SwipeableChatItemProps> = ({
       {/* Swipe-to-Reply Reveal Indicator */}
       {swipeX > 10 && (
         <div
-          className="absolute left-0 top-1/2 -translate-y-1/2 flex items-center gap-1 text-cyan-300 text-[10px] font-bold pointer-events-none"
+          className={`absolute left-0 top-1/2 -translate-y-1/2 flex items-center gap-1 text-cyan-300 text-[10px] font-bold pointer-events-none ${READABLE_TEXT_SHADOW}`}
           style={{ opacity: Math.min(1, swipeX / 42) }}
         >
           <CornerUpLeft className="w-3.5 h-3.5" />
@@ -138,17 +155,18 @@ const SwipeableChatItem: React.FC<SwipeableChatItemProps> = ({
         <button
           type="button"
           onClick={onTapAuthor}
-          className="shrink-0 mt-0.5 rounded-full focus:outline-none"
+          className="shrink-0 mt-0.5 rounded-full focus:outline-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]"
           title={`View ${message.userName}`}
         >
           {message.userAvatar ? (
             <img
               src={message.userAvatar}
               alt={message.userName}
-              className="w-6 h-6 rounded-full object-cover ring-1 ring-purple-300/35"
+              referrerPolicy="no-referrer"
+              className="w-6 h-6 rounded-full object-cover ring-1 ring-white/55"
             />
           ) : (
-            <div className="w-6 h-6 rounded-full bg-purple-600/50 border border-purple-300/30 flex items-center justify-center text-[10px] font-bold text-white">
+            <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#8B20FF] to-[#FA26A0] flex items-center justify-center text-[10px] font-bold text-white ring-1 ring-white/50">
               {getInitial(message.userName)}
             </div>
           )}
@@ -156,66 +174,83 @@ const SwipeableChatItem: React.FC<SwipeableChatItemProps> = ({
 
         <div
           onClick={onToggleSelect}
-          className={`min-w-0 flex-1 rounded-2xl rounded-tl-md px-2.5 py-1.5 border cursor-pointer transition-colors ${
-            isSelected
-              ? 'bg-purple-500/20 border-purple-300/45'
-              : 'bg-white/[0.06] hover:bg-white/[0.09] border-white/[0.08]'
+          className={`min-w-0 flex-1 py-0.5 px-1 rounded-xl cursor-pointer transition-colors ${
+            isSelected ? 'bg-black/25' : 'bg-transparent'
           }`}
         >
           {/* Quoted Reply Preview */}
           {message.replyTo && (
             <div
               data-testid={`party-chat-reply-quote-${message.id}`}
-              className="mb-1 pl-2 border-l-2 border-cyan-400/80 bg-black/25 rounded-r-lg py-0.5 pr-1.5 text-[10px] text-purple-100/80 truncate"
+              className={`mb-0.5 pl-2 border-l-2 border-cyan-300 text-[10px] text-white/90 truncate ${READABLE_TEXT_SHADOW}`}
             >
               <span className="font-bold text-cyan-300">@{message.replyTo.userName}</span>:{' '}
-              <span className="text-white/75">{message.replyTo.text}</span>
+              <span className="text-white/85">{message.replyTo.text}</span>
             </div>
           )}
 
           {/* Author Metadata Row */}
           <div className="flex items-center gap-1 flex-wrap">
-            <span className="text-[9px] font-extrabold text-amber-200 tabular-nums shrink-0">
+            <span
+              className={`text-[9.5px] font-black text-amber-300 tabular-nums shrink-0 ${READABLE_TEXT_SHADOW}`}
+            >
               LV.{typeof message.userLevel === 'number' ? message.userLevel : 1}
             </span>
             {(message.vipLevel || 0) > 0 && (
-              <span className="inline-flex items-center gap-0.5 px-1 py-[1px] rounded bg-amber-400/25 border border-amber-300/40 text-[8.5px] font-black text-amber-200 shrink-0">
-                <Crown className="w-2 h-2 fill-current" />
+              <span
+                className={`inline-flex items-center gap-0.5 text-[9px] font-black text-amber-200 shrink-0 ${READABLE_TEXT_SHADOW}`}
+              >
+                <Crown className="w-2.5 h-2.5 fill-current" />
                 VIP{message.vipLevel}
               </span>
             )}
             {isHostAuthor && (
-              <span className="px-1 py-[1px] rounded bg-amber-500/25 border border-amber-300/40 text-[8.5px] font-black uppercase text-amber-300 shrink-0">
+              <span
+                className={`text-[9px] font-black uppercase text-amber-300 shrink-0 ${READABLE_TEXT_SHADOW}`}
+              >
                 HOST
               </span>
             )}
             {isModAuthor && <ModBadge size="xs" />}
             {isVipAuthor && (
-              <span className="text-[8.5px] font-extrabold uppercase text-fuchsia-300 shrink-0">
+              <span
+                className={`text-[9px] font-extrabold uppercase text-fuchsia-300 shrink-0 ${READABLE_TEXT_SHADOW}`}
+              >
                 VIP SEAT
               </span>
             )}
-            <span className="font-bold text-amber-100 text-[11px] truncate max-w-[140px]">
+            <span
+              className={`font-extrabold text-amber-100 text-[11.5px] truncate max-w-[150px] ${READABLE_TEXT_SHADOW}`}
+            >
               {message.userName}
             </span>
+            {timeLabel && (
+              <span
+                className={`text-[9px] font-medium text-white/65 tabular-nums ml-auto shrink-0 ${READABLE_TEXT_SHADOW}`}
+              >
+                {timeLabel}
+              </span>
+            )}
           </div>
 
           {/* Comment Body */}
-          <p className="text-white/95 text-xs mt-0.5 whitespace-pre-wrap break-words">
+          <p
+            className={`text-white text-[12.5px] font-medium mt-0.5 whitespace-pre-wrap break-words leading-snug ${READABLE_TEXT_SHADOW}`}
+          >
             {renderMessageTextWithMentions(message.text)}
             {message.isEdited && (
               <span
                 data-testid={`party-chat-edited-${message.id}`}
-                className="ml-1.5 text-[9px] italic text-purple-200/65"
+                className="ml-1.5 text-[9.5px] italic text-white/75"
               >
                 (edited)
               </span>
             )}
           </p>
 
-          {/* Compact Action Strip (Always accessible on tap or desktop hover) */}
+          {/* Compact Action Strip (Visible on tap or desktop hover) */}
           <div
-            className={`mt-1.5 pt-1 border-t border-white/10 flex items-center gap-1.5 flex-wrap ${
+            className={`mt-1 pt-1 flex items-center gap-1.5 flex-wrap ${
               isSelected ? 'flex' : 'hidden sm:group-hover:flex'
             }`}
             onClick={(e) => e.stopPropagation()}
@@ -224,7 +259,7 @@ const SwipeableChatItem: React.FC<SwipeableChatItemProps> = ({
               type="button"
               data-testid={`chat-reply-btn-${message.id}`}
               onClick={onReply}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-cyan-200"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/45 hover:bg-black/65 text-[10px] font-bold text-cyan-200"
             >
               <CornerUpLeft className="w-2.5 h-2.5" />
               Reply
@@ -234,7 +269,7 @@ const SwipeableChatItem: React.FC<SwipeableChatItemProps> = ({
                 type="button"
                 data-testid={`chat-mention-btn-${message.id}`}
                 onClick={onMention}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-purple-200"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/45 hover:bg-black/65 text-[10px] font-bold text-purple-200"
               >
                 <AtSign className="w-2.5 h-2.5" />
                 Tag
@@ -245,7 +280,7 @@ const SwipeableChatItem: React.FC<SwipeableChatItemProps> = ({
                 type="button"
                 data-testid={`chat-edit-btn-${message.id}`}
                 onClick={onEdit}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-[10px] font-bold text-amber-200"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-600/65 hover:bg-amber-600/85 text-[10px] font-bold text-white"
               >
                 <Pencil className="w-2.5 h-2.5" />
                 Edit
@@ -256,7 +291,7 @@ const SwipeableChatItem: React.FC<SwipeableChatItemProps> = ({
                 type="button"
                 data-testid={`chat-delete-btn-${message.id}`}
                 onClick={onDelete}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-[10px] font-bold text-rose-200"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-600/65 hover:bg-rose-600/85 text-[10px] font-bold text-white"
               >
                 <Trash2 className="w-2.5 h-2.5" />
                 Delete
@@ -291,13 +326,18 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
   return (
     <section
       aria-label="Room Chat"
-      className="flex-1 min-h-[104px] flex flex-col rounded-2xl bg-white/[0.05] backdrop-blur-md border border-purple-300/15 overflow-hidden"
+      data-testid="party-chat-section"
+      className="flex-1 min-h-[104px] flex flex-col bg-transparent overflow-hidden"
     >
-      {/* Announcement / Chat Control Header */}
+      {/* Transparent Announcement / Chat Control Bar */}
       {(announcement || canManage) && (
-        <div className="shrink-0 px-3 py-1.5 bg-purple-500/15 border-b border-purple-300/15 flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1 text-[11px] text-purple-100/90 truncate">
-            {announcement ? `📢 ${announcement}` : '💬 Live Room Chat · Swipe right on any comment to reply'}
+        <div className="shrink-0 px-1.5 py-1 bg-transparent flex items-center justify-between gap-2">
+          <div
+            className={`min-w-0 flex-1 text-[11px] font-semibold text-white/95 truncate ${READABLE_TEXT_SHADOW}`}
+          >
+            {announcement
+              ? `📢 ${announcement}`
+              : '💬 Live Room Chat · Swipe right on any comment to reply'}
           </div>
           {canManage && (
             <button
@@ -305,7 +345,7 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
               data-testid="party-clear-chat-btn"
               onClick={onClearHistory}
               title="Clear Chat History"
-              className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-[10px] font-bold text-rose-200 transition-colors"
+              className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-black/30 hover:bg-rose-600/50 text-[10px] font-bold text-rose-200 transition-colors ${READABLE_TEXT_SHADOW}`}
             >
               <Trash2 className="w-2.5 h-2.5" />
               <span>Clear</span>
@@ -314,16 +354,21 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
         </div>
       )}
 
+      {/* Fully Transparent Scrollable Messages & Activity Feed */}
       <div
         ref={scrollRef}
         data-testid="party-chat-feed"
-        className="flex-1 overflow-y-auto px-3 py-2 space-y-2 text-xs"
+        className="flex-1 overflow-y-auto px-1.5 py-1 space-y-1.5 text-xs bg-transparent"
       >
         {messages.map((m) => {
+          const timeLabel = formatMessageTime(m.timestamp);
+
           if (m.type === 'system') {
             return (
-              <div key={m.id} className="leading-snug break-words">
-                <p className="inline-block px-2.5 py-1 rounded-xl bg-white/[0.06] text-[11px] text-purple-200/90">
+              <div key={m.id} className="leading-snug break-words px-0.5">
+                <p
+                  className={`text-[11px] font-semibold text-purple-100/95 ${READABLE_TEXT_SHADOW}`}
+                >
                   {m.text}
                 </p>
               </div>
@@ -336,22 +381,60 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
               <div
                 key={m.id}
                 data-testid={`party-join-feed-${m.userId}`}
-                className="leading-snug break-words"
+                className="leading-snug break-words px-0.5"
               >
-                <div className="inline-flex items-center gap-1.5 flex-wrap px-2.5 py-1 rounded-full bg-gradient-to-r from-violet-500/25 via-fuchsia-500/20 to-indigo-500/15 border border-fuchsia-300/25 text-[11px]">
-                  <span className="px-1.5 py-[1px] rounded-full bg-black/40 text-[9px] font-black text-cyan-200 tabular-nums">
+                <div
+                  className={`inline-flex items-center gap-1.5 flex-wrap text-[11.5px] ${READABLE_TEXT_SHADOW}`}
+                >
+                  <LogIn className="w-3 h-3 text-emerald-300 shrink-0 drop-shadow" />
+                  <span className="text-[9.5px] font-black text-cyan-200 tabular-nums">
                     LV.{typeof m.userLevel === 'number' ? m.userLevel : 1}
                   </span>
                   {(m.vipLevel || 0) > 0 && (
-                    <span className="inline-flex items-center gap-0.5 px-1.5 py-[1px] rounded-full bg-amber-400/90 text-black text-[8.5px] font-black">
-                      <Crown className="w-2 h-2 fill-current" />
+                    <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-300">
+                      <Crown className="w-2.5 h-2.5 fill-current" />
                       VIP{m.vipLevel}
                     </span>
                   )}
                   {joinIsMod && <ModBadge size="xs" />}
                   <strong className="font-extrabold text-white">{m.userName}</strong>
-                  <span className="text-purple-100/85">joined the party</span>
+                  <span className="text-emerald-200 font-semibold">joined the room.</span>
                   <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
+                  {timeLabel && (
+                    <span className="text-[9px] text-white/60 tabular-nums">{timeLabel}</span>
+                  )}
+                </div>
+              </div>
+            );
+          }
+
+          if (m.type === 'leave') {
+            const leaveIsMod = Boolean(m.isModerator || moderatorIds.has(m.userId));
+            return (
+              <div
+                key={m.id}
+                data-testid={`party-leave-feed-${m.userId}`}
+                className="leading-snug break-words px-0.5"
+              >
+                <div
+                  className={`inline-flex items-center gap-1.5 flex-wrap text-[11.5px] ${READABLE_TEXT_SHADOW}`}
+                >
+                  <LogOut className="w-3 h-3 text-rose-300 shrink-0 drop-shadow" />
+                  <span className="text-[9.5px] font-black text-white/75 tabular-nums">
+                    LV.{typeof m.userLevel === 'number' ? m.userLevel : 1}
+                  </span>
+                  {(m.vipLevel || 0) > 0 && (
+                    <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-200/85">
+                      <Crown className="w-2.5 h-2.5 fill-current" />
+                      VIP{m.vipLevel}
+                    </span>
+                  )}
+                  {leaveIsMod && <ModBadge size="xs" />}
+                  <strong className="font-extrabold text-white/95">{m.userName}</strong>
+                  <span className="text-rose-200/95 font-semibold">left the room.</span>
+                  {timeLabel && (
+                    <span className="text-[9px] text-white/60 tabular-nums">{timeLabel}</span>
+                  )}
                 </div>
               </div>
             );
@@ -359,9 +442,11 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
 
           if (m.type === 'gift') {
             return (
-              <div key={m.id} className="leading-snug break-words">
-                <p className="inline-block px-2.5 py-1 rounded-xl bg-amber-400/15 border border-amber-300/25 text-xs text-amber-100">
-                  🎁 <strong className="font-bold text-white">{m.userName}</strong> {m.text}
+              <div key={m.id} className="leading-snug break-words px-0.5">
+                <p
+                  className={`text-xs font-semibold text-amber-200 ${READABLE_TEXT_SHADOW}`}
+                >
+                  🎁 <strong className="font-extrabold text-white">{m.userName}</strong> {m.text}
                 </p>
               </div>
             );

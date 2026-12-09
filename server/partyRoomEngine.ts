@@ -74,11 +74,17 @@ export interface PartyParticipantRecord {
   connectionState: 'connecting' | 'connected' | 'reconnecting';
 }
 
+export type SeatFlowStatus = 'pending' | 'accepted' | 'rejected' | 'expired' | 'cancelled';
+
 export interface PartySeatRequestRecord {
   id: string;
   user: PartyUserSnapshot;
   seatIndex: number;
   requestedAt: number;
+  status: SeatFlowStatus;
+  resolvedAt?: number;
+  resolvedByName?: string;
+  assignedSeatIndex?: number;
 }
 
 export interface PartySeatInviteRecord {
@@ -86,9 +92,13 @@ export interface PartySeatInviteRecord {
   seatIndex: number;
   toUserId: string;
   toUserName?: string;
+  toUserAvatar?: string;
   fromHost: PartyUserSnapshot;
   createdAt: number;
   expiresAt: number;
+  status: SeatFlowStatus;
+  resolvedAt?: number;
+  assignedSeatIndex?: number;
 }
 
 export interface PartyChatReplyMeta {
@@ -113,7 +123,7 @@ export interface PartyChatMessageRecord {
   vipLevel?: number;
   isModerator?: boolean;
   text: string;
-  type: 'chat' | 'system' | 'gift' | 'join';
+  type: 'chat' | 'system' | 'gift' | 'join' | 'leave';
   timestamp: number;
   isEdited?: boolean;
   editedAt?: number;
@@ -227,6 +237,9 @@ interface InternalPartyRoom {
   participants: Map<string, PartyParticipantRecord>;
   seatRequests: PartySeatRequestRecord[];
   seatInvites: PartySeatInviteRecord[];
+  seatRequestHistory: PartySeatRequestRecord[];
+  seatInviteHistory: PartySeatInviteRecord[];
+  recentActivityByUser: Map<string, { type: 'join' | 'leave'; at: number }>;
   seatCoinsReceived: Record<string, number>;
   messages: PartyChatMessageRecord[];
   giftEventIds: Map<string, number>;
@@ -641,9 +654,56 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     }
   }
 
-  function pruneExpiredInvites(room: InternalPartyRoom) {
+  const MAX_SEAT_FLOW_HISTORY = 25;
+
+  function pushSeatRequestHistory(room: InternalPartyRoom, record: PartySeatRequestRecord) {
+    room.seatRequestHistory = [
+      record,
+      ...room.seatRequestHistory.filter((item) => item.id !== record.id),
+    ].slice(0, MAX_SEAT_FLOW_HISTORY);
+  }
+
+  function pushSeatInviteHistory(room: InternalPartyRoom, record: PartySeatInviteRecord) {
+    room.seatInviteHistory = [
+      record,
+      ...room.seatInviteHistory.filter((item) => item.id !== record.id),
+    ].slice(0, MAX_SEAT_FLOW_HISTORY);
+  }
+
+  function broadcastToManagers(room: InternalPartyRoom, event: string, payload: any) {
+    const recipientIds = new Set<string>([room.host.id]);
+    const mods = getHostModeratorsMap(room.host.id);
+    for (const modId of mods.keys()) {
+      if (room.participants.has(modId)) {
+        recipientIds.add(modId);
+      }
+    }
+    for (const uid of recipientIds) {
+      deps.broadcastToUserInRoom(uid, room.id, event, payload);
+    }
+  }
+
+  function pruneExpiredInvites(room: InternalPartyRoom): boolean {
     const now = Date.now();
-    room.seatInvites = room.seatInvites.filter((inv) => inv.expiresAt > now);
+    let changed = false;
+    const active: PartySeatInviteRecord[] = [];
+    for (const inv of room.seatInvites) {
+      if (inv.expiresAt > now) {
+        active.push(inv);
+      } else {
+        changed = true;
+        pushSeatInviteHistory(room, {
+          ...inv,
+          status: 'expired',
+          resolvedAt: now,
+        });
+      }
+    }
+    if (changed) {
+      room.seatInvites = active;
+      room.updatedAt = now;
+    }
+    return changed;
   }
 
   /**
@@ -1075,6 +1135,8 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       allowJoin: room.allowJoin,
       seatRequests: room.seatRequests,
       seatInvites: room.seatInvites,
+      seatRequestHistory: room.seatRequestHistory,
+      seatInviteHistory: room.seatInviteHistory,
       seatCoinsReceived: { ...room.seatCoinsReceived },
       musicState: serializePartyMusicState(room),
       moderatorIds: Array.from(getHostModeratorsMap(room.host.id).keys()),
@@ -1339,7 +1401,8 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
 
   function removeParticipantFromRoom(room: InternalPartyRoom, userId: string, reason = 'left') {
     clearUserDisconnectTimer(room, userId);
-    const existed = room.participants.has(userId);
+    const leavingParticipant = room.participants.get(userId);
+    const existed = Boolean(leavingParticipant);
     room.participants.delete(userId);
 
     clearUserFromGuestSeats(room, userId);
@@ -1347,27 +1410,73 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       room.vipSeat = null;
     }
 
+    const now = Date.now();
     room.selfMutedUserIds.delete(userId);
     room.hostMutedUserIds.delete(userId);
+
+    // Move any pending seat requests or invites for the departing user to cancelled history
+    for (const reqItem of room.seatRequests) {
+      if (reqItem.user.id === userId) {
+        pushSeatRequestHistory(room, { ...reqItem, status: 'cancelled', resolvedAt: now });
+      }
+    }
     room.seatRequests = room.seatRequests.filter((r) => r.user.id !== userId);
+
+    for (const invItem of room.seatInvites) {
+      if (invItem.toUserId === userId) {
+        pushSeatInviteHistory(room, { ...invItem, status: 'cancelled', resolvedAt: now });
+      }
+    }
     room.seatInvites = room.seatInvites.filter((inv) => inv.toUserId !== userId);
 
     if (userId === room.host.id) {
       room.hostPresent = false;
     }
-    room.updatedAt = Date.now();
+    room.updatedAt = now;
 
     const rtcCtrl = deps.getRtcEngineController();
     rtcCtrl?.clearUserTracksInRoom(room.id, userId);
     rtcCtrl?.recordParticipantLeave(room.id, userId);
 
-    if (existed) {
+    // Emit a single deduplicated real-time leave notification in the room activity/comment feed
+    let leaveChatMsg: PartyChatMessageRecord | null = null;
+    if (existed && leavingParticipant && room.status !== 'closed') {
+      const lastAct = room.recentActivityByUser.get(userId);
+      const isDuplicateLeave = Boolean(lastAct && lastAct.type === 'leave' && now - lastAct.at < 3000);
+      if (!isDuplicateLeave) {
+        room.recentActivityByUser.set(userId, { type: 'leave', at: now });
+        leaveChatMsg = {
+          id: `leave_${now.toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
+          roomId: room.id,
+          userId: leavingParticipant.user.id,
+          userName: leavingParticipant.user.name,
+          userAvatar: leavingParticipant.user.avatar,
+          userLevel: leavingParticipant.user.level,
+          vipLevel: leavingParticipant.user.vipLevel,
+          isModerator: isHostModerator(room.host.id, leavingParticipant.user.id),
+          text: 'left the room.',
+          type: 'leave',
+          timestamp: now,
+        };
+        room.messages.push(leaveChatMsg);
+        if (room.messages.length > MAX_CHAT_HISTORY) {
+          room.messages = room.messages.slice(-MAX_CHAT_HISTORY);
+        }
+      }
+
       deps.broadcastToRoom(room.id, 'party:participant_left', {
         roomId: room.id,
         userId,
         reason,
-        serverTime: Date.now(),
+        leaveMessage: leaveChatMsg,
+        serverTime: now,
       });
+      if (leaveChatMsg) {
+        deps.broadcastToRoom(room.id, 'party:chat', {
+          roomId: room.id,
+          message: leaveChatMsg,
+        });
+      }
     }
 
     reconcileLifecycle(room);
@@ -1377,13 +1486,17 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     }
   }
 
-  // Periodic cleanup for stale participants and expired empty rooms (every 5s)
+  // Periodic cleanup for stale participants, expired invites, and empty rooms (every 5s)
   const cleanupInterval = setInterval(() => {
     const now = Date.now();
     for (const room of Array.from(rooms.values())) {
       if (room.status === 'closed') {
         rooms.delete(room.id);
         continue;
+      }
+
+      if (pruneExpiredInvites(room)) {
+        broadcastRoomState(room);
       }
 
       for (const [uid, participant] of Array.from(room.participants.entries())) {
@@ -1516,7 +1629,7 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     const rawIcon = sanitizeText(body.iconType, 20);
     const iconType = (ALLOWED_ICONS.has(rawIcon) ? rawIcon : 'mic') as InternalPartyRoom['iconType'];
     const guestSeatCount = normalizeGuestSeatCount(body.guestSeatCount ?? body.maxSeats ?? 8);
-    const allowJoin = body.allowJoin !== false && body.seatMode !== 'request';
+    const allowJoin = body.allowJoin === true && body.seatMode !== 'request';
     const roomType: 'public' | 'private' = body.roomType === 'private' ? 'private' : 'public';
     const coverImage = sanitizeSafeUrl(body.coverImage) || hostSnapshot.avatar;
     const rawThemeId = sanitizeText(body.themeId, 40).toLowerCase().replace(/[^a-z0-9_-]/g, '');
@@ -1604,6 +1717,9 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       ]),
       seatRequests: [],
       seatInvites: [],
+      seatRequestHistory: [],
+      seatInviteHistory: [],
+      recentActivityByUser: new Map(),
       seatCoinsReceived: {},
       messages: [
         {
@@ -1613,7 +1729,7 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
           userName: 'Lenzo Party',
           userAvatar: '',
           userLevel: 0,
-          text: announcement || `Welcome to ${title}! Tap any open + seat to join the voice stage.`,
+          text: announcement || `Welcome to ${title}! Tap any available seat to request joining the voice stage.`,
           type: 'system',
           timestamp: now,
         },
@@ -1728,25 +1844,30 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     room.updatedAt = now;
     reconcileLifecycle(room);
 
-    // Emit live join chat entry & join ribbon event for every fresh entrant
+    // Emit live join chat entry & join ribbon event for every fresh entrant (deduplicated)
     let joinChatMsg: PartyChatMessageRecord | null = null;
     if (isFreshJoin) {
-      joinChatMsg = {
-        id: `join_${now.toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
-        roomId: room.id,
-        userId: userSnapshot.id,
-        userName: userSnapshot.name,
-        userAvatar: userSnapshot.avatar,
-        userLevel: userSnapshot.level,
-        vipLevel: userSnapshot.vipLevel,
-        isModerator: isMod,
-        text: 'joined the party',
-        type: 'join',
-        timestamp: now,
-      };
-      room.messages.push(joinChatMsg);
-      if (room.messages.length > MAX_CHAT_HISTORY) {
-        room.messages = room.messages.slice(-MAX_CHAT_HISTORY);
+      const lastAct = room.recentActivityByUser.get(actorId);
+      const isDuplicateJoin = Boolean(lastAct && lastAct.type === 'join' && now - lastAct.at < 3000);
+      if (!isDuplicateJoin) {
+        room.recentActivityByUser.set(actorId, { type: 'join', at: now });
+        joinChatMsg = {
+          id: `join_${now.toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
+          roomId: room.id,
+          userId: userSnapshot.id,
+          userName: userSnapshot.name,
+          userAvatar: userSnapshot.avatar,
+          userLevel: userSnapshot.level,
+          vipLevel: userSnapshot.vipLevel,
+          isModerator: isMod,
+          text: 'joined the room.',
+          type: 'join',
+          timestamp: now,
+        };
+        room.messages.push(joinChatMsg);
+        if (room.messages.length > MAX_CHAT_HISTORY) {
+          room.messages = room.messages.slice(-MAX_CHAT_HISTORY);
+        }
       }
     }
 
@@ -2136,10 +2257,13 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     const hasInvite = matchingInviteIdx >= 0;
     const alreadySpeaker = isSeatedSpeaker(room, actorId);
     const isModActor = isHostModerator(room.host.id, actorId);
+    const isAdminActor = deps.isVerifiedAdmin(req);
 
-    if (!alreadySpeaker && !hasInvite && !isModActor && (!room.allowJoin || room.isLocked)) {
+    // Regular audience members must use the seat request + Host approval process (or accept a Host invitation).
+    // Authorized Moderators and Admins may directly join any available unlocked seat within room capacity.
+    if (!alreadySpeaker && !hasInvite && !isModActor && !isAdminActor) {
       return res.status(403).json({
-        error: 'This room requires Host approval to take a seat. Send a seat request instead.',
+        error: 'Tap an available seat to send a seat request and wait for Host approval.',
         requiresRequest: true,
       });
     }
@@ -2182,6 +2306,16 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       room.vipSeat = null;
     }
 
+    const now = Date.now();
+    if (hasInvite) {
+      const acceptedInv = room.seatInvites[matchingInviteIdx];
+      pushSeatInviteHistory(room, {
+        ...acceptedInv,
+        status: 'accepted',
+        resolvedAt: now,
+        assignedSeatIndex: targetSeatIndex,
+      });
+    }
     room.guestSeats[targetSeatIndex] = userSnapshot;
     room.seatRequests = room.seatRequests.filter((r) => r.user.id !== actorId);
     room.seatInvites = room.seatInvites.filter((inv) => inv.toUserId !== actorId);
@@ -2192,7 +2326,6 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       room.selfMutedUserIds.delete(actorId);
     }
 
-    const now = Date.now();
     room.participants.set(actorId, {
       user: userSnapshot,
       role: 'guest',
@@ -2268,13 +2401,28 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     if (!actorId) {
       return res.status(401).json({ error: 'Authentication required.' });
     }
+    if (isUserBlockedFromHostRooms(room.host.id, actorId)) {
+      return res.status(403).json({ error: 'Access denied.' });
+    }
+    if (getActiveKick(room, actorId)) {
+      return res.status(403).json({ error: 'You were kicked from this room.' });
+    }
     if (isSeatedSpeaker(room, actorId)) {
       return res.status(400).json({ error: 'You are already seated.' });
     }
 
+    const now = Date.now();
     if (req.body?.cancel === true) {
+      const existing = room.seatRequests.find((r) => r.user.id === actorId);
+      if (existing) {
+        pushSeatRequestHistory(room, {
+          ...existing,
+          status: 'cancelled',
+          resolvedAt: now,
+        });
+      }
       room.seatRequests = room.seatRequests.filter((r) => r.user.id !== actorId);
-      room.updatedAt = Date.now();
+      room.updatedAt = now;
       broadcastRoomState(room);
       return res.json({ success: true, cancelled: true, room: serializeRoom(room) });
     }
@@ -2287,16 +2435,28 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
         ? req.body.seatIndex
         : -1;
 
+    if (requestedSeat >= 0) {
+      if (room.lockedSeatIndices.has(requestedSeat)) {
+        return res.status(403).json({ error: `Seat #${requestedSeat + 1} is locked by the Host.` });
+      }
+      if (room.guestSeats[requestedSeat]) {
+        return res.status(409).json({ error: `Seat #${requestedSeat + 1} is already occupied.` });
+      }
+    } else if (findFirstOpenGuestSeatIndex(room) < 0) {
+      return res.status(409).json({ error: 'All guest seats are currently full or locked.' });
+    }
+
     const participant = room.participants.get(actorId);
     const userSnapshot =
       participant?.user || sanitizeUserSnapshot(req.body?.user || req.firebaseUser || {}, actorId);
 
     const existingIdx = room.seatRequests.findIndex((r) => r.user.id === actorId);
     const entry: PartySeatRequestRecord = {
-      id: `req_${Date.now().toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
+      id: `req_${now.toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
       user: userSnapshot,
       seatIndex: requestedSeat,
-      requestedAt: Date.now(),
+      requestedAt: now,
+      status: 'pending',
     };
 
     if (existingIdx >= 0) {
@@ -2304,9 +2464,9 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     } else {
       room.seatRequests.push(entry);
     }
-    room.updatedAt = Date.now();
+    room.updatedAt = now;
 
-    deps.broadcastToUserInRoom(room.host.id, room.id, 'party:seat_request', {
+    broadcastToManagers(room, 'party:seat_request', {
       roomId: room.id,
       request: entry,
     });
@@ -2319,7 +2479,7 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     });
   });
 
-  // 15. Host/Admin Invite Listener to Guest Seat
+  // 15. Host/Moderator/Admin Invite Listener to Guest Seat (or Cancel Pending Invite)
   router.post('/:roomId/seats/invite', (req: PartyAuthenticatedRequest, res: Response) => {
     const roomId = sanitizeText(req.params.roomId, 128);
     const actorId = resolveActorId(req);
@@ -2328,12 +2488,35 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       return res.status(404).json({ error: 'Party room not found.' });
     }
     if (!canManageRoom(room, actorId, req)) {
-      return res.status(403).json({ error: 'Only the room host or an admin can invite guests to seats.' });
+      return res.status(403).json({ error: 'Only the room host, a moderator, or an admin can invite guests to seats.' });
     }
 
     const targetUserId = sanitizeText(req.body?.targetUserId, 128);
     if (!targetUserId || targetUserId === room.host.id) {
       return res.status(400).json({ error: 'Valid targetUserId is required.' });
+    }
+
+    const now = Date.now();
+    pruneExpiredInvites(room);
+
+    if (req.body?.cancel === true) {
+      const existingInv = room.seatInvites.find((i) => i.toUserId === targetUserId);
+      if (existingInv) {
+        pushSeatInviteHistory(room, {
+          ...existingInv,
+          status: 'cancelled',
+          resolvedAt: now,
+        });
+      }
+      room.seatInvites = room.seatInvites.filter((i) => i.toUserId !== targetUserId);
+      room.updatedAt = now;
+      broadcastRoomState(room);
+      return res.json({ success: true, cancelled: true, room: serializeRoom(room) });
+    }
+
+    const targetParticipant = room.participants.get(targetUserId);
+    if (!targetParticipant) {
+      return res.status(404).json({ error: 'Selected user is no longer in this room.' });
     }
     if (isSeatedSpeaker(room, targetUserId)) {
       return res.status(400).json({ error: 'User is already seated.' });
@@ -2355,17 +2538,16 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       return res.status(409).json({ error: 'No open unlocked guest seats available for invitation.' });
     }
 
-    pruneExpiredInvites(room);
-    const now = Date.now();
-    const targetParticipant = room.participants.get(targetUserId);
     const invite: PartySeatInviteRecord = {
       id: `inv_${now.toString(36)}_${crypto.randomBytes(2).toString('hex')}`,
       seatIndex,
       toUserId: targetUserId,
-      toUserName: targetParticipant?.user.name,
+      toUserName: targetParticipant.user.name,
+      toUserAvatar: targetParticipant.user.avatar,
       fromHost: room.host,
       createdAt: now,
       expiresAt: now + INVITE_TTL_MS,
+      status: 'pending',
     };
     room.seatInvites = room.seatInvites.filter((i) => i.toUserId !== targetUserId);
     room.seatInvites.push(invite);
@@ -2380,7 +2562,7 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     return res.json({ success: true, invite, room: serializeRoom(room) });
   });
 
-  // 16. Respond to Seat Request (Host/Admin) OR Seat Invite (Listener)
+  // 16. Respond to Seat Request (Host/Moderator/Admin) OR Seat Invite (Invited Listener)
   router.post('/:roomId/seats/respond', async (req: PartyAuthenticatedRequest, res: Response) => {
     const roomId = sanitizeText(req.params.roomId, 128);
     const actorId = resolveActorId(req);
@@ -2394,10 +2576,11 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
 
     const action = sanitizeText(req.body?.action, 32);
     const now = Date.now();
+    const actorName = room.participants.get(actorId)?.user.name || room.host.name;
 
     if (action === 'accept_request' || action === 'decline_request') {
       if (!canManageRoom(room, actorId, req)) {
-        return res.status(403).json({ error: 'Only the room host or an admin can respond to seat requests.' });
+        return res.status(403).json({ error: 'Only the room host, a moderator, or an admin can respond to seat requests.' });
       }
       const targetUserId = sanitizeText(req.body?.targetUserId, 128);
       const reqEntry = room.seatRequests.find((r) => r.user.id === targetUserId);
@@ -2407,6 +2590,12 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       room.seatRequests = room.seatRequests.filter((r) => r.user.id !== targetUserId);
 
       if (action === 'decline_request') {
+        pushSeatRequestHistory(room, {
+          ...reqEntry,
+          status: 'rejected',
+          resolvedAt: now,
+          resolvedByName: actorName,
+        });
         room.updatedAt = now;
         deps.broadcastToUserInRoom(targetUserId, room.id, 'party:seat_request_result', {
           roomId: room.id,
@@ -2416,7 +2605,33 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
         return res.json({ success: true, accepted: false, room: serializeRoom(room) });
       }
 
-      let targetSeat =
+      // Ensure requesting user is still in the room & not already seated (prevents ghosts & duplicate seats)
+      const existingP = room.participants.get(targetUserId);
+      if (!existingP) {
+        pushSeatRequestHistory(room, {
+          ...reqEntry,
+          status: 'cancelled',
+          resolvedAt: now,
+          resolvedByName: actorName,
+        });
+        room.updatedAt = now;
+        broadcastRoomState(room);
+        return res.status(409).json({ error: 'That user has already left the room.' });
+      }
+      if (isSeatedSpeaker(room, targetUserId)) {
+        pushSeatRequestHistory(room, {
+          ...reqEntry,
+          status: 'accepted',
+          resolvedAt: now,
+          resolvedByName: actorName,
+          assignedSeatIndex: findGuestSeatIndex(room, targetUserId),
+        });
+        room.updatedAt = now;
+        broadcastRoomState(room);
+        return res.status(409).json({ error: `${existingP.user.name} is already seated on stage.` });
+      }
+
+      const targetSeat =
         reqEntry.seatIndex >= 0 &&
         reqEntry.seatIndex < room.guestSeatCount &&
         !room.guestSeats[reqEntry.seatIndex] &&
@@ -2425,28 +2640,40 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
           : findFirstOpenGuestSeatIndex(room);
 
       if (targetSeat < 0) {
+        // Put back or mark clean conflict without overwriting occupied seats
+        room.seatRequests.unshift(reqEntry);
         return res.status(409).json({ error: 'All guest seats are full or locked.' });
       }
 
       clearUserFromGuestSeats(room, targetUserId);
-      room.guestSeats[targetSeat] = reqEntry.user;
+      room.guestSeats[targetSeat] = existingP.user;
+      // Clear any pending outgoing invites to this user so they cannot be double-seated
+      room.seatInvites = room.seatInvites.filter((inv) => inv.toUserId !== targetUserId);
+
       if (room.allMuted) {
         room.hostMutedUserIds.add(targetUserId);
       } else {
         room.selfMutedUserIds.delete(targetUserId);
       }
 
-      const existingP = room.participants.get(targetUserId);
       room.participants.set(targetUserId, {
-        user: existingP?.user || reqEntry.user,
+        user: existingP.user,
         role: 'guest',
         seatIndex: targetSeat,
         isVipSeat: false,
         isMuted: room.hostMutedUserIds.has(targetUserId),
         hostMuted: room.hostMutedUserIds.has(targetUserId),
-        joinedAt: existingP?.joinedAt || now,
+        joinedAt: existingP.joinedAt || now,
         lastSeen: now,
-        connectionState: existingP?.connectionState || 'connected',
+        connectionState: existingP.connectionState || 'connected',
+      });
+      pushSeatRequestHistory(room, {
+        ...reqEntry,
+        user: existingP.user,
+        status: 'accepted',
+        resolvedAt: now,
+        resolvedByName: actorName,
+        assignedSeatIndex: targetSeat,
       });
       room.updatedAt = now;
 
@@ -2473,10 +2700,43 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       }
       room.seatInvites = room.seatInvites.filter((i) => i.toUserId !== actorId);
 
+      const existingP = room.participants.get(actorId);
+      const userSnapshot =
+        existingP?.user || sanitizeUserSnapshot(req.body?.user || req.firebaseUser || {}, actorId);
+
       if (action === 'decline_invite') {
+        pushSeatInviteHistory(room, {
+          ...inv,
+          toUserName: userSnapshot.name,
+          toUserAvatar: userSnapshot.avatar,
+          status: 'rejected',
+          resolvedAt: now,
+        });
         room.updatedAt = now;
+        broadcastToManagers(room, 'party:seat_invite_result', {
+          roomId: room.id,
+          accepted: false,
+          userId: actorId,
+          userName: userSnapshot.name,
+          seatIndex: inv.seatIndex,
+        });
         broadcastRoomState(room);
         return res.json({ success: true, accepted: false, room: serializeRoom(room) });
+      }
+
+      if (isSeatedSpeaker(room, actorId)) {
+        const currentSeatIdx = findGuestSeatIndex(room, actorId);
+        pushSeatInviteHistory(room, {
+          ...inv,
+          toUserName: userSnapshot.name,
+          toUserAvatar: userSnapshot.avatar,
+          status: 'accepted',
+          resolvedAt: now,
+          assignedSeatIndex: currentSeatIdx >= 0 ? currentSeatIdx : inv.seatIndex,
+        });
+        room.updatedAt = now;
+        broadcastRoomState(room);
+        return res.status(409).json({ error: 'You are already seated on stage.' });
       }
 
       const targetSeat =
@@ -2488,15 +2748,23 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
           : findFirstOpenGuestSeatIndex(room);
 
       if (targetSeat < 0) {
+        pushSeatInviteHistory(room, {
+          ...inv,
+          toUserName: userSnapshot.name,
+          toUserAvatar: userSnapshot.avatar,
+          status: 'expired',
+          resolvedAt: now,
+        });
+        room.updatedAt = now;
+        broadcastRoomState(room);
         return res.status(409).json({ error: 'No open seats available right now.' });
       }
 
-      const existingP = room.participants.get(actorId);
-      const userSnapshot =
-        existingP?.user || sanitizeUserSnapshot(req.body?.user || req.firebaseUser || {}, actorId);
-
       clearUserFromGuestSeats(room, actorId);
       room.guestSeats[targetSeat] = userSnapshot;
+      // Clear any pending seat requests for this user so they cannot be double-seated
+      room.seatRequests = room.seatRequests.filter((r) => r.user.id !== actorId);
+
       if (room.allMuted) {
         room.hostMutedUserIds.add(actorId);
       } else {
@@ -2514,9 +2782,24 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
         lastSeen: now,
         connectionState: existingP?.connectionState || 'connected',
       });
+      pushSeatInviteHistory(room, {
+        ...inv,
+        toUserName: userSnapshot.name,
+        toUserAvatar: userSnapshot.avatar,
+        status: 'accepted',
+        resolvedAt: now,
+        assignedSeatIndex: targetSeat,
+      });
       room.updatedAt = now;
 
       const rtcCredentials = await issueCredentialsForUser(room, actorId);
+      broadcastToManagers(room, 'party:seat_invite_result', {
+        roomId: room.id,
+        accepted: true,
+        userId: actorId,
+        userName: userSnapshot.name,
+        seatIndex: targetSeat,
+      });
       broadcastRoomState(room);
       broadcastDirectoryUpdate(room, 'updated');
 

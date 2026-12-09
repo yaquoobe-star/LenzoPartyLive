@@ -90,7 +90,7 @@ export const PartyJoinEntryBanner: React.FC<PartyJoinEntryBannerProps> = ({
           </span>
 
           <span className="text-[10px] font-semibold text-white/90 whitespace-nowrap flex items-center gap-1">
-            joined the party
+            joined the room.
             <Sparkles className="w-3 h-3 text-amber-200 shrink-0" />
           </span>
         </div>

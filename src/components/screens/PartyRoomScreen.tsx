@@ -6,6 +6,7 @@ import {
   Ban,
   Check,
   ChevronDown,
+  Clock,
   Copy,
   CornerUpLeft,
   Crown,
@@ -147,7 +148,8 @@ interface PartyRoomScreenProps {
   ) => Promise<SendGiftSettlementResult | void> | void;
 }
 
-type ManageTab = 'layout' | 'themes' | 'seats' | 'vip' | 'requests' | 'moderation' | 'permissions';
+type ManageTab = 'layout' | 'themes' | 'seats' | 'vip' | 'moderation' | 'permissions';
+type InviteDrawerTab = 'requests' | 'outgoing' | 'audience';
 
 const QUICK_EMOJIS = [
   '🔥', '❤️', '😂', '👏', '🎉', '😍', '👑', '💎',
@@ -200,6 +202,9 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
   const [isManageOpen, setIsManageOpen] = useState(false);
   const [manageTab, setManageTab] = useState<ManageTab>('layout');
   const [isInviteOpen, setIsInviteOpen] = useState(false);
+  const [inviteTab, setInviteTab] = useState<InviteDrawerTab>('requests');
+  const [inviteSeatIndex, setInviteSeatIndex] = useState<number | null>(null);
+  const [inviteClockNow, setInviteClockNow] = useState<number>(() => Date.now());
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isGiftShopOpen, setIsGiftShopOpen] = useState(false);
   const [giftTargetUser, setGiftTargetUser] = useState<UserProfile | null>(null);
@@ -421,12 +426,70 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     return map;
   }, [participants]);
 
-  const hasPendingSeatRequest = useMemo(
-    () => Boolean(room.seatRequests?.some((r) => r.user?.id === currentUser.id)),
+  const myPendingSeatRequest = useMemo(
+    () => room.seatRequests?.find((r) => r.user?.id === currentUser.id) || null,
     [room.seatRequests, currentUser.id]
   );
 
+  const hasPendingSeatRequest = Boolean(myPendingSeatRequest);
+
+  const activeOutgoingInvites = useMemo(
+    () => (room.seatInvites || []).filter((inv) => inv.expiresAt > inviteClockNow),
+    [room.seatInvites, inviteClockNow]
+  );
+
+  const activeIncomingInvite = useMemo<SeatInviteEntry | null>(() => {
+    const fromRoom = (room.seatInvites || []).find(
+      (inv) => inv.toUserId === currentUser.id && inv.expiresAt > inviteClockNow
+    );
+    if (fromRoom) return fromRoom;
+    if (pendingInvite && pendingInvite.expiresAt > inviteClockNow) return pendingInvite;
+    return null;
+  }, [room.seatInvites, currentUser.id, pendingInvite, inviteClockNow]);
+
+  // Clear stale transient pendingInvite once backend removes/resolves/expires it
+  useEffect(() => {
+    if (!pendingInvite) return;
+    const stillInRoom = (room.seatInvites || []).some(
+      (inv) => inv.toUserId === currentUser.id && inv.expiresAt > Date.now()
+    );
+    if (!stillInRoom || pendingInvite.expiresAt <= Date.now()) {
+      setPendingInvite(null);
+    }
+  }, [room.seatInvites, currentUser.id, pendingInvite]);
+
+  // Keep expiry countdown fresh while the Invite drawer or incoming invite banner is visible
+  useEffect(() => {
+    if (!isInviteOpen && !activeIncomingInvite) return;
+    setInviteClockNow(Date.now());
+    const id = setInterval(() => setInviteClockNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [isInviteOpen, Boolean(activeIncomingInvite)]);
+
   const pendingRequestsCount = room.seatRequests?.length || 0;
+  const topInviteBadgeCount = canManage
+    ? pendingRequestsCount
+    : (activeIncomingInvite ? 1 : 0) + (hasPendingSeatRequest ? 1 : 0);
+
+  const openInviteDrawer = useCallback(
+    (tab?: InviteDrawerTab, seatIdx?: number | null) => {
+      setInviteSeatIndex(typeof seatIdx === 'number' ? seatIdx : null);
+      if (tab) {
+        setInviteTab(tab);
+      } else if (canManage) {
+        setInviteTab(
+          (room.seatRequests?.length || 0) > 0
+            ? 'requests'
+            : (room.seatInvites || []).some((inv) => inv.expiresAt > Date.now())
+            ? 'outgoing'
+            : 'audience'
+        );
+      }
+      setIsInviteOpen(true);
+    },
+    [canManage, room.seatRequests, room.seatInvites]
+  );
+
   const onlineCount = Math.max(participants.length, room.numericParticipants || 1);
 
   const listenersList = useMemo(
@@ -513,13 +576,14 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     }
   }, [occupiedGuests, layoutConflict?.targetCapacity]);
 
-  // Auto-scroll chat to latest message
+  // Auto-scroll chat to latest message (including when capped at 120 messages)
+  const latestMessageId = messages.length > 0 ? messages[messages.length - 1]?.id : '';
   useEffect(() => {
     const el = chatScrollRef.current;
     if (el) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [messages.length]);
+  }, [messages.length, latestMessageId]);
 
   // Clean Exit Handler
   const handleCleanExit = useCallback(
@@ -643,9 +707,15 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
               setJoinEntryQueue((prev) => [...prev.slice(-10), entry]);
             }
           },
-          onParticipantLeft: ({ userId }) => {
+          onParticipantLeft: ({ userId, leaveMessage }) => {
             if (cancelled || !userId) return;
             setParticipants((prev) => prev.filter((p) => p.user.id !== userId));
+            if (leaveMessage) {
+              setMessages((prev) => {
+                if (prev.some((m) => m.id === leaveMessage.id)) return prev;
+                return [...prev.slice(-119), leaveMessage];
+              });
+            }
           },
           onChat: (msg) => {
             if (cancelled) return;
@@ -742,10 +812,27 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
           onSeatInvite: (invite) => {
             if (cancelled) return;
             setPendingInvite(invite);
+            showToast(
+              `${invite.fromHost.name} invited you to Guest Seat #${invite.seatIndex + 1}.`
+            );
+          },
+          onSeatInviteResult: ({ userName, accepted, seatIndex }) => {
+            if (cancelled) return;
+            if (accepted) {
+              showToast(
+                `${userName} accepted your invite and joined Seat #${(seatIndex ?? 0) + 1}.`
+              );
+            } else {
+              showToast(`${userName} declined your seat invitation.`);
+            }
           },
           onSeatRequest: (req) => {
             if (cancelled) return;
-            showToast(`${req.user.name} requested a guest seat.`);
+            showToast(
+              req.seatIndex >= 0
+                ? `${req.user.name} requested Guest Seat #${req.seatIndex + 1}.`
+                : `${req.user.name} requested a guest seat.`
+            );
           },
           onSeatRequestResult: ({ accepted, seatIndex }) => {
             if (cancelled) return;
@@ -968,23 +1055,33 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     }
   };
 
-  const handleRequestSeat = async (seatIndex?: number) => {
+  const handleRequestSeat = async (seatIndex?: number, forceCancel = false) => {
+    const shouldCancel =
+      forceCancel ||
+      (seatIndex === undefined && hasPendingSeatRequest) ||
+      (typeof seatIndex === 'number' && myPendingSeatRequest?.seatIndex === seatIndex);
     try {
       const res = await partyRoomService.requestSeat(
         roomId,
         currentUser,
         seatIndex,
-        hasPendingSeatRequest
+        shouldCancel
       );
       setRoom(res.room);
-      showToast(hasPendingSeatRequest ? 'Seat request cancelled.' : 'Seat request sent to Host.');
+      showToast(
+        shouldCancel
+          ? 'Seat request cancelled.'
+          : typeof seatIndex === 'number'
+          ? `Requested Guest Seat #${seatIndex + 1}. Waiting for Host approval.`
+          : 'Seat request sent to Host.'
+      );
     } catch (err: any) {
       showToast(err?.message || 'Could not send seat request.');
     }
   };
 
   const handleRespondInvite = async (accept: boolean) => {
-    if (!pendingInvite) return;
+    if (!activeIncomingInvite) return;
     setPendingInvite(null);
     try {
       const res = await partyRoomService.respondSeat(
@@ -998,9 +1095,28 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
           muted: Boolean(res.room.hostMutedUserIds?.includes(currentUser.id)),
         });
         showToast(`Joined Guest Seat #${(res.seatIndex ?? 0) + 1}!`);
+        setIsInviteOpen(false);
+      } else if (!accept) {
+        showToast('Seat invitation declined.');
       }
     } catch (err: any) {
       showToast(err?.message || 'Could not respond to invitation.');
+    }
+  };
+
+  const handleCancelInvite = async (targetUserId: string) => {
+    try {
+      const res = await partyRoomService.inviteToSeat(
+        roomId,
+        currentUser.id,
+        targetUserId,
+        undefined,
+        true
+      );
+      setRoom(res.room);
+      showToast('Seat invitation cancelled.');
+    } catch (err: any) {
+      showToast(err?.message || 'Could not cancel invitation.');
     }
   };
 
@@ -1128,10 +1244,21 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
   };
 
   const handleHostInvite = async (targetUserId: string, seatIndex?: number) => {
+    const resolvedSeat = typeof seatIndex === 'number' ? seatIndex : inviteSeatIndex ?? undefined;
     try {
-      const res = await partyRoomService.inviteToSeat(roomId, currentUser.id, targetUserId, seatIndex);
+      const res = await partyRoomService.inviteToSeat(
+        roomId,
+        currentUser.id,
+        targetUserId,
+        resolvedSeat
+      );
       setRoom(res.room);
-      showToast('Seat invitation sent.');
+      setInviteSeatIndex(null);
+      showToast(
+        res.invite
+          ? `Invitation sent for Seat #${res.invite.seatIndex + 1}.`
+          : 'Seat invitation sent.'
+      );
     } catch (err: any) {
       showToast(err?.message || 'Could not send invitation.');
     }
@@ -1672,7 +1799,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
       <div
         className={`pointer-events-none absolute inset-0 ${
           activeThemeState.isCustom
-            ? 'bg-gradient-to-b from-[#090416]/68 via-[#0B0518]/44 to-[#080312]/84'
+            ? 'bg-gradient-to-b from-black/28 via-black/14 to-black/24'
             : activeThemeState.theme.scrimClass
         }`}
       />
@@ -1786,6 +1913,30 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
 
             <button
               type="button"
+              onClick={() => openInviteDrawer()}
+              data-testid="party-top-invite-btn"
+              className={`relative h-8 sm:h-9 px-2 sm:px-2.5 rounded-full border flex items-center gap-1 text-[11px] sm:text-xs font-bold transition-colors ${
+                topInviteBadgeCount > 0
+                  ? 'bg-gradient-to-r from-[#8B20FF]/85 to-[#FA26A0]/85 border-pink-300/60 text-white shadow-md shadow-fuchsia-600/30'
+                  : 'bg-white/[0.08] hover:bg-white/[0.14] border-purple-300/20 text-purple-100'
+              }`}
+              aria-label={canManage ? 'Invitations and Seat Requests' : 'Seat Invites and Requests'}
+              title={canManage ? 'Invitations & Seat Requests' : 'Seat Invites & Requests'}
+            >
+              <UserPlus className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden xs:inline sm:inline">Invite</span>
+              {topInviteBadgeCount > 0 && (
+                <span
+                  data-testid="party-top-invite-badge"
+                  className="min-w-[16px] h-4 px-1 rounded-full bg-white text-[#6B12C9] text-[10px] font-black flex items-center justify-center tabular-nums leading-none"
+                >
+                  {topInviteBadgeCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsMusicOpen(true)}
               data-testid="party-music-btn"
               className={`h-8 w-8 sm:h-9 sm:w-9 rounded-full border flex items-center justify-center transition-all ${
@@ -1856,27 +2007,35 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
         />
 
         {/* Incoming Seat Invitation Banner */}
-        {pendingInvite && (
-          <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-purple-600/25 border border-purple-300/35 backdrop-blur-md">
+        {activeIncomingInvite && !isLocalSpeaker && (
+          <div
+            data-testid="party-incoming-invite-banner"
+            className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-purple-600/35 border border-fuchsia-300/45 backdrop-blur-md shadow-lg"
+          >
             <div className="min-w-0 text-xs">
               <p className="font-bold text-white truncate">
-                {pendingInvite.fromHost.name} invited you to Guest Seat #{pendingInvite.seatIndex + 1}
+                {activeIncomingInvite.fromHost.name} invited you to Guest Seat #{activeIncomingInvite.seatIndex + 1}
+              </p>
+              <p className="text-[10px] text-purple-100/80">
+                Tap Accept to join · Expires in {Math.max(0, Math.ceil((activeIncomingInvite.expiresAt - inviteClockNow) / 1000))}s
               </p>
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
+                data-testid="party-banner-decline-invite"
                 onClick={() => void handleRespondInvite(false)}
-                className="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-semibold text-white/85"
+                className="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold text-white"
               >
-                Decline
+                Reject
               </button>
               <button
                 type="button"
+                data-testid="party-banner-accept-invite"
                 onClick={() => void handleRespondInvite(true)}
-                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] text-xs font-bold text-white"
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] text-xs font-bold text-white shadow"
               >
-                Join Seat
+                Accept
               </button>
             </div>
           </div>
@@ -2244,6 +2403,9 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
             const speaking = Boolean(occupant && !muted && getSpeakingLevel(occupant.id) > 8);
             const seatCoins = occupant ? room.seatCoinsReceived?.[occupant.id] || 0 : 0;
 
+            const isMyRequestedSeat =
+              !occupant && myPendingSeatRequest?.seatIndex === idx;
+
             return (
               <button
                 key={`guest-seat-${idx}`}
@@ -2252,14 +2414,26 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                 onClick={() => {
                   if (occupant) {
                     setSelectedSeatModal({ kind: 'guest', index: idx });
+                  } else if (isSeatLocked) {
+                    if (canManage) {
+                      setSelectedSeatModal({ kind: 'guest', index: idx });
+                    } else {
+                      showToast(`Seat #${seatNumber} is locked by the Host.`);
+                    }
+                  } else if (isLocalModerator && !isHost) {
+                    // Assigned Moderators can directly join any open unlocked seat without Host approval
+                    if (!isLocalSpeaker) {
+                      void handleTakeSeat(idx);
+                    } else {
+                      setSelectedSeatModal({ kind: 'guest', index: idx });
+                    }
                   } else if (canManage) {
                     setSelectedSeatModal({ kind: 'guest', index: idx });
-                  } else if (isSeatLocked) {
-                    showToast(`Seat #${seatNumber} is locked by the Host.`);
-                  } else if (room.allowJoin === false || room.isLocked) {
-                    void handleRequestSeat(idx);
+                  } else if (isLocalSpeaker) {
+                    showToast('You are already on stage. Step down or ask the Host to move seats.');
                   } else {
-                    void handleTakeSeat(idx);
+                    // Regular audience ALWAYS sends a seat request (never auto-occupies)
+                    void handleRequestSeat(idx);
                   }
                 }}
                 className="group relative flex flex-col items-center justify-center transition-transform duration-150 active:scale-[0.95] focus:outline-none"
@@ -2294,8 +2468,14 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                       </div>
                     ) : isSeatLocked ? (
                       <Lock className={`${seatDensity.plusIcon} text-purple-200/60`} />
-                    ) : (room.allowJoin === false || room.isLocked) && !canManage ? (
-                      <Hand className={`${seatDensity.plusIcon} text-amber-300/90`} />
+                    ) : !canManage ? (
+                      <Hand
+                        className={`${seatDensity.plusIcon} ${
+                          isMyRequestedSeat
+                            ? 'text-emerald-300 animate-pulse'
+                            : 'text-amber-200/90 group-hover:text-white'
+                        }`}
+                      />
                     ) : (
                       <Plus className={`${seatDensity.plusIcon} text-amber-100 group-hover:text-white`} />
                     )}
@@ -2378,19 +2558,21 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
             >
               <SlidersHorizontal className="w-3.5 h-3.5 shrink-0 text-purple-200" />
               <span className="truncate">Manage</span>
-              {pendingRequestsCount > 0 && (
-                <span className="w-2 h-2 rounded-full bg-[#FA26A0] shrink-0" />
-              )}
             </button>
 
             <button
               type="button"
               data-testid="host-ctrl-invite"
-              onClick={() => setIsInviteOpen(true)}
-              className="min-h-[42px] px-2 rounded-2xl bg-white/[0.08] hover:bg-white/[0.13] backdrop-blur-md border border-purple-300/20 flex items-center justify-center gap-1.5 text-[11px] font-bold text-white/90 transition-all active:scale-[0.97]"
+              onClick={() => openInviteDrawer()}
+              className="relative min-h-[42px] px-2 rounded-2xl bg-white/[0.08] hover:bg-white/[0.13] backdrop-blur-md border border-purple-300/20 flex items-center justify-center gap-1.5 text-[11px] font-bold text-white/90 transition-all active:scale-[0.97]"
             >
               <UserPlus className="w-3.5 h-3.5 shrink-0 text-purple-200" />
               <span className="truncate">Invite</span>
+              {pendingRequestsCount > 0 && (
+                <span className="min-w-[16px] h-4 px-1 rounded-full bg-[#FA26A0] text-white text-[10px] font-black flex items-center justify-center tabular-nums leading-none shrink-0">
+                  {pendingRequestsCount}
+                </span>
+              )}
             </button>
 
             <button
@@ -2446,28 +2628,36 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                 </button>
               </>
             ) : (
-              <button
-                type="button"
-                onClick={() =>
-                  room.allowJoin === false || room.isLocked
-                    ? void handleRequestSeat()
-                    : void handleTakeSeat()
-                }
-                data-testid="party-join-seat-btn"
-                className="flex-1 min-h-[42px] px-3 rounded-2xl bg-purple-600/30 hover:bg-purple-600/45 backdrop-blur-md border border-purple-300/35 flex items-center justify-center gap-2 text-xs font-bold text-white transition-all active:scale-[0.98]"
-              >
-                {room.allowJoin === false || room.isLocked ? (
-                  <>
-                    <Hand className="w-4 h-4 text-amber-300" />
-                    <span>{hasPendingSeatRequest ? 'Cancel Seat Request' : 'Request Seat'}</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-4 h-4 text-purple-200" />
-                    <span>Join Guest Seat</span>
-                  </>
+              <>
+                <button
+                  type="button"
+                  onClick={() => void handleRequestSeat(undefined, hasPendingSeatRequest)}
+                  data-testid="party-join-seat-btn"
+                  className={`flex-1 min-h-[42px] px-3 rounded-2xl backdrop-blur-md border flex items-center justify-center gap-2 text-xs font-bold text-white transition-all active:scale-[0.98] ${
+                    hasPendingSeatRequest
+                      ? 'bg-amber-500/25 hover:bg-amber-500/35 border-amber-300/50'
+                      : 'bg-purple-600/30 hover:bg-purple-600/45 border-purple-300/35'
+                  }`}
+                >
+                  <Hand className="w-4 h-4 text-amber-300" />
+                  <span>
+                    {hasPendingSeatRequest
+                      ? myPendingSeatRequest && myPendingSeatRequest.seatIndex >= 0
+                        ? `Requested Seat #${myPendingSeatRequest.seatIndex + 1} · Cancel`
+                        : 'Seat Requested · Cancel'
+                      : 'Request Seat'}
+                  </span>
+                </button>
+                {activeIncomingInvite && (
+                  <button
+                    type="button"
+                    onClick={() => openInviteDrawer()}
+                    className="min-h-[42px] px-3 rounded-2xl bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] text-xs font-extrabold text-white shadow-md shrink-0"
+                  >
+                    View Invite
+                  </button>
                 )}
-              </button>
+              </>
             )}
 
             <button
@@ -2823,7 +3013,6 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                   { id: 'themes', label: 'Themes' },
                   { id: 'seats', label: `Seats (${occupiedGuests.length}/${guestSeatCount})` },
                   { id: 'vip', label: 'VIP' },
-                  { id: 'requests', label: `Requests${pendingRequestsCount ? ` (${pendingRequestsCount})` : ''}` },
                   { id: 'moderation', label: `Moderation (${roomModerators.length}/${MAX_HOST_MODERATORS})` },
                   { id: 'permissions', label: 'Permissions' },
                 ] as Array<{ id: ManageTab; label: string }>
@@ -3198,48 +3387,6 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                 </div>
               )}
 
-              {/* TAB 4: REQUESTS */}
-              {manageTab === 'requests' && (
-                <div className="space-y-3">
-                  {(room.seatRequests || []).length === 0 ? (
-                    <p className="text-xs text-purple-200/60 py-6 text-center">
-                      No pending seat requests right now.
-                    </p>
-                  ) : (
-                    (room.seatRequests || []).map((req) => (
-                      <div
-                        key={req.id}
-                        className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/[0.06] border border-purple-300/20"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-white truncate">{req.user.name}</p>
-                          <p className="text-[10px] text-purple-200/65">
-                            {req.seatIndex >= 0
-                              ? `Requested Guest Seat #${req.seatIndex + 1}`
-                              : 'Requested any open seat'}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => void handleRespondRequest(req.user.id, false)}
-                            className="px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-semibold text-white/80"
-                          >
-                            Decline
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleRespondRequest(req.user.id, true)}
-                            className="px-3 py-1.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-bold"
-                          >
-                            Approve
-                          </button>
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
 
               {/* TAB 5: MODERATION (Permanent Moderators max 10, Active Kicks, Clear Chat) */}
               {manageTab === 'moderation' && (
@@ -3454,73 +3601,648 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
       )}
 
       {/* ===================================================================== */}
-      {/* HOST INVITE DRAWER                                                    */}
+      {/* UNIFIED INVITATIONS & SEAT REQUESTS DRAWER (Host/Mod & Audience)      */}
       {/* ===================================================================== */}
-      {isInviteOpen && canManage && (
+      {isInviteOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-end sm:items-center justify-center"
-          onClick={() => setIsInviteOpen(false)}
+          onClick={() => {
+            setIsInviteOpen(false);
+            setInviteSeatIndex(null);
+          }}
         >
           <div
-            className="w-full max-w-md max-h-[75dvh] bg-[#160A2D]/95 backdrop-blur-xl border-t sm:border border-purple-300/25 rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
+            data-testid="party-unified-invite-drawer"
+            className="w-full max-w-md max-h-[80dvh] bg-[#160A2D]/95 backdrop-blur-xl border-t sm:border border-purple-300/25 rounded-t-3xl sm:rounded-3xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-purple-300/15 flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-white">Invite Listeners to Stage</h3>
+            {/* Header */}
+            <div className="px-4 py-3 border-b border-purple-300/15 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-white truncate">
+                  {canManage ? 'Seat Requests & Invitations' : 'Seat Invitations & Requests'}
+                </h3>
+                <p className="text-[11px] text-purple-200/70 truncate">
+                  {canManage
+                    ? `${pendingRequestsCount} incoming request${pendingRequestsCount === 1 ? '' : 's'} · ${activeOutgoingInvites.length} pending invite${activeOutgoingInvites.length === 1 ? '' : 's'}`
+                    : activeIncomingInvite
+                    ? `You have an invitation for Seat #${activeIncomingInvite.seatIndex + 1}`
+                    : hasPendingSeatRequest
+                    ? 'Waiting for Host approval'
+                    : 'Tap any open seat to request joining stage'}
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => setIsInviteOpen(false)}
-                className="min-h-[38px] min-w-[38px] rounded-xl bg-white/[0.08] flex items-center justify-center"
+                onClick={() => {
+                  setIsInviteOpen(false);
+                  setInviteSeatIndex(null);
+                }}
+                className="min-h-[38px] min-w-[38px] rounded-xl bg-white/[0.08] hover:bg-white/[0.15] flex items-center justify-center shrink-0"
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-3.5 space-y-2">
-              {listenersList.length === 0 ? (
-                <p className="text-xs text-purple-200/65 text-center py-8">
-                  All participants are already on stage or no listeners have joined yet.
-                </p>
-              ) : (
-                listenersList.map((p) => (
-                  <div
-                    key={p.user.id}
-                    className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/[0.06] border border-purple-300/15"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 rounded-full bg-purple-600/40 overflow-hidden flex items-center justify-center text-xs font-bold shrink-0">
-                        {p.user.avatar ? (
-                          <img src={p.user.avatar} alt={p.user.name} className="w-full h-full object-cover" />
+
+            {canManage ? (
+              <>
+                {/* Host / Moderator Tab Bar */}
+                <div className="px-3 pt-2.5 pb-2 border-b border-purple-300/15 grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      {
+                        id: 'requests' as InviteDrawerTab,
+                        label: 'Requests',
+                        count: pendingRequestsCount,
+                      },
+                      {
+                        id: 'outgoing' as InviteDrawerTab,
+                        label: 'Outgoing',
+                        count: activeOutgoingInvites.length,
+                      },
+                      {
+                        id: 'audience' as InviteDrawerTab,
+                        label: 'Invite',
+                        count: listenersList.length,
+                      },
+                    ]
+                  ).map((tab) => {
+                    const active = inviteTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        data-testid={`invite-drawer-tab-${tab.id}`}
+                        onClick={() => setInviteTab(tab.id)}
+                        className={`min-h-[36px] px-2 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                          active
+                            ? 'bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] text-white shadow'
+                            : 'bg-white/[0.06] text-purple-200/80 hover:bg-white/[0.12]'
+                        }`}
+                      >
+                        <span>{tab.label}</span>
+                        {tab.count > 0 && (
+                          <span
+                            className={`px-1.5 py-[1px] rounded-full text-[10px] font-black tabular-nums ${
+                              active ? 'bg-white/25 text-white' : 'bg-white/10 text-purple-100'
+                            }`}
+                          >
+                            {tab.count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Host / Moderator Tab Body */}
+                <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
+                  {/* 1. INCOMING SEAT REQUESTS */}
+                  {inviteTab === 'requests' && (
+                    <div className="space-y-3">
+                      <div className="space-y-2">
+                        <p className="text-[10.5px] font-bold uppercase tracking-wider text-purple-200/75">
+                          Pending Incoming Requests ({pendingRequestsCount})
+                        </p>
+                        {(room.seatRequests || []).length === 0 ? (
+                          <p className="text-xs text-purple-200/60 text-center py-5 rounded-2xl bg-white/[0.03] border border-white/10">
+                            No pending seat requests right now.
+                          </p>
                         ) : (
-                          getInitial(p.user.name)
+                          (room.seatRequests || []).map((req) => (
+                            <div
+                              key={req.id}
+                              data-testid={`incoming-request-row-${req.user.id}`}
+                              className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/[0.07] border border-fuchsia-300/25"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-10 h-10 rounded-full bg-purple-600/40 overflow-hidden flex items-center justify-center text-xs font-bold shrink-0 ring-2 ring-fuchsia-400/50">
+                                  {req.user.avatar ? (
+                                    <img
+                                      src={req.user.avatar}
+                                      alt={req.user.name}
+                                      referrerPolicy="no-referrer"
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    getInitial(req.user.name)
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="text-xs font-bold text-white truncate">
+                                      {req.user.name}
+                                    </p>
+                                    <span className="text-[10px] font-bold text-amber-300 shrink-0 tabular-nums">
+                                      LV.{typeof req.user.level === 'number' ? req.user.level : 1}
+                                    </span>
+                                  </div>
+                                  <p className="text-[10.5px] text-purple-200/75 truncate">
+                                    {req.seatIndex >= 0
+                                      ? `Requested Seat #${req.seatIndex + 1}`
+                                      : 'Requested any open seat'}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  data-testid={`reject-request-${req.user.id}`}
+                                  onClick={() => void handleRespondRequest(req.user.id, false)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white/85"
+                                >
+                                  Reject
+                                </button>
+                                <button
+                                  type="button"
+                                  data-testid={`accept-request-${req.user.id}`}
+                                  onClick={() => void handleRespondRequest(req.user.id, true)}
+                                  className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold"
+                                >
+                                  Accept
+                                </button>
+                              </div>
+                            </div>
+                          ))
                         )}
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-white truncate">{p.user.name}</p>
-                        <p className="text-[10px] text-purple-200/65">Listener</p>
-                      </div>
+
+                      {/* Recent Resolved Requests */}
+                      {(room.seatRequestHistory || []).length > 0 && (
+                        <div className="space-y-1.5 pt-2 border-t border-white/10">
+                          <p className="text-[10.5px] font-bold uppercase tracking-wider text-purple-200/65">
+                            Recent Request Activity
+                          </p>
+                          {(room.seatRequestHistory || []).slice(0, 8).map((entry) => {
+                            const status = entry.status || 'rejected';
+                            const badgeClass =
+                              status === 'accepted'
+                                ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35'
+                                : status === 'cancelled'
+                                ? 'bg-slate-500/25 text-slate-200 border-slate-400/30'
+                                : 'bg-rose-500/20 text-rose-200 border-rose-400/35';
+                            return (
+                              <div
+                                key={`${entry.id}_${entry.resolvedAt || entry.requestedAt}`}
+                                className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/10"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div className="w-7 h-7 rounded-full bg-purple-600/30 overflow-hidden flex items-center justify-center text-[10px] font-bold shrink-0">
+                                    {entry.user.avatar ? (
+                                      <img
+                                        src={entry.user.avatar}
+                                        alt={entry.user.name}
+                                        referrerPolicy="no-referrer"
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      getInitial(entry.user.name)
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-[11px] font-bold text-white truncate">
+                                      {entry.user.name}
+                                    </p>
+                                    <p className="text-[10px] text-purple-200/65 truncate">
+                                      {status === 'accepted' && typeof entry.assignedSeatIndex === 'number'
+                                        ? `Seated at Seat #${entry.assignedSeatIndex + 1}`
+                                        : entry.seatIndex >= 0
+                                        ? `Seat #${entry.seatIndex + 1}`
+                                        : 'Open seat'}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full border text-[9.5px] font-extrabold uppercase tracking-wide shrink-0 ${badgeClass}`}
+                                >
+                                  {status}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {!vipUser && (
+                  )}
+
+                  {/* 2. OUTGOING INVITATIONS */}
+                  {inviteTab === 'outgoing' && (
+                    <div className="space-y-3">
+                      <div className="space-y-2">
+                        <p className="text-[10.5px] font-bold uppercase tracking-wider text-purple-200/75">
+                          Pending Outgoing Invitations ({activeOutgoingInvites.length})
+                        </p>
+                        {activeOutgoingInvites.length === 0 ? (
+                          <p className="text-xs text-purple-200/60 text-center py-5 rounded-2xl bg-white/[0.03] border border-white/10">
+                            No pending invitations sent. Switch to Invite to invite audience members.
+                          </p>
+                        ) : (
+                          activeOutgoingInvites.map((inv) => {
+                            const secsLeft = Math.max(
+                              0,
+                              Math.ceil((inv.expiresAt - inviteClockNow) / 1000)
+                            );
+                            const matchedUser = participants.find(
+                              (p) => p.user.id === inv.toUserId
+                            )?.user;
+                            const targetName = inv.toUserName || matchedUser?.name || 'Audience Member';
+                            const targetAvatar = inv.toUserAvatar || matchedUser?.avatar || '';
+                            return (
+                              <div
+                                key={`${inv.toUserId}_${inv.createdAt}`}
+                                data-testid={`outgoing-invite-row-${inv.toUserId}`}
+                                className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/[0.07] border border-purple-300/25"
+                              >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                  <div className="w-9 h-9 rounded-full bg-purple-600/40 overflow-hidden flex items-center justify-center text-xs font-bold shrink-0">
+                                    {targetAvatar ? (
+                                      <img
+                                        src={targetAvatar}
+                                        alt={targetName}
+                                        referrerPolicy="no-referrer"
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      getInitial(targetName)
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-bold text-white truncate">
+                                      {targetName}
+                                    </p>
+                                    <p className="text-[10px] text-amber-200/90 flex items-center gap-1 tabular-nums">
+                                      <Clock className="w-2.5 h-2.5 shrink-0" />
+                                      <span>
+                                        Seat #{inv.seatIndex + 1} · Pending ({secsLeft}s)
+                                      </span>
+                                    </p>
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  data-testid={`cancel-invite-${inv.toUserId}`}
+                                  onClick={() => void handleCancelInvite(inv.toUserId)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/35 text-[11px] font-bold text-rose-100 shrink-0"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+
+                      {/* Recent Outgoing Invite History */}
+                      {(room.seatInviteHistory || []).length > 0 && (
+                        <div className="space-y-1.5 pt-2 border-t border-white/10">
+                          <p className="text-[10.5px] font-bold uppercase tracking-wider text-purple-200/65">
+                            Recent Invitations
+                          </p>
+                          {(room.seatInviteHistory || []).slice(0, 8).map((entry) => {
+                            const status = entry.status || 'expired';
+                            const badgeClass =
+                              status === 'accepted'
+                                ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35'
+                                : status === 'expired'
+                                ? 'bg-amber-500/20 text-amber-200 border-amber-400/35'
+                                : status === 'cancelled'
+                                ? 'bg-slate-500/25 text-slate-200 border-slate-400/30'
+                                : 'bg-rose-500/20 text-rose-200 border-rose-400/35';
+                            const displayName = entry.toUserName || 'Audience Member';
+                            return (
+                              <div
+                                key={`${entry.toUserId}_${entry.resolvedAt || entry.createdAt}`}
+                                className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/10"
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <div className="w-7 h-7 rounded-full bg-purple-600/30 overflow-hidden flex items-center justify-center text-[10px] font-bold shrink-0">
+                                    {entry.toUserAvatar ? (
+                                      <img
+                                        src={entry.toUserAvatar}
+                                        alt={displayName}
+                                        referrerPolicy="no-referrer"
+                                        className="w-full h-full object-cover"
+                                      />
+                                    ) : (
+                                      getInitial(displayName)
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-[11px] font-bold text-white truncate">
+                                      {displayName}
+                                    </p>
+                                    <p className="text-[10px] text-purple-200/65">
+                                      Seat #{(entry.assignedSeatIndex ?? entry.seatIndex) + 1}
+                                    </p>
+                                  </div>
+                                </div>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full border text-[9.5px] font-extrabold uppercase tracking-wide shrink-0 ${badgeClass}`}
+                                >
+                                  {status}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* 3. INVITE AUDIENCE MEMBERS */}
+                  {inviteTab === 'audience' && (
+                    <div className="space-y-2.5">
+                      {typeof inviteSeatIndex === 'number' && (
+                        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#8B20FF]/25 border border-purple-300/35 text-xs">
+                          <span className="font-bold text-purple-100">
+                            Inviting to Guest Seat #{inviteSeatIndex + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setInviteSeatIndex(null)}
+                            className="text-[11px] font-semibold text-purple-200 hover:text-white underline"
+                          >
+                            Any Seat
+                          </button>
+                        </div>
+                      )}
+
+                      {listenersList.length === 0 ? (
+                        <p className="text-xs text-purple-200/65 text-center py-8">
+                          All participants are already on stage or no audience members have joined yet.
+                        </p>
+                      ) : (
+                        listenersList.map((p) => {
+                          const existingInvite = activeOutgoingInvites.find(
+                            (inv) => inv.toUserId === p.user.id
+                          );
+                          const existingRequest = (room.seatRequests || []).find(
+                            (r) => r.user.id === p.user.id
+                          );
+                          return (
+                            <div
+                              key={p.user.id}
+                              data-testid={`invite-audience-row-${p.user.id}`}
+                              className="flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/[0.06] border border-purple-300/15"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <div className="w-9 h-9 rounded-full bg-purple-600/40 overflow-hidden flex items-center justify-center text-xs font-bold shrink-0">
+                                  {p.user.avatar ? (
+                                    <img
+                                      src={p.user.avatar}
+                                      alt={p.user.name}
+                                      referrerPolicy="no-referrer"
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    getInitial(p.user.name)
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-1.5">
+                                    <p className="text-xs font-bold text-white truncate">
+                                      {p.user.name}
+                                    </p>
+                                    {moderatorIdsSet.has(p.user.id) && <ModBadge size="xs" />}
+                                  </div>
+                                  <p className="text-[10px] text-purple-200/70">
+                                    LV.{typeof p.user.level === 'number' ? p.user.level : 1}
+                                    {existingRequest
+                                      ? ' · Requested Seat'
+                                      : existingInvite
+                                      ? ` · Invited (Seat #${existingInvite.seatIndex + 1})`
+                                      : ' · Audience'}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {!vipUser && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleAssignVip(p.user.id)}
+                                    className="px-2.5 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 text-[11px] font-bold"
+                                  >
+                                    VIP
+                                  </button>
+                                )}
+                                {existingRequest ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleRespondRequest(p.user.id, true)}
+                                    className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-[11px] font-extrabold"
+                                  >
+                                    Approve
+                                  </button>
+                                ) : existingInvite ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleCancelInvite(p.user.id)}
+                                    className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-purple-100 text-[11px] font-bold"
+                                  >
+                                    Invited · Cancel
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    data-testid={`send-invite-${p.user.id}`}
+                                    onClick={() => void handleHostInvite(p.user.id)}
+                                    className="px-3 py-1.5 rounded-xl bg-[#8B20FF] hover:bg-[#9D40FF] text-white text-[11px] font-bold"
+                                  >
+                                    {typeof inviteSeatIndex === 'number'
+                                      ? `Seat #${inviteSeatIndex + 1}`
+                                      : 'Invite'}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+              </>
+            ) : (
+              /* AUDIENCE VIEW: Incoming Host Invitations + My Seat Request + My Status History */
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+                {/* Incoming Host Invitations */}
+                <div className="space-y-2">
+                  <p className="text-[10.5px] font-bold uppercase tracking-wider text-fuchsia-200/85">
+                    Incoming Seat Invitations
+                  </p>
+                  {activeIncomingInvite ? (
+                    <div
+                      data-testid="audience-incoming-invite-card"
+                      className="p-3 rounded-2xl bg-gradient-to-br from-purple-600/30 to-fuchsia-600/20 border border-fuchsia-300/45 space-y-2.5"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-10 h-10 rounded-full bg-purple-600/50 overflow-hidden flex items-center justify-center text-xs font-black shrink-0 ring-2 ring-amber-300/75">
+                          {activeIncomingInvite.fromHost.avatar ? (
+                            <img
+                              src={activeIncomingInvite.fromHost.avatar}
+                              alt={activeIncomingInvite.fromHost.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            getInitial(activeIncomingInvite.fromHost.name)
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-extrabold text-white truncate">
+                            {activeIncomingInvite.fromHost.name} invited you to join stage
+                          </p>
+                          <p className="text-[11px] text-purple-100/85 flex items-center gap-1 tabular-nums">
+                            <Clock className="w-3 h-3 text-amber-300 shrink-0" />
+                            <span>
+                              Guest Seat #{activeIncomingInvite.seatIndex + 1} ·{' '}
+                              {Math.max(
+                                0,
+                                Math.ceil((activeIncomingInvite.expiresAt - inviteClockNow) / 1000)
+                              )}
+                              s remaining
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
-                          onClick={() => void handleAssignVip(p.user.id)}
-                          className="px-2.5 py-1.5 rounded-xl bg-amber-400/20 text-amber-200 text-[11px] font-bold"
+                          data-testid="drawer-decline-invite"
+                          onClick={() => void handleRespondInvite(false)}
+                          className="h-10 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white"
                         >
-                          VIP
+                          Reject
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          data-testid="drawer-accept-invite"
+                          onClick={() => void handleRespondInvite(true)}
+                          className="h-10 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] text-xs font-extrabold text-white shadow"
+                        >
+                          Accept &amp; Join
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-purple-200/60 text-center py-4 rounded-2xl bg-white/[0.03] border border-white/10">
+                      No active invitations from the Host.
+                    </p>
+                  )}
+                </div>
+
+                {/* My Seat Request */}
+                <div className="space-y-2">
+                  <p className="text-[10.5px] font-bold uppercase tracking-wider text-purple-200/75">
+                    My Seat Request
+                  </p>
+                  {isLocalSpeaker ? (
+                    <div className="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 text-xs text-emerald-100 font-semibold">
+                      You are currently seated on stage
+                      {myGuestSeatIndex >= 0 ? ` (Guest Seat #${myGuestSeatIndex + 1})` : isLocalVip ? ' (VIP Seat)' : ''}.
+                    </div>
+                  ) : myPendingSeatRequest ? (
+                    <div
+                      data-testid="audience-pending-request-card"
+                      className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-amber-500/15 border border-amber-300/40"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-amber-100">
+                          {myPendingSeatRequest.seatIndex >= 0
+                            ? `Pending request for Seat #${myPendingSeatRequest.seatIndex + 1}`
+                            : 'Pending request for any open seat'}
+                        </p>
+                        <p className="text-[10.5px] text-amber-100/75">
+                          Waiting for Host approval...
+                        </p>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => void handleHostInvite(p.user.id)}
-                        className="px-3 py-1.5 rounded-xl bg-[#8B20FF] text-white text-[11px] font-bold"
+                        onClick={() => void handleRequestSeat(undefined, true)}
+                        className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white shrink-0"
                       >
-                        Invite Seat
+                        Cancel
                       </button>
                     </div>
-                  </div>
-                ))
-              )}
-            </div>
+                  ) : (
+                    <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between gap-2">
+                      <p className="text-xs text-purple-100/80">
+                        Tap any open seat or request joining stage.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => void handleRequestSeat(undefined, false)}
+                        className="px-3 py-1.5 rounded-xl bg-[#8B20FF] hover:bg-[#9D40FF] text-xs font-bold text-white shrink-0"
+                      >
+                        Request Seat
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* User's Recent Invite / Request Status History */}
+                {(() => {
+                  const myHistory = [
+                    ...(room.seatRequestHistory || [])
+                      .filter((r) => r.user?.id === currentUser.id)
+                      .map((r) => ({
+                        id: `req_${r.id}_${r.resolvedAt || r.requestedAt}`,
+                        label:
+                          r.seatIndex >= 0
+                            ? `Seat #${r.seatIndex + 1} request`
+                            : 'Seat request',
+                        status: r.status || 'rejected',
+                        ts: r.resolvedAt || r.requestedAt,
+                      })),
+                    ...(room.seatInviteHistory || [])
+                      .filter((i) => i.toUserId === currentUser.id)
+                      .map((i) => ({
+                        id: `inv_${i.toUserId}_${i.resolvedAt || i.createdAt}`,
+                        label: `Host invite for Seat #${i.seatIndex + 1}`,
+                        status: i.status || 'expired',
+                        ts: i.resolvedAt || i.createdAt,
+                      })),
+                  ]
+                    .sort((a, b) => b.ts - a.ts)
+                    .slice(0, 8);
+
+                  if (myHistory.length === 0) return null;
+                  return (
+                    <div className="space-y-1.5 pt-2 border-t border-white/10">
+                      <p className="text-[10.5px] font-bold uppercase tracking-wider text-purple-200/65">
+                        Recent Status
+                      </p>
+                      {myHistory.map((item) => {
+                        const badgeClass =
+                          item.status === 'accepted'
+                            ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35'
+                            : item.status === 'expired'
+                            ? 'bg-amber-500/20 text-amber-200 border-amber-400/35'
+                            : item.status === 'cancelled'
+                            ? 'bg-slate-500/25 text-slate-200 border-slate-400/30'
+                            : 'bg-rose-500/20 text-rose-200 border-rose-400/35';
+                        return (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white/[0.04] border border-white/10"
+                          >
+                            <span className="text-[11px] font-semibold text-white/90 truncate">
+                              {item.label}
+                            </span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full border text-[9.5px] font-extrabold uppercase tracking-wide shrink-0 ${badgeClass}`}
+                            >
+                              {item.status}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -3991,6 +4713,22 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
               ) : (
                 isGuestSeat && canManage && (
                   <div className="space-y-2">
+                    {isLocalModerator && !isHost && !isLocked && (
+                      <button
+                        type="button"
+                        data-testid={`mod-direct-join-seat-${seatIdx}`}
+                        onClick={() => {
+                          setSelectedSeatModal(null);
+                          void handleTakeSeat(seatIdx);
+                        }}
+                        className="w-full h-11 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow"
+                      >
+                        <Mic className="w-4 h-4" />
+                        <span>
+                          {isLocalSpeaker ? `Move to Seat #${seatIdx + 1}` : `Join Seat #${seatIdx + 1}`}
+                        </span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => void handleHostToggleLockSeat(seatIdx, !isLocked)}
@@ -4003,7 +4741,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                       type="button"
                       onClick={() => {
                         setSelectedSeatModal(null);
-                        setIsInviteOpen(true);
+                        openInviteDrawer('audience', seatIdx);
                       }}
                       className="w-full h-11 rounded-xl bg-[#8B20FF] text-white text-xs font-bold flex items-center justify-center gap-2"
                     >
