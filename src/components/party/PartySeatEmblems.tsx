@@ -1,8 +1,112 @@
 import React from 'react';
 
+interface SpeakingWaveRingsProps {
+  tone?: 'emerald' | 'gold' | 'vip';
+  level?: number;
+  compact?: boolean;
+}
+
+/**
+ * Concentric GPU-composited sound wave ripples radiating outward from an active speaker's seat.
+ */
+export const SpeakingWaveRings: React.FC<SpeakingWaveRingsProps> = ({
+  tone = 'emerald',
+  level = 40,
+  compact = false,
+}) => {
+  const clamped = Math.max(0, Math.min(100, level));
+  // Subtle amplitude boost based on real voice loudness without overflowing adjacent seats
+  const intensity = clamped / 100;
+  const maxScale = compact
+    ? (1.36 + intensity * 0.14).toFixed(2)
+    : (1.46 + intensity * 0.16).toFixed(2);
+
+  const ringStyles =
+    tone === 'gold'
+      ? {
+          ring1: 'border-emerald-300/95 shadow-[0_0_12px_rgba(52,211,153,0.75)]',
+          ring2: 'border-amber-300/85 shadow-[0_0_10px_rgba(251,191,36,0.55)]',
+          ring3: 'border-emerald-200/70',
+        }
+      : tone === 'vip'
+      ? {
+          ring1: 'border-emerald-300/95 shadow-[0_0_12px_rgba(52,211,153,0.75)]',
+          ring2: 'border-fuchsia-300/85 shadow-[0_0_10px_rgba(232,121,249,0.55)]',
+          ring3: 'border-emerald-200/70',
+        }
+      : {
+          ring1: 'border-emerald-300/95 shadow-[0_0_11px_rgba(52,211,153,0.75)]',
+          ring2: 'border-cyan-300/80 shadow-[0_0_8px_rgba(34,211,238,0.5)]',
+          ring3: 'border-emerald-200/65',
+        };
+
+  const ringInset = compact ? 'inset-[10%]' : 'inset-[8%]';
+  const borderWidth = compact ? 'border-[1.8px]' : 'border-[2.2px]';
+  const waveVar = { '--wave-max-scale': maxScale } as React.CSSProperties;
+
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="seat-speaking-waves"
+      className="pointer-events-none absolute inset-0 flex items-center justify-center"
+    >
+      <span
+        style={{ ...waveVar, animationDelay: '0ms' }}
+        className={`absolute ${ringInset} rounded-full ${borderWidth} ${ringStyles.ring1} animate-speaker-wave-ring`}
+      />
+      <span
+        style={{ ...waveVar, animationDelay: '410ms' }}
+        className={`absolute ${ringInset} rounded-full ${borderWidth} ${ringStyles.ring2} animate-speaker-wave-ring`}
+      />
+      <span
+        style={{ ...waveVar, animationDelay: '820ms' }}
+        className={`absolute ${ringInset} rounded-full ${borderWidth} ${ringStyles.ring3} animate-speaker-wave-ring`}
+      />
+    </span>
+  );
+};
+
+interface SpeakingWaveBarsProps {
+  size?: 'xs' | 'sm';
+  colorClass?: string;
+}
+
+/**
+ * Compact 3-bar live voice equalizer wave indicator shown next to an active speaker's name.
+ */
+export const SpeakingWaveBars: React.FC<SpeakingWaveBarsProps> = ({
+  size = 'xs',
+  colorClass = 'bg-emerald-300',
+}) => {
+  const heightClass = size === 'sm' ? 'h-3' : 'h-2.5';
+  const barWidth = size === 'sm' ? 'w-[2.5px]' : 'w-[2px]';
+
+  return (
+    <span
+      aria-label="Talking"
+      data-testid="seat-speaking-bars"
+      className={`inline-flex items-end gap-[1.5px] ${heightClass} shrink-0`}
+    >
+      <span
+        style={{ animationDelay: '0ms' }}
+        className={`${barWidth} h-full rounded-full ${colorClass} animate-voice-wave-bar`}
+      />
+      <span
+        style={{ animationDelay: '160ms' }}
+        className={`${barWidth} h-full rounded-full ${colorClass} animate-voice-wave-bar`}
+      />
+      <span
+        style={{ animationDelay: '320ms' }}
+        className={`${barWidth} h-full rounded-full ${colorClass} animate-voice-wave-bar`}
+      />
+    </span>
+  );
+};
+
 interface StarburstFrameProps {
   variant: 'host' | 'vip';
   speaking?: boolean;
+  speakingLevel?: number;
   sizeClass?: string;
   children: React.ReactNode;
 }
@@ -13,6 +117,7 @@ interface StarburstFrameProps {
 export const StarburstAvatarFrame: React.FC<StarburstFrameProps> = ({
   variant,
   speaking = false,
+  speakingLevel = 0,
   sizeClass = 'w-[74px] h-[74px] sm:w-[82px] sm:h-[82px]',
   children,
 }) => {
@@ -30,12 +135,23 @@ export const StarburstAvatarFrame: React.FC<StarburstFrameProps> = ({
   }
 
   return (
-    <div className={`relative ${sizeClass} flex items-center justify-center shrink-0`}>
+    <div
+      data-speaking={speaking ? 'true' : 'false'}
+      className={`relative ${sizeClass} flex items-center justify-center shrink-0`}
+    >
+      {/* Expanding Concentric Voice Wave Ripples when Talking */}
+      {speaking && (
+        <SpeakingWaveRings
+          tone={variant === 'host' ? 'gold' : 'vip'}
+          level={speakingLevel}
+        />
+      )}
+
       {/* Soft radial aura behind starburst */}
       <div
         className={`pointer-events-none absolute inset-0 rounded-full blur-md transition-opacity duration-200 ${
           speaking
-            ? 'bg-emerald-400/45 opacity-100 scale-110'
+            ? 'bg-emerald-400/50 opacity-100 scale-110'
             : variant === 'host'
             ? 'bg-amber-400/30 opacity-90'
             : 'bg-fuchsia-400/28 opacity-85'
@@ -92,7 +208,11 @@ export const StarburstAvatarFrame: React.FC<StarburstFrameProps> = ({
       </svg>
 
       {/* Inner Avatar Slot */}
-      <div className="relative z-10 w-[72%] h-[72%] rounded-full overflow-hidden flex items-center justify-center bg-[#180C32] shadow-inner">
+      <div
+        className={`relative z-10 w-[72%] h-[72%] rounded-full overflow-hidden flex items-center justify-center bg-[#180C32] shadow-inner transition-shadow duration-200 ${
+          speaking ? 'ring-2 ring-emerald-300/95 shadow-[0_0_14px_rgba(52,211,153,0.75)]' : ''
+        }`}
+      >
         {children}
       </div>
     </div>
@@ -104,6 +224,7 @@ interface StarSeatEmblemProps {
   sizeClass: string;
   occupied?: boolean;
   speaking?: boolean;
+  speakingLevel?: number;
   locked?: boolean;
   accent?: 'gold' | 'vip';
   children: React.ReactNode;
@@ -111,13 +232,15 @@ interface StarSeatEmblemProps {
 
 /**
  * Smooth rounded 5-point Star-type glassmorphism seat emblem (NOT square).
- * Renders a luminous translucent star badge for empty seats and a star-framed halo for seated users.
+ * Renders a luminous translucent star badge for empty seats and a star-framed halo with
+ * expanding sound waves for actively talking seated users.
  */
 export const StarSeatEmblem: React.FC<StarSeatEmblemProps> = ({
   idKey,
   sizeClass,
   occupied = false,
   speaking = false,
+  speakingLevel = 0,
   locked = false,
   accent = 'gold',
   children,
@@ -131,9 +254,21 @@ export const StarSeatEmblem: React.FC<StarSeatEmblemProps> = ({
     'M 50 7 L 62.6 33.4 L 91.8 37.3 L 70.4 57.6 L 75.8 86.6 L 50 72.6 L 24.2 86.6 L 29.6 57.6 L 8.2 37.3 L 37.4 33.4 Z';
 
   return (
-    <div className={`relative ${sizeClass} flex items-center justify-center shrink-0`}>
+    <div
+      data-speaking={speaking ? 'true' : 'false'}
+      className={`relative ${sizeClass} flex items-center justify-center shrink-0`}
+    >
+      {/* Expanding Concentric Voice Wave Ripples when Talking */}
       {speaking && (
-        <div className="pointer-events-none absolute inset-0 rounded-full bg-emerald-400/35 blur-md scale-110" />
+        <SpeakingWaveRings
+          tone={accent === 'vip' ? 'vip' : 'emerald'}
+          level={speakingLevel}
+          compact={true}
+        />
+      )}
+
+      {speaking && (
+        <div className="pointer-events-none absolute inset-0 rounded-full bg-emerald-400/40 blur-md scale-110" />
       )}
       <svg
         viewBox="0 0 100 100"

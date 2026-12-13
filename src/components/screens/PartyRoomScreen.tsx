@@ -106,7 +106,11 @@ import {
   formatMusicTime,
   type PartyYouTubeAudioSyncHandle,
 } from '../party/PartyYouTubeMusicPlayer';
-import { StarburstAvatarFrame, StarSeatEmblem } from '../party/PartySeatEmblems';
+import {
+  SpeakingWaveBars,
+  StarburstAvatarFrame,
+  StarSeatEmblem,
+} from '../party/PartySeatEmblems';
 import {
   PartyJoinEntryBanner,
   type JoinEntryEvent,
@@ -799,7 +803,16 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
             setRemoteSpeakingMap((prev) => ({ ...prev, [userId]: level }));
           },
           onMicUpdated: ({ userId, isMuted, hostMuted, byHost }) => {
-            if (cancelled || userId !== currentUser.id) return;
+            if (cancelled) return;
+            if (isMuted) {
+              setRemoteSpeakingMap((prev) => {
+                if (!prev[userId]) return prev;
+                const next = { ...prev };
+                delete next[userId];
+                return next;
+              });
+            }
+            if (userId !== currentUser.id) return;
             void partyRoomAudioEngine.setMicMuted(isMuted);
             if (byHost) {
               showToast(
@@ -1759,13 +1772,15 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
   }
 
   const hostMuted = isUserMuted(room.host.id);
-  const hostSpeaking = !hostMuted && getSpeakingLevel(room.host.id) > 8;
+  const hostSpeakingLevel = hostMuted ? 0 : getSpeakingLevel(room.host.id);
+  const hostSpeaking = !hostMuted && hostSpeakingLevel > 5;
   const hostCoins = room.seatCoinsReceived?.[room.host.id] || 0;
   const hostVipLevel = Number(room.host.vipLevel || 0);
 
   const vipMuted = vipUser ? isUserMuted(vipUser.id) : false;
   const vipHostMuted = vipUser ? isUserHostMuted(vipUser.id) : false;
-  const vipSpeaking = Boolean(vipUser && !vipMuted && getSpeakingLevel(vipUser.id) > 8);
+  const vipSpeakingLevel = vipUser && !vipMuted ? getSpeakingLevel(vipUser.id) : 0;
+  const vipSpeaking = Boolean(vipUser && !vipMuted && vipSpeakingLevel > 5);
   const vipCoins = vipUser ? room.seatCoinsReceived?.[vipUser.id] || 0 : 0;
   const vipUserLevel = typeof vipUser?.level === 'number' ? vipUser.level : 1;
   const vipUserTier = Number(vipUser?.vipLevel || 0);
@@ -2217,6 +2232,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
               <StarburstAvatarFrame
                 variant="host"
                 speaking={hostSpeaking}
+                speakingLevel={hostSpeakingLevel}
                 sizeClass="w-[74px] h-[74px] sm:w-[82px] sm:h-[82px]"
               >
                 {room.host.avatar ? (
@@ -2244,7 +2260,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                   hostMuted
                     ? 'bg-slate-800 text-rose-300'
                     : hostSpeaking
-                    ? 'bg-emerald-400 text-slate-950'
+                    ? 'bg-emerald-400 text-slate-950 shadow-[0_0_10px_rgba(52,211,153,0.8)]'
                     : 'bg-[#8B20FF] text-white'
                 }`}
               >
@@ -2252,8 +2268,13 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
               </span>
             </div>
 
-            <p className="mt-1 text-xs sm:text-sm font-extrabold text-white truncate max-w-[144px] drop-shadow">
-              {room.host.name}
+            <p
+              className={`mt-1 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold truncate max-w-[144px] drop-shadow transition-colors ${
+                hostSpeaking ? 'text-emerald-200' : 'text-white'
+              }`}
+            >
+              {hostSpeaking && <SpeakingWaveBars size="sm" colorClass="bg-emerald-300" />}
+              <span className="truncate">{room.host.name}</span>
             </p>
 
             {/* Always-Visible Host Metadata: HOST · LV · VIP · Live Gifting Received */}
@@ -2299,6 +2320,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                 <StarburstAvatarFrame
                   variant="vip"
                   speaking={vipSpeaking}
+                  speakingLevel={vipSpeakingLevel}
                   sizeClass="w-[74px] h-[74px] sm:w-[82px] sm:h-[82px]"
                 >
                   {vipUser.avatar ? (
@@ -2338,7 +2360,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                       : vipMuted
                       ? 'bg-slate-800 text-white/80'
                       : vipSpeaking
-                      ? 'bg-emerald-400 text-slate-950'
+                      ? 'bg-emerald-400 text-slate-950 shadow-[0_0_10px_rgba(52,211,153,0.8)]'
                       : 'bg-[#8B20FF] text-white'
                   }`}
                 >
@@ -2347,8 +2369,15 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
               )}
             </div>
 
-            <p className="mt-1 text-xs sm:text-sm font-extrabold text-white truncate max-w-[144px] drop-shadow">
-              {vipUser ? vipUser.name : canManage ? 'Assign VIP' : 'VIP Seat'}
+            <p
+              className={`mt-1 inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold truncate max-w-[144px] drop-shadow transition-colors ${
+                vipSpeaking ? 'text-emerald-200' : 'text-white'
+              }`}
+            >
+              {vipSpeaking && <SpeakingWaveBars size="sm" colorClass="bg-emerald-300" />}
+              <span className="truncate">
+                {vipUser ? vipUser.name : canManage ? 'Assign VIP' : 'VIP Seat'}
+              </span>
             </p>
 
             {/* VIP Metadata Strip */}
@@ -2400,7 +2429,8 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
             const isSeatLocked = lockedSeatsSet.has(idx);
             const muted = occupant ? isUserMuted(occupant.id) : false;
             const hostMuted = occupant ? isUserHostMuted(occupant.id) : false;
-            const speaking = Boolean(occupant && !muted && getSpeakingLevel(occupant.id) > 8);
+            const speakingLevel = occupant && !muted ? getSpeakingLevel(occupant.id) : 0;
+            const speaking = Boolean(occupant && !muted && speakingLevel > 5);
             const seatCoins = occupant ? room.seatCoinsReceived?.[occupant.id] || 0 : 0;
 
             const isMyRequestedSeat =
@@ -2445,13 +2475,16 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                     sizeClass={seatDensity.starSize}
                     occupied={Boolean(occupant)}
                     speaking={speaking}
+                    speakingLevel={speakingLevel}
                     locked={isSeatLocked}
                   >
                     {occupant ? (
                       <div
-                        className={`${seatDensity.avatarSize} rounded-full overflow-hidden flex items-center justify-center ring-[1.5px] ${
-                          speaking ? 'ring-emerald-300' : 'ring-amber-200/90'
-                        } shadow-md`}
+                        className={`${seatDensity.avatarSize} rounded-full overflow-hidden flex items-center justify-center ring-[1.5px] transition-shadow duration-200 ${
+                          speaking
+                            ? 'ring-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.85)]'
+                            : 'ring-amber-200/90 shadow-md'
+                        }`}
                       >
                         {occupant.avatar ? (
                           <img
@@ -2490,7 +2523,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                           : muted
                           ? 'bg-slate-800 text-white/85'
                           : speaking
-                          ? 'bg-emerald-400 text-slate-950'
+                          ? 'bg-emerald-400 text-slate-950 shadow-[0_0_8px_rgba(52,211,153,0.85)]'
                           : 'bg-[#8B20FF] text-white'
                       }`}
                     >
@@ -2499,10 +2532,15 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                   )}
                 </div>
 
-                {/* Seat Label / Username Capsule */}
+                {/* Seat Label / Username Capsule with Live Talking Wave Bars */}
                 <span
-                  className={`mt-0.5 px-2 py-0.5 rounded-full bg-black/45 border border-white/10 ${seatDensity.nameText} font-semibold text-white/95 truncate max-w-[88px] leading-tight inline-flex items-center gap-1`}
+                  className={`mt-0.5 px-2 py-0.5 rounded-full border transition-colors ${seatDensity.nameText} font-semibold truncate max-w-[92px] leading-tight inline-flex items-center gap-1 ${
+                    speaking
+                      ? 'bg-emerald-950/75 border-emerald-400/75 text-emerald-100 shadow-[0_0_10px_rgba(16,185,129,0.45)]'
+                      : 'bg-black/45 border-white/10 text-white/95'
+                  }`}
                 >
+                  {speaking && <SpeakingWaveBars size="xs" colorClass="bg-emerald-300" />}
                   {occupant && moderatorIdsSet.has(occupant.id) && (
                     <ShieldCheck className="w-2.5 h-2.5 text-cyan-300 shrink-0" />
                   )}

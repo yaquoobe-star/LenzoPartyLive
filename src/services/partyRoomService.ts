@@ -1028,6 +1028,7 @@ export class PartyRoomSocketClient {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   private lastSpeakingSentAt = 0;
+  private lastSpeakingLevel = 0;
 
   constructor(roomId: string, userId: string, handlers: PartyRoomSocketHandlers) {
     this.roomId = roomId;
@@ -1195,16 +1196,21 @@ export class PartyRoomSocketClient {
   }
 
   public sendSpeakingLevel(level: number) {
+    const cleanLevel = Math.round(Math.max(0, Math.min(100, level)));
     const now = Date.now();
-    if (now - this.lastSpeakingSentAt < 220) return;
+    const isSilenceDrop = cleanLevel === 0 && this.lastSpeakingLevel > 0;
+    const isSpeechStart = cleanLevel > 5 && this.lastSpeakingLevel <= 5;
+    if (!isSilenceDrop && !isSpeechStart && now - this.lastSpeakingSentAt < 180) return;
+    if (cleanLevel === 0 && this.lastSpeakingLevel === 0) return;
     this.lastSpeakingSentAt = now;
+    this.lastSpeakingLevel = cleanLevel;
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(
         JSON.stringify({
           type: 'party:speaking',
           roomId: this.roomId,
           userId: this.userId,
-          level: Math.round(Math.max(0, Math.min(100, level))),
+          level: cleanLevel,
         })
       );
     }

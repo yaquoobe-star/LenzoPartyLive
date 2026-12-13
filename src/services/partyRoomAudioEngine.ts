@@ -71,7 +71,7 @@ export interface PartyAudioConnectOptions {
 
 const AUDIO_POOL_ID = 'lenzo-party-sfu-audio-pool';
 const SFU_DISCOVERY_POLL_MS = 1800;
-const SFU_SPEAKING_POLL_MS = 250;
+const SFU_SPEAKING_POLL_MS = 160;
 
 let agoraConsolePatched = false;
 
@@ -199,6 +199,7 @@ export class PartyRoomAudioEngine {
   private agoraRemoteTracks = new Map<string, IRemoteAudioTrack>();
   private agoraInFlightSubs = new Set<string>();
   private agoraSweepTimers: ReturnType<typeof setTimeout>[] = [];
+  private agoraLocalVolumeTimer: ReturnType<typeof setInterval> | null = null;
   private agoraReconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private agoraReconnectAttempts = 0;
   private agoraRenewing = false;
@@ -383,6 +384,7 @@ export class PartyRoomAudioEngine {
     this.isMicMuted = muted;
     if (muted && this.userId) {
       this.speakingLevels[this.userId] = 0;
+      this.onLocalSpeakingLevel?.(0);
     }
     this.emit();
 
@@ -674,15 +676,25 @@ export class PartyRoomAudioEngine {
         if (gen !== this.sessionGen || this.agoraClient !== client) return;
         let changed = false;
         const activeUids = new Set<string>();
+        const localUidStr = String(creds.uid);
         for (const v of volumes) {
-          const key = String(v.uid);
+          const rawUid = String(v.uid);
+          const isLocal =
+            v.uid === 0 ||
+            rawUid === '0' ||
+            rawUid === localUidStr ||
+            Boolean(this.userId && rawUid === this.userId);
+          const key = isLocal && this.userId ? this.userId : rawUid;
           activeUids.add(key);
-          const lvl = Math.round(Math.max(0, Math.min(100, v.level)));
+          const lvl =
+            isLocal && (this.isMicMuted || this.role === 'listener')
+              ? 0
+              : Math.round(Math.max(0, Math.min(100, v.level)));
           if (this.speakingLevels[key] !== lvl) {
             this.speakingLevels[key] = lvl;
             changed = true;
           }
-          if (this.userId && key === this.userId && this.role !== 'listener' && !this.isMicMuted) {
+          if (isLocal && this.userId && this.role !== 'listener' && !this.isMicMuted) {
             this.onLocalSpeakingLevel?.(lvl);
           }
         }
@@ -690,10 +702,38 @@ export class PartyRoomAudioEngine {
           if (!activeUids.has(existingKey) && this.speakingLevels[existingKey] !== 0) {
             this.speakingLevels[existingKey] = 0;
             changed = true;
+            if (existingKey === this.userId) {
+              this.onLocalSpeakingLevel?.(0);
+            }
           }
         }
         if (changed) this.emit();
       });
+
+      // Lightweight local Agora track volume poll fallback (covers WebViews where volume-indicator omits local uid 0)
+      if (this.agoraLocalVolumeTimer) clearInterval(this.agoraLocalVolumeTimer);
+      this.agoraLocalVolumeTimer = setInterval(() => {
+        if (gen !== this.sessionGen || this.agoraClient !== client || !this.userId) return;
+        if (this.role === 'listener' || this.isMicMuted || !this.agoraLocalTrack) {
+          if ((this.speakingLevels[this.userId] || 0) !== 0) {
+            this.speakingLevels[this.userId] = 0;
+            this.onLocalSpeakingLevel?.(0);
+            this.emit();
+          }
+          return;
+        }
+        try {
+          const raw = Number(this.agoraLocalTrack.getVolumeLevel?.() || 0);
+          const trackLvl = Math.round(Math.max(0, Math.min(100, raw * 120)));
+          if (trackLvl > (this.speakingLevels[this.userId] || 0) || (trackLvl === 0 && (this.speakingLevels[this.userId] || 0) > 0)) {
+            this.speakingLevels[this.userId] = trackLvl;
+            this.onLocalSpeakingLevel?.(trackLvl);
+            this.emit();
+          }
+        } catch {
+          // Non-fatal
+        }
+      }, 180);
     } catch {
       // Non-fatal
     }
@@ -1060,6 +1100,10 @@ export class PartyRoomAudioEngine {
   private async teardownAgora(): Promise<void> {
     this.agoraSweepTimers.forEach((t) => clearTimeout(t));
     this.agoraSweepTimers = [];
+    if (this.agoraLocalVolumeTimer) {
+      clearInterval(this.agoraLocalVolumeTimer);
+      this.agoraLocalVolumeTimer = null;
+    }
     if (this.agoraReconnectTimer) {
       clearTimeout(this.agoraReconnectTimer);
       this.agoraReconnectTimer = null;
@@ -1559,7 +1603,7 @@ export class PartyRoomAudioEngine {
           const transceiver = this.sfuPc.getTransceivers().find((tr) => tr.receiver === receiver);
           const meta = transceiver?.mid ? this.sfuMidToMeta.get(transceiver.mid) : undefined;
           if (meta?.userId) {
-            nextLevels[meta.userId] = Math.round(Math.min(100, audioLevel * 180));
+            nextLevels[meta.userId] = Math.round(Math.min(100, audioLevel * 220));
           }
         }
         // Local audio level via getStats media-source
@@ -1568,7 +1612,7 @@ export class PartyRoomAudioEngine {
           let localLvl = 0;
           stats.forEach((report: any) => {
             if (report.type === 'media-source' && report.kind === 'audio' && typeof report.audioLevel === 'number') {
-              localLvl = Math.max(localLvl, Math.round(Math.min(100, report.audioLevel * 180)));
+              localLvl = Math.max(localLvl, Math.round(Math.min(100, report.audioLevel * 220)));
             }
           });
           nextLevels[this.userId] = localLvl;
