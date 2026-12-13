@@ -1,15 +1,15 @@
 {
   "appId": "com.lenzoparty.app",
   "appName": "Lenzo Party Live",
-  "versionName": "1.5.1",
-  "versionCode": 17000001,
+  "versionName": "1.5.2",
+  "versionCode": 17000002,
   "minSupportedVersion": "1.1.0",
   "minSupportedVersionCode": 16843293,
-  "latestSupportedVersion": "1.5.1",
+  "latestSupportedVersion": "1.5.2",
   "latestSupportedVersionCode": 17000001,
   "webVersion": "1.5.1",
   "minSupportedWebVersion": "1.0.0",
-  "latestSupportedWebVersion": "1.5.1",
+  "latestSupportedWebVersion": "1.5.2",
   "releaseChannel": "production",
   "releaseDate": "2026-12-06",
   "apiCompatibilityVersion": "2",
@@ -17,7 +17,7 @@
   "playStoreUrl": "https://play.google.com/store/apps/details?id=com.lenzoparty.app",
   "updateMessage": "A new version of Lenzo Party is available. Please update for the latest features.",
   "mandatoryUpdateMessage": "Your app version is no longer supported. Please update Lenzo Party to continue.",
-  "lastPreparedReleaseId": "release-1.5.1-17000001",
+  "lastPreparedReleaseId": "release-1.5.2-17000002",
   "releaseHistory": [
     {
       "releaseId": "release-1.0.9-16843293",
