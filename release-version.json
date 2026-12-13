@@ -6,12 +6,12 @@
   "minSupportedVersion": "1.1.0",
   "minSupportedVersionCode": 16843293,
   "latestSupportedVersion": "1.5.2",
-  "latestSupportedVersionCode": 17000001,
-  "webVersion": "1.5.1",
+  "latestSupportedVersionCode": 17000002,
+  "webVersion": "1.5.2",
   "minSupportedWebVersion": "1.0.0",
   "latestSupportedWebVersion": "1.5.2",
   "releaseChannel": "production",
-  "releaseDate": "2026-12-06",
+  "releaseDate": "2026-12-13",
   "apiCompatibilityVersion": "2",
   "roomSchemaVersion": 2,
   "playStoreUrl": "https://play.google.com/store/apps/details?id=com.lenzoparty.app",
@@ -128,6 +128,21 @@
       "changes": [
         "Restored Agora RTC primary voice routing and added real-time 14-stage Voice Pipeline Diagnostics",
         "Fixed Android speakerphone routing, WebRTC fallback audio playback, and OpenRelay TURN relays"
+      ],
+      "buildStatus": "prepared_ready_for_build",
+      "backendCompatibilityStatus": "verified_compatible"
+    },
+    {
+      "releaseId": "release-1.5.2-17000002",
+      "previousVersionName": "1.5.1",
+      "previousVersionCode": 17000001,
+      "versionName": "1.5.2",
+      "versionCode": 17000002,
+      "releaseDate": "2026-12-13",
+      "releaseChannel": "production",
+      "apiCompatibilityVersion": "2",
+      "changes": [
+        "Google Play Store production release v1.5.2 (versionCode 17000002)"
       ],
       "buildStatus": "prepared_ready_for_build",
       "backendCompatibilityStatus": "verified_compatible"

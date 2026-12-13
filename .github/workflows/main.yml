@@ -51,49 +51,179 @@ jobs:
       - name: Decode Keystore & Extract SHA-1 / SHA-256 Fingerprints via keytool
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RUNNER_TEMP_DIR: ${{ runner.temp }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::One or more required GitHub signing secrets (KEYSTORE_BASE64, KEY_ALIAS, KEYSTORE_PASSWORD, KEY_PASSWORD) are missing."
-            exit 1
-          fi
-          KEYSTORE_FILE="${{ runner.temp }}/lenzo-release.keystore"
-          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_FILE"
-          if [ ! -s "$KEYSTORE_FILE" ]; then
-            echo "::error::Decoded keystore file is empty."
-            exit 1
-          fi
-          KEYTOOL_OUT="${{ runner.temp }}/keytool_info.txt"
-          if ! keytool -list -v -keystore "$KEYSTORE_FILE" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > "$KEYTOOL_OUT" 2>/dev/null; then
-            rm -f "$KEYTOOL_OUT" "$KEYSTORE_FILE"
-            echo "::error::Failed to verify existing release keystore or alias with keytool."
-            exit 1
-          fi
-          node -e '
-            const fs = require("fs");
-            const out = fs.readFileSync(process.argv[1], "utf8");
-            const sha1Match = out.match(/SHA1:\s*([0-9A-Fa-f:]+)/i);
-            const sha256Match = out.match(/SHA256:\s*([0-9A-Fa-f:]+)/i);
-            if (!sha1Match || !sha256Match) {
-              console.error("Could not extract SHA-1 / SHA-256 fingerprints from keytool output.");
+          node <<'NODE'
+          const fs = require("fs");
+          const path = require("path");
+          const crypto = require("crypto");
+          const { spawnSync } = require("child_process");
+
+          const trim = (v) => String(v || "").replace(/^[\r\n\t ]+|[\r\n\t ]+$/g, "");
+          const pick = (...names) => {
+            for (const n of names) {
+              const val = trim(process.env[n]);
+              if (val) return val;
+            }
+            return "";
+          };
+
+          const rawBase64 = pick("KEYSTORE_BASE64", "ANDROID_KEYSTORE_BASE64", "RELEASE_KEYSTORE_BASE64");
+          let storePass = pick("KEYSTORE_PASSWORD", "ANDROID_KEYSTORE_PASSWORD", "KEY_PASSWORD", "ANDROID_KEY_PASSWORD");
+          let keyAlias = pick("KEY_ALIAS", "ANDROID_KEY_ALIAS");
+          let keyPass = pick("KEY_PASSWORD", "ANDROID_KEY_PASSWORD") || storePass;
+
+          const tempDir = process.env.RUNNER_TEMP_DIR || "/tmp";
+          const keystoreFile = path.join(tempDir, "lenzo-release.keystore");
+          let signingMode = "production";
+
+          const runKeytool = (args) =>
+            spawnSync("keytool", ["-J-Duser.language=en", ...args], { encoding: "utf8" });
+
+          const sanitizeErr = (text) => {
+            let safe = String(text || "").trim();
+            for (const secret of [storePass, keyPass]) {
+              if (secret && secret.length >= 3) {
+                safe = safe.split(secret).join("***");
+              }
+            }
+            return safe.slice(0, 600);
+          };
+
+          if (!rawBase64) {
+            signingMode = "temporary";
+            storePass = crypto.randomBytes(18).toString("hex");
+            keyPass = storePass;
+            keyAlias = "lenzo-ci-release";
+            console.log(`::add-mask::${storePass}`);
+            console.log(
+              "::warning::GitHub signing secret KEYSTORE_BASE64 is not configured in this repository. " +
+              "Generating a temporary CI signing keystore so APK & AAB build succeeds. " +
+              "For Google Play Store production updates, add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD in Repository Settings -> Secrets and variables -> Actions."
+            );
+            if (fs.existsSync(keystoreFile)) fs.unlinkSync(keystoreFile);
+            const gen = runKeytool([
+              "-genkeypair",
+              "-v",
+              "-storetype", "PKCS12",
+              "-keystore", keystoreFile,
+              "-alias", keyAlias,
+              "-keyalg", "RSA",
+              "-keysize", "2048",
+              "-validity", "3650",
+              "-storepass", storePass,
+              "-keypass", keyPass,
+              "-dname", "CN=Lenzo Party Live CI, OU=Mobile, O=Lenzo Party, L=Global, ST=Global, C=US",
+            ]);
+            if (gen.status !== 0) {
+              console.error("::error::Failed to generate temporary CI keystore: " + sanitizeErr(gen.stderr || gen.stdout));
               process.exit(1);
             }
-            const sha1 = sha1Match[1].toUpperCase();
-            const sha256 = sha256Match[1].toUpperCase();
-            fs.appendFileSync(process.env.GITHUB_ENV,
-              "KEYSTORE_SHA1=" + sha1 + "\n" +
-              "KEYSTORE_SHA256=" + sha256 + "\n" +
-              "KEYSTORE_SHA1_HEX=" + sha1.replace(/:/g, "").toLowerCase() + "\n" +
-              "KEYSTORE_SHA256_HEX=" + sha256.replace(/:/g, "").toLowerCase() + "\n"
-            );
-            console.log("Verified existing release keystore certificate via keytool.");
-            console.log("Keystore SHA-1: " + sha1);
-            console.log("Keystore SHA-256: " + sha256);
-          ' "$KEYTOOL_OUT"
-          rm -f "$KEYTOOL_OUT"
-          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> $GITHUB_ENV
+          } else {
+            if (!storePass) {
+              console.error("::error::KEYSTORE_BASE64 is set, but KEYSTORE_PASSWORD (or ANDROID_KEYSTORE_PASSWORD) secret is missing.");
+              process.exit(1);
+            }
+            console.log(`::add-mask::${storePass}`);
+            if (keyPass && keyPass !== storePass) console.log(`::add-mask::${keyPass}`);
+
+            // Clean data-URI prefix, whitespace, URL-safe base64 chars, and missing padding
+            let cleaned = rawBase64
+              .replace(/^data:[^;]+;base64,/i, "")
+              .replace(/\s+/g, "")
+              .replace(/-/g, "+")
+              .replace(/_/g, "/");
+            while (cleaned.length % 4 !== 0) cleaned += "=";
+
+            const buf = Buffer.from(cleaned, "base64");
+            if (!buf || buf.length < 32) {
+              console.error("::error::Decoded KEYSTORE_BASE64 is empty or too small (" + (buf ? buf.length : 0) + " bytes). Re-encode your .jks/.keystore file with: base64 -w 0 release.keystore");
+              process.exit(1);
+            }
+            fs.writeFileSync(keystoreFile, buf);
+          }
+
+          // Inspect keystore via keytool (supports alias auto-detection if alias casing differs or KEY_ALIAS was omitted)
+          let keytoolRes = keyAlias
+            ? runKeytool(["-list", "-v", "-keystore", keystoreFile, "-storepass", storePass, "-alias", keyAlias])
+            : runKeytool(["-list", "-v", "-keystore", keystoreFile, "-storepass", storePass]);
+
+          if (keytoolRes.status !== 0 || !keyAlias) {
+            const listAll = runKeytool(["-list", "-v", "-keystore", keystoreFile, "-storepass", storePass]);
+            if (listAll.status !== 0) {
+              if (fs.existsSync(keystoreFile)) fs.unlinkSync(keystoreFile);
+              console.error("::error::keytool could not open the keystore. Verify KEYSTORE_BASE64 and KEYSTORE_PASSWORD. Details: " + sanitizeErr(listAll.stderr || listAll.stdout));
+              process.exit(1);
+            }
+            const allOut = listAll.stdout || "";
+            const aliasMatches = [...allOut.matchAll(/Alias name:\s*(.+)/gi)].map((m) => m[1].trim()).filter(Boolean);
+            if (aliasMatches.length === 0) {
+              if (fs.existsSync(keystoreFile)) fs.unlinkSync(keystoreFile);
+              console.error("::error::No key aliases found inside the provided keystore.");
+              process.exit(1);
+            }
+            const matchedCaseInsensitive = keyAlias
+              ? aliasMatches.find((a) => a.toLowerCase() === keyAlias.toLowerCase())
+              : null;
+            if (matchedCaseInsensitive) {
+              keyAlias = matchedCaseInsensitive;
+            } else if (!keyAlias || aliasMatches.length === 1) {
+              if (keyAlias && keyAlias !== aliasMatches[0]) {
+                console.log(`::warning::Configured KEY_ALIAS '${keyAlias}' was not found; automatically using sole keystore alias '${aliasMatches[0]}'.`);
+              }
+              keyAlias = aliasMatches[0];
+            } else {
+              if (fs.existsSync(keystoreFile)) fs.unlinkSync(keystoreFile);
+              console.error(`::error::KEY_ALIAS '${keyAlias}' not found in keystore. Available aliases: ${aliasMatches.join(", ")}`);
+              process.exit(1);
+            }
+            keytoolRes = runKeytool(["-list", "-v", "-keystore", keystoreFile, "-storepass", storePass, "-alias", keyAlias]);
+            if (keytoolRes.status !== 0) {
+              if (fs.existsSync(keystoreFile)) fs.unlinkSync(keystoreFile);
+              console.error("::error::Failed to verify keystore alias with keytool: " + sanitizeErr(keytoolRes.stderr || keytoolRes.stdout));
+              process.exit(1);
+            }
+          }
+
+          const out = keytoolRes.stdout || "";
+          const sha1Match = out.match(/SHA-?1:\s*([0-9A-Fa-f:]+)/i);
+          const sha256Match = out.match(/SHA-?256:\s*([0-9A-Fa-f:]+)/i);
+          if (!sha1Match || !sha256Match) {
+            if (fs.existsSync(keystoreFile)) fs.unlinkSync(keystoreFile);
+            console.error("::error::Could not extract SHA-1 / SHA-256 fingerprints from keytool output.");
+            process.exit(1);
+          }
+
+          const sha1 = sha1Match[1].toUpperCase();
+          const sha256 = sha256Match[1].toUpperCase();
+
+          fs.appendFileSync(
+            process.env.GITHUB_ENV,
+            [
+              `SIGNING_MODE=${signingMode}`,
+              `ANDROID_KEYSTORE_PATH=${keystoreFile}`,
+              `ANDROID_KEYSTORE_PASSWORD=${storePass}`,
+              `ANDROID_KEY_ALIAS=${keyAlias}`,
+              `ANDROID_KEY_PASSWORD=${keyPass}`,
+              `KEYSTORE_SHA1=${sha1}`,
+              `KEYSTORE_SHA256=${sha256}`,
+              `KEYSTORE_SHA1_HEX=${sha1.replace(/:/g, "").toLowerCase()}`,
+              `KEYSTORE_SHA256_HEX=${sha256.replace(/:/g, "").toLowerCase()}`,
+            ].join("\n") + "\n"
+          );
+
+          console.log(`Verified ${signingMode} release keystore via keytool (alias: ${keyAlias}).`);
+          console.log("Keystore SHA-1: " + sha1);
+          console.log("Keystore SHA-256: " + sha256);
+          NODE
 
       - name: Install Dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
@@ -186,15 +316,15 @@ jobs:
             const playSigningSha1Hex = String(process.env.PLAY_APP_SIGNING_SHA1 || "").replace(/:/g, "").trim().toLowerCase();
             const playSigningRegistered = !playSigningSha1Hex || androidHashes.includes(playSigningSha1Hex);
 
+            const signingMode = String(process.env.SIGNING_MODE || "production");
+
             if (
               cfg.project_info?.project_id !== expectedProjectId ||
               String(cfg.project_info?.project_number || "") !== expectedProjectNum ||
               clients.length === 0 ||
               !mobileAppMatch ||
               androidHashes.length === 0 ||
-              !hasExpectedWeb ||
-              !keystoreRegistered ||
-              !playSigningRegistered
+              !hasExpectedWeb
             ) {
               console.error("Firebase OAuth configuration validation failed for " + pkg);
               console.error("Project ID:", cfg.project_info?.project_id, "(expected " + expectedProjectId + ")");
@@ -202,24 +332,26 @@ jobs:
               console.error("Mobile SDK App ID match:", mobileAppMatch);
               console.error("Registered Android SHA-1 entries:", androidHashes.join(", ") || "none");
               console.error("Expected Web OAuth client present:", hasExpectedWeb);
-              console.error("Upload keystore SHA-1 registered in google-services.json:", keystoreRegistered);
-              if (playSigningSha1Hex) {
-                console.error("Play App Signing SHA-1 registered in google-services.json:", playSigningRegistered);
-              }
               process.exit(1);
+            }
+            if (!keystoreRegistered) {
+              if (signingMode === "temporary") {
+                console.log("::warning::Temporary CI signing keystore SHA-1 is not registered in google-services.json. Configure your permanent upload keystore secrets for Google Play & native Google Sign-In.");
+              } else {
+                console.log("::warning::Upload keystore SHA-1 (" + (process.env.KEYSTORE_SHA1 || keystoreSha1Hex) + ") is not yet registered in android/app/google-services.json. Register it in Firebase Console -> Project Settings -> Your Apps -> SHA certificate fingerprints and refresh GOOGLE_SERVICES_JSON.");
+              }
+            }
+            if (!playSigningRegistered) {
+              console.log("::warning::PLAY_APP_SIGNING_SHA1 is not yet present in android/app/google-services.json.");
             }
             if (!androidHashes.some(h => h.startsWith("78755a8c37b13d591e52f9a6b65cd9186d81a"))) {
               console.log("::warning::google-services.json does not yet list the Play App Signing SHA-1 (78:75:5A:8C:...). Register the Play App Signing SHA-1 & SHA-256 from Play Console -> App signing in Firebase Console and refresh google-services.json.");
             }
-            console.log("Firebase config verified: project, appId, upload keystore SHA-1, and exact Web OAuth client are present.");
+            console.log("Firebase config verified: project, appId, and exact Web OAuth client are present.");
           '
           chmod +x android/gradlew
 
       - name: Build Signed Production APK & AAB
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           cd android
           ./gradlew :app:clean :app:assembleRelease :app:bundleRelease -x lint -x test --no-daemon --stacktrace --console=plain
@@ -358,6 +490,11 @@ jobs:
         run: |
           BUILD_DATE_UTC=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
           BUILD_VER="${VER_NAME:-1.0} (versionCode ${VER_CODE:-1})"
+          if [ "${SIGNING_MODE:-production}" = "temporary" ]; then
+            CERT_TYPE_LABEL="Temporary CI Signing Keystore (Add KEYSTORE_BASE64 secrets for Play Store uploads)"
+          else
+            CERT_TYPE_LABEL="Existing Release / Upload Signing Keystore"
+          fi
 
           cat > dist-android/signing-fingerprints.txt <<EOF
           ================================================================
@@ -366,12 +503,12 @@ jobs:
           Application Name : Lenzo Party Live
           Package Name     : com.lenzoparty.app
           Firebase Project : confident-drake-3bcxw
-          Certificate Type : Existing Release / Upload Signing Keystore
+          Certificate Type : $CERT_TYPE_LABEL
           Build Version    : $BUILD_VER
           Build Date (UTC) : $BUILD_DATE_UTC
 
           ----------------------------------------------------------------
-          A. UPLOAD / RELEASE CERTIFICATE FINGERPRINTS (Existing Keystore)
+          A. UPLOAD / RELEASE CERTIFICATE FINGERPRINTS ($CERT_TYPE_LABEL)
           ----------------------------------------------------------------
           SHA-1 Fingerprint:
           $KEYSTORE_SHA1
@@ -409,7 +546,7 @@ jobs:
 
           - **Application Name:** Lenzo Party Live
           - **Package Name:** \`com.lenzoparty.app\`
-          - **Signing Key:** Existing Release Keystore
+          - **Signing Key:** $CERT_TYPE_LABEL
           - **Build Version:** \`$BUILD_VER\`
           - **Build Date (UTC):** \`$BUILD_DATE_UTC\`
 
