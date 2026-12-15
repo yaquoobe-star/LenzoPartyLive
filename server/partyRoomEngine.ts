@@ -72,6 +72,8 @@ export interface PartyParticipantRecord {
   joinedAt: number;
   lastSeen: number;
   connectionState: 'connecting' | 'connected' | 'reconnecting';
+  /** True when user entered via Ghost ID Private Mode (hidden from audience list & silent join/leave) */
+  isGhostHidden?: boolean;
 }
 
 export type SeatFlowStatus = 'pending' | 'accepted' | 'rejected' | 'expired' | 'cancelled';
@@ -262,6 +264,9 @@ interface InternalPartyRoom {
 
 export interface PartyRoomEngineDeps {
   isVerifiedAdmin: (req: any) => boolean;
+  isProtectedPlatformStaff?: (userId: string) => boolean;
+  isGhostUser?: (userId: string) => boolean;
+  isGhostSilentMode?: (userId: string) => boolean;
   isUserBlockedBy: (hostId: string, userId: string) => boolean;
   broadcastToRoom: (roomId: string, event: string, payload: any) => void;
   broadcastToUser: (userId: string, event: string, payload: any) => void;
@@ -540,6 +545,9 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     if (!targetUserId) return { allowed: false, error: 'Target user is required.' };
     if (targetUserId === room.host.id) {
       return { allowed: false, error: 'The room Host cannot be kicked, blocked, or removed.' };
+    }
+    if (deps.isProtectedPlatformStaff?.(targetUserId)) {
+      return { allowed: false, error: 'This account is protected and cannot be kicked or blocked.' };
     }
     if (targetUserId === actorId) {
       return { allowed: false, error: 'You cannot perform this moderation action on yourself.' };
@@ -1104,7 +1112,10 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     const cardSeats = buildCardPreviewSeats(room);
     const mutedSeatIndices = computeMutedGuestSeatIndices(room);
     const seatMeta = buildSeatMetadataMap(cardSeats, room.host.id, mutedSeatIndices, null, room.updatedAt);
-    const numericParticipants = Math.max(room.participants.size, room.hostPresent ? 1 : 0);
+    const visibleCount = Array.from(room.participants.values()).filter(
+      (p) => !p.isGhostHidden || p.role !== 'listener'
+    ).length;
+    const numericParticipants = Math.max(visibleCount, room.hostPresent ? 1 : 0);
 
     return {
       id: room.id,
@@ -1165,10 +1176,12 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
 
   function serializeParticipants(room: InternalPartyRoom): Array<PartyParticipantRecord & { isModerator?: boolean }> {
     syncParticipantRoles(room);
-    const list = Array.from(room.participants.values()).map((p) => ({
-      ...p,
-      isModerator: isHostModerator(room.host.id, p.user.id),
-    }));
+    const list = Array.from(room.participants.values())
+      .filter((p) => !p.isGhostHidden || p.role !== 'listener')
+      .map((p) => ({
+        ...p,
+        isModerator: isHostModerator(room.host.id, p.user.id),
+      }));
     const order: Record<PartyParticipantRole, number> = {
       host: 0,
       vip: 1,
@@ -1468,8 +1481,12 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     rtcCtrl?.recordParticipantLeave(room.id, userId);
 
     // Emit a single deduplicated real-time leave notification in the room activity/comment feed
+    // Suppressed completely for Ghost ID Private Mode users so their exit stays silent
+    const isSilentGhostExit = Boolean(
+      leavingParticipant?.isGhostHidden || deps.isGhostSilentMode?.(userId)
+    );
     let leaveChatMsg: PartyChatMessageRecord | null = null;
-    if (existed && leavingParticipant && room.status !== 'closed') {
+    if (existed && leavingParticipant && room.status !== 'closed' && !isSilentGhostExit) {
       const lastAct = room.recentActivityByUser.get(userId);
       const isDuplicateLeave = Boolean(lastAct && lastAct.type === 'leave' && now - lastAct.at < 3000);
       if (!isDuplicateLeave) {
@@ -1828,16 +1845,35 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       return res.status(404).json({ error: 'Party room not found or has ended.' });
     }
 
-    if (actorId !== room.host.id && isUserBlockedFromHostRooms(room.host.id, actorId)) {
+    const isProtectedStaff = Boolean(deps.isProtectedPlatformStaff?.(actorId));
+    const isGhostActor = Boolean(deps.isGhostUser?.(actorId));
+    if (actorId !== room.host.id && !isProtectedStaff && isUserBlockedFromHostRooms(room.host.id, actorId)) {
       return res.status(403).json({ error: 'Access denied: you are blocked by the room host.' });
     }
 
-    const activeKick = getActiveKick(room, actorId);
+    const activeKick = isProtectedStaff ? null : getActiveKick(room, actorId);
     if (activeKick) {
       return res.status(403).json({
         error: `You were kicked from this room (${KICK_DURATION_LABEL[activeKick.durationType]}). ${formatRemainingServerKick(activeKick)}`,
         kicked: true,
         kick: activeKick,
+      });
+    }
+
+    // Locked / Private Party Room guard: Host, Room Moderators, Admins, invited users, and Ghost IDs bypass lock
+    if (
+      room.isLocked &&
+      actorId !== room.host.id &&
+      !isGhostActor &&
+      !isProtectedStaff &&
+      !deps.isVerifiedAdmin(req) &&
+      !isHostModerator(room.host.id, actorId) &&
+      !room.participants.has(actorId) &&
+      !room.seatInvites.some((inv) => inv.toUserId === actorId)
+    ) {
+      return res.status(403).json({
+        error: 'This Party Room is locked by the Host.',
+        locked: true,
       });
     }
 
@@ -1858,6 +1894,12 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     const existingParticipant = room.participants.get(actorId);
     const isFreshJoin = !existingParticipant;
     const isMod = isHostModerator(room.host.id, actorId);
+    const isSilentGhost =
+      actorId !== room.host.id &&
+      Boolean(
+        deps.isGhostSilentMode?.(actorId) ||
+          (deps.isGhostUser?.(actorId) && req.body?.silentGhost === true)
+      );
 
     room.participants.set(actorId, {
       user: userSnapshot,
@@ -1870,14 +1912,15 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       joinedAt: existingParticipant?.joinedAt || now,
       lastSeen: now,
       connectionState: 'connecting',
+      isGhostHidden: isSilentGhost,
     });
 
     room.updatedAt = now;
     reconcileLifecycle(room);
 
-    // Emit live join chat entry & join ribbon event for every fresh entrant (deduplicated)
+    // Emit live join chat entry & join ribbon event for every fresh non-ghost entrant (deduplicated)
     let joinChatMsg: PartyChatMessageRecord | null = null;
-    if (isFreshJoin) {
+    if (isFreshJoin && !isSilentGhost) {
       const lastAct = room.recentActivityByUser.get(actorId);
       const isDuplicateJoin = Boolean(lastAct && lastAct.type === 'join' && now - lastAct.at < 3000);
       if (!isDuplicateJoin) {
@@ -1908,22 +1951,24 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     const rtcCredentials = await issueCredentialsForUser(room, actorId);
     const serialized = serializeRoom(room);
 
-    deps.broadcastToRoom(room.id, 'party:participant_joined', {
-      roomId: room.id,
-      participant: { ...room.participants.get(actorId)!, isModerator: isMod },
-      isFreshJoin,
-      isModerator: isMod,
-      joinMessage: joinChatMsg,
-      serverTime: now,
-    });
-    if (joinChatMsg) {
-      deps.broadcastToRoom(room.id, 'party:chat', {
+    if (!isSilentGhost) {
+      deps.broadcastToRoom(room.id, 'party:participant_joined', {
         roomId: room.id,
-        message: joinChatMsg,
+        participant: { ...room.participants.get(actorId)!, isModerator: isMod },
+        isFreshJoin,
+        isModerator: isMod,
+        joinMessage: joinChatMsg,
+        serverTime: now,
       });
+      if (joinChatMsg) {
+        deps.broadcastToRoom(room.id, 'party:chat', {
+          roomId: room.id,
+          message: joinChatMsg,
+        });
+      }
+      broadcastRoomState(room);
+      broadcastDirectoryUpdate(room, 'updated');
     }
-    broadcastRoomState(room);
-    broadcastDirectoryUpdate(room, 'updated');
 
     return res.json({
       success: true,
@@ -1983,7 +2028,11 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     if (!actorId) {
       return res.status(401).json({ error: 'Authentication required.' });
     }
-    if (actorId !== room.host.id && deps.isUserBlockedBy(room.host.id, actorId)) {
+    if (
+      actorId !== room.host.id &&
+      !deps.isProtectedPlatformStaff?.(actorId) &&
+      deps.isUserBlockedBy(room.host.id, actorId)
+    ) {
       return res.status(403).json({ error: 'Access denied.' });
     }
 
@@ -2062,12 +2111,17 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     if (!room || room.status === 'closed') {
       return res.status(404).json({ error: 'Party room not found.' });
     }
-    if (!canManageRoom(room, actorId, req)) {
-      return res.status(403).json({ error: 'Only the room host or an admin can assign the VIP seat.' });
-    }
-
     const rawTarget = req.body?.targetUserId;
     const targetUserId = rawTarget === null || rawTarget === '' ? null : sanitizeText(rawTarget, 128);
+    const isGhostSelfVipTake = Boolean(
+      targetUserId &&
+        targetUserId === actorId &&
+        deps.isGhostUser?.(actorId) &&
+        !room.vipSeat
+    );
+    if (!canManageRoom(room, actorId, req) && !isGhostSelfVipTake) {
+      return res.status(403).json({ error: 'Only the room host or an admin can assign the VIP seat.' });
+    }
     const prevVip = room.vipSeat;
     const now = Date.now();
 
@@ -2271,10 +2325,11 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     if (actorId === room.host.id) {
       return res.status(400).json({ error: 'Host is permanently seated on the Host card.' });
     }
-    if (isUserBlockedFromHostRooms(room.host.id, actorId)) {
+    const isProtectedStaff = Boolean(deps.isProtectedPlatformStaff?.(actorId));
+    if (!isProtectedStaff && isUserBlockedFromHostRooms(room.host.id, actorId)) {
       return res.status(403).json({ error: 'Access denied.' });
     }
-    const takeKick = getActiveKick(room, actorId);
+    const takeKick = isProtectedStaff ? null : getActiveKick(room, actorId);
     if (takeKick) {
       return res.status(403).json({ error: 'You were kicked from this room.' });
     }
@@ -2289,10 +2344,11 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     const alreadySpeaker = isSeatedSpeaker(room, actorId);
     const isModActor = isHostModerator(room.host.id, actorId);
     const isAdminActor = deps.isVerifiedAdmin(req);
+    const isGhostActor = Boolean(deps.isGhostUser?.(actorId));
 
     // Regular audience members must use the seat request + Host approval process (or accept a Host invitation).
-    // Authorized Moderators and Admins may directly join any available unlocked seat within room capacity.
-    if (!alreadySpeaker && !hasInvite && !isModActor && !isAdminActor) {
+    // Ghost IDs, Authorized Moderators, and Admins may sit directly with zero invite and zero Host approval.
+    if (!alreadySpeaker && !hasInvite && !isModActor && !isAdminActor && !isGhostActor) {
       return res.status(403).json({
         error: 'Tap an available seat to send a seat request and wait for Host approval.',
         requiresRequest: true,
@@ -2304,7 +2360,7 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       if (targetSeatIndex < 0 || targetSeatIndex >= room.guestSeatCount) {
         return res.status(400).json({ error: `Guest seat must be between 1 and ${room.guestSeatCount}.` });
       }
-      if (room.lockedSeatIndices.has(targetSeatIndex)) {
+      if (!isGhostActor && room.lockedSeatIndices.has(targetSeatIndex)) {
         return res.status(403).json({ error: `Seat #${targetSeatIndex + 1} is locked by the Host.` });
       }
       if (room.guestSeats[targetSeatIndex] && room.guestSeats[targetSeatIndex]?.id !== actorId) {
@@ -2316,11 +2372,14 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
         inviteSeat >= 0 &&
         inviteSeat < room.guestSeatCount &&
         !room.guestSeats[inviteSeat] &&
-        !room.lockedSeatIndices.has(inviteSeat)
+        (isGhostActor || !room.lockedSeatIndices.has(inviteSeat))
       ) {
         targetSeatIndex = inviteSeat;
       } else {
         targetSeatIndex = findFirstOpenGuestSeatIndex(room);
+        if (targetSeatIndex < 0 && isGhostActor) {
+          targetSeatIndex = room.guestSeats.findIndex((s) => !s);
+        }
       }
     }
 
@@ -2351,7 +2410,7 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     room.seatRequests = room.seatRequests.filter((r) => r.user.id !== actorId);
     room.seatInvites = room.seatInvites.filter((inv) => inv.toUserId !== actorId);
 
-    if (room.allMuted) {
+    if (room.allMuted && !isGhostActor) {
       room.hostMutedUserIds.add(actorId);
     } else {
       room.selfMutedUserIds.delete(actorId);
@@ -2367,6 +2426,7 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       joinedAt: participant?.joinedAt || now,
       lastSeen: now,
       connectionState: participant?.connectionState || 'connected',
+      isGhostHidden: Boolean(participant?.isGhostHidden || deps.isGhostSilentMode?.(actorId)),
     });
     room.updatedAt = now;
 
@@ -2914,8 +2974,13 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     }
 
     if (locked) {
-      room.lockedSeatIndices.add(seatIndex);
       const occ = room.guestSeats[seatIndex];
+      if (occ && occ.id !== room.host.id && deps.isProtectedPlatformStaff?.(occ.id)) {
+        return res.status(403).json({
+          error: 'This seat is occupied by a protected account and cannot be locked or cleared.',
+        });
+      }
+      room.lockedSeatIndices.add(seatIndex);
       if (occ && occ.id !== room.host.id) {
         room.guestSeats[seatIndex] = null;
         room.selfMutedUserIds.delete(occ.id);
@@ -4169,6 +4234,14 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     return room && room.status !== 'closed' ? room : null;
   }
 
+  function forceCloseRoom(roomId: string, reason = 'Party Room closed by Lenzo Party Moderation.'): boolean {
+    const cleanId = sanitizeText(roomId, 128);
+    const room = rooms.get(cleanId);
+    if (!room || room.status === 'closed') return false;
+    closeRoomAuthoritatively(room, reason);
+    return true;
+  }
+
   return {
     router,
     handleWsMessage,
@@ -4176,6 +4249,7 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     resolveAuthoritativeRtcRole,
     getActiveRoomCounts,
     getRoomByChannelName,
+    forceCloseRoom,
     getActiveRoomCount: () => rooms.size,
   };
 }

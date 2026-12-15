@@ -176,6 +176,29 @@
           "type": "string",
           "description": "Short platform/device summary label",
           "maxLength": 200
+        },
+        "publicStaffBadge": {
+          "type": "string",
+          "description": "Publicly visible staff tag (official_moderator or official_id; strictly none for private moderators)",
+          "enum": ["none", "official_moderator", "official_id"]
+        },
+        "liveBannedUntil": {
+          "type": "number",
+          "description": "Epoch ms until user is banned from starting Live Streams (0 = not banned)"
+        },
+        "liveBanReason": {
+          "type": "string",
+          "description": "Moderation reason for Live Stream ban",
+          "maxLength": 300
+        },
+        "partyBannedUntil": {
+          "type": "number",
+          "description": "Epoch ms until user is banned from starting Party Rooms (0 = not banned)"
+        },
+        "partyBanReason": {
+          "type": "string",
+          "description": "Moderation reason for Party Room ban",
+          "maxLength": 300
         }
       },
       "required": ["uid", "fullName", "email", "authProvider", "accountStatus"]
@@ -1464,6 +1487,52 @@
         "updatedBy": { "type": "string", "maxLength": 120 }
       },
       "required": ["maintenanceMode", "supportEmail"]
+    },
+    "PlatformStaff": {
+      "title": "PlatformStaff",
+      "description": "Admin-appointed Official Moderators, Private Moderators (stealth), Lenzo Party Official IDs, and owner-exclusive Ghost IDs with granular permissions",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayId": { "type": "string", "maxLength": 32 },
+        "name": { "type": "string", "maxLength": 80 },
+        "username": { "type": "string", "maxLength": 60 },
+        "avatar": { "type": "string", "maxLength": 1500 },
+        "role": { "type": "string", "enum": ["official_moderator", "private_moderator", "official_id", "ghost_id"] },
+        "showTag": { "type": "boolean" },
+        "tagLabel": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "permissions": { "type": "object", "description": "Granular power toggles: canPrivateMode, canDropBroadcast, canBanId" },
+        "ghostPrivateEnabled": { "type": "boolean", "description": "User Settings toggle enabling Ghost / Private silent mode when canPrivateMode is granted" },
+        "appointedBy": { "type": "string", "maxLength": 120 },
+        "appointedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "displayId", "name", "role", "showTag", "active", "appointedBy", "appointedAt"]
+    },
+    "ModerationAction": {
+      "title": "ModerationAction",
+      "description": "Immutable audit record of on-broadcast moderation actions (app suspension, ID block, 24h live/party ban & unban)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 80 },
+        "actorRole": { "type": "string", "enum": ["admin", "official_moderator", "private_moderator", "official_id", "ghost_id"] },
+        "targetUid": { "type": "string", "maxLength": 128 },
+        "targetName": { "type": "string", "maxLength": 80 },
+        "targetDisplayId": { "type": "string", "maxLength": 32 },
+        "actionType": {
+          "type": "string",
+          "enum": ["suspend_app", "unsuspend_app", "block_id", "unblock_id", "end_live", "ban_live_24h", "unban_live", "drop_party", "ban_party_24h", "unban_party"]
+        },
+        "roomId": { "type": "string", "maxLength": 128 },
+        "streamId": { "type": "string", "maxLength": 128 },
+        "reason": { "type": "string", "maxLength": 300 },
+        "expiresAt": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "createdAtMillis": { "type": "number" }
+      },
+      "required": ["id", "actorUid", "actorName", "actorRole", "targetUid", "targetName", "actionType", "reason", "createdAt", "createdAtMillis"]
     }
   },
   "firestore": {
@@ -1762,6 +1831,14 @@
     "/migration_backups/{backupId}": {
       "schema": "MigrationBackup",
       "description": "Audit registry of pre-reset Super Admin JSON backup exports"
+    },
+    "/platform_staff/{uid}": {
+      "schema": "PlatformStaff",
+      "description": "Admin-appointed Official Moderators, Private Moderators (hidden tag), Lenzo Party Official IDs, and owner-admin-exclusive Ghost IDs"
+    },
+    "/moderation_actions/{actionId}": {
+      "schema": "ModerationAction",
+      "description": "Immutable log of on-broadcast moderation actions (suspensions, ID blocks, 24h live/party bans & unbans)"
     }
   }
 }

@@ -80,7 +80,15 @@ import {
   subscribeWalletSettings,
   DEFAULT_WALLET_SETTINGS,
 } from './services/walletService';
-import { INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE } from './shared/financialEngine';
+import {
+  INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+  calculateComboPurchasePlan,
+} from './shared/financialEngine';
+import {
+  hydrateGiftCacheFromDeviceStorage,
+  preloadAllGiftAssets,
+  warmAppFeatureModules,
+} from './utils/giftMediaCache';
 import type { SendGiftSettlementResult } from './types';
 import {
   BlockedUserRecord,
@@ -107,11 +115,21 @@ import {
   checkBackendVersionCompatibility,
 } from './services/versionService';
 import { openPlayStoreForAppUpdate } from './services/playUpdatePlugin';
+import type { PlatformStaffRecord } from './types';
+import {
+  formatBanCountdown,
+  getEffectiveStaffPermissions,
+  hasPlatformModerationPower,
+  isGhostModeActive,
+  startVisiblePlatformStaffSync,
+  subscribeMyPlatformStaffRole,
+} from './services/platformModerationService';
 
 // Common Components
 import { BottomNav } from './components/common/BottomNav';
 import { DesktopSidebar } from './components/common/DesktopSidebar';
 import { UserProfileModal } from './components/common/UserProfileModal';
+import { ModeratorHubModal } from './components/common/ModeratorActionPanel';
 import { MicSelectionModal } from './components/common/MicSelectionModal';
 import { VideoUploadSourceModal } from './components/common/VideoUploadSourceModal';
 import { CameraRecorderModal } from './components/common/CameraRecorderModal';
@@ -462,6 +480,8 @@ export default function App() {
   // User Blocking & Moderation State (Real-time Firestore + Backend Sync)
   const [blockedUsers, setBlockedUsers] = useState<BlockedUserRecord[]>([]);
   const [blockedByUserIds, setBlockedByUserIds] = useState<string[]>([]);
+  const [myPlatformStaff, setMyPlatformStaff] = useState<PlatformStaffRecord | null>(null);
+  const [isModeratorHubOpen, setIsModeratorHubOpen] = useState(false);
   const [appToast, setAppToast] = useState<string | null>(null);
   const appToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const walletSettingsRef = useRef(DEFAULT_WALLET_SETTINGS);
@@ -607,13 +627,14 @@ export default function App() {
     };
   }, [runVersionCompatibilityCheck]);
 
-  // Subscribe to current user's blocked list, users who blocked current user & lifetime moderators
+  // Subscribe to current user's blocked list, users who blocked current user, staff roles & visible staff tags
   useEffect(() => {
     const uid = authenticatedUid;
     if (!uid) {
       setBlockedUsers([]);
       setBlockedByUserIds([]);
       setMyModerators([]);
+      setMyPlatformStaff(null);
       return;
     }
 
@@ -627,8 +648,12 @@ export default function App() {
       setMyModerators(mods);
       void partyRoomService.syncHostModerators(uid, mods).catch(() => {});
     });
+    const unsubVisibleBadges = startVisiblePlatformStaffSync();
+    const unsubMyStaff = subscribeMyPlatformStaffRole(uid, (rec) => {
+      setMyPlatformStaff(rec);
+    });
 
-    // Also react immediately to real-time WebSocket block/unblock push events
+    // Also react immediately to real-time WebSocket block/unblock & moderation shutdown events
     const unsubWsBlocks = liveAndRoomService.addEventListener((event, payload) => {
       if (event === 'user:blocked_by' && payload?.blockerId) {
         setBlockedByUserIds((prev) =>
@@ -636,6 +661,20 @@ export default function App() {
         );
       } else if (event === 'user:unblocked_by' && payload?.blockerId) {
         setBlockedByUserIds((prev) => prev.filter((id) => id !== payload.blockerId));
+      } else if (event === 'stream:ended' && payload?.streamId) {
+        setLiveStreams((prev) => prev.filter((s) => s.id !== payload.streamId));
+        setActiveLiveStream((prev) => {
+          if (prev && prev.id === payload.streamId) {
+            setIsLiveStreamMinimized(false);
+            setActivePKSession(null);
+            setCurrentScreen((scr) => (scr === 'live_active' ? 'home' : scr));
+            if (payload?.reason) {
+              showAppToast(String(payload.reason));
+            }
+            return null;
+          }
+          return prev;
+        });
       }
     });
 
@@ -643,6 +682,8 @@ export default function App() {
       unsubByMe();
       unsubBlockedMe();
       unsubMyMods();
+      unsubVisibleBadges();
+      unsubMyStaff();
       unsubWsBlocks();
     };
   }, [authenticatedUid]);
@@ -910,12 +951,63 @@ export default function App() {
     }
   }, [activeLiveStream, blockedByUserIds, currentUser.id]);
 
-  const handleBlockUser = async (target: UserProfile) => {
-    if (!target?.id || target.id === currentUser.id) return;
+  // Real-time host ejection if a Moderator/Official bans the host's Live Stream or Party Room for 24h
+  useEffect(() => {
+    const now = Date.now();
+    if (
+      activeLiveStream &&
+      activeLiveStream.host?.id === currentUser.id &&
+      currentUser.liveBannedUntil &&
+      currentUser.liveBannedUntil > now
+    ) {
+      const streamId = activeLiveStream.id;
+      setActiveLiveStream(null);
+      setIsLiveStreamMinimized(false);
+      setActivePKSession(null);
+      setLiveStreams((prev) => prev.filter((s) => s.id !== streamId));
+      setCurrentScreen((prev) => (prev === 'live_active' ? 'home' : prev));
+      showAppToast(
+        `Your Live Stream has been turned off & banned (${formatBanCountdown(currentUser.liveBannedUntil)}).`
+      );
+    }
+  }, [activeLiveStream, currentUser.id, currentUser.liveBannedUntil]);
+
+  useEffect(() => {
+    const now = Date.now();
+    if (
+      activePartyRoom &&
+      activePartyRoom.host?.id === currentUser.id &&
+      currentUser.partyBannedUntil &&
+      currentUser.partyBannedUntil > now
+    ) {
+      const roomId = activePartyRoom.id;
+      setActivePartyRoom(null);
+      setActivePartyJoinPayload(null);
+      setIsPartyRoomMinimized(false);
+      setPartyAudioSnap(null);
+      setPartyRooms((prev) => prev.filter((r) => r.id !== roomId));
+      setCurrentScreen((prev) => (prev === 'audio_room' ? 'rooms' : prev));
+      showAppToast(
+        `Your Party Room has been dropped & banned (${formatBanCountdown(currentUser.partyBannedUntil)}).`
+      );
+    }
+  }, [activePartyRoom, currentUser.id, currentUser.partyBannedUntil]);
+
+  const handleBlockUser = async (
+    target: UserProfile
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!target?.id || target.id === currentUser.id) {
+      return { success: false, error: 'Invalid user.' };
+    }
     const res = await blockUser({
       blockerId: currentUser.id,
       targetUser: target,
     });
+    if (!res.success) {
+      const errText = res.error || 'This account is protected and cannot be blocked.';
+      showAppToast(errText);
+      return { success: false, error: errText };
+    }
     if (res.record) {
       const record = res.record;
       setBlockedUsers((prev) => [
@@ -936,6 +1028,7 @@ export default function App() {
       )
     );
     showAppToast(`Blocked ${target.name}. They can no longer interact with your streams, rooms, or messages.`);
+    return { success: true };
   };
 
   const handleUnblockUser = async (targetUserId: string, targetName?: string) => {
@@ -1639,9 +1732,11 @@ export default function App() {
 
     const unsubWallet = subscribeUserWallet(authenticatedUid, (wallet) => {
       walletAuthoritativeLoaded = true;
+      authoritativeCoinsRef.current = Math.max(0, Math.floor(Number(wallet.walletPurchasedCoins) || 0));
+      const visibleCoins = Math.max(0, authoritativeCoinsRef.current - pendingOptimisticCoinsRef.current);
       setCurrentUser((prev) => {
-        if (prev.coins === wallet.walletPurchasedCoins) return prev;
-        const next = { ...prev, coins: wallet.walletPurchasedCoins };
+        if (prev.coins === visibleCoins) return prev;
+        const next = { ...prev, coins: visibleCoins };
         liveCoinsGuardRef.current = next.coins;
         saveStoredUserProfile(next);
         return next;
@@ -1662,7 +1757,10 @@ export default function App() {
     });
 
     const unsubGiftCatalog = subscribeGiftCatalogOverrides((overrides) => {
-      setGifts(mergeEffectiveGiftCatalog(overrides));
+      const effectiveCatalog = mergeEffectiveGiftCatalog(overrides);
+      setGifts(effectiveCatalog);
+      // Automatically install all built-in + custom Admin gifts into persistent Device Storage
+      preloadAllGiftAssets(effectiveCatalog, { delayMs: 350 });
     });
 
     const unsubLevels = subscribeUserLevelProgression(authenticatedUid, 0, (prog) => {
@@ -2055,7 +2153,12 @@ export default function App() {
 
   // Handler: Select & Open a Live Stream
   const handleSelectLive = (stream: LiveStream) => {
-    if (stream.host.id !== currentUser.id && isBlockedRelationship(stream.host.id)) {
+    const isProtectedStaffSelf = Boolean(myPlatformStaff?.active || isAuthorizedAdmin);
+    if (
+      stream.host.id !== currentUser.id &&
+      !isProtectedStaffSelf &&
+      isBlockedRelationship(stream.host.id)
+    ) {
       showAppToast(
         isBlockedByMe(stream.host.id)
           ? `Unblock ${stream.host.name} to view their live stream.`
@@ -2096,7 +2199,9 @@ export default function App() {
       setIsLiveStreamMinimized(false);
     }
     // Start immediate prefetch so join + RTC credentials resolve in parallel with screen mount
-    partyRoomService.prefetchJoinRoom(room.id, currentUser);
+    partyRoomService.prefetchJoinRoom(room.id, currentUser, {
+      silentGhost: isGhostModeActive(myPlatformStaff),
+    });
     setActivePartyJoinPayload(null);
     setActivePartyRoom(room as PartyRoomState);
     setIsPartyRoomMinimized(false);
@@ -2105,6 +2210,12 @@ export default function App() {
 
   // Handler: Start Newly Created Live (Canonical single ID per host — refreshes same card, zero duplicates!)
   const handleStartLive = async (newStream: LiveStream) => {
+    if (currentUser.liveBannedUntil && currentUser.liveBannedUntil > Date.now()) {
+      showAppToast(
+        `Your Live Stream is banned (${formatBanCountdown(currentUser.liveBannedUntil)}).`
+      );
+      return;
+    }
     const activeUid = auth.currentUser?.uid || newStream.host.id;
     const canonicalStreamId = `live_${activeUid.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 96) || Date.now()}`;
     const pendingLiveCleanup = hostLeftLiveCleanupTimersRef.current.get(canonicalStreamId);
@@ -2310,11 +2421,25 @@ export default function App() {
     }
   };
 
-  // Synchronous balance ref so rapid continuous combo taps never read a stale closure balance
-  const liveCoinsGuardRef = useRef<number>(currentUser.coins);
-  liveCoinsGuardRef.current = currentUser.coins;
+  // TikTok-style automatic background installer: hydrate cached gifts from Device Storage on boot,
+  // install all gift animations/thumbnails into persistent device storage, and pre-warm heavy feature modules
+  useEffect(() => {
+    void hydrateGiftCacheFromDeviceStorage();
+    preloadAllGiftAssets(ALL_500_GIFTS, { delayMs: 500 });
+    warmAppFeatureModules();
+  }, []);
 
-  // Handler: Send Gift (Strict atomic wallet settlement FIRST; zero free gifts; exact combo clamping; VIP decoupled)
+  // Authoritative + optimistic balance refs so rapid continuous combo taps count immediately at 0ms
+  // and reconcile seamlessly against Firestore without jumping or flickering
+  const liveCoinsGuardRef = useRef<number>(currentUser.coins);
+  const authoritativeCoinsRef = useRef<number>(currentUser.coins);
+  const pendingOptimisticCoinsRef = useRef<number>(0);
+  if (pendingOptimisticCoinsRef.current === 0) {
+    liveCoinsGuardRef.current = currentUser.coins;
+    authoritativeCoinsRef.current = currentUser.coins;
+  }
+
+  // Handler: Send Gift (0ms instant cached animation + optimistic coin countdown, backed by strict atomic Firestore settlement)
   const handleSendGift = async (
     gift: GiftItem,
     quantity: number,
@@ -2324,6 +2449,15 @@ export default function App() {
       comboCount?: number;
       comboGroupId?: string;
       roomId?: string;
+      onOptimisticStart?: (info: {
+        eventId: string;
+        actualRoundsSent: number;
+        actualGiftsSent: number;
+        totalDeduction: number;
+        remainingBalance: number;
+        comboCount?: number;
+        comboGroupId?: string;
+      }) => void;
     }
   ): Promise<SendGiftSettlementResult> => {
     const rawRecipients = Array.isArray(recipientOrList) ? recipientOrList : [recipientOrList];
@@ -2335,7 +2469,7 @@ export default function App() {
       dedupedRecipients.push(r);
     }
     const requestedQuantity = Math.max(1, Math.floor(Number(quantity) || 1));
-    const currentKnownBalance = Math.max(0, Math.floor(Number(currentUser.coins) || 0));
+    const currentKnownBalance = Math.max(0, Math.floor(Number(liveCoinsGuardRef.current) || 0));
 
     if (dedupedRecipients.length === 0) {
       return {
@@ -2387,6 +2521,28 @@ export default function App() {
     const comboGroupId = options?.comboGroupId || undefined;
     const isComboSend = Boolean(comboCount || comboGroupId || requestedQuantity > 1);
 
+    // Synchronous pre-check against live balance so insufficient coins never play an animation
+    const preCheck = calculateComboPurchasePlan({
+      availableCoins: currentKnownBalance,
+      unitPriceCoins: Math.max(0, Math.floor(Number(gift.coins) || 0)),
+      requestedQuantity,
+      recipientCount,
+    });
+    if (!preCheck.allowed || preCheck.actualRoundsSent <= 0 || preCheck.totalDeduction <= 0) {
+      showAppToast(INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
+      return {
+        success: false,
+        actualRoundsSent: 0,
+        actualGiftsSent: 0,
+        actualCoinsDeducted: 0,
+        previousBalance: currentKnownBalance,
+        remainingBalance: currentKnownBalance,
+        comboStopped: true,
+        stopReason: INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+        error: INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
+      };
+    }
+
     // Unique idempotency key for this gift / combo step
     const giftEventId = `gift_${currentUser.id.slice(0, 8)}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const senderSnapshot = currentUser;
@@ -2396,39 +2552,113 @@ export default function App() {
     const targetStreamId = inActiveLive && activeLiveStream ? activeLiveStream.id : undefined;
     const targetStreamHostId = inActiveLive && activeLiveStream ? activeLiveStream.host.id : undefined;
 
-    // 1. MANDATORY FIRST STEP: Authoritative Atomic Wallet Deduction & Multi-Recipient / Combo Clamping
-    //    No animation, no broadcast, no PK score, and no level gain may happen until this succeeds.
-    const settlement = await processBatchGiftTransaction(
-      senderSnapshot,
-      allowedRecipients,
-      gift,
-      requestedQuantity,
-      walletSettingsRef.current,
-      {
-        context: targetPartyRoomId ? 'party_room' : targetStreamId ? 'live_stream' : 'direct',
-        roomId: targetPartyRoomId || targetStreamId || '',
-        idempotencyKey: giftEventId,
-        isCombo: isComboSend,
-        comboCount,
-        comboGroupId,
-      }
-    );
-
-    // Always synchronize local wallet balance to the authoritative Firestore balance returned by settlement
-    const authoritativeRemainingCoins = Math.max(0, Math.floor(Number(settlement.remainingBalance) || 0));
-    const selfNetDiamonds = Math.max(0, Math.floor(Number(settlement.selfNetDiamonds) || 0));
+    // 0ms INSTANT UX: Deduct balance optimistically & start cached gift animation immediately on Send press
+    const optimisticDeduction = preCheck.totalDeduction;
+    pendingOptimisticCoinsRef.current += optimisticDeduction;
+    const optimisticRemaining = Math.max(0, authoritativeCoinsRef.current - pendingOptimisticCoinsRef.current);
+    liveCoinsGuardRef.current = optimisticRemaining;
     setCurrentUser((prev) => {
-      const next = {
-        ...prev,
-        coins: authoritativeRemainingCoins,
-        ...(selfNetDiamonds > 0 ? { diamonds: (prev.diamonds || 0) + selfNetDiamonds } : {}),
-      };
-      liveCoinsGuardRef.current = next.coins;
+      const next = { ...prev, coins: optimisticRemaining };
       saveStoredUserProfile(next);
       return next;
     });
 
-    // Hard stop if wallet deduction failed or 0 gifts were deliverable
+    if (targetPartyRoomId) {
+      options?.onOptimisticStart?.({
+        eventId: giftEventId,
+        actualRoundsSent: preCheck.actualRoundsSent,
+        actualGiftsSent: preCheck.actualGiftsSent,
+        totalDeduction: optimisticDeduction,
+        remainingBalance: optimisticRemaining,
+        comboCount,
+        comboGroupId,
+      });
+    } else {
+      setActiveGiftCelebration({
+        id: giftEventId,
+        gift,
+        sender: senderSnapshot.name,
+        senderId: senderSnapshot.id,
+        senderAvatar: senderSnapshot.avatar,
+        recipient: recipientDisplayLabel,
+        recipientId: primaryRecipient.id,
+        recipientNames: allowedRecipients.map((r) => r.name),
+        ...(recipientCount > 1 ? { recipientCount } : {}),
+        ...(isSendToAll ? { isSendToAll: true } : {}),
+        ...(comboCount ? { comboCount } : {}),
+        ...(comboGroupId ? { comboGroupId } : {}),
+        quantity: preCheck.actualGiftsSent,
+        repeatCount: preCheck.actualGiftsSent,
+        timestamp: Date.now(),
+        ...(targetStreamId
+          ? { streamId: targetStreamId, screenScope: 'live_stream' as const }
+          : inVideosScreen
+            ? { screenScope: 'videos' as const }
+            : { screenScope: 'global' as const }),
+      });
+    }
+
+    // 1. Authoritative Atomic Firestore Wallet Deduction & 60/40 Settlement (serialized per sender for zero retries)
+    let settlement: Awaited<ReturnType<typeof processBatchGiftTransaction>>;
+    try {
+      settlement = await processBatchGiftTransaction(
+        senderSnapshot,
+        allowedRecipients,
+        gift,
+        requestedQuantity,
+        walletSettingsRef.current,
+        {
+          context: targetPartyRoomId ? 'party_room' : targetStreamId ? 'live_stream' : 'direct',
+          roomId: targetPartyRoomId || targetStreamId || '',
+          idempotencyKey: giftEventId,
+          isCombo: isComboSend,
+          comboCount,
+          comboGroupId,
+        }
+      );
+    } catch (err: any) {
+      pendingOptimisticCoinsRef.current = Math.max(0, pendingOptimisticCoinsRef.current - optimisticDeduction);
+      const revertedVisible = Math.max(0, authoritativeCoinsRef.current - pendingOptimisticCoinsRef.current);
+      liveCoinsGuardRef.current = revertedVisible;
+      setCurrentUser((prev) => {
+        const next = { ...prev, coins: revertedVisible };
+        saveStoredUserProfile(next);
+        return next;
+      });
+      const fallbackMsg = err?.message || 'Gift transaction failed. Your coins were not deducted.';
+      showAppToast(fallbackMsg);
+      return {
+        success: false,
+        actualRoundsSent: 0,
+        actualGiftsSent: 0,
+        actualCoinsDeducted: 0,
+        previousBalance: currentKnownBalance,
+        remainingBalance: revertedVisible,
+        comboStopped: true,
+        stopReason: fallbackMsg,
+        error: fallbackMsg,
+      };
+    }
+
+    // Release this optimistic hold and reconcile to exact authoritative Firestore balance
+    pendingOptimisticCoinsRef.current = Math.max(0, pendingOptimisticCoinsRef.current - optimisticDeduction);
+    const authoritativeRemainingCoins = Math.max(0, Math.floor(Number(settlement.remainingBalance) || 0));
+    authoritativeCoinsRef.current = authoritativeRemainingCoins;
+    const reconciledVisibleCoins = Math.max(0, authoritativeCoinsRef.current - pendingOptimisticCoinsRef.current);
+    const selfNetDiamonds = Math.max(0, Math.floor(Number(settlement.selfNetDiamonds) || 0));
+    liveCoinsGuardRef.current = reconciledVisibleCoins;
+
+    setCurrentUser((prev) => {
+      const next = {
+        ...prev,
+        coins: reconciledVisibleCoins,
+        ...(selfNetDiamonds > 0 ? { diamonds: (prev.diamonds || 0) + selfNetDiamonds } : {}),
+      };
+      saveStoredUserProfile(next);
+      return next;
+    });
+
+    // Hard stop if wallet deduction failed or 0 gifts were deliverable (optimistic coins already reverted above!)
     if (!settlement.success || settlement.actualGiftsSent <= 0 || settlement.actualCoinsDeducted <= 0) {
       showAppToast(settlement.error || settlement.stopReason || INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
       return settlement;
@@ -2448,31 +2678,6 @@ export default function App() {
       } else if (isComboSend) {
         showAppToast(INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
       }
-    }
-
-    // 2. Full-Screen Gift Animation (Triggered ONLY AFTER confirmed atomic Coin deduction)
-    //    Party Rooms render their own voice-safe synchronized overlay inside PartyRoomScreen.
-    if (!targetPartyRoomId) {
-      setActiveGiftCelebration({
-        id: confirmedTxId,
-        gift,
-        sender: senderSnapshot.name,
-        senderId: senderSnapshot.id,
-        senderAvatar: senderSnapshot.avatar,
-        recipient: recipientDisplayLabel,
-        recipientId: primaryRecipient.id,
-        ...(recipientCount > 1 ? { recipientCount } : {}),
-        ...(isSendToAll ? { isSendToAll: true } : {}),
-        ...(comboCount ? { comboCount } : {}),
-        ...(comboGroupId ? { comboGroupId } : {}),
-        quantity: confirmedTotalGifts,
-        timestamp: Date.now(),
-        ...(targetStreamId
-          ? { streamId: targetStreamId, screenScope: 'live_stream' as const }
-          : inVideosScreen
-            ? { screenScope: 'videos' as const }
-            : { screenScope: 'global' as const }),
-      });
     }
 
     // 3. Real-Time Broadcast to Host and Audience Viewers (Confirmed Quantity Only)
@@ -2802,6 +3007,21 @@ export default function App() {
     );
   }
 
+  const effectiveStaffPerms = getEffectiveStaffPermissions(myPlatformStaff, currentUser.email);
+  const canModeratePlatform = hasPlatformModerationPower(myPlatformStaff, currentUser.email);
+  const staffRoleLabel =
+    myPlatformStaff?.role === 'ghost_id'
+      ? 'Ghost ID'
+      : myPlatformStaff?.role === 'official_id'
+        ? 'Lenzo Party Official'
+        : myPlatformStaff?.role === 'private_moderator'
+          ? 'Private Moderator (Hidden Tag)'
+          : myPlatformStaff?.role === 'official_moderator'
+            ? 'Official Moderator'
+            : isAuthorizedAdmin
+              ? 'Super Admin'
+              : 'Moderator';
+
   const isShowingFullLive = Boolean(activeLiveStream && !isLiveStreamMinimized && currentScreen === 'live_active');
   const isShowingFullParty = Boolean(activePartyRoom && !isPartyRoomMinimized && currentScreen === 'audio_room');
   isInActiveBroadcastRef.current = isShowingFullLive || isShowingFullParty;
@@ -2816,6 +3036,8 @@ export default function App() {
             key={activeLiveStream.id}
             stream={activeLiveStream}
             currentUser={currentUser}
+            canModeratePlatform={canModeratePlatform}
+            myPlatformStaff={myPlatformStaff}
             isMinimized={!isShowingFullLive}
             onMinimize={() => {
               setActiveGiftCelebration(null);
@@ -2907,6 +3129,10 @@ export default function App() {
               }
               currentUser={currentUser}
               isAdmin={isAuthorizedAdmin}
+              canModeratePlatform={canModeratePlatform}
+              canBanId={effectiveStaffPerms.canBanId}
+              canDropBroadcast={effectiveStaffPerms.canDropBroadcast}
+              myPlatformStaff={myPlatformStaff}
               isMinimized={!isShowingFullParty}
               exitSignal={partyRoomExitSignal}
               onMinimize={() => {
@@ -3268,7 +3494,9 @@ export default function App() {
                 onCloseChat={() => setActiveChatUser(null)}
                 blockedUsers={blockedUsers}
                 blockedByUserIds={blockedByUserIds}
-                onBlockUser={handleBlockUser}
+                onBlockUser={async (u) => {
+                  await handleBlockUser(u);
+                }}
                 onUnblockUser={handleUnblockUser}
               />
             </Suspense>
@@ -3369,6 +3597,11 @@ export default function App() {
                 }}
                 isAdmin={isAuthorizedAdmin}
                 onOpenAdminPanel={() => setIsAdminProgressionOpen(true)}
+                canModeratePlatform={canModeratePlatform}
+                canBanId={effectiveStaffPerms.canBanId}
+                canDropBroadcast={effectiveStaffPerms.canDropBroadcast}
+                staffRoleLabel={staffRoleLabel}
+                onOpenModeratorHub={() => setIsModeratorHubOpen(true)}
                 userVideos={visibleVideos}
                 onSelectVideo={(_v) => setCurrentScreen('videos')}
                 onOpenUploadVideo={handleOpenPlusUpload}
@@ -3410,6 +3643,7 @@ export default function App() {
                   setCurrentUser(updated);
                   saveStoredUserProfile(updated);
                 }}
+                myPlatformStaff={myPlatformStaff}
               />
             </Suspense>
           )}
@@ -3498,6 +3732,20 @@ export default function App() {
             onClose={() => setIsWalletOpen(false)}
             currentUser={currentUser}
             onRechargeSuccess={handleRechargeSuccess}
+            onBalancesSynced={(nextCoins, nextDiamonds) => {
+              authoritativeCoinsRef.current = nextCoins;
+              const visibleCoins = Math.max(0, nextCoins - pendingOptimisticCoinsRef.current);
+              liveCoinsGuardRef.current = visibleCoins;
+              setCurrentUser((prev) => {
+                const next = {
+                  ...prev,
+                  coins: visibleCoins,
+                  diamonds: nextDiamonds,
+                };
+                saveStoredUserProfile(next);
+                return next;
+              });
+            }}
             onSendMessage={handleSendMessageToUser}
           />
         </Suspense>
@@ -3636,6 +3884,45 @@ export default function App() {
         user={viewingProfileUser}
         currentUserId={currentUser.id}
         isOpen={!!viewingProfileUser}
+        canModeratePlatform={canModeratePlatform}
+        canBanId={effectiveStaffPerms.canBanId}
+        canDropBroadcast={effectiveStaffPerms.canDropBroadcast}
+        activeLiveContext={
+          activeLiveStream
+            ? {
+                streamId: activeLiveStream.id,
+                streamTitle: activeLiveStream.title,
+                hostId: activeLiveStream.host.id,
+              }
+            : null
+        }
+        activePartyContext={
+          activePartyRoom
+            ? {
+                roomId: activePartyRoom.id,
+                roomTitle: activePartyRoom.title,
+                hostId: activePartyRoom.host.id,
+              }
+            : null
+        }
+        onBroadcastTerminated={(kind) => {
+          if (kind === 'live' && activeLiveStream) {
+            const endedId = activeLiveStream.id;
+            setActiveLiveStream(null);
+            setIsLiveStreamMinimized(false);
+            setActivePKSession(null);
+            setLiveStreams((prev) => prev.filter((s) => s.id !== endedId));
+            setCurrentScreen((prev) => (prev === 'live_active' ? 'home' : prev));
+          } else if (kind === 'party' && activePartyRoom) {
+            const endedId = activePartyRoom.id;
+            setActivePartyRoom(null);
+            setActivePartyJoinPayload(null);
+            setIsPartyRoomMinimized(false);
+            setPartyAudioSnap(null);
+            setPartyRooms((prev) => prev.filter((r) => r.id !== endedId));
+            setCurrentScreen((prev) => (prev === 'audio_room' ? 'rooms' : prev));
+          }
+        }}
         onClose={() => setViewingProfileUser(null)}
         onToggleFollow={handleToggleFollow}
         onSendMessage={handleSendMessageToUser}
@@ -3664,6 +3951,18 @@ export default function App() {
           setCurrentScreen('profile');
         }}
       />
+
+      {/* 8a. Moderator / Official ID Control Hub Modal */}
+      {canModeratePlatform && (
+        <ModeratorHubModal
+          isOpen={isModeratorHubOpen}
+          onClose={() => setIsModeratorHubOpen(false)}
+          roleLabel={staffRoleLabel}
+          canBanId={effectiveStaffPerms.canBanId}
+          canDropBroadcast={effectiveStaffPerms.canDropBroadcast}
+          onToast={showAppToast}
+        />
+      )}
 
       {/* 8b. PK Host Invite Modal */}
       <PKHostInviteModal

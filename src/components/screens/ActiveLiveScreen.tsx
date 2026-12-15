@@ -19,7 +19,8 @@ import {
   Crown,
   Eye,
   Trophy,
-  Minimize2
+  Minimize2,
+  ShieldCheck
 } from 'lucide-react';
 import { 
   LiveStream, 
@@ -28,10 +29,13 @@ import {
   GiftItem, 
   GiftCelebrationEvent,
   PKMatchSession, 
-  LiveViewerInfo
+  LiveViewerInfo,
+  PlatformStaffRecord
 } from '../../types';
+import { isGhostModeActive } from '../../services/platformModerationService';
 import { AvatarWithFrame } from '../common/AvatarWithFrame';
 import { LevelBadge } from '../common/LevelBadge';
+import { StaffRoleTag } from '../common/StaffRoleTag';
 import { LiveLeaderboardModal } from '../common/LiveLeaderboardModal';
 import { FullScreenGiftOverlay } from '../common/FullScreenGiftOverlay';
 import { PingLatencyIndicator } from '../common/PingLatencyIndicator';
@@ -92,6 +96,8 @@ interface ActiveLiveScreenProps {
   isMinimized?: boolean;
   onMinimize?: () => void;
   exitSignal?: number;
+  canModeratePlatform?: boolean;
+  myPlatformStaff?: PlatformStaffRecord | null;
 }
 
 interface BurstParticle {
@@ -142,9 +148,14 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
   isMinimized = false,
   onMinimize,
   exitSignal = 0,
+  canModeratePlatform = false,
+  myPlatformStaff = null,
 }) => {
   // Permission rule: user is stream creator / live broadcast owner
   const isActualHost = currentUser.id === stream.host.id;
+  const isSilentGhostLive = !isActualHost && isGhostModeActive(myPlatformStaff);
+  const isSilentGhostLiveRef = useRef(isSilentGhostLive);
+  isSilentGhostLiveRef.current = isSilentGhostLive;
   const blockedUserIdsRef = useRef<Set<string>>(new Set(blockedUserIds));
   const blockedByUserIdsRef = useRef<Set<string>>(new Set(blockedByUserIds));
 
@@ -203,7 +214,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
   const [pinnedMessage, setPinnedMessage] = useState<string | null>(stream.announcement || null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [liveViewerCount, setLiveViewerCount] = useState<number>(stream.numericViewers ?? 0);
-  const [entryNotice, setEntryNotice] = useState<{ id: string; name: string } | null>(null);
+  const [entryNotice, setEntryNotice] = useState<{ id: string; name: string; level: number } | null>(null);
   const [showViewersModal, setShowViewersModal] = useState<boolean>(false);
   const [viewersList, setViewersList] = useState<LiveViewerInfo[]>([]);
   const [viewersTotalCount, setViewersTotalCount] = useState<number>(0);
@@ -330,26 +341,32 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
     const nextEmptySince = shouldAutoClose ? now : null;
     const nextClosesAt = shouldAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
 
-    onUpdateStream?.({
-      ...stream,
-      numericViewers: remainingViewers,
-      viewerCount: String(remainingViewers),
-      hostPresent: nextHostPresent,
-      status: nextStatus,
-      emptySince: nextEmptySince,
-      closesAt: nextClosesAt,
-    });
-
-    const [serverUpdatedStream] = await Promise.all([
-      liveAndRoomService.leaveLiveStream(stream.id, currentUser.id).catch(() => null),
-      leaveFirestoreLiveViewer(stream.id).catch(() => {}),
-      syncFirestoreLiveStreamLifecycle(stream.id, {
+    if (!isSilentGhostLiveRef.current) {
+      onUpdateStream?.({
+        ...stream,
         numericViewers: remainingViewers,
-        ...(isActualHost ? { hostPresent: false } : {}),
+        viewerCount: String(remainingViewers),
+        hostPresent: nextHostPresent,
         status: nextStatus,
         emptySince: nextEmptySince,
         closesAt: nextClosesAt,
-      }).catch(() => {}),
+      });
+    }
+
+    const [serverUpdatedStream] = await Promise.all([
+      liveAndRoomService.leaveLiveStream(stream.id, currentUser.id).catch(() => null),
+      isSilentGhostLiveRef.current
+        ? Promise.resolve()
+        : leaveFirestoreLiveViewer(stream.id).catch(() => {}),
+      isSilentGhostLiveRef.current
+        ? Promise.resolve()
+        : syncFirestoreLiveStreamLifecycle(stream.id, {
+            numericViewers: remainingViewers,
+            ...(isActualHost ? { hostPresent: false } : {}),
+            status: nextStatus,
+            emptySince: nextEmptySince,
+            closesAt: nextClosesAt,
+          }).catch(() => {}),
     ]);
 
     void releasePartyScreenWakeLock(`live_stream_${stream.id}_${currentUser.id}`);
@@ -375,18 +392,21 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
     liveAndRoomService.setCurrentUser(currentUser.id);
     liveAndRoomService.subscribeLive(stream.id, currentUser.id);
 
-    // Always write real-time presence to Cloud Firestore (works even when Railway API is 502)
-    void joinFirestoreLiveViewer(stream.id, currentUser, isActualHost);
-    const enterNow = Date.now();
-    void syncFirestoreLiveStreamLifecycle(stream.id, {
-      status: 'active',
-      emptySince: null,
-      closesAt: null,
-      ...(isActualHost ? { hostPresent: true, hostLastSeen: enterNow, updatedAt: enterNow } : {}),
-    });
+    // Always write real-time presence to Cloud Firestore unless Silent Ghost ID Mode is active
+    const silentGhostOnEnter = isSilentGhostLiveRef.current;
+    if (!silentGhostOnEnter) {
+      void joinFirestoreLiveViewer(stream.id, currentUser, isActualHost);
+      const enterNow = Date.now();
+      void syncFirestoreLiveStreamLifecycle(stream.id, {
+        status: 'active',
+        emptySince: null,
+        closesAt: null,
+        ...(isActualHost ? { hostPresent: true, hostLastSeen: enterNow, updatedAt: enterNow } : {}),
+      });
+    }
 
     liveAndRoomService
-      .joinLiveStream(stream.id, currentUser, streamMeta)
+      .joinLiveStream(stream.id, currentUser, streamMeta, { silentGhost: silentGhostOnEnter })
       .then((res) => {
         if (!active) return;
         if (res.stream) {
@@ -453,7 +473,8 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
             const lastShown = seenEntriesRef.current.get(v.userId) || 0;
             if (now - lastShown > 10000) {
               seenEntriesRef.current.set(v.userId, now);
-              setEntryNotice({ id: `${v.userId}_${now}`, name: v.name || 'Viewer' });
+              const viewerLevel = typeof v.level === 'number' ? v.level : 0;
+              setEntryNotice({ id: `${v.userId}_${now}`, name: v.name || 'Viewer', level: viewerLevel });
               setMessages((prev) => [
                 ...prev.slice(-79),
                 {
@@ -461,6 +482,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                   senderId: v.userId,
                   senderName: v.name || 'Viewer',
                   senderAvatar: v.avatar || '',
+                  senderLevel: viewerLevel,
                   text: 'joined the live',
                   timestamp: 'Now',
                   isSystem: true,
@@ -604,7 +626,9 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       if (!active || hasExplicitlyLeftLiveRef.current) return;
       liveHeartbeatTick += 1;
       liveAndRoomService.sendLiveHeartbeat(stream.id, currentUser.id);
-      void heartbeatFirestoreLiveViewer(stream.id, currentUser, isActualHost);
+      if (!isSilentGhostLiveRef.current) {
+        void heartbeatFirestoreLiveViewer(stream.id, currentUser, isActualHost);
+      }
       if (
         isActualHost &&
         document.visibilityState === 'visible' &&
@@ -701,9 +725,11 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
           const lastShown = seenEntriesRef.current.get(joinedViewer.userId) || 0;
           if (now - lastShown > 10000) {
             seenEntriesRef.current.set(joinedViewer.userId, now);
+            const joinedLevel = typeof joinedViewer.level === 'number' ? joinedViewer.level : 0;
             setEntryNotice({
               id: `${joinedViewer.userId}_${now}`,
               name: joinedViewer.name || 'Viewer',
+              level: joinedLevel,
             });
             setMessages((prev) => [
               ...prev.slice(-79),
@@ -712,6 +738,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                 senderId: joinedViewer.userId,
                 senderName: joinedViewer.name || 'Viewer',
                 senderAvatar: joinedViewer.avatar || '',
+                senderLevel: joinedLevel,
                 text: 'joined the live',
                 timestamp: 'Now',
                 isSystem: true,
@@ -850,24 +877,28 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       const nextEmptySince = shouldAutoClose ? now : null;
       const nextClosesAt = shouldAutoClose ? now + PARTY_EMPTY_ROOM_CLEANUP_MS : null;
 
-      onUpdateStream?.({
-        ...stream,
-        numericViewers: remainingViewers,
-        viewerCount: String(remainingViewers),
-        hostPresent: nextHostPresent,
-        status: nextStatus,
-        emptySince: nextEmptySince,
-        closesAt: nextClosesAt,
-      });
+      if (!isSilentGhostLiveRef.current) {
+        onUpdateStream?.({
+          ...stream,
+          numericViewers: remainingViewers,
+          viewerCount: String(remainingViewers),
+          hostPresent: nextHostPresent,
+          status: nextStatus,
+          emptySince: nextEmptySince,
+          closesAt: nextClosesAt,
+        });
+      }
       void liveAndRoomService.leaveLiveStream(stream.id, currentUser.id).catch(() => {});
-      void leaveFirestoreLiveViewer(stream.id).catch(() => {});
-      void syncFirestoreLiveStreamLifecycle(stream.id, {
-        numericViewers: remainingViewers,
-        ...(isActualHost ? { hostPresent: false } : {}),
-        status: nextStatus,
-        emptySince: nextEmptySince,
-        closesAt: nextClosesAt,
-      }).catch(() => {});
+      if (!isSilentGhostLiveRef.current) {
+        void leaveFirestoreLiveViewer(stream.id).catch(() => {});
+        void syncFirestoreLiveStreamLifecycle(stream.id, {
+          numericViewers: remainingViewers,
+          ...(isActualHost ? { hostPresent: false } : {}),
+          status: nextStatus,
+          emptySince: nextEmptySince,
+          closesAt: nextClosesAt,
+        }).catch(() => {});
+      }
     };
 
     const handleLivePageHide = (ev: PageTransitionEvent) => {
@@ -2170,13 +2201,14 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
                         </div>
                       )}
                       <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-xs font-bold text-white truncate">{viewer.name}</span>
                           {viewer.isHost && (
                             <span className="px-1.5 py-0.2 rounded bg-[#FFC84A] text-black text-[9px] font-black">
                               HOST
                             </span>
                           )}
+                          <StaffRoleTag userId={viewer.userId} size="xs" />
                         </div>
                         <span className="text-[10px] text-[#B9AECF] truncate block">
                           {viewer.username || `@${viewer.userId.slice(0, 8)}`}
@@ -2982,13 +3014,14 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
               />
             </div>
             <div className="flex flex-col min-w-0 flex-1">
-              <span className="text-xs font-bold text-white leading-tight flex items-center gap-1 min-w-0">
+              <span className="text-xs font-bold text-white leading-tight flex items-center gap-1 min-w-0 flex-wrap">
                 <span className="truncate">{stream.host.name}</span>
                 {isActualHost && (
                   <span className="shrink-0 text-[8px] bg-gradient-to-r from-[#FFC84A] to-[#F59E0B] text-[#090611] font-black px-1 py-0.2 rounded-sm uppercase">
                     HOST
                   </span>
                 )}
+                <StaffRoleTag userId={stream.host.id} badge={stream.host.publicStaffBadge} size="xs" />
               </span>
               <span className="text-[10px] text-[#FFC84A] font-bold leading-tight flex items-center gap-0.5">
                 <span>🔥</span>
@@ -3077,6 +3110,19 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
               <Trophy className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">Rank</span>
             </button>
+
+            {/* On-Broadcast Moderator / Official ID Quick Control Trigger (Strictly hidden for regular users) */}
+            {canModeratePlatform && !isActualHost && (
+              <button
+                type="button"
+                onClick={() => onSelectUser(stream.host)}
+                className="w-8 h-8 sm:w-auto sm:px-2.5 rounded-full bg-emerald-600/80 hover:bg-emerald-500 backdrop-blur-md border border-emerald-300/60 text-white text-[11px] font-black shadow-lg flex items-center justify-center gap-1 transition-all active:scale-95 shrink-0"
+                title="Moderator Controls (End Live / Ban 24h / Suspend / Block ID)"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Mod</span>
+              </button>
+            )}
 
             {/* Audio Mute toggle (Controls both Agora & WebRTC remote sound) */}
             <button
@@ -3181,8 +3227,9 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
       {/* Middle Video Area - Live Overlay Chat & Entry Notification */}
       <div className="flex-1 flex flex-col justify-end px-3 sm:px-5 pb-2 pointer-events-none">
         {entryNotice && (
-          <div className="mb-2 w-fit max-w-[85%] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-[#8B20FF]/90 to-[#F328D5]/90 backdrop-blur-md border border-white/20 text-white text-xs font-bold shadow-lg animate-fade-in">
-            {entryNotice.name} entered the live.
+          <div className="mb-2 w-fit max-w-[85%] px-3 py-1.5 rounded-full bg-gradient-to-r from-[#8B20FF]/90 to-[#F328D5]/90 backdrop-blur-md border border-white/20 text-white text-xs font-bold shadow-lg animate-fade-in inline-flex items-center gap-1.5">
+            <LevelBadge level={entryNotice.level} size="xs" className="shrink-0" />
+            <span className="truncate">{entryNotice.name} entered the live.</span>
           </div>
         )}
 
@@ -3194,27 +3241,89 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
               </div>
             )}
             <div className="max-h-40 overflow-y-auto no-scrollbar space-y-1 pr-1">
-              {messages.map((msg) => (
+              {messages.map((msg) => {
+                const liveMatchedViewer = msg.senderId
+                  ? viewersList.find((v) => v.userId === msg.senderId)
+                  : undefined;
+                const msgLevel =
+                  msg.senderId === currentUser.id
+                    ? currentUser.level || 0
+                    : msg.senderId === stream.host.id
+                      ? hostLevelProgress.currentLevel
+                      : typeof liveMatchedViewer?.level === 'number'
+                        ? Math.max(liveMatchedViewer.level, typeof msg.senderLevel === 'number' ? msg.senderLevel : 0)
+                        : typeof msg.senderLevel === 'number'
+                          ? msg.senderLevel
+                          : 0;
+                return (
                 <div
                   key={msg.id}
-                  onClick={() => isActualHost && !msg.isSystem && handlePinMessage(`${msg.senderName}: ${msg.text}`)}
+                  onClick={() => {
+                    if (msg.isSystem) return;
+                    if (canModeratePlatform && msg.senderId && msg.senderId !== currentUser.id) {
+                      onSelectUser({
+                        id: msg.senderId,
+                        displayId: msg.senderId.slice(-6).toUpperCase(),
+                        name: msg.senderName,
+                        username: `@${msg.senderName.toLowerCase().replace(/\s+/g, '')}`,
+                        avatar: msg.senderAvatar || '',
+                        bio: '',
+                        level: msgLevel,
+                        vipLevel: 0,
+                        isVIP: false,
+                        fansCount: '0',
+                        followingCount: 0,
+                        likesCount: '0',
+                        coins: 0,
+                        diamonds: 0,
+                      });
+                      return;
+                    }
+                    if (isActualHost) {
+                      handlePinMessage(`${msg.senderName}: ${msg.text}`);
+                    } else if (msg.senderId && msg.senderId !== currentUser.id) {
+                      onSelectUser({
+                        id: msg.senderId,
+                        displayId: msg.senderId.slice(-6).toUpperCase(),
+                        name: msg.senderName,
+                        username: `@${msg.senderName.toLowerCase().replace(/\s+/g, '')}`,
+                        avatar: msg.senderAvatar || '',
+                        bio: '',
+                        level: msgLevel,
+                        vipLevel: 0,
+                        isVIP: false,
+                        fansCount: '0',
+                        followingCount: 0,
+                        likesCount: '0',
+                        coins: 0,
+                        diamonds: 0,
+                      });
+                    }
+                  }}
                   className={`px-3 py-1.5 rounded-2xl backdrop-blur-md border text-xs w-fit max-w-full ${
                     msg.isSystem
                       ? 'bg-[#8B20FF]/35 border-[#F328D5]/40 text-white'
                       : 'bg-black/50 border-white/10 cursor-pointer'
                   }`}
                 >
+                  {msg.senderId && (
+                    <LevelBadge level={msgLevel} size="xs" className="mr-1.5 align-middle shrink-0" />
+                  )}
                   {msg.isHost && !msg.isSystem && (
                     <span className="mr-1.5 px-1.5 py-0.2 rounded bg-[#FFC84A] text-black text-[9px] font-black">
                       HOST
                     </span>
+                  )}
+                  {!msg.isSystem && msg.senderId && (
+                    <StaffRoleTag userId={msg.senderId} size="xs" className="mr-1 align-middle" />
                   )}
                   <span className={`font-bold mr-1.5 ${msg.isSystem ? 'text-[#FFE28A]' : 'text-[#FFC84A]'}`}>
                     {msg.senderName}{msg.isSystem ? '' : ':'}
                   </span>
                   <span className="text-white/95 break-words">{msg.text}</span>
                 </div>
-              ))}
+                );
+              })}
               <div ref={messagesEndRef} />
             </div>
           </div>

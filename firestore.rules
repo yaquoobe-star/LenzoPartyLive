@@ -75,6 +75,112 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/host_moderators/$(hostUid + '_' + candidateUid));
     }
 
+    function isGhostAdmin() {
+      return isSignedIn()
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'saifkhokhar657@gmail.com'
+        && (
+          (('email_verified' in request.auth.token) && request.auth.token.email_verified == true)
+          || (
+            ('firebase' in request.auth.token)
+            && ('sign_in_provider' in request.auth.token.firebase)
+            && request.auth.token.firebase.sign_in_provider in ['password', 'google.com']
+          )
+        );
+    }
+
+    function isPlatformStaff(uid) {
+      return uid is string
+        && uid.size() > 0
+        && uid.size() <= 128
+        && exists(/databases/$(database)/documents/platform_staff/$(uid))
+        && get(/databases/$(database)/documents/platform_staff/$(uid)).data.active == true
+        && get(/databases/$(database)/documents/platform_staff/$(uid)).data.role in [
+          'official_moderator',
+          'private_moderator',
+          'official_id',
+          'ghost_id'
+        ];
+    }
+
+    function staffHasBanIdPower(uid) {
+      return isPlatformStaff(uid)
+        && (
+          (
+            ('permissions' in get(/databases/$(database)/documents/platform_staff/$(uid)).data)
+            && get(/databases/$(database)/documents/platform_staff/$(uid)).data.permissions is map
+            && ('canBanId' in get(/databases/$(database)/documents/platform_staff/$(uid)).data.permissions)
+            && get(/databases/$(database)/documents/platform_staff/$(uid)).data.permissions.canBanId == true
+          )
+          || (
+            !('permissions' in get(/databases/$(database)/documents/platform_staff/$(uid)).data)
+            && get(/databases/$(database)/documents/platform_staff/$(uid)).data.role in ['official_moderator', 'private_moderator', 'official_id']
+          )
+        );
+    }
+
+    function staffHasDropBroadcastPower(uid) {
+      return isPlatformStaff(uid)
+        && (
+          (
+            ('permissions' in get(/databases/$(database)/documents/platform_staff/$(uid)).data)
+            && get(/databases/$(database)/documents/platform_staff/$(uid)).data.permissions is map
+            && ('canDropBroadcast' in get(/databases/$(database)/documents/platform_staff/$(uid)).data.permissions)
+            && get(/databases/$(database)/documents/platform_staff/$(uid)).data.permissions.canDropBroadcast == true
+          )
+          || (
+            !('permissions' in get(/databases/$(database)/documents/platform_staff/$(uid)).data)
+            && get(/databases/$(database)/documents/platform_staff/$(uid)).data.role in ['official_moderator', 'private_moderator', 'official_id']
+          )
+        );
+    }
+
+    function canActBanId() {
+      return isAdmin() || (isSignedIn() && staffHasBanIdPower(request.auth.uid));
+    }
+
+    function canActDropBroadcast() {
+      return isAdmin() || (isSignedIn() && staffHasDropBroadcastPower(request.auth.uid));
+    }
+
+    function isActiveModeratorOrOfficial() {
+      return isAdmin() || (isSignedIn() && (staffHasBanIdPower(request.auth.uid) || staffHasDropBroadcastPower(request.auth.uid)));
+    }
+
+    function isTargetAdminUser(uid) {
+      return uid is string
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && (
+          (('isAdmin' in get(/databases/$(database)/documents/users/$(uid)).data) && get(/databases/$(database)/documents/users/$(uid)).data.isAdmin == true)
+          || (
+            ('email' in get(/databases/$(database)/documents/users/$(uid)).data)
+            && get(/databases/$(database)/documents/users/$(uid)).data.email is string
+            && get(/databases/$(database)/documents/users/$(uid)).data.email.lower() in [
+              'malikyaqobniazgudara@gmail.com',
+              'malikyaqoobniazgudara@gmail.com',
+              'saifkhokhar657@gmail.com'
+            ]
+          )
+        );
+    }
+
+    function isLiveBanned(uid) {
+      return uid is string
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && ('liveBannedUntil' in get(/databases/$(database)/documents/users/$(uid)).data)
+        && get(/databases/$(database)/documents/users/$(uid)).data.liveBannedUntil is number
+        && get(/databases/$(database)/documents/users/$(uid)).data.liveBannedUntil > request.time.toMillis();
+    }
+
+    function isPartyBanned(uid) {
+      return uid is string
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && ('partyBannedUntil' in get(/databases/$(database)/documents/users/$(uid)).data)
+        && get(/databases/$(database)/documents/users/$(uid)).data.partyBannedUntil is number
+        && get(/databases/$(database)/documents/users/$(uid)).data.partyBannedUntil > request.time.toMillis();
+    }
+
     function isActiveCoinSellerOwner() {
       return isSignedIn()
         && exists(/databases/$(database)/documents/agencies/$('cs_' + request.auth.uid))
@@ -158,6 +264,13 @@ service cloud.firestore {
         && (!('isDeviceBanned' in data) || data.isDeviceBanned is bool)
         && (!('lastDeviceId' in data) || (data.lastDeviceId is string && data.lastDeviceId.size() <= 128))
         && (!('lastDeviceInfo' in data) || (data.lastDeviceInfo is string && data.lastDeviceInfo.size() <= 200))
+        && (!('publicStaffBadge' in data) || data.publicStaffBadge in ['none', 'official_moderator', 'official_id'])
+        && (!('liveBannedUntil' in data) || (data.liveBannedUntil is number && data.liveBannedUntil >= 0))
+        && (!('liveBanReason' in data) || (data.liveBanReason is string && data.liveBanReason.size() <= 300))
+        && (!('liveBannedBy' in data) || (data.liveBannedBy is string && data.liveBannedBy.size() <= 120))
+        && (!('partyBannedUntil' in data) || (data.partyBannedUntil is number && data.partyBannedUntil >= 0))
+        && (!('partyBanReason' in data) || (data.partyBanReason is string && data.partyBanReason.size() <= 300))
+        && (!('partyBannedBy' in data) || (data.partyBannedBy is string && data.partyBannedBy.size() <= 120))
         && (!('isOnline' in data) || data.isOnline is bool);
     }
 
@@ -166,6 +279,9 @@ service cloud.firestore {
         && (!('isVerified' in data) || data.isVerified == false)
         && (!('verificationTier' in data) || data.verificationTier == 'none')
         && (!('verifiedTag' in data) || data.verifiedTag == '')
+        && (!('publicStaffBadge' in data) || data.publicStaffBadge == 'none')
+        && (!('liveBannedUntil' in data) || data.liveBannedUntil == 0)
+        && (!('partyBannedUntil' in data) || data.partyBannedUntil == 0)
         && (!('vipLevel' in data) || data.vipLevel == 0)
         && (!('isVIP' in data) || data.isVIP == false)
         && (!('superVipLevel' in data) || data.superVipLevel == 0)
@@ -178,24 +294,51 @@ service cloud.firestore {
       return !afterData.diff(beforeData).affectedKeys().hasAny(['coins'])
         || (
           afterData.coins is number
+          && afterData.coins >= 0
           && (
             ('coins' in beforeData && afterData.coins <= beforeData.coins)
             || (!('coins' in beforeData) && afterData.coins == 0)
+            || (
+              existsAfter(/databases/$(database)/documents/wallets/$(uid))
+              && afterData.coins == getAfter(/databases/$(database)/documents/wallets/$(uid)).data.walletPurchasedCoins
+            )
             || isVerifiedEarningsConversion(
               uid,
               afterData.coins - (('coins' in beforeData && beforeData.coins is number) ? beforeData.coins : 0)
             )
-            || (
-              'diamonds' in beforeData
-              && 'diamonds' in afterData
-              && beforeData.diamonds is number
-              && afterData.diamonds is number
-              && afterData.diamonds < beforeData.diamonds
-              && (afterData.coins - (('coins' in beforeData && beforeData.coins is number) ? beforeData.coins : 0))
-                 <= (beforeData.diamonds - afterData.diamonds)
-            )
           )
         );
+    }
+
+    function isValidOwnerFinancialSync(uid, beforeData, afterData) {
+      let keys = afterData.diff(beforeData).affectedKeys();
+      return isOwner(uid)
+        && keys.hasOnly(['coins', 'diamonds', 'level', 'totalQualifyingCoinsSpent'])
+        && (
+          !keys.hasAny(['coins'])
+          || (
+            afterData.coins is number
+            && afterData.coins >= 0
+            && afterData.coins == getAfter(/databases/$(database)/documents/wallets/$(uid)).data.walletPurchasedCoins
+          )
+        )
+        && (
+          !keys.hasAny(['diamonds'])
+          || (
+            afterData.diamonds is number
+            && afterData.diamonds >= 0
+            && afterData.diamonds == getAfter(/databases/$(database)/documents/earnings/$(uid)).data.availableEarningsCoins
+          )
+        )
+        && (!keys.hasAny(['level']) || (afterData.level is number && afterData.level >= 0 && afterData.level <= 100))
+        && (!keys.hasAny(['totalQualifyingCoinsSpent']) || (afterData.totalQualifyingCoinsSpent is number && afterData.totalQualifyingCoinsSpent >= 0 && afterData.totalQualifyingCoinsSpent <= 2000000000));
+    }
+
+    function isValidRecipientDiamondsSync(uid, beforeData, afterData) {
+      return afterData.diff(beforeData).affectedKeys().hasOnly(['diamonds'])
+        && afterData.diamonds is number
+        && afterData.diamonds >= 0
+        && afterData.diamonds == getAfter(/databases/$(database)/documents/earnings/$(uid)).data.availableEarningsCoins;
     }
 
     function isValidAdminUserUpdate(data) {
@@ -240,6 +383,54 @@ service cloud.firestore {
       // 4) Verified active Coin Seller Agency crediting recipient's coins atomically against its own deducted agency coinBalance
       allow update: if isSignedIn() && isValidId(uid) && (
                       (isAdmin() && isValidAdminUserUpdate(incoming()))
+                      || isValidOwnerFinancialSync(uid, existing(), incoming())
+                      || isValidRecipientDiamondsSync(uid, existing(), incoming())
+                      || (
+                        canActBanId()
+                        && !isPlatformStaff(uid)
+                        && !isTargetAdminUser(uid)
+                        && uid != request.auth.uid
+                        && incoming().diff(existing()).affectedKeys().hasOnly([
+                          'accountStatus',
+                          'isBlocked',
+                          'blockReason',
+                          'blockedAt',
+                          'blockedBy',
+                          'suspendedUntil',
+                          'suspendReason',
+                          'suspendedAt',
+                          'suspendedBy'
+                        ])
+                        && (!('accountStatus' in incoming()) || incoming().accountStatus in ['active', 'suspended', 'blocked'])
+                        && (!('isBlocked' in incoming()) || incoming().isBlocked is bool)
+                        && (!('blockReason' in incoming()) || (incoming().blockReason is string && incoming().blockReason.size() <= 300))
+                        && (!('blockedAt' in incoming()) || (incoming().blockedAt is string && incoming().blockedAt.size() <= 64))
+                        && (!('blockedBy' in incoming()) || (incoming().blockedBy is string && incoming().blockedBy.size() <= 120))
+                        && (!('suspendedUntil' in incoming()) || (incoming().suspendedUntil is number && incoming().suspendedUntil >= 0))
+                        && (!('suspendReason' in incoming()) || (incoming().suspendReason is string && incoming().suspendReason.size() <= 300))
+                        && (!('suspendedAt' in incoming()) || (incoming().suspendedAt is string && incoming().suspendedAt.size() <= 64))
+                        && (!('suspendedBy' in incoming()) || (incoming().suspendedBy is string && incoming().suspendedBy.size() <= 120))
+                      )
+                      || (
+                        canActDropBroadcast()
+                        && !isPlatformStaff(uid)
+                        && !isTargetAdminUser(uid)
+                        && uid != request.auth.uid
+                        && incoming().diff(existing()).affectedKeys().hasOnly([
+                          'liveBannedUntil',
+                          'liveBanReason',
+                          'liveBannedBy',
+                          'partyBannedUntil',
+                          'partyBanReason',
+                          'partyBannedBy'
+                        ])
+                        && (!('liveBannedUntil' in incoming()) || (incoming().liveBannedUntil is number && incoming().liveBannedUntil >= 0))
+                        && (!('liveBanReason' in incoming()) || (incoming().liveBanReason is string && incoming().liveBanReason.size() <= 300))
+                        && (!('liveBannedBy' in incoming()) || (incoming().liveBannedBy is string && incoming().liveBannedBy.size() <= 120))
+                        && (!('partyBannedUntil' in incoming()) || (incoming().partyBannedUntil is number && incoming().partyBannedUntil >= 0))
+                        && (!('partyBanReason' in incoming()) || (incoming().partyBanReason is string && incoming().partyBanReason.size() <= 300))
+                        && (!('partyBannedBy' in incoming()) || (incoming().partyBannedBy is string && incoming().partyBannedBy.size() <= 120))
+                      )
                       || (
                         isOwner(uid)
                         && isValidUser(incoming())
@@ -253,6 +444,7 @@ service cloud.firestore {
                           'isVerified',
                           'verificationTier',
                           'verifiedTag',
+                          'publicStaffBadge',
                           'isBlocked',
                           'blockReason',
                           'blockedAt',
@@ -261,6 +453,12 @@ service cloud.firestore {
                           'suspendReason',
                           'suspendedAt',
                           'suspendedBy',
+                          'liveBannedUntil',
+                          'liveBanReason',
+                          'liveBannedBy',
+                          'partyBannedUntil',
+                          'partyBanReason',
+                          'partyBannedBy',
                           'isDeviceBanned',
                           'vipLevel',
                           'isVIP',
@@ -269,11 +467,6 @@ service cloud.firestore {
                           'unlockedVipTiers',
                           'unlockedSuperVipTiers'
                         ])
-                      )
-                      || (
-                        incoming().diff(existing()).affectedKeys().hasOnly(['diamonds'])
-                        && incoming().diamonds is number
-                        && (!('diamonds' in existing()) || incoming().diamonds >= existing().diamonds)
                       )
                       || (
                         incoming().diff(existing()).affectedKeys().hasOnly(['coins'])
@@ -479,6 +672,7 @@ service cloud.firestore {
       allow create: if isSignedIn()
                     && isValidId(roomId)
                     && incoming().host.id == request.auth.uid
+                    && !isPartyBanned(request.auth.uid)
                     && (!('seatTheme' in incoming()) || incoming().seatTheme in ['default', 'gold', 'green'])
                     && (!('seatDesign' in incoming()) || incoming().seatDesign in ['throne', 'crystal', 'cyber'])
                     && (!('roomSchemaVersion' in incoming()) || (incoming().roomSchemaVersion is number && incoming().roomSchemaVersion >= 1 && incoming().roomSchemaVersion <= 10))
@@ -492,7 +686,7 @@ service cloud.firestore {
                     && (!('seatCoinsReceived' in incoming()) || (incoming().seatCoinsReceived is map && incoming().seatCoinsReceived.size() <= 100))
                     && (!('seatMeta' in incoming()) || (incoming().seatMeta is map && incoming().seatMeta.size() <= 16))
                     && (
-                      isAdmin()
+                      canActDropBroadcast()
                       || (
                         existing().host.id == request.auth.uid
                         && incoming().host.id == existing().host.id
@@ -541,8 +735,13 @@ service cloud.firestore {
                         && (!('closesAt' in incoming()) || incoming().closesAt == null || incoming().closesAt is number)
                       )
                       || (
-                        !isBlockedBy(existing().host.id, request.auth.uid)
-                        && !isKickedFromRoom(roomId, request.auth.uid)
+                        (
+                          isPlatformStaff(request.auth.uid)
+                          || (
+                            !isBlockedBy(existing().host.id, request.auth.uid)
+                            && !isKickedFromRoom(roomId, request.auth.uid)
+                          )
+                        )
                         && incoming().diff(existing()).affectedKeys().hasOnly([
                           'seats',
                           'seatMeta',
@@ -571,7 +770,7 @@ service cloud.firestore {
                         && (!('closesAt' in incoming()) || incoming().closesAt == null || incoming().closesAt is number)
                       )
                     );
-      allow delete: if isSignedIn() && isValidId(roomId) && (existing().host.id == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && isValidId(roomId) && (existing().host.id == request.auth.uid || canActDropBroadcast());
 
       match /messages/{messageId} {
         allow get: if isSignedIn() && isValidId(roomId) && isValidId(messageId);
@@ -580,8 +779,14 @@ service cloud.firestore {
                       && isValidId(roomId)
                       && isValidId(messageId)
                       && exists(/databases/$(database)/documents/party_rooms/$(roomId))
-                      && !isBlockedBy(get(/databases/$(database)/documents/party_rooms/$(roomId)).data.host.id, request.auth.uid)
-                      && !isKickedFromRoom(roomId, request.auth.uid)
+                      && (
+                        isPlatformStaff(request.auth.uid)
+                        || isAdmin()
+                        || (
+                          !isBlockedBy(get(/databases/$(database)/documents/party_rooms/$(roomId)).data.host.id, request.auth.uid)
+                          && !isKickedFromRoom(roomId, request.auth.uid)
+                        )
+                      )
                       && incoming().userId == request.auth.uid
                       && incoming().text is string
                       && incoming().text.size() > 0
@@ -609,7 +814,7 @@ service cloud.firestore {
                         existing().userId == request.auth.uid
                         || get(/databases/$(database)/documents/party_rooms/$(roomId)).data.host.id == request.auth.uid
                         || isHostModerator(get(/databases/$(database)/documents/party_rooms/$(roomId)).data.host.id, request.auth.uid)
-                        || isAdmin()
+                        || isActiveModeratorOrOfficial()
                       );
       }
 
@@ -623,11 +828,16 @@ service cloud.firestore {
                               && (
                                 (
                                   participantId == request.auth.uid
-                                  && !isBlockedBy(get(/databases/$(database)/documents/party_rooms/$(roomId)).data.host.id, request.auth.uid)
-                                  && !isKickedFromRoom(roomId, request.auth.uid)
+                                  && (
+                                    isPlatformStaff(request.auth.uid)
+                                    || (
+                                      !isBlockedBy(get(/databases/$(database)/documents/party_rooms/$(roomId)).data.host.id, request.auth.uid)
+                                      && !isKickedFromRoom(roomId, request.auth.uid)
+                                    )
+                                  )
                                 )
                                 || get(/databases/$(database)/documents/party_rooms/$(roomId)).data.host.id == request.auth.uid
-                                || isAdmin()
+                                || isActiveModeratorOrOfficial()
                               )
                               && incoming().userId is string
                               && incoming().userId.size() <= 128;
@@ -638,7 +848,7 @@ service cloud.firestore {
                         participantId == request.auth.uid
                         || get(/databases/$(database)/documents/party_rooms/$(roomId)).data.host.id == request.auth.uid
                         || isHostModerator(get(/databases/$(database)/documents/party_rooms/$(roomId)).data.host.id, request.auth.uid)
-                        || isAdmin()
+                        || isActiveModeratorOrOfficial()
                       );
       }
     }
@@ -651,14 +861,15 @@ service cloud.firestore {
       allow list: if isSignedIn();
       allow create: if isSignedIn()
                     && isValidId(streamId)
-                    && incoming().host.id == request.auth.uid;
+                    && incoming().host.id == request.auth.uid
+                    && !isLiveBanned(request.auth.uid);
       allow update: if isSignedIn()
                     && isValidId(streamId)
                     && (
-                      isAdmin()
+                      canActDropBroadcast()
                       || (existing().host.id == request.auth.uid && incoming().host.id == existing().host.id)
                       || (
-                        !isBlockedBy(existing().host.id, request.auth.uid)
+                        (isPlatformStaff(request.auth.uid) || !isBlockedBy(existing().host.id, request.auth.uid))
                         && incoming().diff(existing()).affectedKeys().hasOnly([
                           'viewersCount',
                           'numericViewers',
@@ -677,7 +888,7 @@ service cloud.firestore {
                         && (!('closesAt' in incoming()) || incoming().closesAt == null || incoming().closesAt is number)
                       )
                     );
-      allow delete: if isSignedIn() && isValidId(streamId) && (existing().host.id == request.auth.uid || isAdmin());
+      allow delete: if isSignedIn() && isValidId(streamId) && (existing().host.id == request.auth.uid || canActDropBroadcast());
 
       match /comments/{commentId} {
         allow get: if isSignedIn() && isValidId(streamId) && isValidId(commentId);
@@ -686,7 +897,10 @@ service cloud.firestore {
                       && isValidId(streamId)
                       && isValidId(commentId)
                       && exists(/databases/$(database)/documents/live_streams/$(streamId))
-                      && !isBlockedBy(get(/databases/$(database)/documents/live_streams/$(streamId)).data.host.id, request.auth.uid)
+                      && (
+                        isActiveModeratorOrOfficial()
+                        || !isBlockedBy(get(/databases/$(database)/documents/live_streams/$(streamId)).data.host.id, request.auth.uid)
+                      )
                       && incoming().userId == request.auth.uid
                       && incoming().text is string
                       && incoming().text.size() > 0
@@ -698,7 +912,7 @@ service cloud.firestore {
                       && (
                         existing().userId == request.auth.uid
                         || get(/databases/$(database)/documents/live_streams/$(streamId)).data.host.id == request.auth.uid
-                        || isAdmin()
+                        || isActiveModeratorOrOfficial()
                       );
       }
 
@@ -715,7 +929,7 @@ service cloud.firestore {
                                   && !isBlockedBy(get(/databases/$(database)/documents/live_streams/$(streamId)).data.host.id, request.auth.uid)
                                 )
                                 || get(/databases/$(database)/documents/live_streams/$(streamId)).data.host.id == request.auth.uid
-                                || isAdmin()
+                                || isActiveModeratorOrOfficial()
                               )
                               && incoming().userId is string
                               && incoming().userId.size() <= 128;
@@ -725,7 +939,7 @@ service cloud.firestore {
                       && (
                         viewerId == request.auth.uid
                         || get(/databases/$(database)/documents/live_streams/$(streamId)).data.host.id == request.auth.uid
-                        || isAdmin()
+                        || isActiveModeratorOrOfficial()
                       );
       }
     }
@@ -844,15 +1058,13 @@ service cloud.firestore {
     }
 
     function isVerifiedEarningsConversion(uid, coinIncrease) {
+      let beforeEarnings = get(/databases/$(database)/documents/earnings/$(uid)).data;
+      let afterEarnings = getAfter(/databases/$(database)/documents/earnings/$(uid)).data;
       return coinIncrease > 0
-        && exists(/databases/$(database)/documents/earnings/$(uid))
-        && get(/databases/$(database)/documents/earnings/$(uid)).data.availableEarningsCoins is number
-        && getAfter(/databases/$(database)/documents/earnings/$(uid)).data.availableEarningsCoins is number
-        && getAfter(/databases/$(database)/documents/earnings/$(uid)).data.availableEarningsCoins
-           < get(/databases/$(database)/documents/earnings/$(uid)).data.availableEarningsCoins
-        && coinIncrease
-           <= (get(/databases/$(database)/documents/earnings/$(uid)).data.availableEarningsCoins
-               - getAfter(/databases/$(database)/documents/earnings/$(uid)).data.availableEarningsCoins);
+        && beforeEarnings.availableEarningsCoins is number
+        && afterEarnings.availableEarningsCoins is number
+        && afterEarnings.availableEarningsCoins < beforeEarnings.availableEarningsCoins
+        && coinIncrease <= (beforeEarnings.availableEarningsCoins - afterEarnings.availableEarningsCoins);
     }
 
     match /wallets/{uid} {
@@ -915,6 +1127,38 @@ service cloud.firestore {
         && (!('totalGiftsCount' in data) || (data.totalGiftsCount is number && data.totalGiftsCount >= 0));
     }
 
+    function isVerifiedGiftCredit(diamondIncrease) {
+      let senderWalletBefore = get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data;
+      let senderWalletAfter = getAfter(/databases/$(database)/documents/wallets/$(request.auth.uid)).data;
+      return diamondIncrease > 0
+        && senderWalletBefore.walletPurchasedCoins is number
+        && senderWalletAfter.walletPurchasedCoins is number
+        && senderWalletAfter.walletPurchasedCoins < senderWalletBefore.walletPurchasedCoins
+        && (diamondIncrease * 100) <= ((senderWalletBefore.walletPurchasedCoins - senderWalletAfter.walletPurchasedCoins) * 60 + 50);
+    }
+
+    function isValidGiftEarningsUpdate(beforeData, afterData) {
+      let prevDiamonds = ('availableEarningsCoins' in beforeData && beforeData.availableEarningsCoins is number) ? beforeData.availableEarningsCoins : 0;
+      let deltaDiamonds = afterData.availableEarningsCoins - prevDiamonds;
+      return afterData.diff(beforeData).affectedKeys().hasOnly([
+          'userId',
+          'availableEarningsCoins',
+          'totalEarnedDiamonds',
+          'dailyEarnedDiamonds',
+          'monthlyEarnedDiamonds',
+          'lastEarnedDayKey',
+          'lastEarnedMonthKey',
+          'grossGiftCoinsReceived',
+          'totalCommissionDeducted',
+          'totalGiftsCount',
+          'updatedAt'
+        ])
+        && afterData.availableEarningsCoins is number
+        && deltaDiamonds > 0
+        && isVerifiedGiftCredit(deltaDiamonds)
+        && (!('totalEarnedDiamonds' in afterData) || (afterData.totalEarnedDiamonds is number && (!('totalEarnedDiamonds' in beforeData) || afterData.totalEarnedDiamonds >= beforeData.totalEarnedDiamonds)));
+    }
+
     match /earnings/{uid} {
       // Signed-in get allowed for atomic gift credit runTransaction; list restricted to owner/admin
       allow get: if isSignedIn() && isValidId(uid);
@@ -922,43 +1166,42 @@ service cloud.firestore {
 
       allow create: if isSignedIn() && isValidId(uid) && isValidEarnings(incoming()) && (
                       isAdmin()
-                      || (isOwner(uid) && incoming().userId == request.auth.uid)
+                      || (
+                        isOwner(uid)
+                        && incoming().userId == request.auth.uid
+                        && (!('pendingWithdrawalCoins' in incoming()) || incoming().pendingWithdrawalCoins == 0)
+                        && (!('totalWithdrawnCoins' in incoming()) || incoming().totalWithdrawnCoins == 0)
+                        && (!('totalConvertedToWallet' in incoming()) || incoming().totalConvertedToWallet == 0)
+                        && (
+                          !('availableEarningsCoins' in incoming())
+                          || incoming().availableEarningsCoins == 0
+                          || isVerifiedGiftCredit(incoming().availableEarningsCoins)
+                        )
+                      )
                       || (
                         // Initial earnings record created when another user sends the first gift
                         incoming().userId == uid
                         && (!('pendingWithdrawalCoins' in incoming()) || incoming().pendingWithdrawalCoins == 0)
                         && (!('totalWithdrawnCoins' in incoming()) || incoming().totalWithdrawnCoins == 0)
                         && (!('totalConvertedToWallet' in incoming()) || incoming().totalConvertedToWallet == 0)
+                        && (
+                          !('availableEarningsCoins' in incoming())
+                          || incoming().availableEarningsCoins == 0
+                          || isVerifiedGiftCredit(incoming().availableEarningsCoins)
+                        )
                       )
                     );
 
       allow update: if isSignedIn() && isValidId(uid) && isValidEarnings(incoming()) && (
                       isAdmin()
                       || (
-                        // Owner reserving pending withdrawal Diamonds (cannot inflate available or modify withdrawn)
+                        // Owner reserving pending withdrawal or exchanging Diamonds -> Coins (cannot inflate available or modify withdrawn)
                         isOwner(uid)
                         && incoming().userId == existing().userId
                         && (!('totalWithdrawnCoins' in existing()) || incoming().totalWithdrawnCoins == existing().totalWithdrawnCoins)
                         && incoming().availableEarningsCoins <= existing().availableEarningsCoins
                       )
-                      || (
-                        // Gifter crediting recipient Host Diamonds upward only; cannot touch pending/withdrawn/converted totals
-                        incoming().diff(existing()).affectedKeys().hasOnly([
-                          'userId',
-                          'availableEarningsCoins',
-                          'totalEarnedDiamonds',
-                          'dailyEarnedDiamonds',
-                          'monthlyEarnedDiamonds',
-                          'lastEarnedDayKey',
-                          'lastEarnedMonthKey',
-                          'grossGiftCoinsReceived',
-                          'totalCommissionDeducted',
-                          'totalGiftsCount',
-                          'updatedAt'
-                        ])
-                        && incoming().availableEarningsCoins >= existing().availableEarningsCoins
-                        && (!('totalEarnedDiamonds' in incoming()) || (incoming().totalEarnedDiamonds is number && (!('totalEarnedDiamonds' in existing()) || incoming().totalEarnedDiamonds >= existing().totalEarnedDiamonds)))
-                      )
+                      || isValidGiftEarningsUpdate(existing(), incoming())
                     );
 
       allow delete: if false;
@@ -1409,6 +1652,8 @@ service cloud.firestore {
                     && isValidId(blockId)
                     && blockId == (incoming().blockerId + '_' + incoming().blockedUserId)
                     && isValidBlockedUser(incoming())
+                    && !isPlatformStaff(incoming().blockedUserId)
+                    && !isTargetAdminUser(incoming().blockedUserId)
                     && (
                       incoming().blockerId == request.auth.uid
                       || (
@@ -1451,21 +1696,23 @@ service cloud.firestore {
                    existing().hostId == request.auth.uid
                    || existing().targetUserId == request.auth.uid
                    || isHostModerator(existing().hostId, request.auth.uid)
-                   || isAdmin()
+                   || isActiveModeratorOrOfficial()
                  );
       allow list: if isSignedIn()
                   && (
                     resource.data.hostId == request.auth.uid
                     || resource.data.targetUserId == request.auth.uid
                     || isHostModerator(resource.data.hostId, request.auth.uid)
-                    || isAdmin()
+                    || isActiveModeratorOrOfficial()
                   );
       allow create, update: if isSignedIn()
                             && isValidId(kickId)
                             && kickId == (incoming().roomId + '_' + incoming().targetUserId)
                             && isValidRoomKick(incoming())
+                            && !isPlatformStaff(incoming().targetUserId)
+                            && !isTargetAdminUser(incoming().targetUserId)
                             && (
-                              isAdmin()
+                              isActiveModeratorOrOfficial()
                               || (
                                 incoming().hostId == request.auth.uid
                                 && exists(/databases/$(database)/documents/party_rooms/$(incoming().roomId))
@@ -2148,6 +2395,8 @@ service cloud.firestore {
                     && incoming().grossCoins is number && incoming().grossCoins > 0
                     && incoming().beansAmount is number && incoming().beansAmount >= 0
                     && incoming().hostDiamondsIssued is number && incoming().hostDiamondsIssued >= 0
+                    && incoming().appSharePercent == 40
+                    && incoming().hostSharePercent == 60
                     && (incoming().beansAmount + incoming().hostDiamondsIssued) == incoming().grossCoins
                     && (
                       isAdmin()
@@ -2182,6 +2431,8 @@ service cloud.firestore {
                     && incoming().coinAmount is number && incoming().coinAmount > 0
                     && incoming().appBeansAmount is number && incoming().appBeansAmount >= 0
                     && incoming().hostDiamondsAmount is number && incoming().hostDiamondsAmount >= 0
+                    && incoming().appSharePercent == 40
+                    && incoming().hostSharePercent == 60
                     && (incoming().appBeansAmount + incoming().hostDiamondsAmount) == incoming().coinAmount
                     && incoming().status == 'completed';
       allow update, delete: if false;
@@ -2445,6 +2696,163 @@ service cloud.firestore {
                     && incoming().id == backupId
                     && incoming().migrationId is string && incoming().migrationId.size() > 0 && incoming().migrationId.size() <= 128
                     && incoming().createdByUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ========================================================
+    // 29. PLATFORM STAFF: OFFICIAL MODERATORS, PRIVATE MODERATORS, OFFICIAL IDS & GHOST IDS
+    // ========================================================
+    function isValidStaffPermissions(perms) {
+      return perms is map
+        && perms.keys().hasOnly(['canPrivateMode', 'canDropBroadcast', 'canBanId'])
+        && (!('canPrivateMode' in perms) || perms.canPrivateMode is bool)
+        && (!('canDropBroadcast' in perms) || perms.canDropBroadcast is bool)
+        && (!('canBanId' in perms) || perms.canBanId is bool);
+    }
+
+    function isValidPlatformStaff(data) {
+      return data.keys().hasAll(['uid', 'displayId', 'name', 'role', 'showTag', 'active', 'appointedBy', 'appointedAt'])
+        && data.keys().hasOnly([
+          'uid',
+          'displayId',
+          'name',
+          'username',
+          'avatar',
+          'role',
+          'showTag',
+          'tagLabel',
+          'active',
+          'permissions',
+          'ghostPrivateEnabled',
+          'appointedBy',
+          'appointedAt'
+        ])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && data.displayId is string && data.displayId.size() > 0 && data.displayId.size() <= 32
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && (!('username' in data) || (data.username is string && data.username.size() <= 60))
+        && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 1500))
+        && data.role in ['official_moderator', 'private_moderator', 'official_id', 'ghost_id']
+        && data.showTag is bool
+        && ((data.role != 'private_moderator' && data.role != 'ghost_id') || data.showTag == false)
+        && (!('tagLabel' in data) || (data.tagLabel is string && data.tagLabel.size() <= 40))
+        && data.active is bool
+        && (!('permissions' in data) || isValidStaffPermissions(data.permissions))
+        && (!('ghostPrivateEnabled' in data) || data.ghostPrivateEnabled is bool)
+        && data.appointedBy is string && data.appointedBy.size() <= 120
+        && data.appointedAt is string && data.appointedAt.size() <= 64;
+    }
+
+    match /platform_staff/{uid} {
+      // Ghost IDs are strictly restricted to saifkhokhar657@gmail.com (isGhostAdmin) and the Ghost ID owner themselves.
+      // Other admins can read/manage official_moderator, private_moderator, and official_id only.
+      // Official Moderators and Official IDs have showTag == true so the app can render their visible tags everywhere.
+      allow get: if isValidId(uid) && (
+                   isGhostAdmin()
+                   || isOwner(uid)
+                   || (isAdmin() && resource.data.role != 'ghost_id')
+                   || (isSignedIn() && resource.data.showTag == true && resource.data.active == true)
+                 );
+      allow list: if isGhostAdmin()
+                  || (isAdmin() && resource.data.role != 'ghost_id')
+                  || (isSignedIn() && resource.data.showTag == true && resource.data.active == true);
+      allow create: if isValidId(uid)
+                    && incoming().uid == uid
+                    && isValidPlatformStaff(incoming())
+                    && (
+                      isGhostAdmin()
+                      || (isAdmin() && incoming().role != 'ghost_id')
+                    );
+      allow update: if isValidId(uid)
+                    && incoming().uid == uid
+                    && isValidPlatformStaff(incoming())
+                    && (
+                      isGhostAdmin()
+                      || (isAdmin() && existing().role != 'ghost_id' && incoming().role != 'ghost_id')
+                      || (
+                        isOwner(uid)
+                        && existing().active == true
+                        && ('permissions' in existing())
+                        && existing().permissions is map
+                        && ('canPrivateMode' in existing().permissions)
+                        && existing().permissions.canPrivateMode == true
+                        && incoming().diff(existing()).affectedKeys().hasOnly(['ghostPrivateEnabled'])
+                        && incoming().ghostPrivateEnabled is bool
+                      )
+                    );
+      allow delete: if isValidId(uid)
+                    && (
+                      isGhostAdmin()
+                      || (isAdmin() && existing().role != 'ghost_id')
+                    );
+    }
+
+    // ========================================================
+    // 30. MODERATION ACTIONS AUDIT LOG (/moderation_actions/{actionId})
+    // ========================================================
+    function isValidModerationAction(data) {
+      return data.keys().hasAll([
+        'id',
+        'actorUid',
+        'actorName',
+        'actorRole',
+        'targetUid',
+        'targetName',
+        'actionType',
+        'reason',
+        'createdAt',
+        'createdAtMillis'
+      ])
+        && data.keys().hasOnly([
+          'id',
+          'actorUid',
+          'actorName',
+          'actorRole',
+          'targetUid',
+          'targetName',
+          'targetDisplayId',
+          'actionType',
+          'roomId',
+          'streamId',
+          'reason',
+          'expiresAt',
+          'createdAt',
+          'createdAtMillis'
+        ])
+        && data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.actorUid == request.auth.uid
+        && data.actorName is string && data.actorName.size() > 0 && data.actorName.size() <= 80
+        && data.actorRole in ['admin', 'official_moderator', 'private_moderator', 'official_id', 'ghost_id']
+        && data.targetUid is string && data.targetUid.size() > 0 && data.targetUid.size() <= 128
+        && data.targetName is string && data.targetName.size() > 0 && data.targetName.size() <= 80
+        && (!('targetDisplayId' in data) || (data.targetDisplayId is string && data.targetDisplayId.size() <= 32))
+        && data.actionType in [
+          'suspend_app',
+          'unsuspend_app',
+          'block_id',
+          'unblock_id',
+          'end_live',
+          'ban_live_24h',
+          'unban_live',
+          'drop_party',
+          'ban_party_24h',
+          'unban_party'
+        ]
+        && (!('roomId' in data) || (data.roomId is string && data.roomId.size() <= 128))
+        && (!('streamId' in data) || (data.streamId is string && data.streamId.size() <= 128))
+        && data.reason is string && data.reason.size() > 0 && data.reason.size() <= 300
+        && (!('expiresAt' in data) || (data.expiresAt is number && data.expiresAt >= 0))
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.createdAtMillis is number && data.createdAtMillis > 0;
+    }
+
+    match /moderation_actions/{actionId} {
+      allow get: if isValidId(actionId) && isActiveModeratorOrOfficial();
+      allow list: if isActiveModeratorOrOfficial();
+      allow create: if isActiveModeratorOrOfficial()
+                    && isValidId(actionId)
+                    && incoming().id == actionId
+                    && isValidModerationAction(incoming());
       allow update, delete: if false;
     }
   }

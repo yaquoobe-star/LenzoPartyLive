@@ -13,6 +13,8 @@ import {
 import { UserProfile } from '../../types';
 import { AvatarWithFrame } from './AvatarWithFrame';
 import { LevelBadge } from './LevelBadge';
+import { StaffRoleTag, usePublicStaffBadge } from './StaffRoleTag';
+import { ModeratorActionPanel } from './ModeratorActionPanel';
 
 interface UserProfileModalProps {
   user: UserProfile | null;
@@ -20,12 +22,26 @@ interface UserProfileModalProps {
   isOpen: boolean;
   isBlocked?: boolean;
   isBlockedByTarget?: boolean;
+  canModeratePlatform?: boolean;
+  canBanId?: boolean;
+  canDropBroadcast?: boolean;
+  activeLiveContext?: {
+    streamId: string;
+    streamTitle?: string;
+    hostId: string;
+  } | null;
+  activePartyContext?: {
+    roomId: string;
+    roomTitle?: string;
+    hostId: string;
+  } | null;
+  onBroadcastTerminated?: (kind: 'live' | 'party') => void;
   onClose: () => void;
   onToggleFollow: (userId: string) => void;
   onSendMessage: (user: UserProfile) => void;
   onSendGift: (user: UserProfile) => void;
   onViewFullProfile?: (user: UserProfile) => void;
-  onBlockUser?: (user: UserProfile) => Promise<void> | void;
+  onBlockUser?: (user: UserProfile) => Promise<{ success?: boolean; error?: string } | void> | void;
   onUnblockUser?: (userId: string, userName?: string) => Promise<void> | void;
 }
 
@@ -35,6 +51,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   isOpen,
   isBlocked: isBlockedProp = false,
   isBlockedByTarget = false,
+  canModeratePlatform = false,
+  canBanId = true,
+  canDropBroadcast = true,
+  activeLiveContext = null,
+  activePartyContext = null,
+  onBroadcastTerminated,
   onClose,
   onToggleFollow,
   onSendMessage,
@@ -46,10 +68,13 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [reportSuccess, setReportSuccess] = useState(false);
   const [blockBusy, setBlockBusy] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const targetPublicBadge = usePublicStaffBadge(user?.id, user?.publicStaffBadge);
 
   if (!isOpen || !user) return null;
 
   const isSelf = Boolean(currentUserId && currentUserId === user.id);
+  const isTargetProtectedVisibly =
+    targetPublicBadge === 'official_moderator' || targetPublicBadge === 'official_id';
   const interactionBlocked = isBlockedProp || isBlockedByTarget;
 
   const showToast = (msg: string) => {
@@ -69,14 +94,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   const handleBlockToggle = async () => {
     if (isSelf || blockBusy) return;
+    if (!isBlockedProp && isTargetProtectedVisibly) {
+      showToast('Official Moderators and Official IDs cannot be blocked.');
+      return;
+    }
     setBlockBusy(true);
     try {
       if (isBlockedProp) {
         if (onUnblockUser) await onUnblockUser(user.id, user.name);
         showToast(`${user.name} has been unblocked.`);
       } else {
-        if (onBlockUser) await onBlockUser(user);
-        showToast(`${user.name} blocked. They cannot interact with your streams, rooms, or messages.`);
+        const result = onBlockUser ? await onBlockUser(user) : undefined;
+        if (result && result.success === false) {
+          showToast(result.error || 'This account is protected and cannot be blocked.');
+        } else {
+          showToast(`${user.name} blocked. They cannot interact with your streams, rooms, or messages.`);
+        }
       }
     } finally {
       setBlockBusy(false);
@@ -126,7 +159,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fade-in" onClick={onClose}>
       <div 
-        className="w-full max-w-sm bg-[#160C25] border border-white/10 rounded-3xl overflow-hidden shadow-2xl relative"
+        className="w-full max-w-sm max-h-[90vh] overflow-y-auto bg-[#160C25] border border-white/10 rounded-3xl shadow-2xl relative"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Toast Alert */}
@@ -171,9 +204,10 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             />
           </div>
 
-          <div className="flex items-center gap-1.5 justify-center mb-0.5">
+          <div className="flex flex-wrap items-center gap-1.5 justify-center mb-1">
             <h3 className="text-lg font-bold text-white font-display">{user.name}</h3>
             <LevelBadge level={user.level} size="xs" />
+            <StaffRoleTag userId={user.id} badge={user.publicStaffBadge} size="sm" />
           </div>
 
           <div className="flex items-center gap-2 mb-2">
@@ -263,6 +297,30 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             </button>
           )}
 
+          {/* On-Broadcast Moderator & Official ID Controls (Strictly hidden from regular users) */}
+          {canModeratePlatform && (canBanId || canDropBroadcast) && !isSelf && (
+            <div className="w-full mb-4 text-left">
+              <ModeratorActionPanel
+                targetUser={{
+                  id: user.id,
+                  name: user.name,
+                  displayId: user.displayId,
+                }}
+                currentUserId={currentUserId}
+                liveContext={activeLiveContext}
+                partyContext={activePartyContext}
+                canBanId={canBanId}
+                canDropBroadcast={canDropBroadcast}
+                onBroadcastTerminated={(kind) => {
+                  onBroadcastTerminated?.(kind);
+                  onClose();
+                }}
+                onToast={showToast}
+                compact={true}
+              />
+            </div>
+          )}
+
           {/* Secondary Actions: Share, Report, Block */}
           <div className="flex items-center justify-between w-full pt-3 border-t border-white/[0.08] text-xs text-[#B9AECF]">
             <button 
@@ -281,7 +339,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <span>{reportSuccess ? 'Reported' : 'Report'}</span>
               </button>
             )}
-            {!isSelf && (
+            {!isSelf && (!isTargetProtectedVisibly || isBlockedProp) && (
               <button 
                 disabled={blockBusy}
                 onClick={() => void handleBlockToggle()}

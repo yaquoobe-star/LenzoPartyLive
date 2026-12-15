@@ -5,7 +5,9 @@ import {
   Building2,
   CheckCircle2,
   Cpu,
+  Crown,
   Flag,
+  Ghost,
   Gift,
   LayoutDashboard,
   Menu,
@@ -14,6 +16,7 @@ import {
   RotateCcw,
   Settings,
   Shield,
+  ShieldCheck,
   ShoppingBag,
   Users,
   X,
@@ -24,8 +27,10 @@ import {
   SUPER_ADMIN_EMAIL,
   getFirebaseUserEmail,
   isAuthorizedAdminEmail,
+  isGhostAdminEmail,
   isSetToZeroAdminEmail,
   isVerifiedAdminSession,
+  isVerifiedGhostAdminSession,
   isVerifiedSetToZeroAdminSession,
 } from '../../utils/adminAuth';
 import {
@@ -64,7 +69,16 @@ import {
   DualAgencyRecord,
   subscribeAllAgenciesForAdmin,
 } from '../../services/agencyService';
-import { CoinPurchaseRecord, GiftTransactionRecord } from '../../types';
+import {
+  CoinPurchaseRecord,
+  GiftTransactionRecord,
+  ModerationActionRecord,
+  PlatformStaffRecord,
+} from '../../types';
+import {
+  subscribeAllPlatformStaffForAdmin,
+  subscribeRecentModerationActions,
+} from '../../services/platformModerationService';
 import {
   AdminOverviewSection,
   SuperAdminNavSection,
@@ -78,6 +92,7 @@ import { AdminSettingsSection } from './AdminSettingsSection';
 import { AdminStoreAndProgressionSection } from './AdminStoreAndProgressionSection';
 import { AdminFinanceTab } from '../screens/AdminFinanceTab';
 import { AdminRtcEngineSection } from './AdminRtcEngineSection';
+import { AdminStaffControlSection } from './AdminStaffControlSection';
 
 interface SuperAdminPanelProps {
   isOpen: boolean;
@@ -114,6 +129,24 @@ const NAV_ITEMS: Array<{
     label: 'User Management',
     description: 'Accounts, status, coins & history',
     icon: Users,
+  },
+  {
+    id: 'official_moderators',
+    label: 'Official Moderators',
+    description: 'Appoint Official & Private Moderators + live actions',
+    icon: ShieldCheck,
+  },
+  {
+    id: 'official_ids',
+    label: 'Official IDs',
+    description: 'Appoint Lenzo Party Official IDs & tags',
+    icon: Crown,
+  },
+  {
+    id: 'ghost_ids',
+    label: 'Ghost IDs',
+    description: 'Owner-only Private Ghost IDs, silent entry & custom powers',
+    icon: Ghost,
   },
   {
     id: 'rooms',
@@ -182,6 +215,8 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
   const [appSettings, setAppSettings] = useState<AppSettingsConfig>(DEFAULT_APP_SETTINGS);
   const [announcements, setAnnouncements] = useState<AdminAnnouncementRecord[]>([]);
   const [banners, setBanners] = useState<AdminAppBannerRecord[]>([]);
+  const [platformStaff, setPlatformStaff] = useState<PlatformStaffRecord[]>([]);
+  const [recentModActions, setRecentModActions] = useState<ModerationActionRecord[]>([]);
   const [refreshingLive, setRefreshingLive] = useState(false);
 
   const [liveAuthUser, setLiveAuthUser] = useState<FirebaseUser | null>(() => auth.currentUser);
@@ -199,9 +234,17 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
   const canAccessSetToZero = Boolean(
     liveAuthUser && isSetToZeroAdminEmail(activeEmail) && isVerifiedSetToZeroAdminSession()
   );
+  const canAccessGhostIds = Boolean(
+    liveAuthUser && isGhostAdminEmail(activeEmail) && isVerifiedGhostAdminSession()
+  );
   const visibleNavItems = useMemo(
-    () => NAV_ITEMS.filter((item) => item.id !== 'finance_reset' || canAccessSetToZero),
-    [canAccessSetToZero]
+    () =>
+      NAV_ITEMS.filter(
+        (item) =>
+          (item.id !== 'finance_reset' || canAccessSetToZero) &&
+          (item.id !== 'ghost_ids' || canAccessGhostIds)
+      ),
+    [canAccessSetToZero, canAccessGhostIds]
   );
 
   const notify = useCallback((msg: string) => {
@@ -274,6 +317,12 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
     const unsubSettings = subscribeAppSettings((cfg) => setAppSettings(cfg));
     const unsubAnnouncements = subscribeAllAnnouncementsForAdmin((list) => setAnnouncements(list));
     const unsubBanners = subscribeAllAppBannersForAdmin((list) => setBanners(list));
+    const unsubStaff = subscribeAllPlatformStaffForAdmin(
+      (list) => setPlatformStaff(list),
+      (err) => reportError(err),
+      { includeGhosts: canAccessGhostIds }
+    );
+    const unsubModActions = subscribeRecentModerationActions((list) => setRecentModActions(list));
 
     return () => {
       cancelled = true;
@@ -291,8 +340,10 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
       unsubSettings();
       unsubAnnouncements();
       unsubBanners();
+      unsubStaff();
+      unsubModActions();
     };
-  }, [isOpen, isAuthorized, refreshBackendLive, reportError]);
+  }, [isOpen, isAuthorized, canAccessGhostIds, refreshBackendLive, reportError]);
 
   // Merge Firestore & Backend Server active party rooms cleanly (authoritative server live counts win on conflict)
   const mergedActiveRooms = useMemo(() => {
@@ -338,6 +389,10 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
   const handleSelectNav = (id: SuperAdminNavSection) => {
     if (id === 'finance_reset' && !canAccessSetToZero) {
       reportError('Access Restricted: Set to Zero is only authorized for the primary owner admin.');
+      return;
+    }
+    if (id === 'ghost_ids' && !canAccessGhostIds) {
+      reportError('Access Restricted: Ghost IDs is exclusively authorized for the owner admin.');
       return;
     }
     setActiveSection(id);
@@ -391,7 +446,13 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
                 ? mergedActiveRooms.length + mergedActiveStreams.length
                 : item.id === 'moderation'
                   ? openReportsCount
-                  : 0;
+                  : item.id === 'official_moderators'
+                    ? platformStaff.filter((s) => s.role === 'official_moderator' || s.role === 'private_moderator').length
+                    : item.id === 'official_ids'
+                      ? platformStaff.filter((s) => s.role === 'official_id').length
+                      : item.id === 'ghost_ids'
+                        ? platformStaff.filter((s) => s.role === 'ghost_id').length
+                        : 0;
             return (
               <button
                 key={item.id}
@@ -639,6 +700,48 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
                 onError={reportError}
               />
             )}
+
+            {activeSection === 'official_moderators' && (
+              <AdminStaffControlSection
+                mode="moderators"
+                users={users}
+                staffRecords={platformStaff}
+                recentActions={recentModActions}
+                onNotify={notify}
+                onError={reportError}
+              />
+            )}
+
+            {activeSection === 'official_ids' && (
+              <AdminStaffControlSection
+                mode="official_ids"
+                users={users}
+                staffRecords={platformStaff}
+                recentActions={recentModActions}
+                onNotify={notify}
+                onError={reportError}
+              />
+            )}
+
+            {activeSection === 'ghost_ids' &&
+              (canAccessGhostIds ? (
+                <AdminStaffControlSection
+                  mode="ghost_ids"
+                  users={users}
+                  staffRecords={platformStaff}
+                  recentActions={recentModActions}
+                  onNotify={notify}
+                  onError={reportError}
+                />
+              ) : (
+                <div className="rounded-xl bg-[#130E24] border border-rose-500/40 p-6 text-center space-y-2">
+                  <Shield className="w-7 h-7 text-rose-400 mx-auto" />
+                  <h3 className="text-sm font-bold text-white">Ghost IDs Access Restricted</h3>
+                  <p className="text-xs text-[#A59BC4]">
+                    Ghost IDs controls are strictly restricted to the authorized owner administrator.
+                  </p>
+                </div>
+              ))}
 
             {activeSection === 'rooms' && (
               <AdminLiveRoomsSection

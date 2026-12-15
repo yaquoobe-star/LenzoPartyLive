@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import type { PartyChatMessage } from '../../services/partyRoomService';
 import { ModBadge } from './PartyModerationModals';
+import { StaffRoleTag } from '../common/StaffRoleTag';
+import { LevelBadge } from '../common/LevelBadge';
 
 interface PartyChatFeedProps {
   messages: PartyChatMessage[];
@@ -19,6 +21,7 @@ interface PartyChatFeedProps {
   vipUserId?: string | null;
   currentUserId: string;
   moderatorIds: Set<string>;
+  participantLevels?: Map<string, number>;
   canManage: boolean;
   isHost: boolean;
   scrollRef: React.RefObject<HTMLDivElement | null>;
@@ -66,6 +69,7 @@ function renderMessageTextWithMentions(text: string): React.ReactNode {
 
 interface SwipeableChatItemProps {
   message: PartyChatMessage;
+  resolvedLevel: number;
   isHostAuthor: boolean;
   isVipAuthor: boolean;
   isModAuthor: boolean;
@@ -82,6 +86,7 @@ interface SwipeableChatItemProps {
 
 const SwipeableChatItem: React.FC<SwipeableChatItemProps> = ({
   message,
+  resolvedLevel,
   isHostAuthor,
   isVipAuthor,
   isModAuthor,
@@ -191,11 +196,7 @@ const SwipeableChatItem: React.FC<SwipeableChatItemProps> = ({
 
           {/* Author Metadata Row */}
           <div className="flex items-center gap-1 flex-wrap">
-            <span
-              className={`text-[9.5px] font-black text-amber-300 tabular-nums shrink-0 ${READABLE_TEXT_SHADOW}`}
-            >
-              LV.{typeof message.userLevel === 'number' ? message.userLevel : 1}
-            </span>
+            <LevelBadge level={resolvedLevel} size="xs" className="shrink-0" />
             {(message.vipLevel || 0) > 0 && (
               <span
                 className={`inline-flex items-center gap-0.5 text-[9px] font-black text-amber-200 shrink-0 ${READABLE_TEXT_SHADOW}`}
@@ -212,6 +213,7 @@ const SwipeableChatItem: React.FC<SwipeableChatItemProps> = ({
               </span>
             )}
             {isModAuthor && <ModBadge size="xs" />}
+            <StaffRoleTag userId={message.userId} size="xs" />
             {isVipAuthor && (
               <span
                 className={`text-[9px] font-extrabold uppercase text-fuchsia-300 shrink-0 ${READABLE_TEXT_SHADOW}`}
@@ -311,6 +313,7 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
   vipUserId,
   currentUserId,
   moderatorIds,
+  participantLevels,
   canManage,
   isHost,
   scrollRef,
@@ -322,6 +325,17 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
   onSelectUserFromMessage,
 }) => {
   const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
+
+  const resolveUserLevel = (userId?: string, msgLevel?: number): number => {
+    const live = userId ? participantLevels?.get(userId) : undefined;
+    const raw =
+      typeof live === 'number' && Number.isFinite(live)
+        ? Math.max(live, typeof msgLevel === 'number' && Number.isFinite(msgLevel) ? msgLevel : 0)
+        : typeof msgLevel === 'number' && Number.isFinite(msgLevel)
+          ? msgLevel
+          : 0;
+    return Math.max(0, Math.min(100, Math.floor(raw)));
+  };
 
   return (
     <section
@@ -377,6 +391,7 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
 
           if (m.type === 'join') {
             const joinIsMod = Boolean(m.isModerator || moderatorIds.has(m.userId));
+            const joinLevel = resolveUserLevel(m.userId, m.userLevel);
             return (
               <div
                 key={m.id}
@@ -387,9 +402,7 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
                   className={`inline-flex items-center gap-1.5 flex-wrap text-[11.5px] ${READABLE_TEXT_SHADOW}`}
                 >
                   <LogIn className="w-3 h-3 text-emerald-300 shrink-0 drop-shadow" />
-                  <span className="text-[9.5px] font-black text-cyan-200 tabular-nums">
-                    LV.{typeof m.userLevel === 'number' ? m.userLevel : 1}
-                  </span>
+                  <LevelBadge level={joinLevel} size="xs" className="shrink-0" />
                   {(m.vipLevel || 0) > 0 && (
                     <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-300">
                       <Crown className="w-2.5 h-2.5 fill-current" />
@@ -397,6 +410,7 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
                     </span>
                   )}
                   {joinIsMod && <ModBadge size="xs" />}
+                  <StaffRoleTag userId={m.userId} size="xs" />
                   <strong className="font-extrabold text-white">{m.userName}</strong>
                   <span className="text-emerald-200 font-semibold">joined the room.</span>
                   <Sparkles className="w-3 h-3 text-amber-300 shrink-0" />
@@ -410,6 +424,7 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
 
           if (m.type === 'leave') {
             const leaveIsMod = Boolean(m.isModerator || moderatorIds.has(m.userId));
+            const leaveLevel = resolveUserLevel(m.userId, m.userLevel);
             return (
               <div
                 key={m.id}
@@ -420,9 +435,7 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
                   className={`inline-flex items-center gap-1.5 flex-wrap text-[11.5px] ${READABLE_TEXT_SHADOW}`}
                 >
                   <LogOut className="w-3 h-3 text-rose-300 shrink-0 drop-shadow" />
-                  <span className="text-[9.5px] font-black text-white/75 tabular-nums">
-                    LV.{typeof m.userLevel === 'number' ? m.userLevel : 1}
-                  </span>
+                  <LevelBadge level={leaveLevel} size="xs" className="shrink-0" />
                   {(m.vipLevel || 0) > 0 && (
                     <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-amber-200/85">
                       <Crown className="w-2.5 h-2.5 fill-current" />
@@ -430,6 +443,7 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
                     </span>
                   )}
                   {leaveIsMod && <ModBadge size="xs" />}
+                  <StaffRoleTag userId={m.userId} size="xs" />
                   <strong className="font-extrabold text-white/95">{m.userName}</strong>
                   <span className="text-rose-200/95 font-semibold">left the room.</span>
                   {timeLabel && (
@@ -441,13 +455,17 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
           }
 
           if (m.type === 'gift') {
+            const giftSenderLevel = resolveUserLevel(m.userId, m.userLevel);
             return (
               <div key={m.id} className="leading-snug break-words px-0.5">
-                <p
-                  className={`text-xs font-semibold text-amber-200 ${READABLE_TEXT_SHADOW}`}
+                <div
+                  className={`inline-flex items-center gap-1.5 flex-wrap text-xs font-semibold text-amber-200 ${READABLE_TEXT_SHADOW}`}
                 >
-                  🎁 <strong className="font-extrabold text-white">{m.userName}</strong> {m.text}
-                </p>
+                  <span>🎁</span>
+                  <LevelBadge level={giftSenderLevel} size="xs" className="shrink-0" />
+                  <strong className="font-extrabold text-white">{m.userName}</strong>
+                  <span>{m.text}</span>
+                </div>
               </div>
             );
           }
@@ -458,11 +476,13 @@ export const PartyChatFeed: React.FC<PartyChatFeedProps> = ({
           const isMine = m.userId === currentUserId;
           // Author can delete own comment; Host can delete anyone's; Moderator can delete non-Host comments
           const canDelete = isMine || isHost || (canManage && !isHostAuthor);
+          const msgResolvedLevel = resolveUserLevel(m.userId, m.userLevel);
 
           return (
             <SwipeableChatItem
               key={m.id}
               message={m}
+              resolvedLevel={msgResolvedLevel}
               isHostAuthor={isHostAuthor}
               isVipAuthor={isVipAuthor}
               isModAuthor={isModAuthor}

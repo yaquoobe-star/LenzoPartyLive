@@ -4073,6 +4073,9 @@ app.post('/api/pk/history', (req: Request, res: Response) => {
 // Mounted at /api/party-rooms (primary) and /api/rooms (compatibility alias).
 partyRoomEngine = createPartyRoomEngine({
   isVerifiedAdmin,
+  isProtectedPlatformStaff,
+  isGhostUser: isGhostSeatBypassUser,
+  isGhostSilentMode: isGhostSilentModeUser,
   isUserBlockedBy,
   broadcastToRoom,
   broadcastToUser,
@@ -5521,12 +5524,33 @@ app.post('/api/live/:streamId/join', (req: Request, res: Response) => {
   if (!user || !user.id) {
     return res.status(400).json({ error: 'User profile required to join stream.' });
   }
-  if (user.id !== stream.host.id && isUserBlockedBy(stream.host.id, user.id)) {
+  if (
+    user.id !== stream.host.id &&
+    !isProtectedPlatformStaff(user.id) &&
+    isUserBlockedBy(stream.host.id, user.id)
+  ) {
     return res.status(403).json({ error: 'You cannot join this stream because the host has blocked you.' });
   }
 
   const now = Date.now();
   clearStreamUserDisconnectTimer(stream, user.id);
+
+  // Ghost ID Silent Private Mode: enter any public or private live stream silently without appearing in audience or join banner
+  const isSilentGhost =
+    user.id !== stream.host.id &&
+    (isGhostSilentModeUser(user.id) || (isGhostSeatBypassUser(user.id) && req.body?.silentGhost === true));
+  if (isSilentGhost) {
+    const serialized = serializeLiveStream(stream);
+    const viewersSnapshot = Array.from(stream.viewers.values()).sort((a, b) => b.joinedAt - a.joinedAt);
+    return res.json({
+      success: true,
+      stream: serialized,
+      viewers: viewersSnapshot,
+      comments: stream.comments.slice(-50),
+      silentGhost: true,
+    });
+  }
+
   const isNewInActiveMap = !stream.viewers.has(user.id);
   const lastJoinedBanner = stream.recentJoinAnnouncements.get(user.id) || 0;
   const shouldEmitEntryBanner = isNewInActiveMap && now - lastJoinedBanner > 15000 && user.id !== stream.host.id;
@@ -8048,12 +8072,18 @@ app.post('/api/admin/rooms/:roomId/end', requireAdminMiddleware, (req: Authentic
     req.body?.reason || 'Room ended by LenzoPartyLive Super Admin moderation.',
     240
   );
+  const engineClosed = partyRoomEngine?.forceCloseRoom?.(roomId, reason) || false;
   const room = partyRoomsMap.get(roomId);
   if (room) {
     closePartyRoomAuthoritatively(room, reason);
   } else {
     recentlyClosedRoomIds.set(roomId, Date.now());
     broadcastToRoom(roomId, 'room:closed', {
+      roomId,
+      reason,
+      autoClosed: false,
+    });
+    broadcastToRoom(roomId, 'party:closed', {
       roomId,
       reason,
       autoClosed: false,
@@ -8071,13 +8101,13 @@ app.post('/api/admin/rooms/:roomId/end', requireAdminMiddleware, (req: Authentic
     actorEmail: req.firebaseUser?.email || SUPER_ADMIN_EMAIL,
     action: 'admin_party_room_ended',
     summary: `Super Admin force-ended Party Room "${room?.title || roomId}" (${roomId})`,
-    details: { roomId, reason, hadLiveServerSession: Boolean(room) },
+    details: { roomId, reason, hadLiveServerSession: Boolean(room || engineClosed) },
   });
 
   return res.json({
     success: true,
     roomId,
-    endedLiveSession: Boolean(room),
+    endedLiveSession: Boolean(room || engineClosed),
     reason,
   });
 });
@@ -8123,6 +8153,357 @@ app.post('/api/admin/streams/:streamId/end', requireAdminMiddleware, (req: Authe
     endedLiveSession: Boolean(stream),
     reason,
   });
+});
+
+// ============================================================================
+// PLATFORM STAFF (OFFICIAL MODERATORS, PRIVATE MODERATORS, OFFICIAL IDS & GHOST IDS)
+// ============================================================================
+type ServerStaffRole = 'official_moderator' | 'private_moderator' | 'official_id' | 'ghost_id';
+
+interface ServerStaffPermissions {
+  canPrivateMode: boolean;
+  canDropBroadcast: boolean;
+  canBanId: boolean;
+}
+
+interface ServerPlatformStaffEntry {
+  uid: string;
+  role: ServerStaffRole;
+  showTag: boolean;
+  name: string;
+  permissions: ServerStaffPermissions;
+  ghostPrivateEnabled: boolean;
+  updatedAt: number;
+}
+
+const GHOST_OWNER_ADMIN_EMAIL = 'saifkhokhar657@gmail.com';
+
+function isVerifiedGhostOwnerAdmin(req: AuthenticatedRequest): boolean {
+  if (!isVerifiedAdmin(req)) return false;
+  const email = String(req.firebaseUser?.email || '').trim().toLowerCase();
+  return email === GHOST_OWNER_ADMIN_EMAIL;
+}
+
+function normalizeServerStaffPermissions(role: ServerStaffRole, raw: any): ServerStaffPermissions {
+  const defaults: ServerStaffPermissions =
+    role === 'ghost_id'
+      ? { canPrivateMode: true, canDropBroadcast: false, canBanId: false }
+      : { canPrivateMode: false, canDropBroadcast: true, canBanId: true };
+  if (!raw || typeof raw !== 'object') return defaults;
+  return {
+    canPrivateMode:
+      typeof raw.canPrivateMode === 'boolean' ? raw.canPrivateMode : defaults.canPrivateMode,
+    canDropBroadcast:
+      typeof raw.canDropBroadcast === 'boolean' ? raw.canDropBroadcast : defaults.canDropBroadcast,
+    canBanId: typeof raw.canBanId === 'boolean' ? raw.canBanId : defaults.canBanId,
+  };
+}
+
+const PLATFORM_STAFF_FILE = path.join(__dirname, 'data', 'platform_staff.json');
+const platformStaffMap = new Map<string, ServerPlatformStaffEntry>();
+
+function loadPlatformStaffFromDisk() {
+  try {
+    if (!fs.existsSync(PLATFORM_STAFF_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(PLATFORM_STAFF_FILE, 'utf8'));
+    if (!Array.isArray(raw)) return;
+    raw.forEach((entry: any) => {
+      if (
+        entry?.uid &&
+        (entry.role === 'official_moderator' ||
+          entry.role === 'private_moderator' ||
+          entry.role === 'official_id' ||
+          entry.role === 'ghost_id')
+      ) {
+        const role = entry.role as ServerStaffRole;
+        const permissions = normalizeServerStaffPermissions(role, entry.permissions);
+        const ghostPrivateEnabled =
+          typeof entry.ghostPrivateEnabled === 'boolean'
+            ? entry.ghostPrivateEnabled
+            : role === 'ghost_id' && permissions.canPrivateMode;
+        platformStaffMap.set(String(entry.uid), {
+          uid: String(entry.uid),
+          role,
+          showTag: role !== 'private_moderator' && role !== 'ghost_id' && entry.showTag !== false,
+          name: String(entry.name || 'Staff').slice(0, 80),
+          permissions,
+          ghostPrivateEnabled,
+          updatedAt: Number(entry.updatedAt || Date.now()),
+        });
+      }
+    });
+  } catch (err) {
+    console.warn('[PlatformStaff] Could not load staff cache:', err);
+  }
+}
+
+function persistPlatformStaffToDisk() {
+  try {
+    fs.mkdirSync(path.dirname(PLATFORM_STAFF_FILE), { recursive: true });
+    fs.writeFileSync(
+      PLATFORM_STAFF_FILE,
+      JSON.stringify(Array.from(platformStaffMap.values()), null, 2),
+      'utf8'
+    );
+  } catch (err) {
+    console.warn('[PlatformStaff] Could not persist staff cache:', err);
+  }
+}
+
+loadPlatformStaffFromDisk();
+
+function isProtectedPlatformStaff(uid: string): boolean {
+  if (!uid) return false;
+  return platformStaffMap.has(uid);
+}
+
+function isGhostSeatBypassUser(uid: string): boolean {
+  if (!uid) return false;
+  const entry = platformStaffMap.get(uid);
+  if (!entry) return false;
+  return entry.role === 'ghost_id' || Boolean(entry.permissions?.canPrivateMode);
+}
+
+function isGhostSilentModeUser(uid: string): boolean {
+  if (!uid) return false;
+  const entry = platformStaffMap.get(uid);
+  if (!entry) return false;
+  return Boolean(entry.permissions?.canPrivateMode && entry.ghostPrivateEnabled);
+}
+
+let cachedFirebaseProjectMeta: { projectId: string; firestoreDatabaseId: string } | null = null;
+function getFirebaseProjectMeta(): { projectId: string; firestoreDatabaseId: string } | null {
+  if (cachedFirebaseProjectMeta) return cachedFirebaseProjectMeta;
+  try {
+    const cfgPath = path.join(__dirname, 'firebase-applet-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const cfg = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+      if (cfg?.projectId && cfg?.firestoreDatabaseId) {
+        cachedFirebaseProjectMeta = {
+          projectId: String(cfg.projectId),
+          firestoreDatabaseId: String(cfg.firestoreDatabaseId),
+        };
+        return cachedFirebaseProjectMeta;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+async function verifyCallerStaffViaFirestore(req: AuthenticatedRequest): Promise<ServerPlatformStaffEntry | null> {
+  const uid = req.firebaseUser?.uid;
+  const authHeader = String(req.headers.authorization || '');
+  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!uid || !bearerToken) return null;
+
+  const meta = getFirebaseProjectMeta();
+  if (!meta) return platformStaffMap.get(uid) || null;
+
+  try {
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(meta.projectId)}/databases/${encodeURIComponent(meta.firestoreDatabaseId)}/documents/platform_staff/${encodeURIComponent(uid)}`;
+    const resp = await fetch(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${bearerToken}` },
+    });
+    if (!resp.ok) {
+      if (resp.status === 404) {
+        platformStaffMap.delete(uid);
+        persistPlatformStaffToDisk();
+      }
+      return null;
+    }
+    const json: any = await resp.json();
+    const fields = json?.fields || {};
+    const active = fields.active?.booleanValue === true;
+    const role = String(fields.role?.stringValue || '');
+    if (
+      active &&
+      (role === 'official_moderator' ||
+        role === 'private_moderator' ||
+        role === 'official_id' ||
+        role === 'ghost_id')
+    ) {
+      const permFields = fields.permissions?.mapValue?.fields || null;
+      const permissions = normalizeServerStaffPermissions(
+        role as ServerStaffRole,
+        permFields
+          ? {
+              canPrivateMode: permFields.canPrivateMode?.booleanValue,
+              canDropBroadcast: permFields.canDropBroadcast?.booleanValue,
+              canBanId: permFields.canBanId?.booleanValue,
+            }
+          : null
+      );
+      const ghostPrivateEnabled =
+        typeof fields.ghostPrivateEnabled?.booleanValue === 'boolean'
+          ? fields.ghostPrivateEnabled.booleanValue
+          : role === 'ghost_id' && permissions.canPrivateMode;
+      const entry: ServerPlatformStaffEntry = {
+        uid,
+        role: role as ServerStaffRole,
+        showTag: role !== 'private_moderator' && role !== 'ghost_id' && fields.showTag?.booleanValue !== false,
+        name: String(fields.name?.stringValue || 'Lenzo Staff').slice(0, 80),
+        permissions,
+        ghostPrivateEnabled,
+        updatedAt: Date.now(),
+      };
+      platformStaffMap.set(uid, entry);
+      persistPlatformStaffToDisk();
+      return entry;
+    }
+    platformStaffMap.delete(uid);
+    persistPlatformStaffToDisk();
+    return null;
+  } catch {
+    return platformStaffMap.get(uid) || null;
+  }
+}
+
+async function isAuthorizedDropBroadcastRequest(req: AuthenticatedRequest): Promise<boolean> {
+  if (!req.firebaseUser?.uid) return false;
+  if (isVerifiedAdmin(req)) return true;
+  const cached = platformStaffMap.get(req.firebaseUser.uid);
+  if (cached && Date.now() - cached.updatedAt < 60_000) {
+    return Boolean(cached.permissions?.canDropBroadcast);
+  }
+  const verified = await verifyCallerStaffViaFirestore(req);
+  return Boolean(verified && verified.permissions?.canDropBroadcast);
+}
+
+app.post('/api/admin/staff/sync', requireAdminMiddleware, (req: AuthenticatedRequest, res: Response) => {
+  const action = String(req.body?.action || '').trim();
+  const uid = sanitizeText(req.body?.uid, 128);
+  if (!uid) {
+    return res.status(400).json({ error: 'Valid uid is required.' });
+  }
+  const existingEntry = platformStaffMap.get(uid);
+  const requestedRole = String(req.body?.role || '');
+
+  // Strict server-side Ghost IDs restriction: ONLY saifkhokhar657@gmail.com can appoint, modify, or revoke Ghost IDs
+  if (
+    requestedRole === 'ghost_id' ||
+    existingEntry?.role === 'ghost_id'
+  ) {
+    if (!isVerifiedGhostOwnerAdmin(req)) {
+      return res.status(403).json({
+        error: 'Forbidden: Only saifkhokhar657@gmail.com is authorized to manage Ghost IDs.',
+      });
+    }
+  }
+
+  if (action === 'revoke') {
+    platformStaffMap.delete(uid);
+    persistPlatformStaffToDisk();
+    return res.json({ success: true, uid, action: 'revoked' });
+  }
+  if (
+    requestedRole !== 'official_moderator' &&
+    requestedRole !== 'private_moderator' &&
+    requestedRole !== 'official_id' &&
+    requestedRole !== 'ghost_id'
+  ) {
+    return res.status(400).json({ error: 'Invalid staff role.' });
+  }
+  const role = requestedRole as ServerStaffRole;
+  const permissions = normalizeServerStaffPermissions(role, req.body?.permissions);
+  const ghostPrivateEnabled =
+    typeof req.body?.ghostPrivateEnabled === 'boolean'
+      ? req.body.ghostPrivateEnabled && permissions.canPrivateMode
+      : role === 'ghost_id' && permissions.canPrivateMode;
+
+  platformStaffMap.set(uid, {
+    uid,
+    role,
+    showTag: role !== 'private_moderator' && role !== 'ghost_id' && req.body?.showTag !== false,
+    name: sanitizeText(req.body?.name || 'Lenzo Staff', 80),
+    permissions,
+    ghostPrivateEnabled,
+    updatedAt: Date.now(),
+  });
+  persistPlatformStaffToDisk();
+  return res.json({ success: true, uid, role, permissions, ghostPrivateEnabled });
+});
+
+app.post('/api/moderation/staff/verify-self', async (req: AuthenticatedRequest, res: Response) => {
+  if (!req.firebaseUser?.uid) {
+    return res.status(401).json({ error: 'Authentication required.' });
+  }
+  const verified = await verifyCallerStaffViaFirestore(req);
+  return res.json({
+    success: true,
+    isStaff: Boolean(verified),
+    role: verified?.role || 'none',
+    permissions: verified?.permissions || null,
+    ghostPrivateEnabled: Boolean(verified?.ghostPrivateEnabled),
+  });
+});
+
+app.post('/api/moderation/rooms/:roomId/end', async (req: AuthenticatedRequest, res: Response) => {
+  if (!(await isAuthorizedDropBroadcastRequest(req))) {
+    return res.status(403).json({
+      error: 'Forbidden: Your account does not have Drop Broadcast permission enabled.',
+    });
+  }
+  const roomId = sanitizeText(req.params.roomId, 128);
+  if (!roomId) {
+    return res.status(400).json({ error: 'Valid roomId is required.' });
+  }
+  const reason = sanitizeText(
+    req.body?.reason || 'Party Room dropped by Lenzo Party Moderation.',
+    240
+  );
+  const engineClosed = partyRoomEngine?.forceCloseRoom?.(roomId, reason) || false;
+  const room = partyRoomsMap.get(roomId);
+  if (room) {
+    closePartyRoomAuthoritatively(room, reason);
+  } else {
+    recentlyClosedRoomIds.set(roomId, Date.now());
+    broadcastToRoom(roomId, 'room:closed', { roomId, reason, autoClosed: false });
+    broadcastToRoom(roomId, 'party:closed', { roomId, reason, autoClosed: false });
+    broadcastAll('room:directory_updated', { roomId, action: 'ended', reason, autoClosed: false });
+  }
+  appendAuditLog({
+    actorId: req.firebaseUser?.uid || 'moderator',
+    actorEmail: req.firebaseUser?.email || 'moderator',
+    action: 'admin_party_room_ended',
+    summary: `Moderation dropped Party Room "${room?.title || roomId}" (${roomId})`,
+    details: { roomId, reason, ban24h: Boolean(req.body?.ban24h), moderatorAction: true },
+  });
+  return res.json({ success: true, roomId, endedLiveSession: Boolean(room || engineClosed), reason });
+});
+
+app.post('/api/moderation/streams/:streamId/end', async (req: AuthenticatedRequest, res: Response) => {
+  if (!(await isAuthorizedDropBroadcastRequest(req))) {
+    return res.status(403).json({
+      error: 'Forbidden: Your account does not have Drop Broadcast permission enabled.',
+    });
+  }
+  const streamId = sanitizeText(req.params.streamId, 128);
+  if (!streamId) {
+    return res.status(400).json({ error: 'Valid streamId is required.' });
+  }
+  const reason = sanitizeText(
+    req.body?.reason || 'Live Stream turned off by Lenzo Party Moderation.',
+    240
+  );
+  const stream = liveStreamsMap.get(streamId);
+  if (stream) {
+    closeLiveStreamAuthoritatively(stream, reason);
+  } else {
+    recentlyClosedStreamIds.set(streamId, Date.now());
+    broadcastToLive(streamId, 'live:ended', { streamId, reason, autoClosed: false });
+    broadcastAll('live:directory_updated', { streamId, action: 'ended', reason, autoClosed: false });
+  }
+  appendAuditLog({
+    actorId: req.firebaseUser?.uid || 'moderator',
+    actorEmail: req.firebaseUser?.email || 'moderator',
+    action: 'admin_live_stream_ended',
+    summary: `Moderation turned off Live Stream "${stream?.title || streamId}" (${streamId})`,
+    details: { streamId, reason, ban24h: Boolean(req.body?.ban24h), moderatorAction: true },
+  });
+  return res.json({ success: true, streamId, endedLiveSession: Boolean(stream), reason });
 });
 
 // ============================================================================
@@ -8357,6 +8738,9 @@ app.post('/api/users/:id/block', (req: AuthenticatedRequest, res: Response) => {
   }
   if (!targetId || targetId === blockerId) {
     return res.status(400).json({ error: 'Invalid target user to block.' });
+  }
+  if (isProtectedPlatformStaff(targetId)) {
+    return res.status(403).json({ error: 'This account is protected and cannot be blocked.' });
   }
 
   const record: ServerBlockedRecord = {

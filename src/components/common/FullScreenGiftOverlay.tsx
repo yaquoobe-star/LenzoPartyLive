@@ -39,9 +39,19 @@ interface FullScreenGiftOverlayProps {
 }
 
 const MAX_QUEUE_SIZE = 36;
+const MAX_REPEAT_PLAYS_PER_EVENT = 500;
 const GLOBAL_SEEN_ID_LIMIT = 600;
-const EMOJI_GIFT_DURATION_MS = 3800;
+const EMOJI_GIFT_DURATION_MS = 3200;
 const VIDEO_SAFETY_TIMEOUT_MS = 14000;
+
+function computeEventRepeatPlays(ev: GiftCelebrationEvent | null | undefined): number {
+  if (!ev) return 1;
+  const raw =
+    typeof ev.repeatCount === 'number' && Number.isFinite(ev.repeatCount) && ev.repeatCount >= 1
+      ? Math.floor(ev.repeatCount)
+      : Math.max(1, Math.floor(Number(ev.quantity) || 1));
+  return Math.max(1, Math.min(MAX_REPEAT_PLAYS_PER_EVENT, raw));
+}
 
 /**
  * Module-level registry of consumed gift event IDs across ALL FullScreenGiftOverlay mounts.
@@ -89,6 +99,9 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
   const [lockedVideoSrc, setLockedVideoSrc] = useState<string | undefined>(undefined);
   const [retryCount, setRetryCount] = useState(0);
   const [isFadingOut, setIsFadingOut] = useState(false);
+  const [playIndex, setPlayIndex] = useState(1);
+  const [totalPlays, setTotalPlays] = useState(1);
+  const [repeatCycleKey, setRepeatCycleKey] = useState(0);
   const [containerSize, setContainerSize] = useState<{ width: number; height: number }>({
     width: typeof window !== 'undefined' ? window.innerWidth : 390,
     height: typeof window !== 'undefined' ? window.innerHeight : 844,
@@ -124,6 +137,15 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
 
   const activeEventRef = useRef<GiftCelebrationEvent | null>(activeEvent);
   activeEventRef.current = activeEvent;
+
+  const playIndexRef = useRef<number>(1);
+  const totalPlaysRef = useRef<number>(1);
+  const svgaDurationMsRef = useRef<number>(VIDEO_SAFETY_TIMEOUT_MS);
+  const isAppMutedRef = useRef<boolean>(isAppMuted);
+  isAppMutedRef.current = isAppMuted;
+  const voiceSafeAudioRef = useRef<boolean>(voiceSafeAudio);
+  voiceSafeAudioRef.current = voiceSafeAudio;
+  const shouldUseNativeVideoAudioRef = useRef<boolean>(false);
 
   // Track container dimensions dynamically for aspect-preserving cover/contain scaling
   useEffect(() => {
@@ -267,10 +289,11 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
 
       if (!fresh.length) return;
 
-      // Live Combo Merging: if incoming event belongs to the currently playing comboGroupId,
-      // bump comboCount & quantity in-place without restarting/stuttering the active video or SVGA!
+      // Live Combo Accumulation: when incoming combo taps match the currently playing comboGroupId,
+      // add their exact replay count to totalPlays so EVERY single combo tap replays back-to-back!
       const remainingFresh: GiftCelebrationEvent[] = [];
       for (const item of fresh) {
+        const itemRepeats = computeEventRepeatPlays(item);
         const curr = activeEventRef.current;
         if (
           curr &&
@@ -279,36 +302,37 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
           item.comboGroupId === curr.comboGroupId &&
           item.gift.id === curr.gift.id &&
           (!item.senderId || !curr.senderId || item.senderId === curr.senderId) &&
-          (!item.recipientId || !curr.recipientId || item.recipientId === curr.recipientId)
+          (!item.recipientId || !curr.recipientId || item.recipientId === curr.recipientId) &&
+          finishedEventIdRef.current !== curr.id
         ) {
+          const nextTotalPlays = Math.min(
+            MAX_REPEAT_PLAYS_PER_EVENT,
+            totalPlaysRef.current + itemRepeats
+          );
+          totalPlaysRef.current = nextTotalPlays;
+          setTotalPlays(nextTotalPlays);
+
+          const mergedRecipientNames = [
+            ...(curr.recipientNames || []),
+            ...(item.recipientNames || []),
+          ];
           const merged: GiftCelebrationEvent = {
             ...curr,
             quantity: (curr.quantity || 1) + (item.quantity || 1),
+            repeatCount: nextTotalPlays,
+            ...(mergedRecipientNames.length > 0 ? { recipientNames: mergedRecipientNames } : {}),
             comboCount: Math.max((curr.comboCount || 1) + 1, item.comboCount || 1),
             timestamp: item.timestamp || Date.now(),
           };
           activeEventRef.current = merged;
           setIsFadingOut(false);
           setActiveEvent(merged);
-          // Extend emoji/non-video timer cleanly if active
-          if (finishTimerRef.current && !curr.gift.videoUrl && !curr.gift.svgaUrl) {
-            clearTimeout(finishTimerRef.current);
-            const activeId = curr.id;
-            finishTimerRef.current = setTimeout(() => {
-              if (finishedEventIdRef.current === activeId) return;
-              finishedEventIdRef.current = activeId;
-              setIsFadingOut(true);
-              fadeTimerRef.current = setTimeout(() => {
-                activeEventRef.current = null;
-                setActiveEvent(null);
-                setIsFadingOut(false);
-                onEventFinishedRef.current?.(activeId);
-              }, 260);
-            }, EMOJI_GIFT_DURATION_MS);
-          }
           continue;
         }
-        remainingFresh.push(item);
+        remainingFresh.push({
+          ...item,
+          repeatCount: itemRepeats,
+        });
       }
 
       if (!remainingFresh.length) return;
@@ -316,8 +340,14 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       // Instant zero-tick promotion when overlay is idle (avoids extra queue -> effect render lag)
       if (!activeEventRef.current) {
         const [first, ...rest] = remainingFresh;
+        const firstRepeats = computeEventRepeatPlays(first);
         activeEventRef.current = first;
         finishedEventIdRef.current = null;
+        playIndexRef.current = 1;
+        totalPlaysRef.current = firstRepeats;
+        setPlayIndex(1);
+        setTotalPlays(firstRepeats);
+        setRepeatCycleKey(0);
         setVideoReady(false);
         setIsFadingOut(false);
         setActiveEvent(first);
@@ -330,6 +360,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       setQueue((prev) => {
         const next = [...prev];
         for (const item of remainingFresh) {
+          const itemRepeats = computeEventRepeatPlays(item);
           if (item.comboGroupId) {
             const matchIdx = next.findIndex(
               (q) =>
@@ -339,16 +370,27 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                 (!item.recipientId || !q.recipientId || q.recipientId === item.recipientId)
             );
             if (matchIdx >= 0) {
+              const existingRepeats = computeEventRepeatPlays(next[matchIdx]);
+              const combinedRepeats = Math.min(
+                MAX_REPEAT_PLAYS_PER_EVENT,
+                existingRepeats + itemRepeats
+              );
+              const mergedRecipientNames = [
+                ...(next[matchIdx].recipientNames || []),
+                ...(item.recipientNames || []),
+              ];
               next[matchIdx] = {
                 ...next[matchIdx],
                 quantity: (next[matchIdx].quantity || 1) + (item.quantity || 1),
+                repeatCount: combinedRepeats,
+                ...(mergedRecipientNames.length > 0 ? { recipientNames: mergedRecipientNames } : {}),
                 comboCount: Math.max((next[matchIdx].comboCount || 1) + 1, item.comboCount || 1),
                 timestamp: item.timestamp || Date.now(),
               };
               continue;
             }
           }
-          next.push(item);
+          next.push({ ...item, repeatCount: itemRepeats });
         }
         return next.slice(-MAX_QUEUE_SIZE);
       });
@@ -375,7 +417,13 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     if (previewEvent || !isVisible) return;
     if (!activeEvent && queue.length > 0) {
       const [next, ...rest] = queue;
+      const nextRepeats = computeEventRepeatPlays(next);
       setQueue(rest);
+      playIndexRef.current = 1;
+      totalPlaysRef.current = nextRepeats;
+      setPlayIndex(1);
+      setTotalPlays(nextRepeats);
+      setRepeatCycleKey(0);
       setVideoReady(false);
       setIsFadingOut(false);
       finishedEventIdRef.current = null;
@@ -426,6 +474,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
       detectedSilentVideoId !== currentEvent.id &&
       (currentEvent.gift.hasNativeAudio === true || !isBuiltinSilentGiftVideoUrl(rawVideoSrc))
   );
+  shouldUseNativeVideoAudioRef.current = shouldUseNativeVideoAudio;
 
   const isPreviewMode = Boolean(previewEvent);
 
@@ -433,6 +482,96 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
     (eventId: string) => {
       if (previewEventRef.current) return;
       if (finishedEventIdRef.current === eventId) return;
+
+      // Immediate back-to-back replay when remaining combo / multi-recipient plays exist
+      const currEv = activeEventRef.current;
+      if (currEv && currEv.id === eventId && playIndexRef.current < totalPlaysRef.current) {
+        const nextPlay = playIndexRef.current + 1;
+        playIndexRef.current = nextPlay;
+        setPlayIndex(nextPlay);
+        setIsFadingOut(false);
+
+        if (finishTimerRef.current) {
+          clearTimeout(finishTimerRef.current);
+          finishTimerRef.current = null;
+        }
+
+        const restartSyntheticSound = (durSec: number) => {
+          stopGiftSound();
+          const g = currEv.gift;
+          const soundEnabled = g.soundEnabled !== false;
+          const rawVol = typeof g.volume === 'number' ? g.volume : 0.85;
+          const clampedVol = Math.max(0, Math.min(1, rawVol));
+          if (!isAppMutedRef.current && soundEnabled && clampedVol > 0) {
+            soundHandleRef.current = playGiftSound(g.id || g.name, {
+              volume: clampedVol,
+              durationSec: durSec,
+              voiceSafeMix: voiceSafeAudioRef.current,
+            });
+          }
+        };
+
+        // 1. SVGA instant replay
+        if (svgaPlayerRef.current) {
+          try {
+            svgaPlayerRef.current.startAnimation();
+            restartSyntheticSound(Math.max(1.5, svgaDurationMsRef.current / 1000));
+            finishTimerRef.current = setTimeout(() => {
+              completeCurrentEvent(eventId);
+            }, Math.min(VIDEO_SAFETY_TIMEOUT_MS, svgaDurationMsRef.current + 1500));
+            return;
+          } catch {
+            // Fall through if SVGA player unavailable
+          }
+        }
+
+        // 2. HTML5 <video> instant replay from 0s with zero unmount/flicker
+        const vid = videoRef.current;
+        if (vid && vid.getAttribute('src')) {
+          try {
+            const g = currEv.gift;
+            const soundEnabled = g.soundEnabled !== false;
+            const rawVol = typeof g.volume === 'number' ? g.volume : 0.85;
+            const clampedVol = Math.max(0, Math.min(1, rawVol));
+            const shouldMute = Boolean(isAppMutedRef.current || !soundEnabled || clampedVol <= 0);
+            const effectiveVideoVol = voiceSafeAudioRef.current
+              ? Math.min(clampedVol, 0.72)
+              : clampedVol;
+            vid.volume = effectiveVideoVol;
+            vid.muted = shouldUseNativeVideoAudioRef.current ? shouldMute : true;
+            vid.currentTime = 0;
+            void vid.play().catch(() => {
+              vid.muted = true;
+              void vid.play().catch(() => {});
+            });
+            const durMs =
+              Number.isFinite(vid.duration) && vid.duration > 0.5
+                ? Math.min(VIDEO_SAFETY_TIMEOUT_MS, Math.ceil(vid.duration * 1000) + 1500)
+                : VIDEO_SAFETY_TIMEOUT_MS;
+            if (!shouldUseNativeVideoAudioRef.current) {
+              restartSyntheticSound(
+                Number.isFinite(vid.duration) && vid.duration > 0.5 ? vid.duration : 5.5
+              );
+            }
+            finishTimerRef.current = setTimeout(() => {
+              completeCurrentEvent(eventId);
+            }, durMs);
+            return;
+          } catch {
+            // Fall through
+          }
+        }
+
+        // 3. Animated image (GIF/WebP) or Emoji gift instant replay
+        setRepeatCycleKey((k) => k + 1);
+        restartSyntheticSound(3.5);
+        const nextDelay = currEv.gift.videoUrl ? 5000 : EMOJI_GIFT_DURATION_MS;
+        finishTimerRef.current = setTimeout(() => {
+          completeCurrentEvent(eventId);
+        }, nextDelay);
+        return;
+      }
+
       finishedEventIdRef.current = eventId;
       clearTimers();
       stopGiftSound();
@@ -751,6 +890,8 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
               const fps = typeof videoItem?.FPS === 'number' && videoItem.FPS > 0 ? videoItem.FPS : 20;
               const frames = typeof videoItem?.frames === 'number' && videoItem.frames > 0 ? videoItem.frames : 0;
               const durationSec = frames > 0 ? frames / fps : 0;
+              svgaDurationMsRef.current =
+                durationSec > 0.5 ? Math.ceil(durationSec * 1000) : VIDEO_SAFETY_TIMEOUT_MS;
               if (!previewEvent && durationSec > 0.5) {
                 if (finishTimerRef.current) clearTimeout(finishTimerRef.current);
                 finishTimerRef.current = setTimeout(() => {
@@ -908,7 +1049,7 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
               >
                 {effectiveVideoSrc && isAnimatedImage ? (
                   <img
-                    key={`${currentEvent.id}:img:${retryCount}`}
+                    key={`${currentEvent.id}:img:${retryCount}:${repeatCycleKey}`}
                     src={effectiveVideoSrc}
                     alt={gift.name}
                     onLoad={(e) => {
@@ -1023,6 +1164,8 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                     }}
                     onTimeUpdate={(e) => {
                       if (previewEvent) return;
+                      // Only fade out on the FINAL replay pass — keep full vivid opacity between back-to-back repeats
+                      if (playIndexRef.current < totalPlaysRef.current) return;
                       const v = e.currentTarget;
                       if (
                         Number.isFinite(v.duration) &&
@@ -1165,7 +1308,9 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                   </span>
                   <span className="text-[10px] text-[#C8B9E6]">sent to</span>
                   <span className="text-xs font-bold text-[#FFC84A] truncate max-w-[120px]">
-                    {currentEvent.recipient}
+                    {currentEvent.recipientNames && currentEvent.recipientNames.length > 1
+                      ? currentEvent.recipientNames[(playIndex - 1) % currentEvent.recipientNames.length]
+                      : currentEvent.recipient}
                   </span>
                 </div>
 
@@ -1177,6 +1322,14 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
                   <span className="px-1.5 py-0.5 rounded-md bg-gradient-to-r from-[#8B20FF] to-[#F328D5] text-[10px] font-black text-white font-mono tabular-nums">
                     x{currentEvent.quantity}
                   </span>
+                  {!previewEvent && totalPlays > 1 && (
+                    <span
+                      key={`play-${playIndex}-${totalPlays}`}
+                      className="px-2 py-0.5 rounded-md bg-gradient-to-r from-[#00F0FF] via-[#8B20FF] to-[#F328D5] text-white text-[10px] font-black font-mono tabular-nums shadow-[0_0_12px_rgba(0,240,255,0.6)]"
+                    >
+                      {playIndex}/{totalPlays}
+                    </span>
+                  )}
                   {typeof currentEvent.comboCount === 'number' && currentEvent.comboCount > 1 && (
                     <span
                       key={`combo-${currentEvent.comboCount}`}

@@ -46,18 +46,29 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        // Google Play Android 15/16+ Edge-to-Edge standard with full backward compatibility (API 24-36)
-        EdgeToEdge.enable(
-            this,
-            SystemBarStyle.dark(SYSTEM_BAR_BG_COLOR),
-            SystemBarStyle.dark(SYSTEM_BAR_BG_COLOR)
-        );
+        // Apply NoActionBar theme BEFORE any decor/window access so Android never inflates a native ActionBar
+        setTheme(R.style.AppTheme_NoActionBar);
         FirebaseApp.initializeApp(this);
         createHeadsUpNotificationChannels();
         registerPlugin(NativeGoogleAuthPlugin.class);
         registerPlugin(MediaPermissionsPlugin.class);
         registerPlugin(PlayUpdatePlugin.class);
         super.onCreate(savedInstanceState);
+
+        // Defensively hide any SupportActionBar or platform ActionBar if present
+        if (getSupportActionBar() != null) {
+            getSupportActionBar().hide();
+        }
+        if (getActionBar() != null) {
+            getActionBar().hide();
+        }
+
+        // Google Play Android 15/16+ Edge-to-Edge standard with full backward compatibility (API 24-36)
+        EdgeToEdge.enable(
+            this,
+            SystemBarStyle.dark(SYSTEM_BAR_BG_COLOR),
+            SystemBarStyle.dark(SYSTEM_BAR_BG_COLOR)
+        );
 
         configureSystemBarsAndSafeViewport();
         configureWebViewForLiveMedia();
@@ -221,6 +232,9 @@ public class MainActivity extends BridgeActivity {
         if (window == null) {
             return;
         }
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        window.setStatusBarColor(SYSTEM_BAR_BG_COLOR);
+        window.setNavigationBarColor(SYSTEM_BAR_BG_COLOR);
         WindowInsetsControllerCompat controller =
             WindowCompat.getInsetsController(window, window.getDecorView());
         if (controller != null) {
