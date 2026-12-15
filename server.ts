@@ -4,6 +4,7 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import zlib from 'zlib';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -126,6 +127,33 @@ server.on('error', (err) => {
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 app.use(express.text({ type: 'text/plain', limit: '64kb' }));
+
+// Lightweight built-in gzip compression for JSON & text API responses (> 1 KB)
+// Reduces API & room-state payload sizes by ~65-80% on slow 2G/3G mobile networks.
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  if (!acceptEncoding.includes('gzip') || req.method === 'HEAD') {
+    return next();
+  }
+  const origJson = res.json.bind(res);
+  res.json = ((body: any) => {
+    try {
+      const jsonStr = JSON.stringify(body);
+      if (jsonStr && jsonStr.length >= 1024 && !res.headersSent) {
+        const compressed = zlib.gzipSync(Buffer.from(jsonStr, 'utf8'), { level: 6 });
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Encoding', 'gzip');
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Content-Length', String(compressed.length));
+        return res.end(compressed);
+      }
+    } catch {
+      // Fallback to uncompressed json
+    }
+    return origJson(body);
+  }) as any;
+  next();
+});
 
 // Graceful JSON handler for oversized payloads
 app.use((err: any, _req: Request, res: Response, next: express.NextFunction) => {
@@ -1601,14 +1629,46 @@ function broadcastToLive(streamId: string, event: string, payload: any) {
   });
 }
 
+// O(1) room-scoped WebSocket index so Party Room events (speaking, chat, gifts, state)
+// NEVER scan sockets in unrelated rooms or live streams under multi-room load.
+const partyRoomSockets = new Map<string, Set<ExtendedWebSocket>>();
+
+function setSocketPartyRoomSubscription(ws: ExtendedWebSocket, nextRoomId?: string) {
+  const prevRoomId = ws.subscribedRoomId;
+  if (prevRoomId && prevRoomId !== nextRoomId) {
+    const prevSet = partyRoomSockets.get(prevRoomId);
+    if (prevSet) {
+      prevSet.delete(ws);
+      if (prevSet.size === 0) {
+        partyRoomSockets.delete(prevRoomId);
+      }
+    }
+  }
+  ws.subscribedRoomId = nextRoomId;
+  if (nextRoomId) {
+    let nextSet = partyRoomSockets.get(nextRoomId);
+    if (!nextSet) {
+      nextSet = new Set<ExtendedWebSocket>();
+      partyRoomSockets.set(nextRoomId, nextSet);
+    }
+    nextSet.add(ws);
+  }
+}
+
 function broadcastToRoom(roomId: string, event: string, payload: any) {
+  const roomClients = partyRoomSockets.get(roomId);
+  if (!roomClients || roomClients.size === 0) return;
   const message = JSON.stringify({ event, payload, timestamp: Date.now() });
-  wss.clients.forEach((client: WebSocket) => {
-    const extClient = client as ExtendedWebSocket;
+  roomClients.forEach((extClient) => {
     if (extClient.readyState === WebSocket.OPEN && extClient.subscribedRoomId === roomId) {
       extClient.send(message);
+    } else if (extClient.readyState !== WebSocket.OPEN || extClient.subscribedRoomId !== roomId) {
+      roomClients.delete(extClient);
     }
   });
+  if (roomClients.size === 0) {
+    partyRoomSockets.delete(roomId);
+  }
 }
 
 // Short-lived deduplication registry so zero-hop WS gift relays and HTTP ranking posts never double-broadcast
@@ -1660,9 +1720,10 @@ function broadcastToUser(userId: string, event: string, payload: any) {
 }
 
 function broadcastToUserInRoom(userId: string, roomId: string, event: string, payload: any) {
+  const roomClients = partyRoomSockets.get(roomId);
+  if (!roomClients || roomClients.size === 0) return;
   const message = JSON.stringify({ event, payload, timestamp: Date.now() });
-  wss.clients.forEach((client: WebSocket) => {
-    const extClient = client as ExtendedWebSocket;
+  roomClients.forEach((extClient) => {
     if (
       extClient.readyState === WebSocket.OPEN &&
       extClient.userId === userId &&
@@ -1713,19 +1774,19 @@ function hasOtherSocketInStream(userId: string, streamId: string, excludeWs?: Ex
 }
 
 function hasOtherSocketInRoom(userId: string, roomId: string, excludeWs?: ExtendedWebSocket): boolean {
-  let found = false;
-  wss.clients.forEach((client: WebSocket) => {
-    const ext = client as ExtendedWebSocket;
+  const roomClients = partyRoomSockets.get(roomId);
+  if (!roomClients || roomClients.size === 0) return false;
+  for (const ext of roomClients) {
     if (
       ext !== excludeWs &&
       ext.readyState === WebSocket.OPEN &&
       ext.userId === userId &&
       ext.subscribedRoomId === roomId
     ) {
-      found = true;
+      return true;
     }
-  });
-  return found;
+  }
+  return false;
 }
 
 pkWss.on('connection', (ws: ExtendedWebSocket) => {
@@ -1753,7 +1814,7 @@ pkWss.on('connection', (ws: ExtendedWebSocket) => {
         ws.subscribedMatchId = undefined;
       } else if (msg.type === 'subscribe_live' && msg.streamId) {
         // Strict room/live isolation: a socket cannot stay subscribed to a party room while joining a live stream
-        ws.subscribedRoomId = undefined;
+        setSocketPartyRoomSubscription(ws, undefined);
         ws.subscribedStreamId = String(msg.streamId);
         if (msg.userId) ws.userId = String(msg.userId);
         const stream = liveStreamsMap.get(ws.subscribedStreamId);
@@ -1789,9 +1850,17 @@ pkWss.on('connection', (ws: ExtendedWebSocket) => {
         msg.type === 'unsubscribe_party_room' ||
         (typeof msg.type === 'string' && msg.type.startsWith('party:'))
       ) {
+        const prevRoomId = ws.subscribedRoomId;
         partyRoomEngine?.handleWsMessage(ws, msg);
+        if (ws.subscribedRoomId !== prevRoomId) {
+          const nextRoomId = ws.subscribedRoomId;
+          ws.subscribedRoomId = prevRoomId;
+          setSocketPartyRoomSubscription(ws, nextRoomId);
+        } else if (msg.type === 'subscribe_party_room' && ws.subscribedRoomId) {
+          setSocketPartyRoomSubscription(ws, ws.subscribedRoomId);
+        }
       } else if (msg.type === 'subscribe_room' || msg.type === 'unsubscribe_room' || msg.type === 'room:gift_emit' || msg.type === 'room:heartbeat') {
-        ws.subscribedRoomId = undefined;
+        setSocketPartyRoomSubscription(ws, undefined);
       } else if (msg.type === 'webrtc:signal' && msg.signalType) {
         // Real-time WebRTC signaling relay strictly scoped to the sender & recipient's active live stream
         const fromUserId = String(msg.fromUserId || ws.userId || '');
@@ -1873,6 +1942,7 @@ pkWss.on('connection', (ws: ExtendedWebSocket) => {
 
   ws.on('close', () => {
     partyRoomEngine?.handleWsClose(ws);
+    setSocketPartyRoomSubscription(ws, undefined);
     const uid = ws.userId;
     if (uid && ws.subscribedStreamId) {
       const stream = liveStreamsMap.get(ws.subscribedStreamId);

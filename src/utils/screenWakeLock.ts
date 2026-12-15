@@ -32,6 +32,7 @@ class ScreenWakeLockManager {
   private webSentinel: WakeLockSentinelLike | null = null;
   private lifecycleBound = false;
   private acquiringWebLock = false;
+  private gestureRetryBound = false;
   private appStateRemove: (() => Promise<void>) | null = null;
 
   private bindLifecycleListeners() {
@@ -47,6 +48,7 @@ class ScreenWakeLockManager {
     if (Capacitor.isNativePlatform()) {
       CapacitorApp.addListener('appStateChange', ({ isActive }) => {
         if (isActive && this.activeOwners.size > 0) {
+          this.nativeFlagApplied = false;
           void this.applyKeepAwake(true);
         } else if (!isActive && (this.nativeFlagApplied || this.webSentinel)) {
           void this.applyKeepAwake(false);
@@ -58,6 +60,34 @@ class ScreenWakeLockManager {
         .catch(() => {});
     }
   }
+
+  private bindGestureRetry() {
+    if (this.gestureRetryBound || typeof window === 'undefined') return;
+    this.gestureRetryBound = true;
+    window.addEventListener('pointerdown', this.handleUserGestureRetry, { passive: true });
+    window.addEventListener('touchstart', this.handleUserGestureRetry, { passive: true });
+    window.addEventListener('keydown', this.handleUserGestureRetry, { passive: true });
+  }
+
+  private unbindGestureRetry() {
+    if (!this.gestureRetryBound || typeof window === 'undefined') return;
+    this.gestureRetryBound = false;
+    window.removeEventListener('pointerdown', this.handleUserGestureRetry);
+    window.removeEventListener('touchstart', this.handleUserGestureRetry);
+    window.removeEventListener('keydown', this.handleUserGestureRetry);
+  }
+
+  private handleUserGestureRetry = () => {
+    if (this.activeOwners.size === 0) {
+      this.unbindGestureRetry();
+      return;
+    }
+    if (!this.webSentinel || this.webSentinel.released) {
+      void this.requestWebWakeLock();
+    } else {
+      this.unbindGestureRetry();
+    }
+  };
 
   private handleVisibilityChange = () => {
     if (typeof document === 'undefined') return;
@@ -71,6 +101,7 @@ class ScreenWakeLockManager {
   private handlePageTeardown = () => {
     if (this.activeOwners.size > 0 || this.nativeFlagApplied || this.webSentinel) {
       this.activeOwners.clear();
+      this.unbindGestureRetry();
       void this.applyKeepAwake(false);
     }
   };
@@ -93,20 +124,33 @@ class ScreenWakeLockManager {
         return;
       }
       this.webSentinel = sentinel;
+      this.unbindGestureRetry();
       sentinel.addEventListener?.('release', () => {
         if (this.webSentinel === sentinel) {
           this.webSentinel = null;
+          // If the room is still active and page is visible, re-arm retry cleanly
+          if (
+            this.activeOwners.size > 0 &&
+            typeof document !== 'undefined' &&
+            document.visibilityState === 'visible'
+          ) {
+            this.bindGestureRetry();
+          }
         }
       });
     } catch {
-      // Some browsers reject Wake Lock until a gesture or when battery saver is active;
-      // Android native FLAG_KEEP_SCREEN_ON remains active independently.
+      // Some browsers reject Wake Lock until a user gesture; re-try automatically on first tap/click
+      // while Android native FLAG_KEEP_SCREEN_ON remains active independently.
+      if (this.activeOwners.size > 0) {
+        this.bindGestureRetry();
+      }
     } finally {
       this.acquiringWebLock = false;
     }
   }
 
   private async releaseWebWakeLock(): Promise<void> {
+    this.unbindGestureRetry();
     const sentinel = this.webSentinel;
     this.webSentinel = null;
     if (sentinel && !sentinel.released) {
@@ -120,13 +164,13 @@ class ScreenWakeLockManager {
 
   private async applyKeepAwake(enabled: boolean): Promise<void> {
     if (enabled) {
-      if (Capacitor.isNativePlatform()) {
+      if (Capacitor.isNativePlatform() && !this.nativeFlagApplied) {
         this.nativeFlagApplied = true;
         await setNativeKeepScreenOn(true);
       }
       await this.requestWebWakeLock();
     } else {
-      if (this.nativeFlagApplied || Capacitor.isNativePlatform()) {
+      if (this.nativeFlagApplied) {
         this.nativeFlagApplied = false;
         await setNativeKeepScreenOn(false);
       }
@@ -173,6 +217,7 @@ class ScreenWakeLockManager {
   }
 
   public dispose(): void {
+    this.unbindGestureRetry();
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     }

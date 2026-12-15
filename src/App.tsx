@@ -101,10 +101,12 @@ import {
   mergeEffectiveGiftCatalog,
   subscribeGiftCatalogOverrides,
 } from './services/superAdminService';
+import { App as CapacitorApp } from '@capacitor/app';
 import {
   BackendVersionCheckResult,
   checkBackendVersionCompatibility,
 } from './services/versionService';
+import { openPlayStoreForAppUpdate } from './services/playUpdatePlugin';
 
 // Common Components
 import { BottomNav } from './components/common/BottomNav';
@@ -574,17 +576,34 @@ export default function App() {
     void runVersionCompatibilityCheck(true);
     const onResume = () => {
       if (document.visibilityState === 'visible') {
-        void runVersionCompatibilityCheck(false);
+        void runVersionCompatibilityCheck(true);
       }
     };
     const onOnline = () => {
-      void runVersionCompatibilityCheck(false);
+      void runVersionCompatibilityCheck(true);
     };
     document.addEventListener('visibilitychange', onResume);
     window.addEventListener('online', onOnline);
+
+    let removeAppStateListener: (() => Promise<void>) | null = null;
+    if (Capacitor.isNativePlatform()) {
+      CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) {
+          void runVersionCompatibilityCheck(true);
+        }
+      })
+        .then((handle) => {
+          removeAppStateListener = () => handle.remove();
+        })
+        .catch(() => {});
+    }
+
     return () => {
       document.removeEventListener('visibilitychange', onResume);
       window.removeEventListener('online', onOnline);
+      if (removeAppStateListener) {
+        void removeAppStateListener().catch(() => {});
+      }
     };
   }, [runVersionCompatibilityCheck]);
 
@@ -3718,7 +3737,7 @@ export default function App() {
         />
       )}
 
-      {/* Optional Non-Blocking App Update Banner (for older supported versions only) */}
+      {/* Optional Non-Blocking App Update Banner (for older supported web/fallback versions) */}
       {(() => {
         const evalRes = versionCheckResult?.evaluation;
         if (!evalRes || evalRes.status !== 'update_available') return null;
@@ -3743,14 +3762,13 @@ export default function App() {
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
               {evalRes.platform === 'android' ? (
-                <a
-                  href={evalRes.playStoreUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-[11px] font-bold"
+                <button
+                  type="button"
+                  onClick={() => void openPlayStoreForAppUpdate(evalRes.playStoreUrl)}
+                  className="px-3 py-1.5 rounded-lg bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-[11px] font-extrabold"
                 >
-                  Update
-                </a>
+                  Update App
+                </button>
               ) : (
                 <button
                   type="button"
@@ -3780,49 +3798,56 @@ export default function App() {
         );
       })()}
 
-      {/* Mandatory App Update Modal (ONLY when below minSupportedVersionCode / minSupportedWebVersion) */}
+      {/* Blocking Main-Screen "Update App" Gate (Auto-triggers the moment a new Google Play release is live) */}
       {versionCheckResult?.evaluation.status === 'mandatory_update' && (
-        <div className="fixed inset-0 z-[220] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-3xl bg-[#160C25] border border-amber-400/40 p-6 text-center space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.85)]">
-            <div className="w-12 h-12 rounded-2xl bg-amber-500/20 border border-amber-400/40 text-amber-300 flex items-center justify-center mx-auto">
-              <AlertTriangle className="w-6 h-6" />
+        <div
+          data-testid="mandatory-update-gate"
+          className="fixed inset-0 z-[260] bg-[#070214]/92 backdrop-blur-lg flex items-center justify-center p-5"
+        >
+          <div className="w-full max-w-sm rounded-3xl bg-gradient-to-b from-[#1C0F36] to-[#120826] border border-amber-400/45 p-6 text-center space-y-4 shadow-[0_24px_64px_rgba(0,0,0,0.9)]">
+            <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400/25 to-fuchsia-500/25 border border-amber-300/45 text-amber-300 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/15">
+              <Download className="w-7 h-7" />
             </div>
             <div className="space-y-1.5">
-              <h2 className="text-lg font-black text-white">Update Required</h2>
-              <p className="text-xs text-[#C5B9DE] leading-relaxed">
+              <h2 className="text-xl font-black text-white tracking-tight">Update App</h2>
+              <p className="text-xs text-[#D5CBEB] leading-relaxed">
                 {versionCheckResult.evaluation.message}
               </p>
             </div>
-            <div className="rounded-xl bg-[#0B0716] border border-white/10 p-3 text-[11px] font-mono text-[#B4A9D1] space-y-1">
+            <div className="rounded-xl bg-[#0B0518]/90 border border-white/10 p-3 text-[11px] font-mono text-[#B4A9D1] space-y-1">
               <div>
                 Installed: v{versionCheckResult.evaluation.clientVersionName}
                 {versionCheckResult.evaluation.clientVersionCode
                   ? ` (Build ${versionCheckResult.evaluation.clientVersionCode})`
                   : ''}
               </div>
-              <div className="text-[#FFC84A]">
-                Required: v
+              <div className="text-[#FFC84A] font-semibold">
                 {versionCheckResult.evaluation.platform === 'android'
-                  ? `${versionCheckResult.evaluation.minSupportedVersionName} (Build ${versionCheckResult.evaluation.minSupportedVersionCode}+)`
-                  : `${versionCheckResult.evaluation.minSupportedWebVersion}+`}
+                  ? `Latest on Google Play: Build ${Math.max(
+                      versionCheckResult.evaluation.latestVersionCode || 0,
+                      versionCheckResult.evaluation.minSupportedVersionCode || 0
+                    )}`
+                  : `Required: v${versionCheckResult.evaluation.minSupportedWebVersion}+`}
               </div>
             </div>
-            <div className="flex flex-col gap-2 pt-1">
+            <div className="flex flex-col gap-2.5 pt-1">
               {versionCheckResult.evaluation.platform === 'android' ? (
-                <a
-                  href={versionCheckResult.evaluation.playStoreUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 rounded-xl bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-xs font-black flex items-center justify-center gap-1.5"
+                <button
+                  type="button"
+                  data-testid="mandatory-update-play-btn"
+                  onClick={() =>
+                    void openPlayStoreForAppUpdate(versionCheckResult.evaluation.playStoreUrl)
+                  }
+                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#FFC84A] to-[#FF9F1C] hover:brightness-105 active:scale-[0.98] text-[#0B0716] text-sm font-black flex items-center justify-center gap-2 shadow-lg shadow-amber-500/25 transition-all"
                 >
-                  <Download className="w-4 h-4" />
-                  <span>Update on Google Play</span>
-                </a>
+                  <Download className="w-4 h-4 stroke-[2.5]" />
+                  <span>Update App</span>
+                </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => window.location.reload()}
-                  className="w-full py-2.5 rounded-xl bg-[#FFC84A] hover:bg-[#f5bc38] text-[#0B0716] text-xs font-black flex items-center justify-center gap-1.5"
+                  className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#FFC84A] to-[#FF9F1C] text-[#0B0716] text-sm font-black flex items-center justify-center gap-2"
                 >
                   <RefreshCw className="w-4 h-4" />
                   <span>Reload Latest Web App</span>
@@ -3832,10 +3857,10 @@ export default function App() {
                 type="button"
                 disabled={isRecheckingVersion}
                 onClick={() => void runVersionCompatibilityCheck(true)}
-                className="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
+                className="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-semibold flex items-center justify-center gap-1.5 disabled:opacity-50"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRecheckingVersion ? 'animate-spin' : ''}`} />
-                <span>{isRecheckingVersion ? 'Checking...' : 'Retry Compatibility Check'}</span>
+                <span>{isRecheckingVersion ? 'Checking Google Play...' : 'Check Again'}</span>
               </button>
             </div>
           </div>

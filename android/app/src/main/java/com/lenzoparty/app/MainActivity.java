@@ -18,6 +18,8 @@ import android.view.WindowManager;
 import android.webkit.PermissionRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import androidx.activity.EdgeToEdge;
+import androidx.activity.SystemBarStyle;
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -44,10 +46,17 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // Google Play Android 15/16+ Edge-to-Edge standard with full backward compatibility (API 24-36)
+        EdgeToEdge.enable(
+            this,
+            SystemBarStyle.dark(SYSTEM_BAR_BG_COLOR),
+            SystemBarStyle.dark(SYSTEM_BAR_BG_COLOR)
+        );
         FirebaseApp.initializeApp(this);
         createHeadsUpNotificationChannels();
         registerPlugin(NativeGoogleAuthPlugin.class);
         registerPlugin(MediaPermissionsPlugin.class);
+        registerPlugin(PlayUpdatePlugin.class);
         super.onCreate(savedInstanceState);
 
         configureSystemBarsAndSafeViewport();
@@ -161,21 +170,17 @@ public class MainActivity extends BridgeActivity {
             return;
         }
 
-        // Take explicit, consistent control of system insets across Android 7-14 AND Android 15/16 mandatory edge-to-edge
-        WindowCompat.setDecorFitsSystemWindows(window, false);
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowManager.LayoutParams lp = window.getAttributes();
+            lp.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            window.setAttributes(lp);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             WindowManager.LayoutParams lp = window.getAttributes();
             lp.layoutInDisplayCutoutMode =
                 WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             window.setAttributes(lp);
         }
-
-        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
-        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_STATUS);
-        window.clearFlags(WindowManager.LayoutParams.FLAG_TRANSLUCENT_NAVIGATION);
-        window.setStatusBarColor(SYSTEM_BAR_BG_COLOR);
-        window.setNavigationBarColor(SYSTEM_BAR_BG_COLOR);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.setNavigationBarContrastEnforced(false);

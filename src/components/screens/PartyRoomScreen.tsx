@@ -123,10 +123,19 @@ import {
 } from '../party/PartyModerationModals';
 import { PartyChatFeed } from '../party/PartyChatFeed';
 import {
+  PartyConcurrentGiftBanners,
+  type ActivePartyGiftComboBanner,
+} from '../party/PartyConcurrentGiftBanners';
+import {
   DEFAULT_PARTY_THEME_ID,
   resolvePartyRoomTheme,
   type PartyThemeId,
 } from '../../config/partyRoomThemes';
+import {
+  acquirePartyScreenWakeLock,
+  releasePartyScreenWakeLock,
+} from '../../utils/screenWakeLock';
+import { preloadAllGiftAssets } from '../../utils/giftMediaCache';
 
 interface PartyRoomScreenProps {
   initialRoom: PartyRoomState;
@@ -260,9 +269,9 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
   const [followingMap, setFollowingMap] = useState<Record<string, boolean>>({});
   const [selectedUserModal, setSelectedUserModal] = useState<UserProfile | null>(null);
 
-  // Gift banners & full-screen celebration
-  const [latestGiftCelebration, setLatestGiftCelebration] = useState<GiftCelebrationEvent | null>(null);
-  const [giftBanner, setGiftBanner] = useState<PartyGiftBroadcastEvent | null>(null);
+  // Concurrent multi-sender gift banners & non-dropping full-screen celebration queue
+  const [giftCelebrationQueue, setGiftCelebrationQueue] = useState<GiftCelebrationEvent[]>([]);
+  const [activeGiftBanners, setActiveGiftBanners] = useState<ActivePartyGiftComboBanner[]>([]);
 
   const socketRef = useRef<PartyRoomSocketClient | null>(null);
   const ytAudioRef = useRef<PartyYouTubeAudioSyncHandle | null>(null);
@@ -270,9 +279,13 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
   const chatInputRef = useRef<HTMLInputElement | null>(null);
   const exitingRef = useRef(false);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const giftBannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const giftBannerTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const lastRoleRef = useRef<PartyParticipantRole>('listener');
   const lastExitSignalRef = useRef(exitSignal);
+  const lastAppliedStateVersionRef = useRef<number>(0);
+  const lastParentRoomSigRef = useRef<string>('');
+  const wasSocketConnectedRef = useRef<boolean>(false);
+  const roleSyncQueueRef = useRef<Promise<void>>(Promise.resolve());
   const onRoomUpdatedRef = useRef(onRoomUpdated);
   const onAudioStateChangeRef = useRef(onAudioStateChange);
   const onCloseRef = useRef(onClose);
@@ -342,36 +355,63 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     [canManage, room.host?.id, currentUser.id, isLocalModerator, isHost, isAdmin, moderatorIdsSet]
   );
 
-  // Subscribe to permanent Firestore host moderators & keep backend synced for this Host
+  // Keep screen permanently awake during active Party Room participation (Host, VIP, Guest, Viewer & minimized)
+  useEffect(() => {
+    const wakeOwnerId = `party_room_${roomId}_${currentUser.id}`;
+    void acquirePartyScreenWakeLock(wakeOwnerId);
+    return () => {
+      void releasePartyScreenWakeLock(wakeOwnerId);
+    };
+  }, [roomId, currentUser.id]);
+
+  // Background-preload gift media after room & voice join complete (non-blocking)
+  useEffect(() => {
+    preloadAllGiftAssets(undefined, { delayMs: 800 });
+  }, [roomId]);
+
+  // Subscribe to permanent Firestore host moderators (deferred slightly so room entry & voice connect first)
   useEffect(() => {
     if (!room.host?.id) return;
-    const unsub = subscribeHostModerators(room.host.id, (mods) => {
-      setFirestoreModerators(mods);
-      if (room.host.id === currentUser.id && mods.length > 0) {
-        void partyRoomService.syncHostModerators(room.host.id, mods).catch(() => {});
-      }
-    });
-    return unsub;
+    let unsub: (() => void) | null = null;
+    const timer = setTimeout(() => {
+      unsub = subscribeHostModerators(room.host.id, (mods) => {
+        setFirestoreModerators(mods);
+        if (room.host.id === currentUser.id && mods.length > 0) {
+          void partyRoomService.syncHostModerators(room.host.id, mods).catch(() => {});
+        }
+      });
+    }, 140);
+    return () => {
+      clearTimeout(timer);
+      unsub?.();
+    };
   }, [room.host?.id, currentUser.id]);
 
-  // Subscribe to Firestore active room kicks targeting currentUser for instant cross-device ejection
+  // Subscribe to Firestore active room kicks targeting currentUser (deferred slightly for instant entry)
   useEffect(() => {
     if (isHost) return;
-    const unsub = subscribeMyActiveRoomKicks(currentUser.id, (kicks) => {
-      if (exitingRef.current) return;
-      const activeKick = getActiveKickForRoom(kicks, roomId, room.host?.id, Date.now(), currentUser.id);
-      if (activeKick) {
-        exitingRef.current = true;
-        const msg = `You were removed from this room (${formatKickDurationLabel(activeKick.durationType)} · ${formatRemainingKickTime(activeKick)}).`;
-        socketRef.current?.disconnect();
-        socketRef.current = null;
-        void partyRoomAudioEngine.disconnect().catch(() => {});
-        onKickedOutRef.current?.(msg);
-        showToast(msg);
-        setTimeout(() => onCloseRef.current(), 350);
-      }
-    });
-    return unsub;
+    let unsub: (() => void) | null = null;
+    const timer = setTimeout(() => {
+      unsub = subscribeMyActiveRoomKicks(currentUser.id, (kicks) => {
+        if (exitingRef.current) return;
+        const activeKick = getActiveKickForRoom(kicks, roomId, room.host?.id, Date.now(), currentUser.id);
+        if (activeKick) {
+          exitingRef.current = true;
+          const msg = `You were removed from this room (${formatKickDurationLabel(activeKick.durationType)} · ${formatRemainingKickTime(activeKick)}).`;
+          void releasePartyScreenWakeLock(`party_room_${roomId}_${currentUser.id}`);
+          socketRef.current?.disconnect();
+          socketRef.current = null;
+          void partyRoomAudioEngine.disconnect().catch(() => {});
+          onKickedOutRef.current?.(msg);
+          showToast(msg);
+          setTimeout(() => onCloseRef.current(), 350);
+        }
+      });
+    }, 180);
+    return () => {
+      clearTimeout(timer);
+      unsub?.();
+    };
   }, [isHost, currentUser.id, roomId, room.host?.id, showToast]);
 
   const hostLevel = useMemo(
@@ -536,8 +576,13 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     return list;
   }, [room.host, vipUser, guestSeats]);
 
-  // Keep parent room state synchronized
+  // Keep parent room state synchronized only when room-level summary fields change
+  // (prevents full App.tsx re-render cascades on minor ticks under 10+ user load)
   useEffect(() => {
+    const seatsSig = (room.guestSeats || []).map((s) => s?.id || '').join(',');
+    const sig = `${room.id}|${room.title}|${room.numericParticipants}|${room.status}|${room.guestSeatCount}|${room.vipSeat?.id || ''}|${seatsSig}|${room.musicState?.status || ''}|${room.themeId || ''}`;
+    if (sig === lastParentRoomSigRef.current) return;
+    lastParentRoomSigRef.current = sig;
     onRoomUpdatedRef.current?.(room);
   }, [room]);
 
@@ -595,6 +640,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
       if (exitingRef.current) return;
       exitingRef.current = true;
       setIsExitConfirmOpen(false);
+      void releasePartyScreenWakeLock(`party_room_${roomId}_${currentUser.id}`);
       socketRef.current?.disconnect();
       socketRef.current = null;
       await partyRoomAudioEngine.disconnect().catch(() => {});
@@ -620,12 +666,18 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     return unsub;
   }, []);
 
-  // Subscribe to real Firestore direct Inbox conversations so unread badge & Inbox stay live
+  // Subscribe to real Firestore direct Inbox conversations (deferred slightly so room entry stays instant)
   useEffect(() => {
-    const unsub = subscribeUserDirectConversations(currentUser.id, (convs) => {
-      setInboxConversations(convs);
-    });
-    return unsub;
+    let unsub: (() => void) | null = null;
+    const timer = setTimeout(() => {
+      unsub = subscribeUserDirectConversations(currentUser.id, (convs) => {
+        setInboxConversations(convs);
+      });
+    }, 220);
+    return () => {
+      clearTimeout(timer);
+      unsub?.();
+    };
   }, [currentUser.id]);
 
   const totalInboxUnread = useMemo(
@@ -670,17 +722,40 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
             : 'listener';
         lastRoleRef.current = initialRole;
 
+        lastAppliedStateVersionRef.current = 0;
+        wasSocketConnectedRef.current = false;
+
         const socket = new PartyRoomSocketClient(payload.room.id, currentUser.id, {
-          onSyncState: ({ room: nextRoom, participants: nextParts, messages: nextMsgs }) => {
+          onSocketStatus: (connected) => {
             if (cancelled) return;
+            if (connected) {
+              if (wasSocketConnectedRef.current) {
+                const snap = partyRoomAudioEngine.getSnapshot();
+                if (snap.connectionState !== 'connected' && snap.connectionState !== 'connecting') {
+                  void partyRoomAudioEngine.forceReconnect().catch(() => {});
+                }
+              }
+              wasSocketConnectedRef.current = true;
+            }
+          },
+          onSyncState: ({ room: nextRoom, participants: nextParts, messages: nextMsgs, stateVersion }) => {
+            if (cancelled) return;
+            if (typeof stateVersion === 'number' && stateVersion > 0) {
+              if (stateVersion < lastAppliedStateVersionRef.current) return;
+              lastAppliedStateVersionRef.current = stateVersion;
+            }
             setRoom(nextRoom);
             setParticipants(nextParts || []);
             if (Array.isArray(nextMsgs) && nextMsgs.length > 0) {
               setMessages(nextMsgs);
             }
           },
-          onState: ({ room: nextRoom, participants: nextParts }) => {
+          onState: ({ room: nextRoom, participants: nextParts, stateVersion }) => {
             if (cancelled) return;
+            if (typeof stateVersion === 'number' && stateVersion > 0) {
+              if (stateVersion < lastAppliedStateVersionRef.current) return;
+              lastAppliedStateVersionRef.current = stateVersion;
+            }
             setRoom(nextRoom);
             if (Array.isArray(nextParts)) setParticipants(nextParts);
           },
@@ -760,6 +835,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
             if (cancelled || exitingRef.current) return;
             exitingRef.current = true;
             const msg = reason || 'You were removed from this Party Room.';
+            void releasePartyScreenWakeLock(`party_room_${payload!.room.id}_${currentUser.id}`);
             socketRef.current?.disconnect();
             socketRef.current = null;
             void partyRoomAudioEngine.disconnect().catch(() => {});
@@ -775,27 +851,93 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                 return [...prev.slice(-119), evt.chatMessage!];
               });
             }
-            setGiftBanner(evt);
-            if (giftBannerTimerRef.current) clearTimeout(giftBannerTimerRef.current);
-            giftBannerTimerRef.current = setTimeout(() => setGiftBanner(null), 3500);
 
-            setLatestGiftCelebration({
+            const now = Date.now();
+            const recipientKey =
+              evt.recipients.length > 1 ? 'all_seated' : evt.recipient?.id || 'host';
+            const recipientLabel =
+              evt.recipients.length > 1
+                ? `All Seated (${evt.recipients.length})`
+                : evt.recipient?.name || 'Host';
+            const comboGroupId =
+              evt.comboGroupId || `cg_${evt.sender.id}_${recipientKey}_${evt.gift.id}`;
+            const streamKey = `${evt.sender.id}:${recipientKey}:${evt.gift.id}:${comboGroupId}`;
+            const qty = Math.max(1, Number(evt.quantity) || 1);
+            const unitPrice = Number(evt.gift?.coins || 0);
+            const eventCoins = unitPrice * qty * Math.max(1, evt.recipients.length);
+
+            // Upsert independent live combo stream (6+ simultaneous senders NEVER overwrite each other)
+            setActiveGiftBanners((prev) => {
+              const existingIdx = prev.findIndex((b) => b.streamKey === streamKey);
+              if (existingIdx >= 0) {
+                const existing = prev[existingIdx];
+                const updated: ActivePartyGiftComboBanner = {
+                  ...existing,
+                  eventId: evt.eventId,
+                  quantity: qty,
+                  comboCount: Math.max(existing.comboCount + 1, Number(evt.comboCount) || 1),
+                  totalGiftsInCombo: existing.totalGiftsInCombo + qty,
+                  totalCoinsInCombo: existing.totalCoinsInCombo + eventCoins,
+                  pulseKey: existing.pulseKey + 1,
+                  updatedAt: now,
+                  expiresAt: now + 4500,
+                };
+                const next = [...prev];
+                next[existingIdx] = updated;
+                return next;
+              }
+              const freshBanner: ActivePartyGiftComboBanner = {
+                streamKey,
+                eventId: evt.eventId,
+                comboGroupId,
+                senderId: evt.sender.id,
+                senderName: evt.sender.name,
+                senderAvatar: evt.sender.avatar,
+                recipientLabel,
+                giftId: evt.gift.id,
+                giftName: evt.gift.name,
+                giftIcon: evt.gift.icon,
+                giftThumbnailUrl: evt.gift.thumbnailUrl,
+                quantity: qty,
+                comboCount: Math.max(1, Number(evt.comboCount) || 1),
+                totalGiftsInCombo: qty,
+                totalCoinsInCombo: eventCoins,
+                pulseKey: 1,
+                updatedAt: now,
+                expiresAt: now + 4500,
+              };
+              return [freshBanner, ...prev].slice(0, 12);
+            });
+
+            // Independent expiry timer per sender+recipient+gift combo stream
+            const prevTimer = giftBannerTimersRef.current.get(streamKey);
+            if (prevTimer) clearTimeout(prevTimer);
+            const expiryTimer = setTimeout(() => {
+              giftBannerTimersRef.current.delete(streamKey);
+              setActiveGiftBanners((prev) => prev.filter((b) => b.streamKey !== streamKey));
+            }, 4500);
+            giftBannerTimersRef.current.set(streamKey, expiryTimer);
+
+            // Append into non-dropping celebration queue so simultaneous gifts in the same frame NEVER overwrite
+            const celebrationEvent: GiftCelebrationEvent = {
               id: evt.eventId,
               gift: evt.gift,
-              quantity: evt.quantity || 1,
+              quantity: qty,
               sender: evt.sender.name,
               senderId: evt.sender.id,
               senderAvatar: evt.sender.avatar,
-              recipient:
-                evt.recipients.length > 1
-                  ? `All Seated (${evt.recipients.length})`
-                  : evt.recipient.name,
-              recipientId: evt.recipient.id,
+              recipient: recipientLabel,
+              recipientId: evt.recipient?.id,
               ...(evt.recipients.length > 1
                 ? { recipientCount: evt.recipients.length, isSendToAll: true }
                 : {}),
-              ...(evt.comboCount ? { comboCount: evt.comboCount } : {}),
-              timestamp: evt.timestamp || Date.now(),
+              comboCount: Math.max(1, Number(evt.comboCount) || 1),
+              comboGroupId,
+              timestamp: evt.timestamp || now,
+            };
+            setGiftCelebrationQueue((prev) => {
+              if (prev.some((item) => item.id === celebrationEvent.id)) return prev;
+              return [...prev.slice(-47), celebrationEvent];
             });
           },
           onSpeaking: ({ userId, level }) => {
@@ -853,10 +995,6 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
               showToast(
                 `Seat request approved! You are on Seat #${(seatIndex ?? 0) + 1}.`
               );
-              void partyRoomService
-                .fetchRtcCredentials(payload!.room.id, currentUser.id)
-                .then((creds) => partyRoomAudioEngine.updateRole('guest', creds))
-                .catch(() => {});
             } else {
               showToast('Host declined your seat request.');
             }
@@ -870,19 +1008,11 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                 ? 'VIP seat updated. You are now listening.'
                 : 'Host moved you to Listener.'
             );
-            void partyRoomService
-              .fetchRtcCredentials(payload!.room.id, currentUser.id)
-              .then((creds) => partyRoomAudioEngine.updateRole('listener', creds))
-              .catch(() => {});
           },
           onVipUpdated: ({ vipSeat }) => {
             if (cancelled) return;
             if (vipSeat?.id === currentUser.id) {
               showToast('You have been assigned to the VIP seat!');
-              void partyRoomService
-                .fetchRtcCredentials(payload!.room.id, currentUser.id)
-                .then((creds) => partyRoomAudioEngine.updateRole('vip', creds))
-                .catch(() => {});
             }
           },
           onLayoutUpdated: ({ guestSeatCount: nextCount }) => {
@@ -900,6 +1030,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
           onClosed: (reason) => {
             if (cancelled || exitingRef.current) return;
             exitingRef.current = true;
+            void releasePartyScreenWakeLock(`party_room_${payload!.room.id}_${currentUser.id}`);
             showToast(reason || 'Party room ended.');
             socketRef.current?.disconnect();
             void partyRoomAudioEngine.disconnect().catch(() => {});
@@ -934,17 +1065,21 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     return () => {
       cancelled = true;
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-      if (giftBannerTimerRef.current) clearTimeout(giftBannerTimerRef.current);
+      for (const timer of giftBannerTimersRef.current.values()) {
+        clearTimeout(timer);
+      }
+      giftBannerTimersRef.current.clear();
       socketRef.current?.disconnect();
       socketRef.current = null;
       if (!exitingRef.current) {
+        void releasePartyScreenWakeLock(`party_room_${initialRoom.id}_${currentUser.id}`);
         void partyRoomAudioEngine.disconnect().catch(() => {});
         void partyRoomService.leaveRoom(initialRoom.id, currentUser.id, false);
       }
     };
   }, [initialRoom.id, currentUser.id, showToast]);
 
-  // Sync RTC speaker role seamlessly if user is promoted to VIP/Guest or demoted to Listener
+  // Serialized RTC speaker role synchronization (single source of truth for WS-driven promotions/demotions)
   // NEVER touches RTC when switching between Guest Seats or changing 4/8/12/16 layouts!
   useEffect(() => {
     const prevWasSpeaker =
@@ -954,18 +1089,17 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     const nowIsSpeaker = isLocalSpeaker;
     lastRoleRef.current = myRole;
 
-    if (!prevWasSpeaker && nowIsSpeaker) {
-      void partyRoomService
-        .fetchRtcCredentials(roomId, currentUser.id)
-        .then((creds) => partyRoomAudioEngine.updateRole(myRole, creds))
-        .catch(() => {});
-    } else if (prevWasSpeaker && !nowIsSpeaker) {
-      void partyRoomService
-        .fetchRtcCredentials(roomId, currentUser.id)
-        .then((creds) => partyRoomAudioEngine.updateRole('listener', creds))
-        .catch(() => {});
-    }
-  }, [myRole, isLocalSpeaker, roomId, currentUser.id]);
+    if (prevWasSpeaker === nowIsSpeaker) return;
+
+    const targetRole: PartyParticipantRole = nowIsSpeaker ? myRole : 'listener';
+    const muted = nowIsSpeaker ? isLocalHostMuted : true;
+    roleSyncQueueRef.current = roleSyncQueueRef.current
+      .then(async () => {
+        const creds = await partyRoomService.fetchRtcCredentials(roomId, currentUser.id);
+        await partyRoomAudioEngine.updateRole(targetRole, creds, { muted });
+      })
+      .catch(() => {});
+  }, [myRole, isLocalSpeaker, isLocalHostMuted, roomId, currentUser.id]);
 
   // Decay stale remote speaking animations cleanly
   useEffect(() => {
@@ -1030,10 +1164,18 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
       showToast('Your microphone is muted by the Host.');
       return;
     }
+    // Instant local mic toggle (zero network-wait lag), then sync authoritative server state
     try {
-      await partyRoomService.setSelfMicMuted(roomId, currentUser.id, nextMuted);
       await partyRoomAudioEngine.setMicMuted(nextMuted);
     } catch (err: any) {
+      showToast(err?.message || 'Could not update microphone.');
+      return;
+    }
+    try {
+      await partyRoomService.setSelfMicMuted(roomId, currentUser.id, nextMuted);
+    } catch (err: any) {
+      // Roll back local mic only if backend rejects (e.g., host muted concurrently)
+      await partyRoomAudioEngine.setMicMuted(!nextMuted).catch(() => {});
       showToast(err?.message || 'Could not update microphone.');
     }
   };
@@ -1045,6 +1187,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
   const handleTakeSeat = async (seatIndex?: number) => {
     try {
       const res = await partyRoomService.takeSeat(roomId, currentUser, seatIndex);
+      lastRoleRef.current = 'guest';
       setRoom(res.room);
       setParticipants(res.participants);
       await partyRoomAudioEngine.updateRole('guest', res.rtcCredentials, {
@@ -1059,6 +1202,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
   const handleLeaveSeat = async () => {
     try {
       const res = await partyRoomService.leaveSeat(roomId, currentUser.id);
+      lastRoleRef.current = 'listener';
       setRoom(res.room);
       setParticipants(res.participants);
       await partyRoomAudioEngine.updateRole('listener', res.rtcCredentials);
@@ -1102,6 +1246,9 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
         currentUser,
         accept ? 'accept_invite' : 'decline_invite'
       );
+      if (accept && res.rtcCredentials) {
+        lastRoleRef.current = 'guest';
+      }
       setRoom(res.room);
       if (accept && res.rtcCredentials) {
         await partyRoomAudioEngine.updateRole('guest', res.rtcCredentials, {
@@ -1663,6 +1810,10 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     }
   };
 
+  const handleGiftCelebrationFinished = useCallback((finishedEventId: string) => {
+    setGiftCelebrationQueue((prev) => prev.filter((item) => item.id !== finishedEventId));
+  }, []);
+
   const handleSendRoomGift = async (
     gift: GiftItem,
     quantity: number,
@@ -1673,6 +1824,9 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     if (result && result.success) {
       const eventId =
         result.transactionId || `pgift_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      const recipientKey = recipients.length > 1 ? 'all_seated' : recipients[0]?.id || room.host.id;
+      const comboGroupId =
+        options?.comboGroupId || `cg_${currentUser.id}_${recipientKey}_${gift.id}_${Date.now()}`;
       void partyRoomService
         .broadcastGift(roomId, {
           eventId,
@@ -1681,6 +1835,8 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
           gift,
           quantity: Math.max(1, result.actualRoundsSent || quantity),
           comboCount: options?.comboCount || 1,
+          comboGroupId,
+          comboSequence: options?.comboCount || 1,
         })
         .catch(() => {});
     }
@@ -1827,14 +1983,15 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
       {/* Voice-Safe Synchronized YouTube Music Audio Engine */}
       {youtubeAudioSyncNode}
 
-      {/* Voice-Safe Full-Screen Gift Overlay */}
+      {/* Voice-Safe Full-Screen Gift Overlay (non-dropping concurrent queue) */}
       <FullScreenGiftOverlay
-        latestEvent={latestGiftCelebration}
+        incomingEvents={giftCelebrationQueue}
         scopeId={roomId}
         isVisible={!isMinimized}
         isAppMuted={audioSnap.isSpeakerMuted}
         positionMode="absolute"
         voiceSafeAudio={true}
+        onEventFinished={handleGiftCelebrationFinished}
       />
 
       {/* Lightweight Toast */}
@@ -2087,24 +2244,27 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
           </div>
         )}
 
-        {/* Lightweight Live Gift Banner */}
-        {giftBanner && (
-          <div className="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-gradient-to-r from-purple-600/30 to-pink-500/25 border border-pink-300/30 backdrop-blur-md text-xs">
-            <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            <p className="truncate text-white/95">
-              <strong className="font-bold">{giftBanner.sender.name}</strong> sent{' '}
-              <span className="font-bold text-amber-200">
-                {giftBanner.quantity}× {giftBanner.gift.name}
-              </span>{' '}
-              to{' '}
-              <strong className="font-semibold">
-                {giftBanner.recipients.length > 1
-                  ? `All Seated (${giftBanner.recipients.length})`
-                  : giftBanner.recipient.name}
-              </strong>
-            </p>
+        {/* Actionable Voice Recovery Banner (Only when RTC failed after retries) */}
+        {audioSnap.connectionState === 'error' && (
+          <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-amber-500/20 border border-amber-400/40 backdrop-blur-md text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="w-4 h-4 text-amber-300 shrink-0" />
+              <span className="text-amber-100 font-semibold truncate">
+                {audioSnap.lastError || 'Voice connection interrupted — tap to reconnect'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void partyRoomAudioEngine.forceReconnect()}
+              className="px-3 py-1 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-[11px] shrink-0 transition-colors"
+            >
+              Reconnect
+            </button>
           </div>
         )}
+
+        {/* Concurrent Multi-Sender Live Gift Combo Stack (supports 6+ simultaneous senders independently) */}
+        <PartyConcurrentGiftBanners banners={activeGiftBanners} maxVisible={6} />
 
         {/* Compact Synced YouTube Now-Playing Mini-Bar */}
         {activeMusicTrack && (

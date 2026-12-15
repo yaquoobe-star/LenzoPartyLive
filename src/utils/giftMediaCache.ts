@@ -3,6 +3,7 @@ import { db } from '../firebase';
 import { GiftItem } from '../types';
 import { PREMIUM_ANIMATED_GIFTS } from '../data/giftCatalog';
 import { DEFAULT_BACKEND_API_ORIGIN, resolveMediaUrl } from './apiConfig';
+import { getEffectiveNetworkTier, isLowBandwidthNetwork } from './networkQuality';
 
 export const FIRESTORE_GIFT_MEDIA_PREFIX = 'firestore_gift_media://';
 
@@ -396,6 +397,17 @@ export function preloadAllGiftAssets(
 ): void {
   if (typeof window === 'undefined') return;
 
+  const netTier = getEffectiveNetworkTier();
+  // On 2G/3G/Save-Data connections, warm lightweight thumbnails only and load full-screen gift
+  // animations strictly on-demand so live voice audio stays smooth and mobile data is conserved.
+  gifts.forEach((g) => {
+    if (g.thumbnailUrl) preloadGiftThumbnail(g.thumbnailUrl);
+  });
+
+  if (!options?.force && isLowBandwidthNetwork()) {
+    return;
+  }
+
   const mediaUrls = Array.from(
     new Set(
       gifts
@@ -411,26 +423,25 @@ export function preloadAllGiftAssets(
     )
   );
 
-  // Warm lightweight thumbnails immediately
-  gifts.forEach((g) => {
-    if (g.thumbnailUrl) preloadGiftThumbnail(g.thumbnailUrl);
-  });
-
   if (mediaUrls.length === 0) return;
+
+  // On medium mobile networks, pre-warm only top 4 gifts sequentially to avoid saturating downlink
+  const urlsToWarm = netTier === 'medium' ? mediaUrls.slice(0, 4) : mediaUrls;
+  const concurrency = netTier === 'medium' ? 1 : 2;
 
   const runQueue = () => {
     let cursor = 0;
-    const concurrency = 2;
 
     const worker = async () => {
-      while (cursor < mediaUrls.length) {
-        const nextUrl = mediaUrls[cursor++];
+      while (cursor < urlsToWarm.length) {
+        if (!options?.force && isLowBandwidthNetwork()) return;
+        const nextUrl = urlsToWarm[cursor++];
         if (!nextUrl || videoBlobUrlCache.has(nextUrl)) continue;
         await preloadGiftVideo(nextUrl, 'low');
       }
     };
 
-    for (let i = 0; i < Math.min(concurrency, mediaUrls.length); i++) {
+    for (let i = 0; i < Math.min(concurrency, urlsToWarm.length); i++) {
       void worker();
     }
   };

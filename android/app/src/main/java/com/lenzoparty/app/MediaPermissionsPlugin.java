@@ -8,6 +8,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -17,6 +18,8 @@ import android.media.MediaFormat;
 import android.media.MediaMuxer;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.view.Window;
@@ -50,8 +53,6 @@ import java.util.concurrent.Executors;
     permissions = {
         @Permission(alias = "camera", strings = { Manifest.permission.CAMERA }),
         @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO }),
-        @Permission(alias = "mediaAudio", strings = { Manifest.permission.READ_MEDIA_AUDIO }),
-        @Permission(alias = "mediaVideo", strings = { Manifest.permission.READ_MEDIA_VIDEO }),
         @Permission(alias = "legacyStorage", strings = { Manifest.permission.READ_EXTERNAL_STORAGE })
     }
 )
@@ -59,8 +60,34 @@ public class MediaPermissionsPlugin extends Plugin {
     private static final long MAX_PARTY_MEDIA_BYTES = 200L * 1024L * 1024L;
     private static final int MAX_CACHED_PARTY_FILES = 10;
     private AudioFocusRequest activeFocusRequest = null;
+    private AudioDeviceCallback activeAudioDeviceCallback = null;
+    private volatile boolean communicationModeActive = false;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService mediaIoExecutor = Executors.newSingleThreadExecutor();
     private volatile String pendingMediaKind = "audio";
+
+    private final AudioManager.OnAudioFocusChangeListener audioFocusChangeListener = focusChange -> {
+        if (!communicationModeActive) {
+            return;
+        }
+        Context ctx = getContext();
+        if (ctx == null) {
+            return;
+        }
+        AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) {
+            return;
+        }
+        if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+            try {
+                am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+                am.setMicrophoneMute(false);
+                applyPreferredCommunicationRoute(am);
+            } catch (Exception ignored) {
+                // Best-effort voice route recovery after focus gain
+            }
+        }
+    };
 
     private JSObject buildStatusObject(boolean requestedBefore) {
         Activity activity = getActivity();
@@ -192,6 +219,58 @@ public class MediaPermissionsPlugin extends Plugin {
         return false;
     }
 
+    private void applyPreferredCommunicationRoute(AudioManager audioManager) {
+        boolean hasHeadset = isExternalHeadsetConnected(audioManager);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (!hasHeadset) {
+                AudioDeviceInfo speakerDevice = null;
+                for (AudioDeviceInfo dev : audioManager.getAvailableCommunicationDevices()) {
+                    if (dev.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+                        speakerDevice = dev;
+                        break;
+                    }
+                }
+                if (speakerDevice != null) {
+                    audioManager.setCommunicationDevice(speakerDevice);
+                }
+                audioManager.setSpeakerphoneOn(true);
+            } else {
+                AudioDeviceInfo preferredHeadset = null;
+                for (AudioDeviceInfo dev : audioManager.getAvailableCommunicationDevices()) {
+                    int type = dev.getType();
+                    if (
+                        type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                        type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                        type == AudioDeviceInfo.TYPE_USB_HEADSET ||
+                        type == AudioDeviceInfo.TYPE_WIRED_HEADSET
+                    ) {
+                        preferredHeadset = dev;
+                        break;
+                    }
+                }
+                if (preferredHeadset != null) {
+                    audioManager.setCommunicationDevice(preferredHeadset);
+                } else {
+                    audioManager.clearCommunicationDevice();
+                }
+                audioManager.setSpeakerphoneOn(false);
+            }
+        } else {
+            audioManager.setSpeakerphoneOn(!hasHeadset);
+        }
+    }
+
+    private void unregisterAudioDeviceCallbackIfNeeded(AudioManager audioManager) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && activeAudioDeviceCallback != null) {
+            try {
+                audioManager.unregisterAudioDeviceCallback(activeAudioDeviceCallback);
+            } catch (Exception ignored) {
+                // ignore
+            }
+            activeAudioDeviceCallback = null;
+        }
+    }
+
     @PluginMethod
     public void setCommunicationAudioMode(PluginCall call) {
         boolean enabled = Boolean.TRUE.equals(call.getBoolean("enabled", true));
@@ -204,6 +283,7 @@ public class MediaPermissionsPlugin extends Plugin {
             AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
             if (audioManager != null) {
                 if (enabled) {
+                    communicationModeActive = true;
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         if (activeFocusRequest != null) {
                             try {
@@ -220,8 +300,15 @@ public class MediaPermissionsPlugin extends Plugin {
                         activeFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                             .setAudioAttributes(attrs)
                             .setAcceptsDelayedFocusGain(true)
+                            .setOnAudioFocusChangeListener(audioFocusChangeListener, mainHandler)
                             .build();
                         audioManager.requestAudioFocus(activeFocusRequest);
+                    } else {
+                        audioManager.requestAudioFocus(
+                            audioFocusChangeListener,
+                            AudioManager.STREAM_VOICE_CALL,
+                            AudioManager.AUDIOFOCUS_GAIN
+                        );
                     }
                     audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
                     audioManager.setMicrophoneMute(false);
@@ -235,29 +322,39 @@ public class MediaPermissionsPlugin extends Plugin {
                     } catch (Exception ignored) {
                         // Best-effort volume check
                     }
-                    // Route to speakerphone when no wired or Bluetooth headset is connected (including Android 12+ API 31+)
-                    boolean hasHeadset = isExternalHeadsetConnected(audioManager);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        if (!hasHeadset) {
-                            AudioDeviceInfo speakerDevice = null;
-                            for (AudioDeviceInfo dev : audioManager.getAvailableCommunicationDevices()) {
-                                if (dev.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
-                                    speakerDevice = dev;
-                                    break;
+                    // Route to speakerphone or active Bluetooth/wired headset dynamically
+                    applyPreferredCommunicationRoute(audioManager);
+
+                    // Watch headset/Bluetooth connect & disconnect while inside live/party room
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && activeAudioDeviceCallback == null) {
+                        activeAudioDeviceCallback = new AudioDeviceCallback() {
+                            @Override
+                            public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+                                if (communicationModeActive) {
+                                    try {
+                                        applyPreferredCommunicationRoute(audioManager);
+                                    } catch (Exception ignored) {
+                                        // ignore
+                                    }
                                 }
                             }
-                            if (speakerDevice != null) {
-                                audioManager.setCommunicationDevice(speakerDevice);
+
+                            @Override
+                            public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+                                if (communicationModeActive) {
+                                    try {
+                                        applyPreferredCommunicationRoute(audioManager);
+                                    } catch (Exception ignored) {
+                                        // ignore
+                                    }
+                                }
                             }
-                            audioManager.setSpeakerphoneOn(true);
-                        } else {
-                            audioManager.clearCommunicationDevice();
-                            audioManager.setSpeakerphoneOn(false);
-                        }
-                    } else {
-                        audioManager.setSpeakerphoneOn(!hasHeadset);
+                        };
+                        audioManager.registerAudioDeviceCallback(activeAudioDeviceCallback, mainHandler);
                     }
                 } else {
+                    communicationModeActive = false;
+                    unregisterAudioDeviceCallbackIfNeeded(audioManager);
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         try {
                             audioManager.clearCommunicationDevice();
@@ -270,6 +367,8 @@ public class MediaPermissionsPlugin extends Plugin {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activeFocusRequest != null) {
                         audioManager.abandonAudioFocusRequest(activeFocusRequest);
                         activeFocusRequest = null;
+                    } else {
+                        audioManager.abandonAudioFocus(audioFocusChangeListener);
                     }
                 }
             }
@@ -333,18 +432,13 @@ public class MediaPermissionsPlugin extends Plugin {
         String kind = call.getString("mediaKind", "audio");
         this.pendingMediaKind = "video".equalsIgnoreCase(kind) ? "video" : "audio";
 
-        // Request Android runtime media permission on first use so gallery/media providers grant access seamlessly;
-        // ACTION_OPEN_DOCUMENT (SAF) also grants per-URI read permission even if user declines broad library access.
-        String alias;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            alias = "video".equals(this.pendingMediaKind) ? "mediaVideo" : "mediaAudio";
-        } else {
-            alias = "legacyStorage";
-        }
-
-        if (getPermissionState(alias) != PermissionState.GRANTED) {
-            requestPermissionForAlias(alias, call, "partyMediaPermissionCallback");
-            return;
+        // Google Play Policy: On Android 13+ (API 33+), use the System Document/Media Picker
+        // (ACTION_OPEN_DOCUMENT / SAF) directly with zero broad READ_MEDIA_* permissions.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            if (getPermissionState("legacyStorage") != PermissionState.GRANTED) {
+                requestPermissionForAlias("legacyStorage", call, "partyMediaPermissionCallback");
+                return;
+            }
         }
 
         launchPartyMediaDocumentPicker(call, this.pendingMediaKind);
@@ -795,6 +889,33 @@ public class MediaPermissionsPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        communicationModeActive = false;
+        try {
+            Context context = getContext();
+            if (context != null) {
+                AudioManager audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
+                if (audioManager != null) {
+                    unregisterAudioDeviceCallbackIfNeeded(audioManager);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        try {
+                            audioManager.clearCommunicationDevice();
+                        } catch (Exception ignored) {
+                            // ignore
+                        }
+                    }
+                    audioManager.setSpeakerphoneOn(false);
+                    audioManager.setMode(AudioManager.MODE_NORMAL);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && activeFocusRequest != null) {
+                        audioManager.abandonAudioFocusRequest(activeFocusRequest);
+                        activeFocusRequest = null;
+                    } else {
+                        audioManager.abandonAudioFocus(audioFocusChangeListener);
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // ignore
+        }
         try {
             mediaIoExecutor.shutdownNow();
         } catch (Exception ignored) {

@@ -9,6 +9,7 @@
 import { doc, setDoc, deleteDoc, collection, onSnapshot, query } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { apiFetch, getWsUrl } from '../utils/apiConfig';
+import { isLowBandwidthNetwork } from '../utils/networkQuality';
 import type {
   GiftItem,
   HostModeratorRecord,
@@ -150,6 +151,8 @@ export interface PartyGiftBroadcastEvent {
   quantity: number;
   totalCoins: number;
   comboCount?: number;
+  comboGroupId?: string;
+  comboSequence?: number;
   timestamp: number;
   chatMessage?: PartyChatMessage;
 }
@@ -884,6 +887,8 @@ export const partyRoomService = {
       gift: GiftItem;
       quantity: number;
       comboCount?: number;
+      comboGroupId?: string;
+      comboSequence?: number;
     }
   ): Promise<{ giftEvent?: PartyGiftBroadcastEvent; duplicate?: boolean }> {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/gift`, {
@@ -898,6 +903,8 @@ export const partyRoomService = {
         gift: params.gift,
         quantity: params.quantity,
         comboCount: params.comboCount || 1,
+        comboGroupId: params.comboGroupId || undefined,
+        comboSequence: params.comboSequence || params.comboCount || 1,
       }),
     });
     return parseJsonOrThrow(res, 'Could not broadcast gift');
@@ -978,8 +985,13 @@ export interface PartyRoomSocketHandlers {
     room: PartyRoomState;
     participants: PartyParticipantRecord[];
     messages: PartyChatMessage[];
+    stateVersion?: number;
   }) => void;
-  onState?: (payload: { room: PartyRoomState; participants: PartyParticipantRecord[] }) => void;
+  onState?: (payload: {
+    room: PartyRoomState;
+    participants: PartyParticipantRecord[];
+    stateVersion?: number;
+  }) => void;
   onParticipantJoined?: (payload: {
     participant: PartyParticipantRecord;
     isFreshJoin?: boolean;
@@ -1018,6 +1030,9 @@ export interface PartyRoomSocketHandlers {
   onSocketStatus?: (connected: boolean) => void;
 }
 
+const WS_HEARTBEAT_INTERVAL_MS = 10_000;
+const WS_STALE_SOCKET_TIMEOUT_MS = 23_000;
+
 export class PartyRoomSocketClient {
   private ws: WebSocket | null = null;
   private roomId: string;
@@ -1027,13 +1042,99 @@ export class PartyRoomSocketClient {
   private reconnectAttempts = 0;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  private lastServerActivityAt = Date.now();
   private lastSpeakingSentAt = 0;
   private lastSpeakingLevel = 0;
+  private lifecycleBound = false;
 
   constructor(roomId: string, userId: string, handlers: PartyRoomSocketHandlers) {
     this.roomId = roomId;
     this.userId = userId;
     this.handlers = handlers;
+    this.bindLifecycleListeners();
+    this.connect();
+  }
+
+  private handleOnline = () => {
+    if (this.closedByCaller) return;
+    this.reconnectAttempts = 0;
+    if (!this.ws || this.ws.readyState === WebSocket.CLOSED || this.ws.readyState === WebSocket.CLOSING) {
+      if (this.reconnectTimer) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+      this.connect();
+    } else if (this.ws.readyState === WebSocket.OPEN) {
+      // Probe open socket immediately after Wi-Fi/cellular handoff; if stale, watchdog will recycle it
+      this.sendHeartbeat();
+    }
+  };
+
+  private handleVisibilityChange = () => {
+    if (this.closedByCaller || typeof document === 'undefined' || document.visibilityState !== 'visible') {
+      return;
+    }
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      this.forceReconnect();
+      return;
+    }
+    if (Date.now() - this.lastServerActivityAt > WS_STALE_SOCKET_TIMEOUT_MS) {
+      this.forceReconnect();
+      return;
+    }
+    // Re-subscribe to refresh authoritative room state & clear any server grace timers
+    try {
+      this.ws.send(
+        JSON.stringify({
+          type: 'subscribe_party_room',
+          roomId: this.roomId,
+          userId: this.userId,
+        })
+      );
+      this.sendHeartbeat();
+    } catch {
+      this.forceReconnect();
+    }
+  };
+
+  private bindLifecycleListeners() {
+    if (this.lifecycleBound || typeof window === 'undefined') return;
+    this.lifecycleBound = true;
+    window.addEventListener('online', this.handleOnline);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
+  }
+
+  private unbindLifecycleListeners() {
+    if (!this.lifecycleBound || typeof window === 'undefined') return;
+    this.lifecycleBound = false;
+    window.removeEventListener('online', this.handleOnline);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    }
+  }
+
+  public forceReconnect() {
+    if (this.closedByCaller) return;
+    this.stopHeartbeat();
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (this.ws) {
+      const oldWs = this.ws;
+      this.ws = null;
+      try {
+        oldWs.onclose = null;
+        oldWs.onerror = null;
+        oldWs.onmessage = null;
+        oldWs.close();
+      } catch {
+        // ignore
+      }
+    }
+    this.reconnectAttempts = 0;
     this.connect();
   }
 
@@ -1049,6 +1150,7 @@ export class PartyRoomSocketClient {
           return;
         }
         this.reconnectAttempts = 0;
+        this.lastServerActivityAt = Date.now();
         this.handlers.onSocketStatus?.(true);
         ws.send(JSON.stringify({ type: 'auth', userId: this.userId }));
         ws.send(
@@ -1063,11 +1165,13 @@ export class PartyRoomSocketClient {
 
       ws.onmessage = (evt) => {
         if (this.closedByCaller || this.ws !== ws) return;
+        this.lastServerActivityAt = Date.now();
         try {
           const parsed = JSON.parse(String(evt.data || '{}'));
           const event = parsed.event;
           const payload = parsed.payload;
           if (!event || !payload) return;
+          if (event === 'party:heartbeat_ack' || event === 'pong') return;
           if (payload.roomId && payload.roomId !== this.roomId) return;
 
           switch (event) {
@@ -1163,10 +1267,9 @@ export class PartyRoomSocketClient {
     }
   }
 
-  private startHeartbeat() {
-    this.stopHeartbeat();
-    this.heartbeatTimer = setInterval(() => {
-      if (this.ws?.readyState === WebSocket.OPEN) {
+  private sendHeartbeat() {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      try {
         this.ws.send(
           JSON.stringify({
             type: 'party:heartbeat',
@@ -1174,8 +1277,27 @@ export class PartyRoomSocketClient {
             userId: this.userId,
           })
         );
+      } catch {
+        this.forceReconnect();
       }
-    }, 15_000);
+    }
+  }
+
+  private startHeartbeat() {
+    this.stopHeartbeat();
+    this.heartbeatTimer = setInterval(() => {
+      if (this.closedByCaller) return;
+      if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+        this.forceReconnect();
+        return;
+      }
+      // Detect half-open silent TCP sockets on mobile Wi-Fi <-> 4G/5G switches before the 45s grace expires
+      if (Date.now() - this.lastServerActivityAt > WS_STALE_SOCKET_TIMEOUT_MS) {
+        this.forceReconnect();
+        return;
+      }
+      this.sendHeartbeat();
+    }, WS_HEARTBEAT_INTERVAL_MS);
   }
 
   private stopHeartbeat() {
@@ -1188,19 +1310,26 @@ export class PartyRoomSocketClient {
   private scheduleReconnect() {
     if (this.closedByCaller || this.reconnectTimer) return;
     this.reconnectAttempts += 1;
-    const delayMs = Math.min(6000, 450 * Math.pow(1.6, Math.min(this.reconnectAttempts, 6)));
+    const baseDelay = Math.min(5000, 400 * Math.pow(1.55, Math.min(this.reconnectAttempts, 6)));
+    const jitter = Math.floor(Math.random() * 250);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       this.connect();
-    }, delayMs);
+    }, baseDelay + jitter);
   }
 
   public sendSpeakingLevel(level: number) {
-    const cleanLevel = Math.round(Math.max(0, Math.min(100, level)));
+    const rawLevel = Math.round(Math.max(0, Math.min(100, level)));
+    // Clean noise-gate floor so ambient mic hiss never sends unnecessary WebSocket traffic
+    const cleanLevel = rawLevel <= 5 ? 0 : rawLevel;
     const now = Date.now();
     const isSilenceDrop = cleanLevel === 0 && this.lastSpeakingLevel > 0;
     const isSpeechStart = cleanLevel > 5 && this.lastSpeakingLevel <= 5;
-    if (!isSilenceDrop && !isSpeechStart && now - this.lastSpeakingSentAt < 180) return;
+    const minIntervalMs = isLowBandwidthNetwork() ? 420 : 220;
+    if (!isSilenceDrop && !isSpeechStart) {
+      if (now - this.lastSpeakingSentAt < minIntervalMs) return;
+      if (Math.abs(cleanLevel - this.lastSpeakingLevel) < 8) return;
+    }
     if (cleanLevel === 0 && this.lastSpeakingLevel === 0) return;
     this.lastSpeakingSentAt = now;
     this.lastSpeakingLevel = cleanLevel;
@@ -1232,6 +1361,7 @@ export class PartyRoomSocketClient {
 
   public disconnect() {
     this.closedByCaller = true;
+    this.unbindLifecycleListeners();
     this.stopHeartbeat();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);

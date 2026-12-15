@@ -3,6 +3,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { apiFetch } from '../utils/apiConfig';
 import { NativeGoogleAuth } from './nativeGoogleAuthPlugin';
+import { checkLiveGooglePlayUpdate } from './playUpdatePlugin';
 import {
   CENTRAL_RELEASE_CONFIG,
   ClientPlatform,
@@ -118,6 +119,13 @@ export async function checkBackendVersionCompatibility(): Promise<BackendVersion
     params.set('versionCode', String(client.versionCode));
   }
 
+  // On Android, query Google Play Store directly (AppUpdateManager) in parallel with /api/version.
+  // The exact moment a new release goes live on Google Play Store, Play Core reports UPDATE_AVAILABLE
+  // with availableVersionCode > installedVersionCode, automatically activating the blocking Update App gate.
+  const playCheckPromise =
+    client.platform === 'android' ? checkLiveGooglePlayUpdate() : Promise.resolve(null);
+
+  let backendResult: BackendVersionCheckResult | null = null;
   try {
     const resp = await apiFetch(`/api/version?${params.toString()}`, {
       method: 'GET',
@@ -150,7 +158,7 @@ export async function checkBackendVersionCompatibility(): Promise<BackendVersion
           playStoreUrl: String(data.playStoreUrl || CENTRAL_RELEASE_CONFIG.playStoreUrl),
           releaseDate: String(data.releaseDate || CENTRAL_RELEASE_CONFIG.releaseDate),
         };
-        return {
+        backendResult = {
           evaluation,
           backendReachable: true,
           policySource: String(data.policySource || 'backend'),
@@ -161,7 +169,68 @@ export async function checkBackendVersionCompatibility(): Promise<BackendVersion
       }
     }
   } catch {
-    // Fall through to safe Firestore check / unavailable notice
+    // Fall through to live Play Core / Firestore fallback
+  }
+
+  const playCheck = await playCheckPromise;
+  const installedCode =
+    (typeof playCheck?.currentVersionCode === 'number' && playCheck.currentVersionCode > 0
+      ? playCheck.currentVersionCode
+      : client.versionCode) || CENTRAL_RELEASE_CONFIG.versionCode;
+  const installedName =
+    (playCheck?.currentVersionName && playCheck.currentVersionName.trim()) || client.versionName;
+
+  // Authoritative Live Google Play Store detection: if Google Play has a newer live build,
+  // immediately block app usage with the "Update App" screen until the user updates from Google Play.
+  if (
+    client.platform === 'android' &&
+    playCheck?.checkedViaPlayCore &&
+    playCheck.updateAvailable &&
+    typeof playCheck.availableVersionCode === 'number' &&
+    playCheck.availableVersionCode > installedCode
+  ) {
+    const baseEval = backendResult?.evaluation;
+    const basePolicy = getDefaultVersionPolicy();
+    const latestCode = Math.max(
+      playCheck.availableVersionCode,
+      baseEval?.latestVersionCode || 0
+    );
+    const latestName =
+      baseEval && baseEval.latestVersionCode >= playCheck.availableVersionCode
+        ? baseEval.latestVersionName
+        : basePolicy.latestVersionName;
+    return {
+      evaluation: {
+        platform: 'android',
+        status: 'mandatory_update',
+        compatible: false,
+        updateRecommended: true,
+        updateMandatory: true,
+        message:
+          'A new update of Lenzo Party is now live on Google Play Store. Please update the app to continue.',
+        clientVersionName: installedName,
+        clientVersionCode: installedCode,
+        latestVersionName: latestName,
+        latestVersionCode: latestCode,
+        minSupportedVersionName: latestName,
+        minSupportedVersionCode: latestCode,
+        latestWebVersion: baseEval?.latestWebVersion || basePolicy.latestWebVersion,
+        minSupportedWebVersion: baseEval?.minSupportedWebVersion || basePolicy.minSupportedWebVersion,
+        releaseChannel: baseEval?.releaseChannel || basePolicy.releaseChannel,
+        apiCompatibilityVersion: baseEval?.apiCompatibilityVersion || basePolicy.apiCompatibilityVersion,
+        roomSchemaVersion: baseEval?.roomSchemaVersion || basePolicy.roomSchemaVersion,
+        playStoreUrl:
+          playCheck.playStoreUrl || baseEval?.playStoreUrl || basePolicy.playStoreUrl,
+        releaseDate: baseEval?.releaseDate || basePolicy.releaseDate,
+      },
+      backendReachable: Boolean(backendResult?.backendReachable),
+      policySource: 'google_play_live',
+      releaseHistory: backendResult?.releaseHistory || CENTRAL_RELEASE_CONFIG.releaseHistory,
+    };
+  }
+
+  if (backendResult) {
+    return backendResult;
   }
 
   // Fallback: check Firestore /app_settings/global if signed in (never blocks on network errors)

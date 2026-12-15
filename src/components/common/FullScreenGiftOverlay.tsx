@@ -38,8 +38,8 @@ interface FullScreenGiftOverlayProps {
   onEventFinished?: (eventId: string) => void;
 }
 
-const MAX_QUEUE_SIZE = 20;
-const GLOBAL_SEEN_ID_LIMIT = 400;
+const MAX_QUEUE_SIZE = 36;
+const GLOBAL_SEEN_ID_LIMIT = 600;
 const EMOJI_GIFT_DURATION_MS = 3800;
 const VIDEO_SAFETY_TIMEOUT_MS = 14000;
 
@@ -277,7 +277,9 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
           item.comboGroupId &&
           curr.comboGroupId &&
           item.comboGroupId === curr.comboGroupId &&
-          item.gift.id === curr.gift.id
+          item.gift.id === curr.gift.id &&
+          (!item.senderId || !curr.senderId || item.senderId === curr.senderId) &&
+          (!item.recipientId || !curr.recipientId || item.recipientId === curr.recipientId)
         ) {
           const merged: GiftCelebrationEvent = {
             ...curr,
@@ -330,7 +332,11 @@ export const FullScreenGiftOverlay: React.FC<FullScreenGiftOverlayProps> = ({
         for (const item of remainingFresh) {
           if (item.comboGroupId) {
             const matchIdx = next.findIndex(
-              (q) => q.comboGroupId === item.comboGroupId && q.gift.id === item.gift.id
+              (q) =>
+                q.comboGroupId === item.comboGroupId &&
+                q.gift.id === item.gift.id &&
+                (!item.senderId || !q.senderId || q.senderId === item.senderId) &&
+                (!item.recipientId || !q.recipientId || q.recipientId === item.recipientId)
             );
             if (matchIdx >= 0) {
               next[matchIdx] = {

@@ -1,23 +1,23 @@
 {
   "appId": "com.lenzoparty.app",
   "appName": "Lenzo Party Live",
-  "versionName": "1.5.2",
-  "versionCode": 17000002,
+  "versionName": "1.5.3",
+  "versionCode": 17000003,
   "minSupportedVersion": "1.1.0",
   "minSupportedVersionCode": 16843293,
-  "latestSupportedVersion": "1.5.2",
-  "latestSupportedVersionCode": 17000002,
-  "webVersion": "1.5.2",
+  "latestSupportedVersion": "1.5.3",
+  "latestSupportedVersionCode": 17000003,
+  "webVersion": "1.5.3",
   "minSupportedWebVersion": "1.0.0",
-  "latestSupportedWebVersion": "1.5.2",
+  "latestSupportedWebVersion": "1.5.3",
   "releaseChannel": "production",
-  "releaseDate": "2026-12-13",
+  "releaseDate": "2026-12-15",
   "apiCompatibilityVersion": "2",
   "roomSchemaVersion": 2,
   "playStoreUrl": "https://play.google.com/store/apps/details?id=com.lenzoparty.app",
   "updateMessage": "A new version of Lenzo Party is available. Please update for the latest features.",
   "mandatoryUpdateMessage": "Your app version is no longer supported. Please update Lenzo Party to continue.",
-  "lastPreparedReleaseId": "release-1.5.2-17000002",
+  "lastPreparedReleaseId": "release-1.5.3-17000003",
   "releaseHistory": [
     {
       "releaseId": "release-1.0.9-16843293",
@@ -143,6 +143,21 @@
       "apiCompatibilityVersion": "2",
       "changes": [
         "Google Play Store production release v1.5.2 (versionCode 17000002)"
+      ],
+      "buildStatus": "prepared_ready_for_build",
+      "backendCompatibilityStatus": "verified_compatible"
+    },
+    {
+      "releaseId": "release-1.5.3-17000003",
+      "previousVersionName": "1.5.2",
+      "previousVersionCode": 17000002,
+      "versionName": "1.5.3",
+      "versionCode": 17000003,
+      "releaseDate": "2026-12-15",
+      "releaseChannel": "production",
+      "apiCompatibilityVersion": "2",
+      "changes": [
+        "Play Store policy compliance (Android 13+ System Picker without broad READ_MEDIA permissions, allowBackup=false, HTTPS-only WebView), clean Party Room voice with adaptive low-internet speech encoding (Opus FEC/DTX + Agora speech_low_quality), API gzip compression, and multi-user room/gifting/Keep-Screen-Awake upgrades"
       ],
       "buildStatus": "prepared_ready_for_build",
       "backendCompatibilityStatus": "verified_compatible"

@@ -30,13 +30,70 @@ import AgoraRTC, {
   type IRemoteAudioTrack,
 } from 'agora-rtc-sdk-ng';
 import { apiFetch } from '../utils/apiConfig';
-import { ensureNativeMediaPermissions } from '../utils/mediaDeviceHelper';
+import {
+  ensureNativeMediaPermissions,
+  setNativeLiveAudioMode,
+} from '../utils/mediaDeviceHelper';
+import { isLowBandwidthNetwork } from '../utils/networkQuality';
 import type { RtcEngineId, CloudflarePublishedTrackRecord } from '../shared/rtcEngineTypes';
 import {
   partyRoomService,
   type PartyParticipantRole,
   type PartyRtcCredentials,
 } from './partyRoomService';
+
+/**
+ * Optimizes WebRTC Opus SDP parameters for clean human voice and low-internet resilience:
+ * - useinbandfec=1: masks packet loss cleanly on weak mobile connections
+ * - usedtx=1: Discontinuous Transmission cuts bandwidth ~50-65% during silence
+ * - stereo=0;sprop-stereo=0: pure mono speech clarity at half the bitrate
+ * - maxaveragebitrate: 24 kbps on normal networks, 16 kbps on low/2G/3G networks
+ */
+function optimizeVoiceOpusSdp(sdp: string | undefined, lowBandwidth: boolean): string {
+  if (!sdp || typeof sdp !== 'string') return sdp || '';
+  const opusMatch = sdp.match(/a=rtpmap:(\d+)\s+opus\/48000\/2/i);
+  if (!opusMatch) return sdp;
+  const pt = opusMatch[1];
+  const targetBitrate = lowBandwidth ? 16000 : 24000;
+  const desiredParams: Record<string, string> = {
+    minptime: '10',
+    useinbandfec: '1',
+    usedtx: '1',
+    stereo: '0',
+    'sprop-stereo': '0',
+    maxaveragebitrate: String(targetBitrate),
+  };
+
+  const fmtpRegex = new RegExp(`(a=fmtp:${pt}\\s+)([^\\r\\n]+)`, 'i');
+  if (fmtpRegex.test(sdp)) {
+    return sdp.replace(fmtpRegex, (_full, prefix: string, paramsStr: string) => {
+      const map = new Map<string, string>();
+      for (const token of paramsStr.split(';')) {
+        const trimmed = token.trim();
+        if (!trimmed) continue;
+        const eqIdx = trimmed.indexOf('=');
+        if (eqIdx > 0) {
+          map.set(trimmed.slice(0, eqIdx).trim().toLowerCase(), trimmed.slice(eqIdx + 1).trim());
+        } else {
+          map.set(trimmed.toLowerCase(), '');
+        }
+      }
+      for (const [k, v] of Object.entries(desiredParams)) {
+        map.set(k, v);
+      }
+      const rebuilt = Array.from(map.entries())
+        .map(([k, v]) => (v === '' ? k : `${k}=${v}`))
+        .join(';');
+      return `${prefix}${rebuilt}`;
+    });
+  }
+
+  const rtpmapLineRegex = new RegExp(`(a=rtpmap:${pt}\\s+opus\\/48000\\/2\\r?\\n)`, 'i');
+  const fmtpParams = Object.entries(desiredParams)
+    .map(([k, v]) => `${k}=${v}`)
+    .join(';');
+  return sdp.replace(rtpmapLineRegex, `$1a=fmtp:${pt} ${fmtpParams}\r\n`);
+}
 
 export type PartyAudioConnectionState = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'error';
 export type PartyNetworkQuality = 'good' | 'fair' | 'poor' | 'unknown';
@@ -70,8 +127,11 @@ export interface PartyAudioConnectOptions {
 }
 
 const AUDIO_POOL_ID = 'lenzo-party-sfu-audio-pool';
+const AGORA_HEALTH_SWEEP_MS = 2500;
+const AGORA_MAX_RECONNECT_ATTEMPTS = 8;
+const SFU_MAX_RECONNECT_ATTEMPTS = 6;
 const SFU_DISCOVERY_POLL_MS = 1800;
-const SFU_SPEAKING_POLL_MS = 160;
+const SFU_SPEAKING_POLL_MS = 180;
 
 let agoraConsolePatched = false;
 
@@ -192,6 +252,14 @@ export class PartyRoomAudioEngine {
   private speakingLevels: Record<string, number> = {};
   private onLocalSpeakingLevel?: (level: number) => void;
   private onSfuTrackPublished?: (sessionId: string, trackName: string) => void;
+  private nativeAudioOwnerId: string | null = null;
+
+  // Serialized role transition state (prevents dropped role upgrades during join/reconnect)
+  private roleTransitionChain: Promise<void> = Promise.resolve();
+  private pendingAgoraRoleUpdate: {
+    role: PartyParticipantRole;
+    creds: PartyRtcCredentials | null;
+  } | null = null;
 
   // Agora state (strictly isolated)
   private agoraClient: IAgoraRTCClient | null = null;
@@ -199,10 +267,12 @@ export class PartyRoomAudioEngine {
   private agoraRemoteTracks = new Map<string, IRemoteAudioTrack>();
   private agoraInFlightSubs = new Set<string>();
   private agoraSweepTimers: ReturnType<typeof setTimeout>[] = [];
+  private agoraHealthWatchdogTimer: ReturnType<typeof setInterval> | null = null;
   private agoraLocalVolumeTimer: ReturnType<typeof setInterval> | null = null;
   private agoraReconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private agoraReconnectAttempts = 0;
   private agoraRenewing = false;
+  private agoraAppliedClientRole: 'host' | 'audience' | null = null;
 
   // Cloudflare SFU state (strictly isolated)
   private agoraMicPublishPromise: Promise<void> | null = null;
@@ -218,12 +288,17 @@ export class PartyRoomAudioEngine {
   private sfuDiscoveryTimer: ReturnType<typeof setInterval> | null = null;
   private sfuSpeakingTimer: ReturnType<typeof setInterval> | null = null;
   private sfuIceRetryTimer: ReturnType<typeof setTimeout> | null = null;
+  private sfuReconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private sfuIceTransportPolicy: RTCIceTransportPolicy = 'all';
   private sfuReconnectAttempts = 0;
 
-  // Global unlock & online listeners
+  // Global unlock, network-switch, visibility, & devicechange listeners
   private gestureUnlockBound = false;
   private onlineListenerBound = false;
+  private visibilityListenerBound = false;
+  private networkChangeListenerBound = false;
+  private deviceChangeListenerBound = false;
+  private lastNetworkType: string | null = null;
 
   constructor() {
     AgoraRTC.setLogLevel(3);
@@ -232,6 +307,19 @@ export class PartyRoomAudioEngine {
 
   private isListenerRole(): boolean {
     return this.role === 'listener';
+  }
+
+  private isLocalAgoraTrackLive(): boolean {
+    if (!this.agoraLocalTrack) return false;
+    try {
+      const mst = this.agoraLocalTrack.getMediaStreamTrack?.();
+      if (mst && mst.readyState !== 'live') {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+    return true;
   }
 
   // ============================================================================
@@ -314,11 +402,15 @@ export class PartyRoomAudioEngine {
     this.lastError = null;
     this.speakingLevels = {};
     this.networkQuality = 'unknown';
+    this.pendingAgoraRoleUpdate = null;
+    this.agoraAppliedClientRole = null;
     this.onLocalSpeakingLevel = options.onLocalSpeakingLevel;
     this.onSfuTrackPublished = options.onSfuTrackPublished;
     this.connectionState = 'connecting';
     this.emit();
 
+    this.nativeAudioOwnerId = `party_audio_${options.roomId}_${gen}`;
+    void setNativeLiveAudioMode(true, this.nativeAudioOwnerId);
     this.bindGlobalListeners();
 
     if (this.engine === 'CLOUDFLARE_SFU') {
@@ -329,8 +421,16 @@ export class PartyRoomAudioEngine {
 
   public async disconnect(): Promise<void> {
     this.sessionGen += 1;
+    this.pendingAgoraRoleUpdate = null;
+    this.agoraAppliedClientRole = null;
     this.unbindGlobalListeners();
     await Promise.allSettled([this.teardownAgora(), this.teardownCloudflareSfu()]);
+
+    if (this.nativeAudioOwnerId) {
+      const ownerId = this.nativeAudioOwnerId;
+      this.nativeAudioOwnerId = null;
+      void setNativeLiveAudioMode(false, ownerId);
+    }
 
     this.roomId = null;
     this.userId = null;
@@ -343,7 +443,39 @@ export class PartyRoomAudioEngine {
   }
 
   /**
+   * Forces an immediate controlled reconnect (used on manual retry or after WS reconnect).
+   */
+  public async forceReconnect(): Promise<void> {
+    const gen = this.sessionGen;
+    if (!this.roomId || !this.userId) return;
+    if (this.engine === 'AGORA') {
+      this.agoraReconnectAttempts = 0;
+      if (this.agoraReconnectTimer) {
+        clearTimeout(this.agoraReconnectTimer);
+        this.agoraReconnectTimer = null;
+      }
+      if (this.agoraClient?.connectionState === 'CONNECTED') {
+        await this.sweepAgoraRemoteUsers(gen);
+        await this.flushPendingAgoraRole(gen);
+        if (this.role !== 'listener' && !this.isMicMuted) {
+          await this.ensureAgoraMicPublished(gen);
+        }
+        return;
+      }
+      this.scheduleAgoraReconnect(gen, true);
+    } else {
+      this.sfuReconnectAttempts = 0;
+      if (this.sfuReconnectTimer) {
+        clearTimeout(this.sfuReconnectTimer);
+        this.sfuReconnectTimer = null;
+      }
+      await this.reconnectCloudflareSfu(gen);
+    }
+  }
+
+  /**
    * Seamless role transition (Listener <-> Seated Guest) without dropping remote audio!
+   * Serialized so concurrent UI triggers NEVER race or drop role upgrades mid-connect.
    */
   public async updateRole(
     nextRole: PartyParticipantRole,
@@ -364,15 +496,23 @@ export class PartyRoomAudioEngine {
     }
     this.emit();
 
-    if (this.engine === 'CLOUDFLARE_SFU') {
-      await this.updateCloudflareRole(gen, nextRole);
-    } else {
-      await this.updateAgoraRole(gen, nextRole, freshCredentials || null);
-    }
+    const run = this.roleTransitionChain.then(async () => {
+      if (gen !== this.sessionGen || !this.roomId || !this.userId) return;
+      // Always apply the latest target role (this.role) so rapid seat toggles converge cleanly
+      const targetRole = this.role;
+      if (this.engine === 'CLOUDFLARE_SFU') {
+        await this.updateCloudflareRole(gen, targetRole);
+      } else {
+        await this.updateAgoraRole(gen, targetRole, freshCredentials || null);
+      }
+    });
+    this.roleTransitionChain = run.catch(() => {});
+    await run;
   }
 
   /**
    * Mute or unmute local microphone (strictly no-op for Listeners).
+   * Preserves live tracks via setEnabled() for instant toggles, and self-heals dead tracks automatically.
    */
   public async setMicMuted(muted: boolean): Promise<void> {
     if (this.role === 'listener') {
@@ -395,7 +535,16 @@ export class PartyRoomAudioEngine {
         }
         this.isMicPublishing = false;
       } else {
-        await this.ensureAgoraMicPublished(gen);
+        // Ensure Agora client role is broadcaster before publishing/enabling mic
+        if (
+          this.agoraClient &&
+          this.agoraClient.connectionState === 'CONNECTED' &&
+          this.agoraAppliedClientRole !== 'host'
+        ) {
+          await this.updateAgoraRole(gen, this.role, null);
+        } else {
+          await this.ensureAgoraMicPublished(gen);
+        }
       }
       this.emit();
       return;
@@ -504,7 +653,7 @@ export class PartyRoomAudioEngine {
   }
 
   // ============================================================================
-  // GLOBAL GESTURE UNLOCK & ONLINE RECOVERY
+  // GLOBAL GESTURE UNLOCK, NETWORK SWITCH, VISIBILITY, & DEVICE RECOVERY
   // ============================================================================
   private handleGestureUnlock = () => {
     if (this.autoplayBlocked && !this.isSpeakerMuted) {
@@ -512,21 +661,97 @@ export class PartyRoomAudioEngine {
     }
   };
 
-  private handleWindowOnline = () => {
+  private handleNetworkRecovery = (forceRestartOnSwitch = false) => {
     const gen = this.sessionGen;
     if (!this.roomId || !this.userId) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    // Fresh network availability always resets backoff budgets so recovery never gets permanently stuck
+    this.agoraReconnectAttempts = 0;
+    this.sfuReconnectAttempts = 0;
+
     if (this.engine === 'AGORA') {
-      if (this.agoraClient?.connectionState === 'CONNECTED') {
+      if (this.agoraClient?.connectionState === 'CONNECTED' && !forceRestartOnSwitch) {
         void this.sweepAgoraRemoteUsers(gen);
+        void this.flushPendingAgoraRole(gen);
+        if (this.role !== 'listener' && !this.isMicMuted && !this.isLocalAgoraTrackLive()) {
+          void this.ensureAgoraMicPublished(gen);
+        }
       } else {
-        this.scheduleAgoraReconnect(gen);
+        this.scheduleAgoraReconnect(gen, true);
       }
     } else if (this.engine === 'CLOUDFLARE_SFU') {
       const ice = this.sfuPc?.iceConnectionState;
-      if (ice === 'connected' || ice === 'completed') {
+      if ((ice === 'connected' || ice === 'completed') && !forceRestartOnSwitch) {
         void this.syncCloudflareRemoteTracks(gen);
       } else {
         void this.reconnectCloudflareSfu(gen);
+      }
+    }
+  };
+
+  private handleWindowOnline = () => {
+    this.handleNetworkRecovery(false);
+  };
+
+  private handleNetworkConnectionChange = () => {
+    const conn: any = typeof navigator !== 'undefined' ? (navigator as any).connection : null;
+    const nextType = conn ? `${conn.type || ''}:${conn.effectiveType || ''}` : null;
+    const switchedMedium = Boolean(
+      this.lastNetworkType && nextType && this.lastNetworkType !== nextType
+    );
+    this.lastNetworkType = nextType;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    // On Wi-Fi <-> Cellular handoff, verify or recover RTC connection cleanly
+    this.handleNetworkRecovery(
+      switchedMedium &&
+        ((this.engine === 'AGORA' && this.agoraClient?.connectionState !== 'CONNECTED') ||
+          (this.engine === 'CLOUDFLARE_SFU' &&
+            this.sfuPc?.iceConnectionState !== 'connected' &&
+            this.sfuPc?.iceConnectionState !== 'completed'))
+    );
+  };
+
+  private handleVisibilityChange = () => {
+    if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
+    const gen = this.sessionGen;
+    if (!this.roomId || !this.userId) return;
+    // Re-apply native communication audio mode & verify subscriptions/mic after returning from background
+    if (this.nativeAudioOwnerId) {
+      void setNativeLiveAudioMode(true, this.nativeAudioOwnerId);
+    }
+    this.handleNetworkRecovery(false);
+    if (!this.isSpeakerMuted) {
+      this.unlockAudio();
+    }
+    if (this.engine === 'AGORA' && gen === this.sessionGen && this.role !== 'listener' && !this.isMicMuted) {
+      if (!this.isLocalAgoraTrackLive()) {
+        void this.ensureAgoraMicPublished(gen);
+      }
+    }
+  };
+
+  private handleAudioDeviceChange = () => {
+    const gen = this.sessionGen;
+    if (!this.roomId || !this.userId) return;
+    if (this.engine === 'AGORA') {
+      if (!this.isSpeakerMuted) {
+        this.agoraRemoteTracks.forEach((track) => {
+          if (!track.isPlaying) {
+            this.playAgoraRemoteTrack(track);
+          }
+        });
+      }
+      if (this.role !== 'listener' && !this.isMicMuted && !this.isLocalAgoraTrackLive()) {
+        void this.ensureAgoraMicPublished(gen);
+      }
+    } else if (this.engine === 'CLOUDFLARE_SFU') {
+      if (
+        this.role !== 'listener' &&
+        !this.isMicMuted &&
+        (!this.sfuLocalStream || !this.sfuLocalStream.getAudioTracks().some((t) => t.readyState === 'live'))
+      ) {
+        void this.publishCloudflareLocalAudio(gen);
       }
     }
   };
@@ -542,6 +767,25 @@ export class PartyRoomAudioEngine {
       this.onlineListenerBound = true;
       window.addEventListener('online', this.handleWindowOnline);
     }
+    if (!this.visibilityListenerBound && typeof document !== 'undefined') {
+      this.visibilityListenerBound = true;
+      document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    }
+    const conn: any = typeof navigator !== 'undefined' ? (navigator as any).connection : null;
+    if (!this.networkChangeListenerBound && conn && typeof conn.addEventListener === 'function') {
+      this.networkChangeListenerBound = true;
+      this.lastNetworkType = `${conn.type || ''}:${conn.effectiveType || ''}`;
+      conn.addEventListener('change', this.handleNetworkConnectionChange);
+    }
+    if (
+      !this.deviceChangeListenerBound &&
+      typeof navigator !== 'undefined' &&
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.addEventListener === 'function'
+    ) {
+      this.deviceChangeListenerBound = true;
+      navigator.mediaDevices.addEventListener('devicechange', this.handleAudioDeviceChange);
+    }
   }
 
   private unbindGlobalListeners() {
@@ -554,6 +798,24 @@ export class PartyRoomAudioEngine {
     if (this.onlineListenerBound) {
       this.onlineListenerBound = false;
       window.removeEventListener('online', this.handleWindowOnline);
+    }
+    if (this.visibilityListenerBound && typeof document !== 'undefined') {
+      this.visibilityListenerBound = false;
+      document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    }
+    const conn: any = typeof navigator !== 'undefined' ? (navigator as any).connection : null;
+    if (this.networkChangeListenerBound && conn && typeof conn.removeEventListener === 'function') {
+      this.networkChangeListenerBound = false;
+      conn.removeEventListener('change', this.handleNetworkConnectionChange);
+    }
+    if (
+      this.deviceChangeListenerBound &&
+      typeof navigator !== 'undefined' &&
+      navigator.mediaDevices &&
+      typeof navigator.mediaDevices.removeEventListener === 'function'
+    ) {
+      this.deviceChangeListenerBound = false;
+      navigator.mediaDevices.removeEventListener('devicechange', this.handleAudioDeviceChange);
     }
   }
 
@@ -570,7 +832,7 @@ export class PartyRoomAudioEngine {
 
     const client = AgoraRTC.createClient({ mode: 'live', codec: 'vp8' });
     this.agoraClient = client;
-    this.agoraReconnectAttempts = 0;
+    this.agoraAppliedClientRole = null;
 
     AgoraRTC.onAudioAutoplayFailed = () => {
       if (gen !== this.sessionGen) return;
@@ -635,9 +897,13 @@ export class PartyRoomAudioEngine {
         this.lastError = null;
         if (prevState === 'RECONNECTING') {
           void this.sweepAgoraRemoteUsers(gen);
-          if (this.role !== 'listener' && !this.isMicMuted) {
-            void this.ensureAgoraMicPublished(gen);
-          }
+          void this.flushPendingAgoraRole(gen).then(() => {
+            if (gen === this.sessionGen && this.role !== 'listener' && !this.isMicMuted) {
+              void this.ensureAgoraMicPublished(gen);
+            }
+          });
+        } else if (this.pendingAgoraRoleUpdate) {
+          void this.flushPendingAgoraRole(gen);
         }
         this.emit();
       } else if (curState === 'RECONNECTING') {
@@ -663,11 +929,12 @@ export class PartyRoomAudioEngine {
     client.on('network-quality', (stats) => {
       if (gen !== this.sessionGen || this.agoraClient !== client) return;
       const worst = Math.max(Number(stats.uplinkNetworkQuality || 0), Number(stats.downlinkNetworkQuality || 0));
-      if (worst === 0) this.networkQuality = 'unknown';
-      else if (worst <= 2) this.networkQuality = 'good';
-      else if (worst <= 3) this.networkQuality = 'fair';
-      else this.networkQuality = 'poor';
-      this.emit();
+      const nextQuality: PartyNetworkQuality =
+        worst === 0 ? 'unknown' : worst <= 2 ? 'good' : worst <= 3 ? 'fair' : 'poor';
+      if (this.networkQuality !== nextQuality) {
+        this.networkQuality = nextQuality;
+        this.emit();
+      }
     });
 
     try {
@@ -724,8 +991,13 @@ export class PartyRoomAudioEngine {
         }
         try {
           const raw = Number(this.agoraLocalTrack.getVolumeLevel?.() || 0);
-          const trackLvl = Math.round(Math.max(0, Math.min(100, raw * 120)));
-          if (trackLvl > (this.speakingLevels[this.userId] || 0) || (trackLvl === 0 && (this.speakingLevels[this.userId] || 0) > 0)) {
+          const scaled = Math.round(Math.max(0, Math.min(100, raw * 120)));
+          // Clean noise-gate floor so idle room hiss never triggers speaking waves or WS chatter
+          const trackLvl = scaled <= 5 ? 0 : scaled;
+          if (
+            trackLvl > (this.speakingLevels[this.userId] || 0) ||
+            (trackLvl === 0 && (this.speakingLevels[this.userId] || 0) > 0)
+          ) {
             this.speakingLevels[this.userId] = trackLvl;
             this.onLocalSpeakingLevel?.(trackLvl);
             this.emit();
@@ -742,9 +1014,11 @@ export class PartyRoomAudioEngine {
       const canPublish = this.role !== 'listener' && creds.canPublish;
       if (canPublish) {
         await client.setClientRole('host');
+        this.agoraAppliedClientRole = 'host';
       } else {
         // AUDIENCE_LEVEL_ULTRA_LOW_LATENCY (2) guarantees real-time <300ms direct RTC audio for Listeners
         await client.setClientRole('audience', { level: 2 });
+        this.agoraAppliedClientRole = 'audience';
       }
       if (gen !== this.sessionGen) return false;
 
@@ -760,35 +1034,104 @@ export class PartyRoomAudioEngine {
       }
 
       this.connectionState = 'connected';
+      this.agoraReconnectAttempts = 0;
       this.lastError = null;
       this.emit();
 
-      // Immediate remote audio sweep (critical for Listeners joining an already-active room!)
+      // Immediate remote audio sweep (critical for Listeners & speakers joining an active 8-10 user room)
       await this.sweepAgoraRemoteUsers(gen);
 
+      // Flush any role change that arrived while client.join() was in flight!
+      await this.flushPendingAgoraRole(gen);
+
       // Publish microphone ONLY if authorized speaker & not muted
-      if (canPublish && !this.isMicMuted) {
-        await this.ensureAgoraMicPublished(gen);
+      if (this.role !== 'listener' && !this.isMicMuted) {
+        if (this.agoraAppliedClientRole !== 'host') {
+          await this.updateAgoraRole(gen, this.role, null);
+        } else {
+          await this.ensureAgoraMicPublished(gen);
+        }
       }
 
-      // Defensive delayed sweeps for speakers publishing simultaneously during join
+      // Defensive staggered sweeps + continuous 2.5s health watchdog so 100% of active speakers
+      // are subscribed and playing even under high 8-10+ participant join/seat churn
       this.agoraSweepTimers.push(
         setTimeout(() => {
           if (gen === this.sessionGen) void this.sweepAgoraRemoteUsers(gen);
-        }, 500),
+        }, 450),
         setTimeout(() => {
           if (gen === this.sessionGen) void this.sweepAgoraRemoteUsers(gen);
-        }, 1500)
+        }, 1400)
       );
+      this.startAgoraHealthWatchdog(gen, client);
 
       return true;
     } catch (err: any) {
       if (gen !== this.sessionGen) return false;
-      this.connectionState = 'error';
-      this.lastError = err?.message || 'Failed to connect to Agora voice channel.';
+      this.connectionState = 'reconnecting';
+      this.lastError = err?.message || 'Connecting to Agora voice channel...';
       this.emit();
+      this.scheduleAgoraReconnect(gen);
       return false;
     }
+  }
+
+  private startAgoraHealthWatchdog(gen: number, client: IAgoraRTCClient) {
+    if (this.agoraHealthWatchdogTimer) {
+      clearInterval(this.agoraHealthWatchdogTimer);
+      this.agoraHealthWatchdogTimer = null;
+    }
+    this.agoraHealthWatchdogTimer = setInterval(() => {
+      if (gen !== this.sessionGen || this.agoraClient !== client) return;
+      if (client.connectionState !== 'CONNECTED') return;
+
+      // 1. Verify every remote user with audio is subscribed & playing
+      void this.sweepAgoraRemoteUsers(gen);
+
+      // 2. Prune orphaned remote tracks for users no longer in client.remoteUsers
+      const activeRemoteKeys = new Set<string>(
+        (client.remoteUsers || []).filter((u) => u.hasAudio).map((u) => String(u.uid))
+      );
+      let pruned = false;
+      for (const [uidKey, track] of Array.from(this.agoraRemoteTracks.entries())) {
+        if (!activeRemoteKeys.has(uidKey)) {
+          try {
+            track.stop();
+          } catch {
+            // ignore
+          }
+          this.agoraRemoteTracks.delete(uidKey);
+          delete this.speakingLevels[uidKey];
+          pruned = true;
+        } else if (!this.isSpeakerMuted && !track.isPlaying) {
+          this.playAgoraRemoteTrack(track);
+        }
+      }
+      if (pruned) this.emit();
+
+      // 3. Verify speaker role & live mic publication (self-heals dead tracks & dropped roles)
+      if (this.pendingAgoraRoleUpdate) {
+        void this.flushPendingAgoraRole(gen);
+      } else if (this.role !== 'listener' && !this.isMicMuted && !this.micPermissionDenied) {
+        if (this.agoraAppliedClientRole !== 'host') {
+          void this.updateAgoraRole(gen, this.role, null);
+        } else if (
+          !this.agoraMicPublishPromise &&
+          (!this.isLocalAgoraTrackLive() ||
+            !this.agoraLocalTrack ||
+            !client.localTracks.includes(this.agoraLocalTrack))
+        ) {
+          void this.ensureAgoraMicPublished(gen);
+        }
+      }
+    }, AGORA_HEALTH_SWEEP_MS);
+  }
+
+  private async flushPendingAgoraRole(gen: number): Promise<void> {
+    if (!this.pendingAgoraRoleUpdate) return;
+    const pending = this.pendingAgoraRoleUpdate;
+    this.pendingAgoraRoleUpdate = null;
+    await this.updateAgoraRole(gen, pending.role, pending.creds);
   }
 
   private async subscribeAgoraUser(gen: number, client: IAgoraRTCClient, user: any): Promise<void> {
@@ -830,7 +1173,7 @@ export class PartyRoomAudioEngine {
       }
       this.emit();
     } catch {
-      // Retry will be picked up by next sweep
+      // Retry will be picked up cleanly by the 2.5s health watchdog
     } finally {
       this.agoraInFlightSubs.delete(key);
     }
@@ -843,8 +1186,10 @@ export class PartyRoomAudioEngine {
       if (res && typeof res.then === 'function') {
         res
           .then(() => {
-            this.autoplayBlocked = false;
-            this.emit();
+            if (this.autoplayBlocked) {
+              this.autoplayBlocked = false;
+              this.emit();
+            }
           })
           .catch(() => {
             this.autoplayBlocked = true;
@@ -862,9 +1207,16 @@ export class PartyRoomAudioEngine {
     if (gen !== this.sessionGen || !client || client.connectionState !== 'CONNECTED') return;
     const tasks: Promise<void>[] = [];
     for (const remoteUser of client.remoteUsers || []) {
-      if (remoteUser.hasAudio) {
-        tasks.push(this.subscribeAgoraUser(gen, client, remoteUser));
+      if (!remoteUser.hasAudio) continue;
+      const key = String(remoteUser.uid);
+      const existingTrack = this.agoraRemoteTracks.get(key);
+      if (existingTrack && existingTrack === remoteUser.audioTrack) {
+        if (!this.isSpeakerMuted && !existingTrack.isPlaying) {
+          this.playAgoraRemoteTrack(existingTrack);
+        }
+        continue;
       }
+      tasks.push(this.subscribeAgoraUser(gen, client, remoteUser));
     }
     if (tasks.length > 0) {
       await Promise.allSettled(tasks);
@@ -875,7 +1227,11 @@ export class PartyRoomAudioEngine {
     if (this.agoraMicPublishPromise) {
       await this.agoraMicPublishPromise;
       if (gen !== this.sessionGen || this.role === 'listener') return;
-      if (this.agoraLocalTrack && this.agoraClient?.localTracks.includes(this.agoraLocalTrack)) {
+      if (
+        this.agoraLocalTrack &&
+        this.isLocalAgoraTrackLive() &&
+        this.agoraClient?.localTracks.includes(this.agoraLocalTrack)
+      ) {
         await this.agoraLocalTrack.setEnabled(!this.isMicMuted).catch(() => {});
         this.isMicPublishing = !this.isMicMuted;
         this.emit();
@@ -892,6 +1248,21 @@ export class PartyRoomAudioEngine {
         await ensureNativeMediaPermissions({ audio: true, video: false }).catch(() => {});
         if (gen !== this.sessionGen || this.isListenerRole()) return;
 
+        // If existing track died (Android call/focus loss/Bluetooth disconnect), clean it up so unmute NEVER gets stuck
+        if (this.agoraLocalTrack && !this.isLocalAgoraTrackLive()) {
+          const deadTrack = this.agoraLocalTrack;
+          this.agoraLocalTrack = null;
+          if (client.localTracks.includes(deadTrack)) {
+            await client.unpublish([deadTrack]).catch(() => {});
+          }
+          try {
+            deadTrack.stop();
+            deadTrack.close();
+          } catch {
+            // ignore
+          }
+        }
+
         if (!this.agoraLocalTrack) {
           // Pre-check browser microphone permission so we never trigger Agora PERMISSION_DENIED errors when blocked
           const denied = await isBrowserMicExplicitlyDenied();
@@ -905,10 +1276,16 @@ export class PartyRoomAudioEngine {
             return;
           }
 
+          const useLowBandwidthSpeech =
+            isLowBandwidthNetwork() || this.networkQuality === 'poor';
+          const speechEncoderProfile = useLowBandwidthSpeech
+            ? 'speech_low_quality'
+            : 'speech_standard';
+
           let createdTrack: ILocalAudioTrack;
           try {
             createdTrack = await AgoraRTC.createMicrophoneAudioTrack({
-              encoderConfig: 'speech_standard',
+              encoderConfig: speechEncoderProfile,
               AEC: true,
               ANS: true,
               AGC: true,
@@ -917,6 +1294,7 @@ export class PartyRoomAudioEngine {
             if (isMicPermissionError(firstErr)) throw firstErr;
             try {
               createdTrack = await AgoraRTC.createMicrophoneAudioTrack({
+                encoderConfig: 'speech_low_quality',
                 AEC: true,
                 ANS: true,
                 AGC: true,
@@ -936,6 +1314,28 @@ export class PartyRoomAudioEngine {
             }
             return;
           }
+
+          // Attach track-ended self-healing listener (recovers microphone automatically if OS kills capture)
+          try {
+            const mst = createdTrack.getMediaStreamTrack?.();
+            if (mst) {
+              mst.addEventListener('ended', () => {
+                if (gen === this.sessionGen && this.agoraLocalTrack === createdTrack) {
+                  this.isMicPublishing = false;
+                  if (this.role !== 'listener' && !this.isMicMuted) {
+                    setTimeout(() => {
+                      if (gen === this.sessionGen && this.role !== 'listener' && !this.isMicMuted) {
+                        void this.ensureAgoraMicPublished(gen);
+                      }
+                    }, 500);
+                  }
+                }
+              });
+            }
+          } catch {
+            // ignore
+          }
+
           this.agoraLocalTrack = createdTrack;
         }
 
@@ -962,6 +1362,7 @@ export class PartyRoomAudioEngine {
           await client.publish([this.agoraLocalTrack]);
         }
         this.isMicPublishing = !this.isMicMuted;
+        this.lastError = null;
         this.emit();
       } catch (err: any) {
         if (gen !== this.sessionGen) return;
@@ -1027,14 +1428,22 @@ export class PartyRoomAudioEngine {
     freshCreds: PartyRtcCredentials | null
   ): Promise<void> {
     const client = this.agoraClient;
-    if (gen !== this.sessionGen || !client || client.connectionState !== 'CONNECTED') return;
+    if (gen !== this.sessionGen) return;
+    if (!client || client.connectionState !== 'CONNECTED') {
+      // Queue instead of dropping so role upgrade takes effect the instant Agora reaches CONNECTED
+      this.pendingAgoraRoleUpdate = { role: nextRole, creds: freshCreds };
+      return;
+    }
 
     if (nextRole === 'listener') {
       await this.unpublishAgoraMic();
-      try {
-        await client.setClientRole('audience', { level: 2 });
-      } catch {
-        // ignore
+      if (this.agoraAppliedClientRole !== 'audience') {
+        try {
+          await client.setClientRole('audience', { level: 2 });
+          this.agoraAppliedClientRole = 'audience';
+        } catch {
+          // ignore
+        }
       }
       this.emit();
       return;
@@ -1042,17 +1451,26 @@ export class PartyRoomAudioEngine {
 
     // Upgrading to seated speaker: renew token with server-authoritative broadcaster grant FIRST
     try {
-      let creds = freshCreds;
-      if (!creds && this.roomId && this.userId) {
-        creds = await partyRoomService.fetchRtcCredentials(this.roomId, this.userId);
+      const needsRoleSwitch = this.agoraAppliedClientRole !== 'host';
+      if (needsRoleSwitch || freshCreds?.token) {
+        let creds = freshCreds;
+        if (!creds && this.roomId && this.userId) {
+          creds = await partyRoomService.fetchRtcCredentials(this.roomId, this.userId);
+        }
+        if (gen !== this.sessionGen || this.agoraClient !== client) return;
+        if (creds?.token) {
+          await client.renewToken(creds.token);
+        }
+        if (needsRoleSwitch) {
+          await client.setClientRole('host');
+          this.agoraAppliedClientRole = 'host';
+        }
       }
-      if (gen !== this.sessionGen) return;
-      if (creds?.token) {
-        await client.renewToken(creds.token);
-      }
-      await client.setClientRole('host');
       if (!this.isMicMuted) {
         await this.ensureAgoraMicPublished(gen);
+      } else if (this.agoraLocalTrack) {
+        await this.agoraLocalTrack.setEnabled(false).catch(() => {});
+        this.isMicPublishing = false;
       }
       this.emit();
     } catch (err: any) {
@@ -1077,11 +1495,23 @@ export class PartyRoomAudioEngine {
     }
   }
 
-  private scheduleAgoraReconnect(gen: number) {
-    if (gen !== this.sessionGen || this.agoraReconnectTimer || this.agoraReconnectAttempts >= 5) return;
+  private scheduleAgoraReconnect(gen: number, immediate = false) {
+    if (gen !== this.sessionGen || this.agoraReconnectTimer) return;
+    if (this.agoraReconnectAttempts >= AGORA_MAX_RECONNECT_ATTEMPTS) {
+      this.connectionState = 'error';
+      this.lastError = 'Voice connection lost. Tap Reconnect to retry.';
+      this.emit();
+      return;
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
     this.agoraReconnectAttempts += 1;
-    const delayMs = Math.min(5000, 600 * Math.pow(1.8, this.agoraReconnectAttempts - 1));
+    const baseDelay = immediate
+      ? 250
+      : Math.min(8000, 600 * Math.pow(1.65, this.agoraReconnectAttempts - 1));
+    const jitter = Math.floor(Math.random() * 250);
+    const delayMs = baseDelay + jitter;
+
     this.agoraReconnectTimer = setTimeout(async () => {
       this.agoraReconnectTimer = null;
       if (gen !== this.sessionGen || !this.roomId || !this.userId) return;
@@ -1090,7 +1520,10 @@ export class PartyRoomAudioEngine {
         const creds = await partyRoomService.fetchRtcCredentials(this.roomId, this.userId);
         if (gen !== this.sessionGen) return;
         await this.teardownAgora();
-        await this.connectAgora(gen, creds);
+        const ok = await this.connectAgora(gen, creds);
+        if (!ok && gen === this.sessionGen) {
+          this.scheduleAgoraReconnect(gen);
+        }
       } catch {
         this.scheduleAgoraReconnect(gen);
       }
@@ -1100,6 +1533,10 @@ export class PartyRoomAudioEngine {
   private async teardownAgora(): Promise<void> {
     this.agoraSweepTimers.forEach((t) => clearTimeout(t));
     this.agoraSweepTimers = [];
+    if (this.agoraHealthWatchdogTimer) {
+      clearInterval(this.agoraHealthWatchdogTimer);
+      this.agoraHealthWatchdogTimer = null;
+    }
     if (this.agoraLocalVolumeTimer) {
       clearInterval(this.agoraLocalVolumeTimer);
       this.agoraLocalVolumeTimer = null;
@@ -1109,6 +1546,7 @@ export class PartyRoomAudioEngine {
       this.agoraReconnectTimer = null;
     }
     this.agoraInFlightSubs.clear();
+    this.agoraAppliedClientRole = null;
 
     this.agoraRemoteTracks.forEach((t) => {
       try {
@@ -1322,21 +1760,43 @@ export class PartyRoomAudioEngine {
           echoCancellation: true,
           noiseSuppression: true,
           autoGainControl: true,
+          channelCount: { ideal: 1 },
+          sampleRate: { ideal: isLowBandwidthNetwork() ? 16000 : 24000 },
         },
         video: false,
       });
-    } catch (err: any) {
-      if (gen !== this.sessionGen) return;
-      this.micPermissionDenied = isMicPermissionError(err);
-      if (this.micPermissionDenied) {
+    } catch (primaryErr: any) {
+      if (isMicPermissionError(primaryErr)) {
+        if (gen !== this.sessionGen) return;
+        this.micPermissionDenied = true;
         this.isMicMuted = true;
+        this.lastError = 'Microphone permission denied. Allow mic access to speak.';
+        this.isMicPublishing = false;
+        this.emit();
+        return;
       }
-      this.lastError = this.micPermissionDenied
-        ? 'Microphone permission denied. Allow mic access to speak.'
-        : 'Could not access microphone.';
-      this.isMicPublishing = false;
-      this.emit();
-      return;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+          video: false,
+        });
+      } catch (err: any) {
+        if (gen !== this.sessionGen) return;
+        this.micPermissionDenied = isMicPermissionError(err);
+        if (this.micPermissionDenied) {
+          this.isMicMuted = true;
+        }
+        this.lastError = this.micPermissionDenied
+          ? 'Microphone permission denied. Allow mic access to speak.'
+          : 'Could not access microphone.';
+        this.isMicPublishing = false;
+        this.emit();
+        return;
+      }
     }
 
     if (gen !== this.sessionGen || this.isListenerRole()) {
@@ -1356,10 +1816,15 @@ export class PartyRoomAudioEngine {
       const sessionId = this.sfuSessionId;
       if (!pc || !sessionId || gen !== this.sessionGen) return;
 
+      const lowBw = isLowBandwidthNetwork() || this.networkQuality === 'poor';
       const transceiver = pc.addTransceiver(audioTrack, { direction: 'sendonly' });
       const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      await waitForIceGathering(pc, 900);
+      const tunedOffer: RTCSessionDescriptionInit = {
+        type: offer.type,
+        sdp: optimizeVoiceOpusSdp(offer.sdp, lowBw),
+      };
+      await pc.setLocalDescription(tunedOffer);
+      await waitForIceGathering(pc, lowBw ? 1400 : 900);
       if (gen !== this.sessionGen || this.sfuPc !== pc) return;
 
       const trackName = `party_audio_${this.userId}_${Date.now().toString(36)}`;
@@ -1628,7 +2093,9 @@ export class PartyRoomAudioEngine {
 
   private async reconnectCloudflareSfu(gen: number): Promise<void> {
     if (gen !== this.sessionGen || !this.roomId || !this.userId) return;
-    if (this.sfuReconnectAttempts >= 3) {
+    if (this.sfuReconnectTimer) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (this.sfuReconnectAttempts >= SFU_MAX_RECONNECT_ATTEMPTS) {
       this.connectionState = 'error';
       this.lastError = 'Voice connection lost. Tap Reconnect to retry.';
       this.emit();
@@ -1642,16 +2109,29 @@ export class PartyRoomAudioEngine {
     this.connectionState = 'reconnecting';
     this.emit();
 
-    try {
-      const creds = await partyRoomService.fetchRtcCredentials(this.roomId, this.userId);
-      if (gen !== this.sessionGen) return;
-      await this.teardownCloudflareSfu();
-      await this.connectCloudflareSfu(gen, creds, true);
-    } catch {
-      this.connectionState = 'error';
-      this.lastError = 'Could not reconnect to voice server.';
-      this.emit();
-    }
+    const delayMs =
+      this.sfuReconnectAttempts === 1
+        ? 300
+        : Math.min(7000, 700 * Math.pow(1.65, this.sfuReconnectAttempts - 1)) +
+          Math.floor(Math.random() * 250);
+
+    this.sfuReconnectTimer = setTimeout(async () => {
+      this.sfuReconnectTimer = null;
+      if (gen !== this.sessionGen || !this.roomId || !this.userId) return;
+      try {
+        const creds = await partyRoomService.fetchRtcCredentials(this.roomId, this.userId);
+        if (gen !== this.sessionGen) return;
+        await this.teardownCloudflareSfu();
+        const ok = await this.connectCloudflareSfu(gen, creds, true);
+        if (!ok && gen === this.sessionGen) {
+          void this.reconnectCloudflareSfu(gen);
+        }
+      } catch {
+        if (gen === this.sessionGen) {
+          void this.reconnectCloudflareSfu(gen);
+        }
+      }
+    }, delayMs);
   }
 
   private stopCloudflareLocalStream() {
@@ -1691,6 +2171,10 @@ export class PartyRoomAudioEngine {
     if (this.sfuIceRetryTimer) {
       clearTimeout(this.sfuIceRetryTimer);
       this.sfuIceRetryTimer = null;
+    }
+    if (this.sfuReconnectTimer) {
+      clearTimeout(this.sfuReconnectTimer);
+      this.sfuReconnectTimer = null;
     }
 
     this.stopCloudflareLocalStream();

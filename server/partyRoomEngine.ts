@@ -255,6 +255,8 @@ interface InternalPartyRoom {
   closesAt: number | null;
   likesCount: number;
   isTestRoom: boolean;
+  stateVersion: number;
+  directoryBroadcastTimer: ReturnType<typeof setTimeout> | null;
   disconnectTimers: Map<string, ReturnType<typeof setTimeout>>;
 }
 
@@ -333,9 +335,10 @@ const MAX_CHAT_HISTORY = 120;
 const GIFT_IDEMPOTENCY_TTL_MS = 120_000;
 const INVITE_TTL_MS = 90_000;
 const EMPTY_ROOM_CLEANUP_MS = 45_000;
-const HOST_DISCONNECT_GRACE_MS = 20_000;
-const PARTICIPANT_DISCONNECT_GRACE_MS = 15_000;
+const HOST_DISCONNECT_GRACE_MS = 45_000;
+const PARTICIPANT_DISCONNECT_GRACE_MS = 45_000;
 const STALE_PARTICIPANT_MS = 90_000;
+const DIRECTORY_UPDATE_COALESCE_MS = 450;
 const CHAT_RATE_WINDOW_MS = 5_000;
 const CHAT_RATE_MAX = 8;
 
@@ -1180,9 +1183,11 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
   }
 
   function broadcastRoomState(room: InternalPartyRoom) {
+    room.stateVersion = (room.stateVersion || 0) + 1;
     const serialized = serializeRoom(room);
     deps.broadcastToRoom(room.id, 'party:state', {
       roomId: room.id,
+      stateVersion: room.stateVersion,
       room: serialized,
       participants: serializeParticipants(room),
       serverTime: Date.now(),
@@ -1191,12 +1196,32 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
 
   function broadcastDirectoryUpdate(room: InternalPartyRoom, action: 'created' | 'updated' | 'closed') {
     if (room.isTestRoom) return;
-    deps.broadcastAll('party:directory_updated', {
-      roomId: room.id,
-      action,
-      room: action === 'closed' ? null : serializeRoom(room),
-      serverTime: Date.now(),
-    });
+    if (action === 'created' || action === 'closed') {
+      if (room.directoryBroadcastTimer) {
+        clearTimeout(room.directoryBroadcastTimer);
+        room.directoryBroadcastTimer = null;
+      }
+      deps.broadcastAll('party:directory_updated', {
+        roomId: room.id,
+        action,
+        room: action === 'closed' ? null : serializeRoom(room),
+        serverTime: Date.now(),
+      });
+      return;
+    }
+    // Coalesce high-frequency 'updated' directory fanouts per room so 10-user seat/join bursts
+    // never flood all unrelated rooms with O(N^2) broadcastAll frames.
+    if (room.directoryBroadcastTimer) return;
+    room.directoryBroadcastTimer = setTimeout(() => {
+      room.directoryBroadcastTimer = null;
+      if (rooms.get(room.id) !== room || room.status === 'closed') return;
+      deps.broadcastAll('party:directory_updated', {
+        roomId: room.id,
+        action: 'updated',
+        room: serializeRoom(room),
+        serverTime: Date.now(),
+      });
+    }, DIRECTORY_UPDATE_COALESCE_MS);
   }
 
   /**
@@ -1369,6 +1394,10 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
     room.status = 'closed';
     room.hostPresent = false;
     room.updatedAt = Date.now();
+    if (room.directoryBroadcastTimer) {
+      clearTimeout(room.directoryBroadcastTimer);
+      room.directoryBroadcastTimer = null;
+    }
     for (const timer of room.disconnectTimers.values()) {
       clearTimeout(timer);
     }
@@ -1747,6 +1776,8 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       closesAt: null,
       likesCount: 0,
       isTestRoom,
+      stateVersion: 1,
+      directoryBroadcastTimer: null,
       disconnectTimers: new Map(),
     };
 
@@ -3919,6 +3950,12 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       room.messages = room.messages.slice(-MAX_CHAT_HISTORY);
     }
 
+    const comboCount = Math.max(1, Math.min(99999, Math.floor(Number(body.comboCount || 1) || 1)));
+    const comboGroupId =
+      sanitizeText(body.comboGroupId, 128) ||
+      `cgrp_${sender.id.slice(0, 8)}_${(recipients[0]?.id || room.host.id).slice(0, 8)}_${sanitizeText(gift.id, 32)}_${now.toString(36)}`;
+    const comboSequence = Math.max(1, Math.floor(Number(body.comboSequence || comboCount) || comboCount));
+
     const giftPayload = {
       eventId,
       roomId: room.id,
@@ -3928,7 +3965,9 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       gift,
       quantity,
       totalCoins,
-      comboCount: Math.max(1, Math.floor(Number(body.comboCount || 1) || 1)),
+      comboCount,
+      comboGroupId,
+      comboSequence,
       timestamp: now,
       chatMessage: chatEntry,
     };
@@ -3965,10 +4004,14 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
 
       const room = rooms.get(roomId);
       if (room && room.status !== 'closed') {
+        let recoveredFromReconnect = false;
         if (ws.userId) {
           clearUserDisconnectTimer(room, ws.userId);
           const p = room.participants.get(ws.userId);
           if (p) {
+            if (p.connectionState !== 'connected') {
+              recoveredFromReconnect = true;
+            }
             p.lastSeen = Date.now();
             p.connectionState = 'connected';
           }
@@ -3977,12 +4020,16 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
             room.hostLastSeen = Date.now();
           }
         }
+        if (recoveredFromReconnect) {
+          broadcastRoomState(room);
+        }
         if (ws.readyState === 1) {
           ws.send(
             JSON.stringify({
               event: 'party:sync_state',
               payload: {
                 roomId: room.id,
+                stateVersion: room.stateVersion || 1,
                 room: serializeRoom(room),
                 participants: serializeParticipants(room),
                 messages: room.messages.slice(-60),
@@ -4005,18 +4052,34 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       const roomId = sanitizeText(msg.roomId, 128);
       const uid = sanitizeText(ws.userId || msg.userId, 128);
       const room = rooms.get(roomId);
+      const now = Date.now();
       if (room && uid) {
-        const now = Date.now();
+        clearUserDisconnectTimer(room, uid);
         const p = room.participants.get(uid);
         if (p) {
           p.lastSeen = now;
           if (msg.connectionState === 'connected' || msg.connectionState === 'reconnecting') {
             p.connectionState = msg.connectionState;
+          } else {
+            p.connectionState = 'connected';
           }
         }
         if (uid === room.host.id) {
+          room.hostPresent = true;
           room.hostLastSeen = now;
         }
+      }
+      if (ws.readyState === 1) {
+        ws.send(
+          JSON.stringify({
+            event: 'party:heartbeat_ack',
+            payload: {
+              roomId,
+              serverTime: now,
+            },
+            timestamp: now,
+          })
+        );
       }
       return true;
     }

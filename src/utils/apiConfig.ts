@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { auth } from '../firebase';
 import { CENTRAL_RELEASE_CONFIG } from '../shared/versionConfig';
 import { productionLogger, registerLoggerApiUrlResolver } from './productionLogger';
+import { getAdaptiveHttpTimeoutMs } from './networkQuality';
 
 export const DEFAULT_BACKEND_API_ORIGIN = 'https://api.lenzoparty.com';
 const FRONTEND_PRODUCTION_HOSTS = new Set([
@@ -219,6 +220,7 @@ export async function apiFetch(
   } = {}
 ): Promise<Response> {
   const { timeoutMs = 12000, skipAuth = false, retries, skipDedup = false, ...fetchInit } = init;
+  const effectiveTimeoutMs = getAdaptiveHttpTimeoutMs(timeoutMs);
   const method = String(fetchInit.method || 'GET').toUpperCase();
   const isIdempotentRead = method === 'GET' || method === 'HEAD';
   const maxRetries =
@@ -265,7 +267,7 @@ export async function apiFetch(
           targetUrl,
           fetchInit,
           headers,
-          timeoutMs,
+          effectiveTimeoutMs,
           skipAuth,
           false
         );
@@ -278,7 +280,7 @@ export async function apiFetch(
             targetUrl,
             fetchInit,
             headers,
-            timeoutMs,
+            effectiveTimeoutMs,
             skipAuth,
             true
           );
