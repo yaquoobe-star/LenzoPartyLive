@@ -74,7 +74,13 @@ class LiveAndRoomService {
   private installNetworkRecoveryListeners() {
     if (typeof window === 'undefined') return;
     const recover = () => {
-      if (this.socket && this.socket.readyState === WebSocket.OPEN) return;
+      if (
+        this.socket &&
+        (this.socket.readyState === WebSocket.OPEN ||
+          this.socket.readyState === WebSocket.CONNECTING)
+      ) {
+        return;
+      }
       if (this.reconnectTimer) {
         clearTimeout(this.reconnectTimer);
         this.reconnectTimer = null;
@@ -94,41 +100,49 @@ class LiveAndRoomService {
     }
   }
 
+  private safeSocketSend(socket: WebSocket | null, serialized: string): boolean {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    try {
+      socket.send(serialized);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   public setCurrentUser(userId: string | null) {
     this.userId = userId;
-    if (userId && this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify({ type: 'auth', userId }));
+    if (userId) {
+      this.safeSocketSend(this.socket, JSON.stringify({ type: 'auth', userId }));
     }
   }
 
   public subscribeLive(streamId: string, userId?: string) {
     this.activeStreamId = streamId;
     if (userId) this.userId = userId;
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify({ type: 'subscribe_live', streamId, userId: this.userId }));
-    }
+    this.safeSocketSend(
+      this.socket,
+      JSON.stringify({ type: 'subscribe_live', streamId, userId: this.userId })
+    );
   }
 
   public unsubscribeLive() {
     this.activeStreamId = null;
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify({ type: 'unsubscribe_live' }));
-    }
+    this.safeSocketSend(this.socket, JSON.stringify({ type: 'unsubscribe_live' }));
   }
 
   private pendingMessages: string[] = [];
 
   private sendRaw(payloadObj: Record<string, any>) {
     const serialized = JSON.stringify(payloadObj);
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(serialized);
-    } else {
-      if (this.pendingMessages.length < 40) {
-        this.pendingMessages.push(serialized);
-      }
-      if (!this.isConnecting && !this.socket) {
-        this.initWebSocket();
-      }
+    if (this.safeSocketSend(this.socket, serialized)) {
+      return;
+    }
+    if (this.pendingMessages.length < 40) {
+      this.pendingMessages.push(serialized);
+    }
+    if (!this.isConnecting && (!this.socket || this.socket.readyState >= WebSocket.CLOSING)) {
+      this.initWebSocket();
     }
   }
 
@@ -471,33 +485,67 @@ class LiveAndRoomService {
 
   private initWebSocket() {
     if (typeof window === 'undefined' || this.isConnecting) return;
+    if (
+      this.socket &&
+      (this.socket.readyState === WebSocket.OPEN ||
+        this.socket.readyState === WebSocket.CONNECTING)
+    ) {
+      return;
+    }
+
+    // Detach and close any previous socket before opening a new one
+    if (this.socket) {
+      const prevSocket = this.socket;
+      this.socket = null;
+      try {
+        prevSocket.onopen = null;
+        prevSocket.onmessage = null;
+        prevSocket.onclose = null;
+        prevSocket.onerror = null;
+        if (prevSocket.readyState < WebSocket.CLOSING) {
+          prevSocket.close();
+        }
+      } catch {
+        // ignore
+      }
+    }
+
     this.isConnecting = true;
 
     try {
       const wsUrl = getWsUrl('/ws');
-      this.socket = new WebSocket(wsUrl);
+      const socket = new WebSocket(wsUrl);
+      this.socket = socket;
 
-      this.socket.onopen = () => {
+      socket.onopen = () => {
+        if (this.socket !== socket) {
+          try {
+            socket.close();
+          } catch {
+            // ignore
+          }
+          return;
+        }
         const wasReconnect = this.hasConnectedOnce;
         this.hasConnectedOnce = true;
         this.isConnecting = false;
         this.reconnectAttempts = 0;
+
+        if (socket.readyState !== WebSocket.OPEN) return;
+
         if (this.userId) {
-          this.socket?.send(JSON.stringify({ type: 'auth', userId: this.userId }));
+          this.safeSocketSend(socket, JSON.stringify({ type: 'auth', userId: this.userId }));
         }
         if (this.activeStreamId) {
-          this.socket?.send(
+          this.safeSocketSend(
+            socket,
             JSON.stringify({ type: 'subscribe_live', streamId: this.activeStreamId, userId: this.userId })
           );
         }
-        if (this.pendingMessages.length > 0 && this.socket?.readyState === WebSocket.OPEN) {
+        if (this.pendingMessages.length > 0 && socket.readyState === WebSocket.OPEN) {
           const queued = this.pendingMessages.splice(0, this.pendingMessages.length);
           queued.forEach((raw) => {
-            try {
-              this.socket?.send(raw);
-            } catch {
-              // ignore
-            }
+            this.safeSocketSend(socket, raw);
           });
         }
         if (wasReconnect) {
@@ -512,7 +560,8 @@ class LiveAndRoomService {
         }
       };
 
-      this.socket.onmessage = (event) => {
+      socket.onmessage = (event) => {
+        if (this.socket !== socket) return;
         try {
           const parsed = JSON.parse(event.data);
           if (parsed?.event === 'pong') {
@@ -541,7 +590,8 @@ class LiveAndRoomService {
         }
       };
 
-      this.socket.onclose = () => {
+      socket.onclose = () => {
+        if (this.socket !== socket) return;
         this.isConnecting = false;
         this.socket = null;
         this.pendingPings.forEach((pending) => {
@@ -552,8 +602,10 @@ class LiveAndRoomService {
         this.scheduleReconnect();
       };
 
-      this.socket.onerror = () => {
-        this.isConnecting = false;
+      socket.onerror = () => {
+        if (this.socket !== socket) return;
+        // Wait for `onclose` to clear `this.socket` and schedule reconnect; do not drop `isConnecting` early
+        // while the socket is still transitioning, otherwise a second socket can race with this one.
       };
     } catch {
       this.isConnecting = false;

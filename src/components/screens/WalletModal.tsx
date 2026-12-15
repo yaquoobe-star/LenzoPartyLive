@@ -99,7 +99,6 @@ export const WalletModal: React.FC<WalletModalProps> = ({
   isOpen,
   onClose,
   currentUser,
-  onRechargeSuccess,
   onBalancesSynced,
   initialTab = 'wallet',
   onSendMessage,

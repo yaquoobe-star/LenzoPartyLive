@@ -142,7 +142,6 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
   onGiftCelebrationFinished,
   activePKSession,
   onForfeitPK,
-  onRematchPK,
   blockedUserIds = [],
   blockedByUserIds = [],
   isMinimized = false,
@@ -287,7 +286,7 @@ export const ActiveLiveScreen: React.FC<ActiveLiveScreenProps> = ({
   }, []);
 
   // Load paginated viewers for (i) modal without wiping Firestore-synced viewers on empty backend response
-  const loadLiveViewers = async (page = 1, append = false) => {
+  const loadLiveViewers = async (page = 1, _append = false) => {
     setViewersLoading(true);
     try {
       const res = await liveAndRoomService.fetchLiveViewers(stream.id, page, 20);

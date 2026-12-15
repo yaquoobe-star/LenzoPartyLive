@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react';
-import { Maximize2, X, Radio, Download, RefreshCw, AlertTriangle, Mic, MicOff } from 'lucide-react';
+import { Maximize2, X, Radio, Download, RefreshCw, Mic, MicOff } from 'lucide-react';
 import { 
   ScreenType, 
   UserProfile, 

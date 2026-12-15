@@ -22,7 +22,6 @@ interface PKWinnerAnnouncementModalProps {
 
 export const PKWinnerAnnouncementModal: React.FC<PKWinnerAnnouncementModalProps> = ({
   session,
-  currentUser,
   isOpen,
   onClose,
   onRematch,

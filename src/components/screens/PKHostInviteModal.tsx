@@ -24,7 +24,6 @@ interface PKHostInviteModalProps {
 export const PKHostInviteModal: React.FC<PKHostInviteModalProps> = ({
   isOpen,
   onClose,
-  currentUser,
   activeHost,
   onInviteSent,
   onMatchStarted,

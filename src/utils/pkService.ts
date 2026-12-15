@@ -29,7 +29,13 @@ class PKService {
   private installNetworkRecoveryListeners() {
     if (typeof window === 'undefined') return;
     const recover = () => {
-      if (this.socket && this.socket.readyState === WebSocket.OPEN) return;
+      if (
+        this.socket &&
+        (this.socket.readyState === WebSocket.OPEN ||
+          this.socket.readyState === WebSocket.CONNECTING)
+      ) {
+        return;
+      }
       if (this.reconnectTimer) {
         clearTimeout(this.reconnectTimer);
         this.reconnectTimer = null;
@@ -49,25 +55,29 @@ class PKService {
     }
   }
 
+  private safeSocketSend(socket: WebSocket | null, serialized: string): boolean {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+    try {
+      socket.send(serialized);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   public setCurrentUser(userId: string) {
     this.currentUserId = userId;
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify({ type: 'auth', userId }));
-    }
+    this.safeSocketSend(this.socket, JSON.stringify({ type: 'auth', userId }));
   }
 
   public subscribeToMatch(matchId: string) {
     this.currentMatchId = matchId;
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify({ type: 'subscribe_match', matchId }));
-    }
+    this.safeSocketSend(this.socket, JSON.stringify({ type: 'subscribe_match', matchId }));
   }
 
   public unsubscribeFromMatch() {
     this.currentMatchId = null;
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      this.socket.send(JSON.stringify({ type: 'unsubscribe_match' }));
-    }
+    this.safeSocketSend(this.socket, JSON.stringify({ type: 'unsubscribe_match' }));
   }
 
   public addEventListener(cb: PKEventCallback): () => void {
@@ -87,30 +97,69 @@ class PKService {
 
   private initWebSocket() {
     if (typeof window === 'undefined' || this.isConnecting) return;
+    if (
+      this.socket &&
+      (this.socket.readyState === WebSocket.OPEN ||
+        this.socket.readyState === WebSocket.CONNECTING)
+    ) {
+      return;
+    }
+
+    if (this.socket) {
+      const prevSocket = this.socket;
+      this.socket = null;
+      try {
+        prevSocket.onopen = null;
+        prevSocket.onmessage = null;
+        prevSocket.onclose = null;
+        prevSocket.onerror = null;
+        if (prevSocket.readyState < WebSocket.CLOSING) {
+          prevSocket.close();
+        }
+      } catch {
+        // ignore
+      }
+    }
+
     this.isConnecting = true;
 
     try {
       const wsUrl = getWsUrl('/ws/pk');
+      const socket = new WebSocket(wsUrl);
+      this.socket = socket;
 
-      this.socket = new WebSocket(wsUrl);
-
-      this.socket.onopen = () => {
+      socket.onopen = () => {
+        if (this.socket !== socket) {
+          try {
+            socket.close();
+          } catch {
+            // ignore
+          }
+          return;
+        }
         const wasReconnect = this.hasConnectedOnce;
         this.hasConnectedOnce = true;
         this.isConnecting = false;
         this.reconnectAttempts = 0;
+
+        if (socket.readyState !== WebSocket.OPEN) return;
+
         if (this.currentUserId) {
-          this.socket?.send(JSON.stringify({ type: 'auth', userId: this.currentUserId }));
+          this.safeSocketSend(socket, JSON.stringify({ type: 'auth', userId: this.currentUserId }));
         }
         if (this.currentMatchId) {
-          this.socket?.send(JSON.stringify({ type: 'subscribe_match', matchId: this.currentMatchId }));
+          this.safeSocketSend(
+            socket,
+            JSON.stringify({ type: 'subscribe_match', matchId: this.currentMatchId })
+          );
         }
         if (wasReconnect && this.currentMatchId) {
           this.notify('pk:reconnected', { matchId: this.currentMatchId, reconnectedAt: Date.now() });
         }
       };
 
-      this.socket.onmessage = (event) => {
+      socket.onmessage = (event) => {
+        if (this.socket !== socket) return;
         try {
           const data = JSON.parse(event.data);
           if (data && data.event) {
@@ -121,14 +170,16 @@ class PKService {
         }
       };
 
-      this.socket.onclose = () => {
+      socket.onclose = () => {
+        if (this.socket !== socket) return;
         this.isConnecting = false;
         this.socket = null;
         this.scheduleReconnect();
       };
 
-      this.socket.onerror = () => {
-        this.isConnecting = false;
+      socket.onerror = () => {
+        if (this.socket !== socket) return;
+        // Let onclose reset state and trigger reconnect cleanly without racing.
       };
     } catch (e) {
       this.isConnecting = false;

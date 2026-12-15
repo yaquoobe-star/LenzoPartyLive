@@ -61,7 +61,6 @@ import {
   type PartyChatMentionMeta,
   type PartyChatMessage,
   type PartyChatReplyMeta,
-  type PartyGiftBroadcastEvent,
   type PartyMusicControlPayload,
   type PartyParticipantRecord,
   type PartyParticipantRole,

@@ -18,12 +18,10 @@ interface TopBarProps {
 
 export const TopBar: React.FC<TopBarProps> = ({
   currentUser,
-  currentScreen,
   onNavigate,
   onOpenWallet,
   onOpenNotifications,
   onOpenSearch,
-  onOpenVIP,
   unreadCount = 1,
 }) => {
   return (

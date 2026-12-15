@@ -1142,6 +1142,7 @@ export class PartyRoomSocketClient {
       const oldWs = this.ws;
       this.ws = null;
       try {
+        oldWs.onopen = null;
         oldWs.onclose = null;
         oldWs.onerror = null;
         oldWs.onmessage = null;
@@ -1162,20 +1163,29 @@ export class PartyRoomSocketClient {
 
       ws.onopen = () => {
         if (this.closedByCaller || this.ws !== ws) {
-          ws.close();
+          try {
+            ws.close();
+          } catch {
+            // ignore
+          }
           return;
         }
+        if (ws.readyState !== WebSocket.OPEN) return;
         this.reconnectAttempts = 0;
         this.lastServerActivityAt = Date.now();
         this.handlers.onSocketStatus?.(true);
-        ws.send(JSON.stringify({ type: 'auth', userId: this.userId }));
-        ws.send(
-          JSON.stringify({
-            type: 'subscribe_party_room',
-            roomId: this.roomId,
-            userId: this.userId,
-          })
-        );
+        try {
+          ws.send(JSON.stringify({ type: 'auth', userId: this.userId }));
+          ws.send(
+            JSON.stringify({
+              type: 'subscribe_party_room',
+              roomId: this.roomId,
+              userId: this.userId,
+            })
+          );
+        } catch {
+          // ignore transient socket state errors
+        }
         this.startHeartbeat();
       };
 
