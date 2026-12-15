@@ -86,9 +86,9 @@ import {
 } from './shared/financialEngine';
 import {
   hydrateGiftCacheFromDeviceStorage,
-  preloadAllGiftAssets,
+  installAllGiftsToDeviceCache,
   warmAppFeatureModules,
-} from './utils/giftMediaCache';
+} from './services/giftCacheService';
 import type { SendGiftSettlementResult } from './types';
 import {
   BlockedUserRecord,
@@ -1760,7 +1760,7 @@ export default function App() {
       const effectiveCatalog = mergeEffectiveGiftCatalog(overrides);
       setGifts(effectiveCatalog);
       // Automatically install all built-in + custom Admin gifts into persistent Device Storage
-      preloadAllGiftAssets(effectiveCatalog, { delayMs: 350 });
+      installAllGiftsToDeviceCache(effectiveCatalog, { delayMs: 350 });
     });
 
     const unsubLevels = subscribeUserLevelProgression(authenticatedUid, 0, (prog) => {
@@ -2425,7 +2425,7 @@ export default function App() {
   // install all gift animations/thumbnails into persistent device storage, and pre-warm heavy feature modules
   useEffect(() => {
     void hydrateGiftCacheFromDeviceStorage();
-    preloadAllGiftAssets(ALL_500_GIFTS, { delayMs: 500 });
+    installAllGiftsToDeviceCache(ALL_500_GIFTS, { delayMs: 500 });
     warmAppFeatureModules();
   }, []);
 

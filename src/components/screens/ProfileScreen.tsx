@@ -43,6 +43,8 @@ import { AvatarWithFrame, SuperVipTierBadge, VipTierBadge } from '../common/Avat
 import { LevelBadge } from '../common/LevelBadge';
 import { LevelEmblemBadge } from '../common/LevelEmblemBadge';
 import { VerifiedNameTag } from '../common/VerifiedBadge';
+import { StaffRoleTag, usePublicStaffBadge } from '../common/StaffRoleTag';
+import { ModeratorActionPanel } from '../common/ModeratorActionPanel';
 import { isCurrentAuthAdmin } from '../../utils/adminAuth';
 import { AchievementBadgeEmblem } from '../common/AchievementBadgeArt';
 import { getUserLevelProgress } from '../../utils/levelSystem';
@@ -81,7 +83,7 @@ interface ProfileScreenProps {
   conversations?: Conversation[];
   blockedUsers?: BlockedUserRecord[];
   blockedByUserIds?: string[];
-  onBlockUser?: (target: UserProfile) => Promise<void> | void;
+  onBlockUser?: (target: UserProfile) => Promise<{ success?: boolean; error?: string } | void> | void;
   onUnblockUser?: (targetUserId: string, targetName?: string) => Promise<void> | void;
   onUpdateProfile: (updated: UserProfile) => void;
   onNavigate: (screen: ScreenType) => void;
@@ -90,6 +92,11 @@ interface ProfileScreenProps {
   onOpenLevelVIP?: (tab?: ProgressionModalTab) => void;
   isAdmin?: boolean;
   onOpenAdminPanel?: () => void;
+  canModeratePlatform?: boolean;
+  canBanId?: boolean;
+  canDropBroadcast?: boolean;
+  staffRoleLabel?: string;
+  onOpenModeratorHub?: () => void;
   userVideos?: VideoItem[];
   onSelectVideo?: (video: VideoItem) => void;
   onOpenUploadVideo?: () => void;
@@ -118,6 +125,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onOpenLevelVIP,
   isAdmin = false,
   onOpenAdminPanel,
+  canModeratePlatform = false,
+  canBanId = true,
+  canDropBroadcast = true,
+  staffRoleLabel = 'Moderator',
+  onOpenModeratorHub,
   userVideos = [],
   onOpenUploadVideo,
   onDeleteVideo,
@@ -129,6 +141,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 }) => {
   const isOwner = !viewingUser || viewingUser.id === currentUser.id;
   const activeUser = isOwner ? currentUser : viewingUser;
+  const activeUserPublicBadge = usePublicStaffBadge(activeUser.id, activeUser.publicStaffBadge);
+  const isActiveUserProtectedVisibly =
+    activeUserPublicBadge === 'official_moderator' || activeUserPublicBadge === 'official_id';
   const canOpenAdminPanel = Boolean(
     isOwner &&
     onOpenAdminPanel &&
@@ -436,12 +451,20 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   const handleConfirmBlockTarget = async () => {
     if (isOwner || isBlockBusy) return;
+    if (isActiveUserProtectedVisibly) {
+      setShowBlockConfirmModal(false);
+      showToast('Official Moderators and Official IDs cannot be blocked.');
+      return;
+    }
     setIsBlockBusy(true);
     try {
-      if (onBlockUser) {
-        await onBlockUser(activeUser);
-      } else {
-        await blockUserService({ blockerId: currentUser.id, targetUser: activeUser });
+      const result = onBlockUser
+        ? await onBlockUser(activeUser)
+        : await blockUserService({ blockerId: currentUser.id, targetUser: activeUser });
+      if (result && result.success === false) {
+        setShowBlockConfirmModal(false);
+        showToast(result.error || 'This account is protected and cannot be blocked.');
+        return;
       }
       setIsFollowingTarget(false);
       setShowBlockConfirmModal(false);
@@ -1255,7 +1278,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       <Unlock className="w-3.5 h-3.5" />
                       <span>{isBlockBusy ? 'Updating...' : 'Unblock'}</span>
                     </button>
-                  ) : (
+                  ) : !isActiveUserProtectedVisibly ? (
                     <button
                       type="button"
                       onClick={() => setShowBlockConfirmModal(true)}
@@ -1266,7 +1289,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       <Ban className="w-3.5 h-3.5" />
                       <span>Block</span>
                     </button>
-                  )}
+                  ) : null}
                 </>
               )}
             </div>
@@ -1311,11 +1334,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start sm:items-center gap-x-3 sm:gap-x-4 gap-y-3">
                 {/* Left Identity & Badge Stack */}
                 <div className="min-w-0 flex flex-col gap-2.5">
-                  {/* Row 1: Display Name + Verification Tag (Blue Tick Respect / Golden Tick Legends) */}
+                  {/* Row 1: Display Name + Verification Tag + Official Moderator / Official ID Tag */}
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 min-w-0">
                     <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight leading-tight truncate max-w-full">
                       {activeUser.name}
                     </h1>
+                    <StaffRoleTag
+                      userId={activeUser.id}
+                      badge={activeUser.publicStaffBadge}
+                      size="md"
+                    />
                     <VerifiedNameTag
                       user={activeUser}
                       level={fullProgression.currentLevel}
@@ -1664,6 +1692,43 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               </div>
             </div>
 
+            {/* On-Profile Moderation Controls for Active Moderators & Official IDs viewing another user */}
+            {!isOwner && canModeratePlatform && (canBanId || canDropBroadcast) && (
+              <ModeratorActionPanel
+                targetUser={{
+                  id: activeUser.id,
+                  name: activeUser.name,
+                  displayId: activeUser.displayId,
+                }}
+                currentUserId={currentUser.id}
+                canBanId={canBanId}
+                canDropBroadcast={canDropBroadcast}
+                onToast={showToast}
+              />
+            )}
+
+            {/* Moderator / Official ID Control Hub Card (Visible to Appointed Staff on Own Profile) */}
+            {isOwner && canModeratePlatform && onOpenModeratorHub && (
+              <button
+                type="button"
+                onClick={onOpenModeratorHub}
+                className="w-full p-3.5 rounded-2xl bg-gradient-to-r from-emerald-500/15 via-[#131D2E] to-cyan-500/15 border border-emerald-400/50 hover:border-emerald-300 flex items-center justify-between gap-3 text-left transition-all"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-black text-white">Moderation Control Hub</p>
+                    <p className="text-[10px] text-emerald-200/80 truncate">
+                      {staffRoleLabel} · Recent bans, 24h Live/Party unbans &amp; active protection
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-emerald-300 shrink-0" />
+              </button>
+            )}
+
             {/* Admin-Only Administration Console Card (Strictly Visible Only to Authorized Admins) */}
             {canOpenAdminPanel && (
               <button
@@ -1678,7 +1743,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   <div className="min-w-0">
                     <p className="text-xs font-black text-white">Lenzo Administration Panel</p>
                     <p className="text-[10px] text-[#C5B9DE] truncate">
-                      Live users, direct coins, agencies, block/suspend, device ban, level &amp; VIP
+                      Live users, Official Moderators, Official IDs, agencies, coins &amp; VIP
                     </p>
                   </div>
                 </div>

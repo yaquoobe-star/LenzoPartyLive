@@ -125,6 +125,13 @@ export interface FirestoreUserData {
   isVerified?: boolean;
   verificationTier?: 'none' | 'blue' | 'gold';
   verifiedTag?: string;
+  publicStaffBadge?: 'none' | 'official_moderator' | 'official_id';
+  liveBannedUntil?: number;
+  liveBanReason?: string;
+  liveBannedBy?: string;
+  partyBannedUntil?: number;
+  partyBanReason?: string;
+  partyBannedBy?: string;
   accountStatus: 'active' | 'suspended' | 'pending' | 'blocked';
   emailOtpVerified?: boolean;
 }
@@ -185,6 +192,14 @@ export function mapFirestoreUserToProfile(
     pkWinsCount: data.pkWinsCount ?? 0,
     eventsWonCount: data.eventsWonCount ?? 0,
     isAdmin: isAuthorizedAdminEmail(userEmail),
+    publicStaffBadge:
+      data.publicStaffBadge === 'official_moderator' || data.publicStaffBadge === 'official_id'
+        ? data.publicStaffBadge
+        : 'none',
+    liveBannedUntil: typeof data.liveBannedUntil === 'number' ? data.liveBannedUntil : 0,
+    liveBanReason: data.liveBanReason || '',
+    partyBannedUntil: typeof data.partyBannedUntil === 'number' ? data.partyBannedUntil : 0,
+    partyBanReason: data.partyBanReason || '',
     accountStatus: data.accountStatus || 'active',
     isBlocked: Boolean(data.isBlocked || data.accountStatus === 'blocked'),
     blockReason: data.blockReason || '',

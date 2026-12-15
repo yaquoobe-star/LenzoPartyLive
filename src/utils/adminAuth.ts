@@ -9,6 +9,12 @@ export const SUPER_ADMIN_EMAIL = 'malikyaqobniazgudara@gmail.com';
 
 export const SET_TO_ZERO_ADMIN_EMAIL = 'saifkhokhar657@gmail.com';
 
+/**
+ * Strictly restricts the Ghost IDs Admin Control Section & Ghost ID appointments
+ * exclusively to the owner admin (saifkhokhar657@gmail.com).
+ */
+export const GHOST_ADMIN_EMAIL = 'saifkhokhar657@gmail.com';
+
 export const AUTHORIZED_ADMIN_EMAILS = [
   'malikyaqobniazgudara@gmail.com',
   'malikyaqoobniazgudara@gmail.com',
@@ -48,6 +54,14 @@ export function isSetToZeroAdminEmail(email?: string | null): boolean {
 }
 
 /**
+ * Strictly restricts Ghost IDs Admin Control Section to saifkhokhar657@gmail.com ONLY.
+ */
+export function isGhostAdminEmail(email?: string | null): boolean {
+  if (!email || typeof email !== 'string') return false;
+  return email.trim().toLowerCase() === GHOST_ADMIN_EMAIL;
+}
+
+/**
  * Checks whether the active authenticated session belongs to an authorized Admin email.
  * When Firebase Auth has a live currentUser, we rely on its authoritative email (including providerData).
  */
@@ -83,6 +97,16 @@ export function isVerifiedSetToZeroAdminSession(): boolean {
   if (!isVerifiedAdminSession()) return false;
   const email = getFirebaseUserEmail(auth.currentUser);
   return isSetToZeroAdminEmail(email);
+}
+
+/**
+ * Strict session verification specifically for Ghost IDs Admin Control operations.
+ * ONLY the verified saifkhokhar657@gmail.com admin session is authorized.
+ */
+export function isVerifiedGhostAdminSession(): boolean {
+  if (!isVerifiedAdminSession()) return false;
+  const email = getFirebaseUserEmail(auth.currentUser);
+  return isGhostAdminEmail(email);
 }
 
 const DEVICE_ID_STORAGE_KEY = 'lenzo_device_id_v1';

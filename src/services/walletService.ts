@@ -4,6 +4,7 @@ import {
   getDoc,
   getDocs,
   setDoc,
+  updateDoc,
   deleteDoc,
   query,
   where,
@@ -96,10 +97,10 @@ export function walletSettingsToEconomyConfig(settings?: Partial<WalletSettings>
     configVersion: settings.configVersion ?? OFFICIAL_ECONOMY_DEFAULTS.configVersion,
     coinPurchasePkrPer100k:
       settings.coinPurchasePkrPer100k ?? OFFICIAL_ECONOMY_DEFAULTS.coinPurchasePkrPer100k,
-    appSharePercent: settings.commissionRatePercent ?? OFFICIAL_ECONOMY_DEFAULTS.appSharePercent,
-    hostSharePercent:
-      settings.hostSharePercent ?? (100 - (settings.commissionRatePercent ?? OFFICIAL_ECONOMY_DEFAULTS.appSharePercent)),
-    diamondConversionRatio: settings.diamondConversionRatio ?? OFFICIAL_ECONOMY_DEFAULTS.diamondConversionRatio,
+    // Strict production policy: 40% App Share / 60% Recipient Host Diamonds (1:1 ratio)
+    appSharePercent: 40,
+    hostSharePercent: 60,
+    diamondConversionRatio: 1.0,
     diamondWithdrawalPkrPer100k:
       settings.diamondWithdrawalPkrPer100k ?? OFFICIAL_ECONOMY_DEFAULTS.diamondWithdrawalPkrPer100k,
     minWithdrawalDiamonds: settings.minWithdrawalCoins ?? OFFICIAL_ECONOMY_DEFAULTS.minWithdrawalDiamonds,
@@ -711,11 +712,18 @@ export async function processBatchGiftTransaction(
 
     let txOutcome: BatchGiftSettlementResult | null = null;
     let failedAuditPayload: Omit<FailedGiftTransactionRecord, 'id' | 'createdAt' | 'createdAtMillis'> | null = null;
+    let deferredRecipientProfileSyncs: Array<{ uid: string; diamonds: number }> = [];
 
     try {
       await runTransaction(db, async (tx) => {
+        deferredRecipientProfileSyncs = [];
         // Execute ALL transactional reads in parallel first (Firestore rule: all reads before writes)
         const recipientEarningsRefs = uniqueRecipients.map((r) => doc(db, 'earnings', r.id));
+        const otherRecipientIds = uniqueRecipients
+          .filter((r) => r.id !== senderUser.id)
+          .map((r) => r.id);
+        const otherRecipientUserRefs = otherRecipientIds.map((uid) => doc(db, 'users', uid));
+
         const [
           existingGiftSnap,
           senderSnap,
@@ -723,7 +731,7 @@ export async function processBatchGiftTransaction(
           senderLevelSnap,
           processedLevelTxSnap,
           catalogSnap,
-          ...recipientSnaps
+          ...remainingSnaps
         ] = await Promise.all([
           tx.get(giftTxRef),
           tx.get(senderWalletRef),
@@ -732,7 +740,15 @@ export async function processBatchGiftTransaction(
           tx.get(processedLevelTxRef),
           tx.get(giftCatalogRef),
           ...recipientEarningsRefs.map((ref) => tx.get(ref)),
+          ...otherRecipientUserRefs.map((ref) => tx.get(ref)),
         ]);
+
+        const recipientSnaps = remainingSnaps.slice(0, recipientEarningsRefs.length);
+        const otherRecipientUserSnaps = remainingSnaps.slice(recipientEarningsRefs.length);
+        const recipientUserExistsMap = new Map<string, boolean>();
+        otherRecipientIds.forEach((uid, i) => {
+          recipientUserExistsMap.set(uid, Boolean(otherRecipientUserSnaps[i]?.exists()));
+        });
 
         // 1. Authoritative sender wallet balance (STRICT — zero ghost-balance fallback!)
         const authoritativeSenderBalance = senderSnap.exists()
@@ -1048,22 +1064,14 @@ export async function processBatchGiftTransaction(
           );
         }
 
-        // Sync users/{senderId} coins + spend-backed level atomically WITHOUT ever mutating VIP status
-        if (senderUserSnap.exists()) {
-          tx.set(
-            senderUserRef,
-            {
-              coins: newSenderCoins,
-              level: newProgression.currentLevel,
-              totalQualifyingCoinsSpent: newTotalQualifyingCoins,
-            },
-            { merge: true }
-          );
-        }
-
-        // 6. Calculate exact 40/60 split per recipient so totals reconcile with zero rounding drift
+        // 6. Calculate exact 40% App / 60% Host split per recipient so totals reconcile with zero rounding drift
         const perRecipientGross = plan.actualRoundsSent * authoritativeUnitPrice;
-        const perRecipientSplit = calculateGiftSplit(perRecipientGross, economyCfg);
+        const perRecipientSplit = calculateGiftSplit(perRecipientGross, {
+          ...economyCfg,
+          appSharePercent: 40,
+          hostSharePercent: 60,
+          diamondConversionRatio: 1.0,
+        });
         const totalAppBeans = perRecipientSplit.appBeansAmount * recipientCount;
         const totalHostDiamonds = perRecipientSplit.hostDiamondsAmount * recipientCount;
         const totalHostGrossPkr = roundPkr(perRecipientSplit.hostGrossPkrValue * recipientCount);
@@ -1071,6 +1079,8 @@ export async function processBatchGiftTransaction(
 
         const netEarningsByRecipient: Record<string, number> = {};
         let selfNetDiamonds = 0;
+        let selfNewAvailableDiamonds: number | null = null;
+        const syncRecipientUsersInline = uniqueRecipients.length <= 5;
 
         for (let idx = 0; idx < uniqueRecipients.length; idx++) {
           const recUser = uniqueRecipients[idx];
@@ -1098,6 +1108,7 @@ export async function processBatchGiftTransaction(
           netEarningsByRecipient[recUser.id] = perRecipientSplit.hostDiamondsAmount;
           if (recUser.id === senderUser.id) {
             selfNetDiamonds += perRecipientSplit.hostDiamondsAmount;
+            selfNewAvailableDiamonds = newAvailableDiamonds;
           }
 
           tx.set(
@@ -1117,7 +1128,18 @@ export async function processBatchGiftTransaction(
             },
             { merge: true }
           );
-          tx.set(recUserRef, { diamonds: newAvailableDiamonds }, { merge: true });
+
+          // Avoid duplicate writes to senderUserRef (handled atomically below) and only update existing recipient profiles
+          if (recUser.id !== senderUser.id && recipientUserExistsMap.get(recUser.id)) {
+            if (syncRecipientUsersInline) {
+              tx.set(recUserRef, { diamonds: newAvailableDiamonds }, { merge: true });
+            } else {
+              deferredRecipientProfileSyncs.push({
+                uid: recUser.id,
+                diamonds: newAvailableDiamonds,
+              });
+            }
+          }
 
           // Per-recipient Host Diamond Earnings Transaction
           const receiverTxId = recipientCount > 1 ? `${idempotencyKey}_dia_${idx}` : `${idempotencyKey}_dia`;
@@ -1149,6 +1171,20 @@ export async function processBatchGiftTransaction(
           };
           tx.set(doc(db, 'earnings_transactions', receiverTxId), receiverTxPayload);
           tx.set(doc(db, 'users', recUser.id, 'diamond_transactions', receiverTxId), receiverTxPayload);
+        }
+
+        // Single atomic sync for users/{senderId} (coins + level + self-gift diamonds if seated)
+        if (senderUserSnap.exists()) {
+          tx.set(
+            senderUserRef,
+            {
+              coins: newSenderCoins,
+              level: newProgression.currentLevel,
+              totalQualifyingCoinsSpent: newTotalQualifyingCoins,
+              ...(selfNewAvailableDiamonds !== null ? { diamonds: selfNewAvailableDiamonds } : {}),
+            },
+            { merge: true }
+          );
         }
 
         // 7. Credit 40% App Share to App Beans / Revenue Wallet
@@ -1309,6 +1345,15 @@ export async function processBatchGiftTransaction(
           levelUpEvent: settledLevelUpEvent,
         };
       });
+
+      // Sync recipient profile diamond counters for large (>5) multi-recipient Select All batches
+      if (deferredRecipientProfileSyncs.length > 0) {
+        Promise.allSettled(
+          deferredRecipientProfileSyncs.map(({ uid, diamonds }) =>
+            updateDoc(doc(db, 'users', uid), { diamonds })
+          )
+        ).catch(() => {});
+      }
 
       // Fire non-blocking server receipt mirror + recipient push notifications AFTER verified deduction
       const settledOutcome = txOutcome as BatchGiftSettlementResult | null;
@@ -1574,17 +1619,13 @@ export async function convertEarningsToWallet(
         ? Number(earningsSnap.data().totalConvertedToWallet ?? 0)
         : 0;
       const existingWalletCoins = walletSnap.exists()
-        ? Number(walletSnap.data().walletPurchasedCoins ?? 0)
+        ? Math.max(0, Math.floor(Number(walletSnap.data().walletPurchasedCoins ?? 0)))
         : 0;
-      const existingUserCoins =
-        userSnap.exists() && typeof userSnap.data().coins === 'number'
-          ? Number(userSnap.data().coins)
-          : existingWalletCoins;
 
       const coinsReceived = amount; // Exact 1:1 Diamonds -> Gifting Coins
       finalDiamonds = availableDiamonds - amount;
+      // Unified Gifting Coin Wallet balance: wallets/{uid}.walletPurchasedCoins is single source of truth
       finalCoins = existingWalletCoins + coinsReceived;
-      const nextUserCoins = existingUserCoins + coinsReceived;
 
       // 1. Deduct Diamonds from Earnings Wallet
       tx.set(
@@ -1598,7 +1639,7 @@ export async function convertEarningsToWallet(
         { merge: true }
       );
 
-      // 2. Credit 1:1 Coins into Gifting Coin Wallet
+      // 2. Credit 1:1 Coins into Unified Gifting Coin Wallet
       if (walletSnap.exists()) {
         tx.set(
           walletRef,
@@ -1622,15 +1663,17 @@ export async function convertEarningsToWallet(
         });
       }
 
-      // 3. Synchronize User Profile balances atomically
-      tx.set(
-        userRef,
-        {
-          diamonds: finalDiamonds,
-          coins: nextUserCoins,
-        },
-        { merge: true }
-      );
+      // 3. Synchronize User Profile balances atomically to exact Wallet & Earnings balances
+      if (userSnap.exists()) {
+        tx.set(
+          userRef,
+          {
+            diamonds: finalDiamonds,
+            coins: finalCoins,
+          },
+          { merge: true }
+        );
+      }
 
       // 4. Immutable Diamond Earnings Ledger Entry (Debit)
       const diaTxId = `${idempotencyKey}_dia`;
@@ -1640,6 +1683,8 @@ export async function convertEarningsToWallet(
         category: 'earnings_conversion',
         balanceType: 'earnings',
         amount: -amount,
+        previousBalance: availableDiamonds,
+        balanceAfter: finalDiamonds,
         pkrAmount: roundPkr(amount * economyCfg.diamondWithdrawalPkrPerDiamond),
         status: 'completed',
         description: `Exchanged ${amount.toLocaleString()} 💎 Diamonds → +${coinsReceived.toLocaleString()} 🪙 Gifting Coins (1:1)`,
@@ -1660,6 +1705,8 @@ export async function convertEarningsToWallet(
         category: 'earnings_conversion',
         balanceType: 'wallet',
         amount: coinsReceived,
+        previousBalance: existingWalletCoins,
+        balanceAfter: finalCoins,
         pkrAmount: roundPkr(coinsReceived * economyCfg.coinPurchasePkrPerCoin),
         status: 'completed',
         description: `Exchanged ${amount.toLocaleString()} 💎 Diamonds → +${coinsReceived.toLocaleString()} 🪙 Gifting Coins (1:1)`,
@@ -1671,8 +1718,6 @@ export async function convertEarningsToWallet(
       };
       tx.set(doc(db, 'wallet_transactions', coinTxId), coinTxPayload);
       tx.set(doc(db, 'users', userId, 'coin_transactions', coinTxId), coinTxPayload);
-
-      finalCoins = nextUserCoins;
     });
 
     return {
@@ -2239,25 +2284,65 @@ export function subscribeTransactions(
   balanceType: 'wallet' | 'earnings',
   onUpdate: (transactions: FinancialTransaction[]) => void
 ) {
-  const collName = balanceType === 'wallet' ? 'wallet_transactions' : 'earnings_transactions';
-  const q = query(
-    collection(db, collName),
+  const rootCollName = balanceType === 'wallet' ? 'wallet_transactions' : 'earnings_transactions';
+  const subCollName = balanceType === 'wallet' ? 'coin_transactions' : 'diamond_transactions';
+
+  let subItems: FinancialTransaction[] = [];
+  let rootItems: FinancialTransaction[] = [];
+
+  const emitMerged = () => {
+    const dedup = new Map<string, FinancialTransaction>();
+    for (const item of rootItems) {
+      if (item && item.id) dedup.set(item.id, item);
+    }
+    for (const item of subItems) {
+      if (item && item.id) dedup.set(item.id, item);
+    }
+    const merged = Array.from(dedup.values())
+      .sort((a, b) => Number(b.timestampMillis || 0) - Number(a.timestampMillis || 0))
+      .slice(0, 150);
+    onUpdate(merged);
+  };
+
+  // Primary: per-user subcollection ordered newest-first (uses single-field index, never misses recent items)
+  const subQ = query(
+    collection(db, 'users', userId, subCollName),
+    orderBy('timestampMillis', 'desc'),
+    limit(120)
+  );
+  // Secondary: root collection fallback for any legacy or admin-created entries
+  const rootQ = query(
+    collection(db, rootCollName),
     where('userId', '==', userId),
-    limit(100)
+    limit(120)
   );
 
-  return onSnapshot(
-    q,
+  const unsubSub = onSnapshot(
+    subQ,
     (snap) => {
-      const items = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() } as FinancialTransaction))
-        .sort((a, b) => Number(b.timestampMillis || 0) - Number(a.timestampMillis || 0));
-      onUpdate(items);
+      subItems = snap.docs.map((d) => ({ id: d.id, ...d.data() } as FinancialTransaction));
+      emitMerged();
+    },
+    (err) => {
+      console.warn(`User subcollection transactions (${subCollName}) listener notice:`, err);
+    }
+  );
+
+  const unsubRoot = onSnapshot(
+    rootQ,
+    (snap) => {
+      rootItems = snap.docs.map((d) => ({ id: d.id, ...d.data() } as FinancialTransaction));
+      emitMerged();
     },
     (err) => {
       console.warn(`Transactions (${balanceType}) listener notice:`, err);
     }
   );
+
+  return () => {
+    unsubSub();
+    unsubRoot();
+  };
 }
 
 export function subscribeUserWithdrawalRequests(

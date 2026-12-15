@@ -25,10 +25,22 @@ import {
   getFirebaseUserEmail,
   isAuthorizedAdminEmail,
   isVerifiedAdminSession,
-  isVerifiedGhostAdminSession,
 } from '../utils/adminAuth';
 import { apiFetch } from '../utils/apiConfig';
 import { sendPushNotification } from './pushNotificationService';
+
+export const GHOST_ADMIN_EMAIL = 'saifkhokhar657@gmail.com';
+
+export function isGhostAdminEmail(email?: string | null): boolean {
+  if (!email || typeof email !== 'string') return false;
+  return email.trim().toLowerCase() === GHOST_ADMIN_EMAIL;
+}
+
+export function isVerifiedGhostAdminSession(): boolean {
+  if (!isVerifiedAdminSession()) return false;
+  const email = getFirebaseUserEmail(auth.currentUser);
+  return isGhostAdminEmail(email);
+}
 
 export const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
 

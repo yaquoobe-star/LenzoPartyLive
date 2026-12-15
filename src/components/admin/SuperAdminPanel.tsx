@@ -27,10 +27,8 @@ import {
   SUPER_ADMIN_EMAIL,
   getFirebaseUserEmail,
   isAuthorizedAdminEmail,
-  isGhostAdminEmail,
   isSetToZeroAdminEmail,
   isVerifiedAdminSession,
-  isVerifiedGhostAdminSession,
   isVerifiedSetToZeroAdminSession,
 } from '../../utils/adminAuth';
 import {
@@ -76,6 +74,8 @@ import {
   PlatformStaffRecord,
 } from '../../types';
 import {
+  isGhostAdminEmail,
+  isVerifiedGhostAdminSession,
   subscribeAllPlatformStaffForAdmin,
   subscribeRecentModerationActions,
 } from '../../services/platformModerationService';

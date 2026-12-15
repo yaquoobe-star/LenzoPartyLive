@@ -20,7 +20,11 @@ import {
   subscribeGiftCatalogOverrides,
   subscribeGiftCategories,
 } from '../../services/superAdminService';
-import { preloadAllGiftAssets, preloadGiftVideo } from '../../utils/giftMediaCache';
+import {
+  preloadAllGiftAssets,
+  preloadGiftVideo,
+} from '../../utils/giftMediaCache';
+import { getCachedGiftThumbnailUrl } from '../../services/giftCacheService';
 import {
   INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
   calculateComboPurchasePlan,
@@ -28,10 +32,21 @@ import {
 
 const COMBO_WINDOW_MS = 3500;
 
+export interface OptimisticGiftStartInfo {
+  eventId: string;
+  actualRoundsSent: number;
+  actualGiftsSent: number;
+  totalDeduction: number;
+  remainingBalance: number;
+  comboCount?: number;
+  comboGroupId?: string;
+}
+
 export interface SendGiftOptions {
   isSendToAll?: boolean;
   comboCount?: number;
   comboGroupId?: string;
+  onOptimisticStart?: (info: OptimisticGiftStartInfo) => void;
 }
 
 interface GiftShopModalProps {
@@ -100,11 +115,14 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
   const comboTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const comboRafRef = useRef<number | null>(null);
   const liveCoinsRef = useRef<number>(currentUser.coins);
-  const inFlightSendRef = useRef<boolean>(false);
+  const activeSettlementCountRef = useRef<number>(0);
+  const lastTapAtRef = useRef<number>(0);
 
-  // Keep synchronous coin mirror aligned with authoritative balance
+  // Keep synchronous coin mirror aligned with authoritative balance when no local optimistic tap is pending
   useEffect(() => {
-    liveCoinsRef.current = Math.max(0, Math.floor(currentUser.coins || 0));
+    if (activeSettlementCountRef.current === 0) {
+      liveCoinsRef.current = Math.max(0, Math.floor(currentUser.coins || 0));
+    }
   }, [currentUser.coins]);
 
   const hasSeatedStrip = seatedRecipients.length > 0;
@@ -410,12 +428,15 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
     }, COMBO_WINDOW_MS);
   };
 
-  const handleSendOrCombo = async () => {
+  const handleSendOrCombo = () => {
     if (!selectedGift || targetRecipients.length === 0) return;
-    // Prevent overlapping rapid-tap race conditions — wait for authoritative settlement before next tap
-    if (inFlightSendRef.current) return;
 
-    const liveAvailable = Math.max(0, Math.floor(Math.min(currentUser.coins, liveCoinsRef.current)));
+    // Minimal 85ms touch-bounce guard while permitting instant TikTok-style rapid-tap combos
+    const nowMs = Date.now();
+    if (nowMs - lastTapAtRef.current < 85) return;
+    lastTapAtRef.current = nowMs;
+
+    const liveAvailable = Math.max(0, Math.floor(liveCoinsRef.current));
     const preCheck = calculateComboPurchasePlan({
       availableCoins: liveAvailable,
       unitPriceCoins: selectedGift.coins,
@@ -431,57 +452,74 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
     }
 
     const isContinuingCombo =
-      comboCountRef.current > 0 && comboExpiresAtRef.current > Date.now() && Boolean(comboGroupIdRef.current);
+      comboCountRef.current > 0 && comboExpiresAtRef.current > nowMs && Boolean(comboGroupIdRef.current);
 
     const proposedComboCount = isContinuingCombo ? comboCountRef.current + 1 : 1;
     const activeGroupId = isContinuingCombo
       ? comboGroupIdRef.current
-      : `cgrp_${currentUser.id.slice(0, 6)}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      : `cgrp_${currentUser.id.slice(0, 6)}_${nowMs}_${Math.random().toString(36).slice(2, 6)}`;
 
-    inFlightSendRef.current = true;
-    setIsSendingGift(true);
+    // 0ms Instant Optimistic Deduction + Immediate Combo Advance (reconciled atomically against Firestore)
+    const optimisticRemaining = Math.max(0, liveAvailable - preCheck.totalDeduction);
+    liveCoinsRef.current = optimisticRemaining;
     setComboStoppedMessage('');
+    setInsufficientBalance(false);
 
-    try {
-      const settlement = await Promise.resolve(
-        onSendGift(selectedGift, quantity, targetRecipients, {
-          isSendToAll: Boolean(hasSeatedStrip && isAllSelected && targetRecipients.length > 1),
-          comboCount: proposedComboCount,
-          comboGroupId: activeGroupId,
-        })
+    if (preCheck.comboStopped || optimisticRemaining < costPerRound) {
+      resetCombo();
+      setComboStoppedMessage(
+        preCheck.actualRoundsSent < quantity
+          ? `Delivered ${preCheck.actualGiftsSent}× · ${INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE}`
+          : INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE
       );
-
-      if (settlement && typeof settlement === 'object') {
-        liveCoinsRef.current = Math.max(0, Math.floor(settlement.remainingBalance));
-
-        if (!settlement.success || settlement.actualGiftsSent <= 0) {
-          resetCombo();
-          setComboStoppedMessage(settlement.stopReason || INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
-          setInsufficientBalance(true);
-          return;
-        }
-
-        // Only advance combo UI AFTER verified atomic deduction succeeds
-        if (settlement.comboStopped || settlement.remainingBalance < costPerRound) {
-          resetCombo();
-          setComboStoppedMessage(
-            settlement.actualRoundsSent < quantity
-              ? `Delivered ${settlement.actualGiftsSent}× · ${INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE}`
-              : INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE
-          );
-        } else {
-          comboCountRef.current = proposedComboCount;
-          comboGroupIdRef.current = activeGroupId;
-          setComboCount(proposedComboCount);
-          setComboPulseKey((k) => k + 1);
-          setIsComboDocked(true);
-          startComboTimer();
-        }
-      }
-    } finally {
-      inFlightSendRef.current = false;
-      setIsSendingGift(false);
+    } else {
+      comboCountRef.current = proposedComboCount;
+      comboGroupIdRef.current = activeGroupId;
+      setComboCount(proposedComboCount);
+      setComboPulseKey((k) => k + 1);
+      setIsComboDocked(true);
+      startComboTimer();
     }
+
+    activeSettlementCountRef.current += 1;
+    setIsSendingGift(false);
+
+    const giftSnapshot = selectedGift;
+    const qtySnapshot = quantity;
+    const recipientsSnapshot = targetRecipients;
+    const sendToAllSnapshot = Boolean(hasSeatedStrip && isAllSelected && targetRecipients.length > 1);
+
+    void Promise.resolve(
+      onSendGift(giftSnapshot, qtySnapshot, recipientsSnapshot, {
+        isSendToAll: sendToAllSnapshot,
+        comboCount: proposedComboCount,
+        comboGroupId: activeGroupId,
+      })
+    )
+      .then((settlement) => {
+        activeSettlementCountRef.current = Math.max(0, activeSettlementCountRef.current - 1);
+        if (settlement && typeof settlement === 'object') {
+          if (activeSettlementCountRef.current === 0) {
+            liveCoinsRef.current = Math.max(0, Math.floor(settlement.remainingBalance));
+          }
+          if (!settlement.success || settlement.actualGiftsSent <= 0) {
+            liveCoinsRef.current = Math.max(0, Math.floor(settlement.remainingBalance));
+            resetCombo();
+            setComboStoppedMessage(settlement.stopReason || INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE);
+            setInsufficientBalance(true);
+          } else if (settlement.comboStopped || settlement.remainingBalance < costPerRound) {
+            resetCombo();
+            setComboStoppedMessage(
+              settlement.actualRoundsSent < qtySnapshot
+                ? `Delivered ${settlement.actualGiftsSent}× · ${INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE}`
+                : INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE
+            );
+          }
+        }
+      })
+      .catch(() => {
+        activeSettlementCountRef.current = Math.max(0, activeSettlementCountRef.current - 1);
+      });
   };
 
   const isComboActive = comboCount > 0;
@@ -500,7 +538,7 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
             <div className="w-10 h-10 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0 overflow-hidden">
               {selectedGift.thumbnailUrl ? (
                 <img
-                  src={selectedGift.thumbnailUrl}
+                  src={getCachedGiftThumbnailUrl(selectedGift.thumbnailUrl) || selectedGift.thumbnailUrl}
                   alt={selectedGift.name}
                   className="w-8 h-8 object-contain"
                 />
@@ -872,7 +910,7 @@ export const GiftShopModal: React.FC<GiftShopModalProps> = ({
                   {gift.thumbnailUrl ? (
                     <div className="relative w-full h-16 sm:h-20 rounded-xl overflow-hidden mb-1 bg-[#0c0618] border border-white/15 shrink-0">
                       <img
-                        src={gift.thumbnailUrl}
+                        src={getCachedGiftThumbnailUrl(gift.thumbnailUrl) || gift.thumbnailUrl}
                         alt={gift.name}
                         loading="eager"
                         referrerPolicy="no-referrer"

@@ -111,6 +111,11 @@ export interface UserProfile {
   pkWinsCount?: number;
   eventsWonCount?: number;
   isAdmin?: boolean;
+  publicStaffBadge?: PublicStaffBadge;
+  liveBannedUntil?: number;
+  liveBanReason?: string;
+  partyBannedUntil?: number;
+  partyBanReason?: string;
   accountStatus?: 'active' | 'suspended' | 'pending' | 'blocked';
   isBlocked?: boolean;
   blockReason?: string;
@@ -123,6 +128,70 @@ export interface UserProfile {
   passwordRegistered?: boolean;
   passwordLinkedAt?: string;
   createdAt?: string;
+}
+
+export type PlatformStaffRole =
+  | 'none'
+  | 'official_moderator'
+  | 'private_moderator'
+  | 'official_id'
+  | 'ghost_id';
+
+export type PublicStaffBadge = 'none' | 'official_moderator' | 'official_id';
+
+export interface PlatformStaffPermissions {
+  /** Can enable Private / Ghost Mode in Settings, enter silently, enter locked/private rooms, and take seats without approval */
+  canPrivateMode: boolean;
+  /** Can shut down Live Streams, drop Party Rooms, and apply/lift 24-hour Live & Party bans */
+  canDropBroadcast: boolean;
+  /** Can Suspend/Unsuspend from App and Block/Unblock user IDs globally */
+  canBanId: boolean;
+}
+
+export interface PlatformStaffRecord {
+  uid: string;
+  displayId: string;
+  name: string;
+  username: string;
+  avatar: string;
+  role: Exclude<PlatformStaffRole, 'none'>;
+  showTag: boolean;
+  tagLabel: string;
+  active: boolean;
+  permissions: PlatformStaffPermissions;
+  /** User-controlled Settings toggle (active only when permissions.canPrivateMode === true) */
+  ghostPrivateEnabled?: boolean;
+  appointedBy: string;
+  appointedAt: string;
+}
+
+export type ModerationActionType =
+  | 'suspend_app'
+  | 'unsuspend_app'
+  | 'block_id'
+  | 'unblock_id'
+  | 'end_live'
+  | 'ban_live_24h'
+  | 'unban_live'
+  | 'drop_party'
+  | 'ban_party_24h'
+  | 'unban_party';
+
+export interface ModerationActionRecord {
+  id: string;
+  actorUid: string;
+  actorName: string;
+  actorRole: 'admin' | Exclude<PlatformStaffRole, 'none'>;
+  targetUid: string;
+  targetName: string;
+  targetDisplayId: string;
+  actionType: ModerationActionType;
+  roomId?: string;
+  streamId?: string;
+  reason: string;
+  expiresAt?: number;
+  createdAt: string;
+  createdAtMillis: number;
 }
 
 export interface AgencyInfo {
@@ -450,10 +519,13 @@ export interface GiftCelebrationEvent {
   recipient: string;
   recipientId?: string;
   recipientCount?: number;
+  recipientNames?: string[];
   isSendToAll?: boolean;
   comboCount?: number;
   comboGroupId?: string;
   quantity: number;
+  /** Exact total number of back-to-back animation replays (e.g. combo rounds × recipients) */
+  repeatCount?: number;
   timestamp?: number;
   roomId?: string;
   streamId?: string;

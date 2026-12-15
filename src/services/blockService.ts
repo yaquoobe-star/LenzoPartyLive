@@ -12,6 +12,7 @@ import {
 import { auth, db } from '../firebase';
 import { UserProfile } from '../types';
 import { apiFetch } from '../utils/apiConfig';
+import { isVisiblyProtectedStaff } from './platformModerationService';
 
 export interface BlockedUserRecord {
   id: string; // deterministic: `${blockerId}_${blockedUserId}`
@@ -210,6 +211,12 @@ export async function blockUser(params: {
   if (blockerId === targetUser.id) {
     return { success: false, error: 'You cannot block yourself.' };
   }
+  if (isVisiblyProtectedStaff(targetUser.id)) {
+    return {
+      success: false,
+      error: 'Official Moderators and Official IDs are protected and cannot be blocked.',
+    };
+  }
 
   const blockId = getBlockDocId(blockerId, targetUser.id);
   const nowIso = new Date().toISOString();
@@ -226,13 +233,7 @@ export async function blockUser(params: {
     createdAt: nowIso,
   };
 
-  // Update local cache immediately
-  const existing = readLocalBlocks(blockerId).filter(
-    (r) => r.blockedUserId !== targetUser.id
-  );
-  writeLocalBlocks(blockerId, [record, ...existing]);
-
-  // Persist to Firestore (authorized for owner OR verified Host Moderator via Firestore rules)
+  // Persist to Firestore FIRST so database-level staff immunity (including Private Moderators) is strictly enforced
   if (auth.currentUser) {
     try {
       await setDoc(doc(db, 'blocked_users', blockId), {
@@ -245,7 +246,14 @@ export async function blockUser(params: {
         reason: record.reason || '',
         createdAt: serverTimestamp(),
       });
-    } catch (err) {
+    } catch (err: any) {
+      const errMsg = String(err?.message || '').toLowerCase();
+      if (err?.code === 'permission-denied' || errMsg.includes('permission')) {
+        return {
+          success: false,
+          error: 'This account is protected and cannot be blocked.',
+        };
+      }
       console.warn('[BlockService] Firestore block write notice:', err);
     }
 
@@ -262,7 +270,7 @@ export async function blockUser(params: {
   // Sync to Express backend (enforces room/stream eviction + server-side guards)
   try {
     const headers = await getAuthHeaders();
-    await apiFetch(`/api/users/${encodeURIComponent(targetUser.id)}/block`, {
+    const res = await apiFetch(`/api/users/${encodeURIComponent(targetUser.id)}/block`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
@@ -274,9 +282,22 @@ export async function blockUser(params: {
         reason: record.reason,
       }),
     });
+    if (res.status === 403) {
+      const payload = await res.json().catch(() => ({}));
+      return {
+        success: false,
+        error: payload?.error || 'This account is protected and cannot be blocked.',
+      };
+    }
   } catch (err) {
     console.warn('[BlockService] Backend block sync notice:', err);
   }
+
+  // Update local cache only after authoritative checks succeed
+  const existing = readLocalBlocks(blockerId).filter(
+    (r) => r.blockedUserId !== targetUser.id
+  );
+  writeLocalBlocks(blockerId, [record, ...existing]);
 
   return { success: true, record };
 }

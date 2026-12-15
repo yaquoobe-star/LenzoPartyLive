@@ -607,11 +607,16 @@ class LiveAndRoomService {
   public async joinLiveStream(
     streamId: string,
     user: UserProfile,
-    streamMeta?: { host?: UserProfile; title?: string; category?: string }
+    streamMeta?: { host?: UserProfile; title?: string; category?: string },
+    options?: { silentGhost?: boolean }
   ): Promise<{ stream?: LiveStream; viewers?: LiveViewerInfo[]; comments?: ChatMessage[] }> {
     const res = await apiFetch(`/api/live/${encodeURIComponent(streamId)}/join`, {
       method: 'POST',
-      body: JSON.stringify({ user, streamMeta }),
+      body: JSON.stringify({
+        user,
+        streamMeta,
+        ...(options?.silentGhost ? { silentGhost: true } : {}),
+      }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: 'Live broadcast ended or unavailable' }));

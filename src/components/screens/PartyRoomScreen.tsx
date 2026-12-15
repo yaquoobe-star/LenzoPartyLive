@@ -52,6 +52,7 @@ import type {
   SeatInviteEntry,
   SeatedGiftRecipient,
   SendGiftSettlementResult,
+  PlatformStaffRecord,
   UserProfile,
 } from '../../types';
 import {
@@ -136,12 +137,23 @@ import {
   releasePartyScreenWakeLock,
 } from '../../utils/screenWakeLock';
 import { preloadAllGiftAssets } from '../../utils/giftMediaCache';
+import { StaffRoleTag } from '../common/StaffRoleTag';
+import { ModeratorActionPanel } from '../common/ModeratorActionPanel';
+import {
+  hasGhostSeatBypass,
+  isGhostModeActive,
+  isVisiblyProtectedStaff,
+} from '../../services/platformModerationService';
 
 interface PartyRoomScreenProps {
   initialRoom: PartyRoomState;
   initialJoinPayload?: PartyRoomJoinPayload | null;
   currentUser: UserProfile;
   isAdmin?: boolean;
+  canModeratePlatform?: boolean;
+  canBanId?: boolean;
+  canDropBroadcast?: boolean;
+  myPlatformStaff?: PlatformStaffRecord | null;
   isMinimized?: boolean;
   exitSignal?: number;
   onMinimize: () => void;
@@ -151,7 +163,7 @@ interface PartyRoomScreenProps {
   onSelectUser?: (user: UserProfile) => void;
   onToggleFollow?: (userId: string) => Promise<boolean | void> | void;
   onOpenWallet: () => void;
-  onBlockUser?: (user: UserProfile) => Promise<void> | void;
+  onBlockUser?: (user: UserProfile) => Promise<{ success?: boolean; error?: string } | void> | void;
   onKickedOut?: (reason: string) => void;
   onSendGift: (
     gift: GiftItem,
@@ -180,6 +192,10 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
   initialJoinPayload = null,
   currentUser,
   isAdmin = false,
+  canModeratePlatform = false,
+  canBanId = true,
+  canDropBroadcast = true,
+  myPlatformStaff = null,
   isMinimized = false,
   exitSignal = 0,
   onMinimize,
@@ -193,6 +209,10 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
   onKickedOut,
   onSendGift,
 }) => {
+  const canGhostDirectSeat = hasGhostSeatBypass(myPlatformStaff);
+  const isGhostSilentParty = isGhostModeActive(myPlatformStaff);
+  const isGhostSilentPartyRef = useRef(isGhostSilentParty);
+  isGhostSilentPartyRef.current = isGhostSilentParty;
   const [room, setRoom] = useState<PartyRoomState>(initialJoinPayload?.room || initialRoom);
   const [participants, setParticipants] = useState<PartyParticipantRecord[]>(
     initialJoinPayload?.participants || []
@@ -271,6 +291,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
 
   // Concurrent multi-sender gift banners & non-dropping full-screen celebration queue
   const [giftCelebrationQueue, setGiftCelebrationQueue] = useState<GiftCelebrationEvent[]>([]);
+  const optimisticGiftEventIdsRef = useRef<Set<string>>(new Set());
   const [activeGiftBanners, setActiveGiftBanners] = useState<ActivePartyGiftComboBanner[]>([]);
 
   const socketRef = useRef<PartyRoomSocketClient | null>(null);
@@ -346,6 +367,10 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     (targetUserId?: string | null): boolean => {
       if (!canManage || !targetUserId) return false;
       if (targetUserId === room.host?.id || targetUserId === currentUser.id) return false;
+      // Official Moderators and Official IDs can NEVER be kicked or blocked by anyone
+      if (isVisiblyProtectedStaff(targetUserId)) {
+        return false;
+      }
       // Moderators can NEVER kick, mute, remove, or block other Moderators or the Host
       if (isLocalModerator && !isHost && !isAdmin && moderatorIdsSet.has(targetUserId)) {
         return false;
@@ -705,7 +730,9 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
             ? initialJoinPayload
             : null;
         if (!payload) {
-          payload = await partyRoomService.joinRoom(initialRoom.id, currentUser);
+          payload = await partyRoomService.joinRoom(initialRoom.id, currentUser, {
+            silentGhost: isGhostSilentPartyRef.current,
+          });
         }
         if (cancelled) return;
 
@@ -777,7 +804,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                 userId: participant.user.id,
                 userName: participant.user.name,
                 userAvatar: participant.user.avatar || '',
-                userLevel: typeof participant.user.level === 'number' ? participant.user.level : 1,
+                userLevel: typeof participant.user.level === 'number' ? participant.user.level : 0,
                 vipLevel: Number(participant.user.vipLevel || 0),
                 isModerator: Boolean(isModerator || participant.isModerator),
                 isHost: participant.role === 'host',
@@ -866,6 +893,12 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
             const unitPrice = Number(evt.gift?.coins || 0);
             const eventCoins = unitPrice * qty * Math.max(1, evt.recipients.length);
 
+            // If sender already played this exact eventId optimistically at 0ms, skip duplicate banner/overlay echo
+            if (evt.eventId && optimisticGiftEventIdsRef.current.has(evt.eventId)) {
+              optimisticGiftEventIdsRef.current.delete(evt.eventId);
+              return;
+            }
+
             // Upsert independent live combo stream (6+ simultaneous senders NEVER overwrite each other)
             setActiveGiftBanners((prev) => {
               const existingIdx = prev.findIndex((b) => b.streamKey === streamKey);
@@ -919,15 +952,23 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
             giftBannerTimersRef.current.set(streamKey, expiryTimer);
 
             // Append into non-dropping celebration queue so simultaneous gifts in the same frame NEVER overwrite
+            const resolvedRecipientNames = evt.recipients
+              .map((r) => r?.name)
+              .filter((n): n is string => Boolean(n && n.trim()));
+            const totalRepeatPlays = qty * Math.max(1, evt.recipients.length);
             const celebrationEvent: GiftCelebrationEvent = {
               id: evt.eventId,
               gift: evt.gift,
-              quantity: qty,
+              quantity: totalRepeatPlays,
+              repeatCount: totalRepeatPlays,
               sender: evt.sender.name,
               senderId: evt.sender.id,
               senderAvatar: evt.sender.avatar,
               recipient: recipientLabel,
               recipientId: evt.recipient?.id,
+              ...(resolvedRecipientNames.length > 0
+                ? { recipientNames: resolvedRecipientNames }
+                : {}),
               ...(evt.recipients.length > 1
                 ? { recipientCount: evt.recipients.length, isSendToAll: true }
                 : {}),
@@ -1666,6 +1707,10 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
   };
 
   const handleBlockFromRoom = async (targetUser: UserProfile) => {
+    if (isVisiblyProtectedStaff(targetUser.id)) {
+      showToast('Official Moderators and Official IDs cannot be blocked.');
+      return;
+    }
     if (!canModerateUser(targetUser.id)) {
       showToast('You do not have permission to block this user.');
       return;
@@ -1675,7 +1720,11 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
       setRoom(res.room);
       if (res.participants) setParticipants(res.participants);
       if (onBlockUser) {
-        await onBlockUser(targetUser);
+        const blockRes = await onBlockUser(targetUser);
+        if (blockRes && blockRes.success === false) {
+          showToast(blockRes.error || 'This account is protected and cannot be blocked.');
+          return;
+        }
       }
       showToast(`${targetUser.name} blocked from your Party Room.`);
       setSelectedSeatModal(null);
@@ -1720,9 +1769,17 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
 
   const handlePersonalBlockUser = async (targetUser: UserProfile) => {
     if (!targetUser?.id || targetUser.id === currentUser.id) return;
+    if (isVisiblyProtectedStaff(targetUser.id)) {
+      showToast('Official Moderators and Official IDs cannot be blocked.');
+      return;
+    }
     try {
       if (onBlockUser) {
-        await onBlockUser(targetUser);
+        const blockRes = await onBlockUser(targetUser);
+        if (blockRes && blockRes.success === false) {
+          showToast(blockRes.error || 'This account is protected and cannot be blocked.');
+          return;
+        }
       }
       showToast(`Blocked ${targetUser.name}.`);
       setSelectedSeatModal(null);
@@ -1820,13 +1877,113 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     recipients: UserProfile[],
     options?: SendGiftOptions
   ): Promise<SendGiftSettlementResult | void> => {
-    const result = await onSendGift(gift, quantity, recipients, { ...options, roomId });
+    const recipientKey = recipients.length > 1 ? 'all_seated' : recipients[0]?.id || room.host.id;
+    const recipientLabel =
+      recipients.length > 1
+        ? `All Seated (${recipients.length})`
+        : recipients[0]?.name || room.host.name || 'Host';
+    const resolvedComboGroupId =
+      options?.comboGroupId || `cg_${currentUser.id}_${recipientKey}_${gift.id}_${Date.now()}`;
+
+    const result = await onSendGift(gift, quantity, recipients, {
+      ...options,
+      comboGroupId: resolvedComboGroupId,
+      roomId,
+      onOptimisticStart: ({ eventId, actualRoundsSent, actualGiftsSent }) => {
+        const now = Date.now();
+        optimisticGiftEventIdsRef.current.add(eventId);
+        if (optimisticGiftEventIdsRef.current.size > 200) {
+          const oldest = optimisticGiftEventIdsRef.current.values().next().value;
+          if (oldest) optimisticGiftEventIdsRef.current.delete(oldest);
+        }
+
+        const qty = Math.max(1, actualRoundsSent || quantity);
+        const unitPrice = Number(gift?.coins || 0);
+        const eventCoins = unitPrice * qty * Math.max(1, recipients.length);
+        const streamKey = `${currentUser.id}:${recipientKey}:${gift.id}:${resolvedComboGroupId}`;
+
+        // 0ms Instant Live Combo Banner for sender
+        setActiveGiftBanners((prev) => {
+          const existingIdx = prev.findIndex((b) => b.streamKey === streamKey);
+          if (existingIdx >= 0) {
+            const existing = prev[existingIdx];
+            const updated: ActivePartyGiftComboBanner = {
+              ...existing,
+              eventId,
+              quantity: qty,
+              comboCount: Math.max(existing.comboCount + 1, Number(options?.comboCount) || 1),
+              totalGiftsInCombo: existing.totalGiftsInCombo + qty,
+              totalCoinsInCombo: existing.totalCoinsInCombo + eventCoins,
+              pulseKey: existing.pulseKey + 1,
+              updatedAt: now,
+              expiresAt: now + 4500,
+            };
+            const next = [...prev];
+            next[existingIdx] = updated;
+            return next;
+          }
+          const freshBanner: ActivePartyGiftComboBanner = {
+            streamKey,
+            eventId,
+            comboGroupId: resolvedComboGroupId,
+            senderId: currentUser.id,
+            senderName: currentUser.name,
+            senderAvatar: currentUser.avatar,
+            recipientLabel,
+            giftId: gift.id,
+            giftName: gift.name,
+            giftIcon: gift.icon,
+            giftThumbnailUrl: gift.thumbnailUrl,
+            quantity: qty,
+            comboCount: Math.max(1, Number(options?.comboCount) || 1),
+            totalGiftsInCombo: qty,
+            totalCoinsInCombo: eventCoins,
+            pulseKey: 1,
+            updatedAt: now,
+            expiresAt: now + 4500,
+          };
+          return [freshBanner, ...prev].slice(0, 12);
+        });
+
+        const prevTimer = giftBannerTimersRef.current.get(streamKey);
+        if (prevTimer) clearTimeout(prevTimer);
+        const expiryTimer = setTimeout(() => {
+          giftBannerTimersRef.current.delete(streamKey);
+          setActiveGiftBanners((prev) => prev.filter((b) => b.streamKey !== streamKey));
+        }, 4500);
+        giftBannerTimersRef.current.set(streamKey, expiryTimer);
+
+        // 0ms Instant Full-Screen Gift Animation (plays immediately from Device Cache / RAM)
+        const resolvedRecipientNames = recipients
+          .map((r) => r?.name)
+          .filter((n): n is string => Boolean(n && n.trim()));
+        const totalRepeatPlays = Math.max(1, actualGiftsSent || qty * Math.max(1, recipients.length));
+        const celebrationEvent: GiftCelebrationEvent = {
+          id: eventId,
+          gift,
+          quantity: totalRepeatPlays,
+          repeatCount: totalRepeatPlays,
+          sender: currentUser.name,
+          senderId: currentUser.id,
+          senderAvatar: currentUser.avatar,
+          recipient: recipientLabel,
+          recipientId: recipients[0]?.id,
+          ...(resolvedRecipientNames.length > 0 ? { recipientNames: resolvedRecipientNames } : {}),
+          ...(recipients.length > 1 ? { recipientCount: recipients.length, isSendToAll: true } : {}),
+          comboCount: Math.max(1, Number(options?.comboCount) || 1),
+          comboGroupId: resolvedComboGroupId,
+          timestamp: now,
+        };
+        setGiftCelebrationQueue((prev) => {
+          if (prev.some((item) => item.id === celebrationEvent.id)) return prev;
+          return [...prev.slice(-47), celebrationEvent];
+        });
+      },
+    });
+
     if (result && result.success) {
       const eventId =
         result.transactionId || `pgift_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-      const recipientKey = recipients.length > 1 ? 'all_seated' : recipients[0]?.id || room.host.id;
-      const comboGroupId =
-        options?.comboGroupId || `cg_${currentUser.id}_${recipientKey}_${gift.id}_${Date.now()}`;
       void partyRoomService
         .broadcastGift(roomId, {
           eventId,
@@ -1835,7 +1992,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
           gift,
           quantity: Math.max(1, result.actualRoundsSent || quantity),
           comboCount: options?.comboCount || 1,
-          comboGroupId,
+          comboGroupId: resolvedComboGroupId,
           comboSequence: options?.comboCount || 1,
         })
         .catch(() => {});
@@ -2051,6 +2208,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                 <span className="hidden sm:inline truncate font-medium max-w-[120px]">
                   {room.host.name}
                 </span>
+                <StaffRoleTag userId={room.host.id} badge={room.host.publicStaffBadge} size="xs" />
                 <span className="hidden sm:inline text-purple-300/40">·</span>
                 <button
                   type="button"
@@ -2070,8 +2228,19 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
             </div>
           </div>
 
-          {/* Right Compact Controls: Viewers | Music | Share | Minimize | Leave/Close */}
+          {/* Right Compact Controls: Viewers | Mod | Music | Share | Minimize | Leave/Close */}
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            {canModeratePlatform && !isHost && (
+              <button
+                type="button"
+                onClick={() => setSelectedUserModal(room.host)}
+                className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-full bg-emerald-600/80 hover:bg-emerald-500 border border-emerald-300/60 flex items-center gap-1 text-[11px] sm:text-xs font-black text-white shadow-md transition-colors"
+                title="Moderator Controls (Drop Party / Ban 24h / Suspend / Block ID)"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span className="hidden sm:inline">Mod</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsParticipantsOpen(true)}
@@ -2466,6 +2635,9 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
             onClick={() => {
               if (vipUser) {
                 setSelectedSeatModal({ kind: 'vip' });
+              } else if (canGhostDirectSeat && !isHost) {
+                // Ghost IDs can directly take an open VIP seat without host approval or invite
+                void handleAssignVip(currentUser.id);
               } else if (canManage) {
                 setManageTab('vip');
                 setIsManageOpen(true);
@@ -2604,6 +2776,9 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                 onClick={() => {
                   if (occupant) {
                     setSelectedSeatModal({ kind: 'guest', index: idx });
+                  } else if (canGhostDirectSeat && !isHost) {
+                    // Ghost IDs sit directly on ANY open or locked guest seat with zero invite & zero approval
+                    void handleTakeSeat(idx);
                   } else if (isSeatLocked) {
                     if (canManage) {
                       setSelectedSeatModal({ kind: 'guest', index: idx });
@@ -2829,22 +3004,37 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
               <>
                 <button
                   type="button"
-                  onClick={() => void handleRequestSeat(undefined, hasPendingSeatRequest)}
+                  onClick={() => {
+                    if (canGhostDirectSeat && !isHost) {
+                      void handleTakeSeat();
+                    } else {
+                      void handleRequestSeat(undefined, hasPendingSeatRequest);
+                    }
+                  }}
                   data-testid="party-join-seat-btn"
                   className={`flex-1 min-h-[42px] px-3 rounded-2xl backdrop-blur-md border flex items-center justify-center gap-2 text-xs font-bold text-white transition-all active:scale-[0.98] ${
-                    hasPendingSeatRequest
+                    hasPendingSeatRequest && !canGhostDirectSeat
                       ? 'bg-amber-500/25 hover:bg-amber-500/35 border-amber-300/50'
                       : 'bg-purple-600/30 hover:bg-purple-600/45 border-purple-300/35'
                   }`}
                 >
-                  <Hand className="w-4 h-4 text-amber-300" />
-                  <span>
-                    {hasPendingSeatRequest
-                      ? myPendingSeatRequest && myPendingSeatRequest.seatIndex >= 0
-                        ? `Requested Seat #${myPendingSeatRequest.seatIndex + 1} · Cancel`
-                        : 'Seat Requested · Cancel'
-                      : 'Request Seat'}
-                  </span>
+                  {canGhostDirectSeat && !isHost ? (
+                    <>
+                      <Mic className="w-4 h-4 text-fuchsia-300" />
+                      <span>Take Seat Directly</span>
+                    </>
+                  ) : (
+                    <>
+                      <Hand className="w-4 h-4 text-amber-300" />
+                      <span>
+                        {hasPendingSeatRequest
+                          ? myPendingSeatRequest && myPendingSeatRequest.seatIndex >= 0
+                            ? `Requested Seat #${myPendingSeatRequest.seatIndex + 1} · Cancel`
+                            : 'Seat Requested · Cancel'
+                          : 'Request Seat'}
+                      </span>
+                    </>
+                  )}
                 </button>
                 {activeIncomingInvite && (
                   <button
@@ -2884,6 +3074,17 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
           vipUserId={vipUser?.id}
           currentUserId={currentUser.id}
           moderatorIds={moderatorIdsSet}
+          participantLevels={(() => {
+            const map = new Map<string, number>();
+            if (typeof room.host.level === 'number') map.set(room.host.id, room.host.level);
+            if (typeof currentUser.level === 'number') map.set(currentUser.id, currentUser.level);
+            for (const p of participants) {
+              if (p?.user?.id && typeof p.user.level === 'number') {
+                map.set(p.user.id, p.user.level);
+              }
+            }
+            return map;
+          })()}
           canManage={canManage}
           isHost={isHost}
           scrollRef={chatScrollRef}
@@ -2901,7 +3102,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
               username: `@${msg.userName.toLowerCase().replace(/\s+/g, '')}`,
               avatar: msg.userAvatar || '',
               bio: '',
-              level: msg.userLevel || 1,
+              level: typeof msg.userLevel === 'number' ? msg.userLevel : 0,
               vipLevel: msg.vipLevel || 0,
               isVIP: (msg.vipLevel || 0) > 0,
               fansCount: '0',
@@ -4596,13 +4797,22 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                     </div>
                   )}
                   <div className="min-w-0">
-                    <h3 className="text-sm font-extrabold text-white truncate">
-                      {targetUser
-                        ? targetUser.name
-                        : isGuestSeat
-                        ? `Guest Seat #${seatIdx + 1}`
-                        : 'VIP Seat'}
-                    </h3>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="text-sm font-extrabold text-white truncate">
+                        {targetUser
+                          ? targetUser.name
+                          : isGuestSeat
+                          ? `Guest Seat #${seatIdx + 1}`
+                          : 'VIP Seat'}
+                      </h3>
+                      {targetUser && (
+                        <StaffRoleTag
+                          userId={targetUser.id}
+                          badge={targetUser.publicStaffBadge}
+                          size="xs"
+                        />
+                      )}
+                    </div>
                     {targetUser && (
                       <p className="text-[11px] text-purple-200/80 flex items-center gap-1.5 tabular-nums">
                         <span>
@@ -4875,8 +5085,32 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                     </>
                   )}
 
+                  {canModeratePlatform && (canBanId || canDropBroadcast) && !isSelf && (
+                    <ModeratorActionPanel
+                      targetUser={{
+                        id: targetUser.id,
+                        name: targetUser.name,
+                        displayId: targetUser.displayId,
+                      }}
+                      currentUserId={currentUser.id}
+                      partyContext={{
+                        roomId,
+                        roomTitle: room.title,
+                        hostId: room.host.id,
+                      }}
+                      canBanId={canBanId}
+                      canDropBroadcast={canDropBroadcast}
+                      onBroadcastTerminated={() => {
+                        setSelectedSeatModal(null);
+                        onClose();
+                      }}
+                      onToast={showToast}
+                      compact={true}
+                    />
+                  )}
+
                   {!isSelf && !canModerateUser(targetUser.id) && (
-                    <div className="grid grid-cols-2 gap-2 pt-0.5">
+                    <div className={`grid ${isVisiblyProtectedStaff(targetUser.id) ? 'grid-cols-1' : 'grid-cols-2'} gap-2 pt-0.5`}>
                       <button
                         type="button"
                         data-testid="seat-modal-report-btn"
@@ -4896,15 +5130,17 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                         <span>Report</span>
                       </button>
 
-                      <button
-                        type="button"
-                        data-testid={`seat-modal-personal-block-btn-${targetUser.id}`}
-                        onClick={() => void handlePersonalBlockUser(targetUser)}
-                        className="h-10 rounded-xl bg-red-600/20 hover:bg-red-600/35 border border-red-400/35 text-red-200 text-xs font-bold flex items-center justify-center gap-1.5"
-                      >
-                        <UserX className="w-3.5 h-3.5" />
-                        <span>Block</span>
-                      </button>
+                      {!isVisiblyProtectedStaff(targetUser.id) && (
+                        <button
+                          type="button"
+                          data-testid={`seat-modal-personal-block-btn-${targetUser.id}`}
+                          onClick={() => void handlePersonalBlockUser(targetUser)}
+                          className="h-10 rounded-xl bg-red-600/20 hover:bg-red-600/35 border border-red-400/35 text-red-200 text-xs font-bold flex items-center justify-center gap-1.5"
+                        >
+                          <UserX className="w-3.5 h-3.5" />
+                          <span>Block</span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -5015,9 +5251,10 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                       )}
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         <p className="text-xs font-bold text-white truncate">{p.user.name}</p>
                         {moderatorIdsSet.has(p.user.id) && <ModBadge size="xs" />}
+                        <StaffRoleTag userId={p.user.id} badge={p.user.publicStaffBadge} size="xs" />
                       </div>
                       <p className="text-[10px] text-purple-200/65 capitalize">
                         {p.role === 'host'
@@ -5231,9 +5468,10 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                     className="w-10 h-10 rounded-full object-cover ring-2 ring-purple-300/60 shrink-0"
                   />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <h3 className="text-sm font-extrabold text-white truncate">{u.name}</h3>
                       {moderatorIdsSet.has(u.id) && <ModBadge size="xs" />}
+                      <StaffRoleTag userId={u.id} badge={u.publicStaffBadge} size="xs" />
                     </div>
                     <p className="text-[11px] text-purple-200/75">
                       {targetRoleLabel} · LV.{typeof u.level === 'number' ? u.level : 1}
@@ -5410,6 +5648,30 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                   </button>
                 )}
 
+                {canModeratePlatform && (canBanId || canDropBroadcast) && !isSelfModal && (
+                  <ModeratorActionPanel
+                    targetUser={{
+                      id: u.id,
+                      name: u.name,
+                      displayId: u.displayId,
+                    }}
+                    currentUserId={currentUser.id}
+                    partyContext={{
+                      roomId,
+                      roomTitle: room.title,
+                      hostId: room.host.id,
+                    }}
+                    canBanId={canBanId}
+                    canDropBroadcast={canDropBroadcast}
+                    onBroadcastTerminated={() => {
+                      setSelectedUserModal(null);
+                      onClose();
+                    }}
+                    onToast={showToast}
+                    compact={true}
+                  />
+                )}
+
                 {canModerateUser(u.id) ? (
                   <div className="grid grid-cols-3 gap-2">
                     <button
@@ -5459,7 +5721,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                     </button>
                   </div>
                 ) : !isSelfModal ? (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className={`grid ${isVisiblyProtectedStaff(u.id) ? 'grid-cols-1' : 'grid-cols-2'} gap-2`}>
                     <button
                       type="button"
                       data-testid="user-modal-report-btn"
@@ -5478,15 +5740,17 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                       <Flag className="w-3.5 h-3.5" />
                       <span>Report</span>
                     </button>
-                    <button
-                      type="button"
-                      data-testid={`user-modal-personal-block-btn-${u.id}`}
-                      onClick={() => void handlePersonalBlockUser(u)}
-                      className="h-10 rounded-xl bg-red-600/20 hover:bg-red-600/35 border border-red-400/35 text-red-200 text-xs font-bold flex items-center justify-center gap-1.5"
-                    >
-                      <UserX className="w-3.5 h-3.5" />
-                      <span>Block</span>
-                    </button>
+                    {!isVisiblyProtectedStaff(u.id) && (
+                      <button
+                        type="button"
+                        data-testid={`user-modal-personal-block-btn-${u.id}`}
+                        onClick={() => void handlePersonalBlockUser(u)}
+                        className="h-10 rounded-xl bg-red-600/20 hover:bg-red-600/35 border border-red-400/35 text-red-200 text-xs font-bold flex items-center justify-center gap-1.5"
+                      >
+                        <UserX className="w-3.5 h-3.5" />
+                        <span>Block</span>
+                      </button>
+                    )}
                   </div>
                 ) : null}
               </div>

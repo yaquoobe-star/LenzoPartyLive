@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Mic, Lock, Unlock, Loader2 } from 'lucide-react';
+import { ArrowLeft, Ban, Mic, Lock, Unlock, Loader2 } from 'lucide-react';
 import type { PartyRoom, UserProfile } from '../../types';
 import {
   SELECTABLE_PARTY_SEAT_COUNTS,
@@ -10,6 +10,7 @@ import {
 import { partyRoomService, type PartyRoomJoinPayload } from '../../services/partyRoomService';
 import { DEFAULT_PARTY_THEME_ID, type PartyThemeId } from '../../config/partyRoomThemes';
 import { PartyThemePicker } from '../party/PartyThemePicker';
+import { formatBanCountdown } from '../../services/platformModerationService';
 
 interface CreatePartyRoomScreenProps {
   currentUser: UserProfile;
@@ -45,9 +46,24 @@ export const CreatePartyRoomScreen: React.FC<CreatePartyRoomScreenProps> = ({
   const [isCreating, setIsCreating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const isPartyBanned = Boolean(
+    currentUser.partyBannedUntil && currentUser.partyBannedUntil > Date.now()
+  );
+  const partyBanRemaining = isPartyBanned
+    ? formatBanCountdown(currentUser.partyBannedUntil)
+    : '';
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isCreating) return;
+    if (currentUser.partyBannedUntil && currentUser.partyBannedUntil > Date.now()) {
+      setErrorMsg(
+        `Your Party Room is banned (${formatBanCountdown(currentUser.partyBannedUntil)}). ${
+          currentUser.partyBanReason || 'Please wait until the ban expires.'
+        }`
+      );
+      return;
+    }
     if (!isGuestSeatLayoutUnlocked(guestSeatCount, hostLevel, isAdmin)) {
       const reqLvl = getRequiredLevelForGuestSeats(guestSeatCount);
       setErrorMsg(`${guestSeatCount} Guest Seats auto-unlocks at Level ${reqLvl} (Your Level: LV.${hostLevel}).`);
@@ -96,6 +112,20 @@ export const CreatePartyRoomScreen: React.FC<CreatePartyRoomScreenProps> = ({
         onSubmit={handleCreate}
         className="flex-1 w-full max-w-xl mx-auto px-4 pt-5 pb-28 space-y-6"
       >
+        {isPartyBanned && (
+          <div className="p-3.5 rounded-2xl bg-rose-950/75 border border-rose-500/50 text-rose-100 text-xs flex items-start gap-2.5">
+            <Ban className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+            <div className="space-y-1 min-w-0">
+              <div className="font-extrabold text-rose-200">
+                Party Room Temporarily Banned ({partyBanRemaining})
+              </div>
+              <p className="text-[11px] text-rose-100/85 leading-relaxed">
+                {currentUser.partyBanReason || 'Your Party Room access was restricted by Lenzo Party Moderation for 24 hours.'}
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Host Identity Preview */}
         <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-white/[0.06] backdrop-blur-md border border-purple-300/20">
           {currentUser.avatar ? (
@@ -296,10 +326,15 @@ export const CreatePartyRoomScreen: React.FC<CreatePartyRoomScreenProps> = ({
           <div className="max-w-xl mx-auto">
             <button
               type="submit"
-              disabled={isCreating}
-              className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] hover:brightness-110 active:scale-[0.98] disabled:opacity-60 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#FA26A0]/25 transition-all"
+              disabled={isCreating || isPartyBanned}
+              className="w-full h-12 rounded-2xl bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] hover:brightness-110 active:scale-[0.98] disabled:opacity-50 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#FA26A0]/25 transition-all"
             >
-              {isCreating ? (
+              {isPartyBanned ? (
+                <>
+                  <Ban className="w-4 h-4" />
+                  <span>Party Banned ({partyBanRemaining})</span>
+                </>
+              ) : isCreating ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Starting Party Room...</span>

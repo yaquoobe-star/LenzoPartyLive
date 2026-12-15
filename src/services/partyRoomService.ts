@@ -170,7 +170,10 @@ function toUserPayload(user: UserProfile) {
     name: user.name,
     username: user.username,
     avatar: user.avatar || '',
-    level: user.level || 1,
+    level:
+      typeof user.level === 'number' && Number.isFinite(user.level)
+        ? Math.max(0, Math.min(100, Math.floor(user.level)))
+        : 0,
     vipLevel: user.vipLevel || 0,
     superVipLevel: user.superVipLevel || 0,
     isVIP: Boolean(user.isVIP || (user.vipLevel || 0) > 0),
@@ -318,7 +321,11 @@ export const partyRoomService = {
     return data;
   },
 
-  prefetchJoinRoom(roomId: string, user: UserProfile): void {
+  prefetchJoinRoom(
+    roomId: string,
+    user: UserProfile,
+    options?: { silentGhost?: boolean }
+  ): void {
     if (!roomId || !user?.id) return;
     if (
       prefetchedJoin &&
@@ -328,7 +335,7 @@ export const partyRoomService = {
     ) {
       return;
     }
-    const promise = this.joinRoomDirect(roomId, user);
+    const promise = this.joinRoomDirect(roomId, user, options);
     prefetchedJoin = { roomId, userId: user.id, promise, startedAt: Date.now() };
     promise.catch(() => {
       if (prefetchedJoin?.promise === promise) {
@@ -337,7 +344,11 @@ export const partyRoomService = {
     });
   },
 
-  async joinRoomDirect(roomId: string, user: UserProfile): Promise<PartyRoomJoinPayload> {
+  async joinRoomDirect(
+    roomId: string,
+    user: UserProfile,
+    options?: { silentGhost?: boolean }
+  ): Promise<PartyRoomJoinPayload> {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/join`, {
       method: 'POST',
       headers: buildHeaders(user.id),
@@ -345,12 +356,17 @@ export const partyRoomService = {
       body: JSON.stringify({
         userId: user.id,
         user: toUserPayload(user),
+        ...(options?.silentGhost ? { silentGhost: true } : {}),
       }),
     });
     return parseJsonOrThrow<PartyRoomJoinPayload>(res, 'Could not join Party Room');
   },
 
-  async joinRoom(roomId: string, user: UserProfile): Promise<PartyRoomJoinPayload> {
+  async joinRoom(
+    roomId: string,
+    user: UserProfile,
+    options?: { silentGhost?: boolean }
+  ): Promise<PartyRoomJoinPayload> {
     if (
       prefetchedJoin &&
       prefetchedJoin.roomId === roomId &&
@@ -365,7 +381,7 @@ export const partyRoomService = {
         // Fallback to fresh join
       }
     }
-    return this.joinRoomDirect(roomId, user);
+    return this.joinRoomDirect(roomId, user, options);
   },
 
   async leaveRoom(roomId: string, userId: string, closeRoom = false): Promise<void> {

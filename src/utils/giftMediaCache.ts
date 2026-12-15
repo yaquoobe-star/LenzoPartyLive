@@ -3,20 +3,40 @@ import { db } from '../firebase';
 import { GiftItem } from '../types';
 import { PREMIUM_ANIMATED_GIFTS } from '../data/giftCatalog';
 import { DEFAULT_BACKEND_API_ORIGIN, resolveMediaUrl } from './apiConfig';
-import { getEffectiveNetworkTier, isLowBandwidthNetwork } from './networkQuality';
+import { getEffectiveNetworkTier } from './networkQuality';
+import {
+  clearDeviceAssetCache,
+  getDeviceCacheStats,
+  hydrateAllAssetsFromDeviceCache,
+  readAssetFromDeviceCache,
+  requestPersistentDeviceStorage,
+  writeAssetToDeviceCache,
+  type DeviceCacheStats,
+} from './deviceAssetStorage';
 
 export const FIRESTORE_GIFT_MEDIA_PREFIX = 'firestore_gift_media://';
 
 /**
- * In-memory Blob URL cache for Full-Screen Animated Gift WebM/MP4/SVGA files & thumbnails.
- * Eliminates cold network buffering so gift animations render frame 1 in <15ms
- * for Sender, Host, Seated Guests, and Audience Viewers alike — across Web, Cloudflare,
- * AI Studio Preview, and Capacitor Android APK.
+ * Dual-Tier Gift & Feature Media Cache:
+ *   Tier 0 (0ms RAM): In-memory `blob:` URL map so `<video>`, `<img>`, and `SVGA.Parser`
+ *                     render frame 1 immediately when Send is tapped.
+ *   Tier 1 (Device Storage — IndexedDB): Persists ALL built-in & custom Admin gift animations
+ *                     (WebM/MP4/SVGA/WebP/GIF/thumbnails) in Android/browser device storage
+ *                     just like TikTok's automatic background feature & gift installer.
+ *   Tier 2 (Network / Firestore chunks): Fetched once, persisted automatically to Device Storage.
  */
 const videoBlobUrlCache = new Map<string, string>();
 const videoBlobMimeCache = new Map<string, string>();
+const thumbnailBlobUrlCache = new Map<string, string>();
 const inFlightVideoFetches = new Map<string, Promise<string>>();
+const inFlightThumbnailFetches = new Map<string, Promise<string>>();
 const preloadedThumbnails = new Set<string>();
+
+let deviceHydrationPromise: Promise<number> | null = null;
+let backgroundSyncRunning = false;
+let pendingGiftsForBackgroundSync: GiftItem[] = [];
+let onlineListenerRegistered = false;
+let featureModulesWarmed = false;
 
 export type DetectedGiftMediaExt = 'webm' | 'mp4' | 'svga' | 'webp' | 'gif';
 
@@ -144,25 +164,74 @@ export function getGiftMediaFallbackUrl(url?: string | null): string | undefined
   return undefined;
 }
 
+function registerBlobInRam(
+  key: string,
+  blob: Blob,
+  mimeType: string,
+  isThumbnail = false,
+  rawAlias?: string
+): string {
+  const existing = isThumbnail
+    ? thumbnailBlobUrlCache.get(key)
+    : videoBlobUrlCache.get(key);
+  if (existing) return existing;
+
+  const blobUrl = URL.createObjectURL(blob);
+  if (isThumbnail) {
+    thumbnailBlobUrlCache.set(key, blobUrl);
+    if (rawAlias && rawAlias !== key) thumbnailBlobUrlCache.set(rawAlias, blobUrl);
+    preloadedThumbnails.add(key);
+  } else {
+    videoBlobUrlCache.set(key, blobUrl);
+    if (mimeType) {
+      videoBlobMimeCache.set(key, mimeType);
+      videoBlobMimeCache.set(blobUrl, mimeType);
+    }
+    if (rawAlias && rawAlias !== key) {
+      videoBlobUrlCache.set(rawAlias, blobUrl);
+      if (mimeType) videoBlobMimeCache.set(rawAlias, mimeType);
+    }
+  }
+  return blobUrl;
+}
+
 /**
- * Synchronously registers a known local File/Blob in RAM cache (used immediately after Admin upload)
- * so Admin preview & first playback start at 0ms without re-downloading chunks.
+ * Hydrates all previously installed gift animations & thumbnails from persistent Device Storage
+ * into 0ms RAM Blob URLs right on app startup — ZERO network traffic needed for cached gifts!
+ */
+export function hydrateGiftCacheFromDeviceStorage(): Promise<number> {
+  if (typeof window === 'undefined' || typeof URL === 'undefined') {
+    return Promise.resolve(0);
+  }
+  if (deviceHydrationPromise) return deviceHydrationPromise;
+
+  requestPersistentDeviceStorage();
+
+  deviceHydrationPromise = hydrateAllAssetsFromDeviceCache((rec) => {
+    const isThumb = rec.category === 'gift_thumbnail';
+    registerBlobInRam(rec.key, rec.blob, rec.mimeType, isThumb);
+  }).catch(() => 0);
+
+  return deviceHydrationPromise;
+}
+
+/**
+ * Synchronously registers a known local File/Blob in RAM cache AND persists it to Device Storage
+ * (used immediately after Admin upload) so preview & first playback start at 0ms.
  */
 export function primeGiftMediaCacheFromBlob(url: string, blob: Blob): string | undefined {
   if (!url || !blob || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
     return undefined;
   }
   const normalized = resolveGiftMediaUrl(url) || url.trim();
-  const blobUrl = URL.createObjectURL(blob);
-  videoBlobUrlCache.set(normalized, blobUrl);
-  if (blob.type) {
-    videoBlobMimeCache.set(normalized, blob.type);
-    videoBlobMimeCache.set(blobUrl, blob.type);
-  }
-  if (url !== normalized) {
-    videoBlobUrlCache.set(url, blobUrl);
-    if (blob.type) videoBlobMimeCache.set(url, blob.type);
-  }
+  const mime = blob.type || 'application/octet-stream';
+  const blobUrl = registerBlobInRam(normalized, blob, mime, false, url);
+  void writeAssetToDeviceCache({
+    key: normalized,
+    blob,
+    mimeType: mime,
+    category: 'gift_animation',
+  });
   return blobUrl;
 }
 
@@ -175,6 +244,19 @@ export function getCachedGiftBlobUrl(url?: string | null): string | undefined {
   return videoBlobUrlCache.get(normalized) || (url ? videoBlobUrlCache.get(url) : undefined);
 }
 
+/**
+ * Synchronously returns a device-cached thumbnail `blob:` URL if ready, or the normalized URL.
+ */
+export function getCachedGiftThumbnailUrl(url?: string | null): string | undefined {
+  const normalized = resolveGiftMediaUrl(url);
+  if (!normalized) return undefined;
+  return (
+    thumbnailBlobUrlCache.get(normalized) ||
+    (url ? thumbnailBlobUrlCache.get(url) : undefined) ||
+    normalized
+  );
+}
+
 function base64ToUint8Array(base64: string): Uint8Array {
   const binary = atob(base64);
   const len = binary.length;
@@ -185,7 +267,10 @@ function base64ToUint8Array(base64: string): Uint8Array {
   return bytes;
 }
 
-async function fetchHttpMediaAsBlobUrl(targetUrl: string, priority: 'high' | 'low'): Promise<string> {
+async function fetchHttpMediaAsBlob(
+  targetUrl: string,
+  priority: 'high' | 'low'
+): Promise<{ blob: Blob; mimeType: string }> {
   const fetchInit: RequestInit = {
     method: 'GET',
     cache: 'force-cache',
@@ -202,14 +287,31 @@ async function fetchHttpMediaAsBlobUrl(targetUrl: string, priority: 'high' | 'lo
     throw new Error(`Unexpected content-type "${contentType}" for gift media (${targetUrl})`);
   }
 
-  const blob = await res.blob();
-  if (!blob || blob.size === 0) {
+  const rawBlob = await res.blob();
+  if (!rawBlob || rawBlob.size === 0) {
     throw new Error(`Empty response body for gift media (${targetUrl})`);
   }
-  return URL.createObjectURL(blob);
+
+  // Sniff magic bytes on first 16 bytes for accurate MIME type
+  let resolvedMime = rawBlob.type || contentType.split(';')[0] || 'application/octet-stream';
+  try {
+    const headerBuf = await rawBlob.slice(0, 16).arrayBuffer();
+    const sniffed = detectBinaryMediaFormat(new Uint8Array(headerBuf));
+    if (sniffed?.mimeType) {
+      resolvedMime = sniffed.mimeType;
+    }
+  } catch {
+    // keep header MIME
+  }
+
+  const finalBlob =
+    rawBlob.type === resolvedMime ? rawBlob : new Blob([rawBlob], { type: resolvedMime });
+  return { blob: finalBlob, mimeType: resolvedMime };
 }
 
-async function fetchFirestoreGiftChunksAsBlobUrl(normalized: string): Promise<string> {
+async function fetchFirestoreGiftChunksAsBlob(
+  normalized: string
+): Promise<{ blob: Blob; mimeType: string }> {
   const parsed = parseFirestoreGiftMediaUrl(normalized);
   if (!parsed) {
     throw new Error('Invalid Firestore gift media reference');
@@ -246,10 +348,7 @@ async function fetchFirestoreGiftChunksAsBlobUrl(normalized: string): Promise<st
       if (blob.size === 0) {
         throw new Error('Decoded gift animation blob is empty');
       }
-      const blobUrl = URL.createObjectURL(blob);
-      videoBlobMimeCache.set(normalized, mimeType);
-      videoBlobMimeCache.set(blobUrl, mimeType);
-      return blobUrl;
+      return { blob, mimeType };
     } catch (err) {
       lastErr = err;
       if (attempt < 2) {
@@ -260,38 +359,71 @@ async function fetchFirestoreGiftChunksAsBlobUrl(normalized: string): Promise<st
   throw lastErr || new Error('Failed to load Firestore gift chunks');
 }
 
-async function fetchGiftMediaBlobStrictly(rawUrl: string, priority: 'high' | 'low'): Promise<string> {
+async function fetchGiftMediaBlobStrictly(
+  rawUrl: string,
+  priority: 'high' | 'low'
+): Promise<{ blobUrl: string; blob?: Blob; mimeType?: string }> {
   const normalized = resolveGiftMediaUrl(rawUrl);
   if (!normalized) {
     throw new Error('Empty gift media URL');
   }
 
-  // Tier 1: Permanent Cloud Firestore chunked gift media (survives restarts & works on Android APK)
-  if (isFirestoreGiftMediaUrl(normalized)) {
-    return fetchFirestoreGiftChunksAsBlobUrl(normalized);
+  // Tier 0.5: Check persistent Device Storage (IndexedDB) BEFORE touching network!
+  const stored = await readAssetFromDeviceCache(normalized);
+  if (stored && stored.blob.size > 0) {
+    const blobUrl = registerBlobInRam(normalized, stored.blob, stored.mimeType, false, rawUrl);
+    return { blobUrl, blob: stored.blob, mimeType: stored.mimeType };
   }
 
-  // Tier 2: Direct blob: or data: URLs
+  // Tier 1: Direct blob: or data: URLs
   if (normalized.startsWith('blob:') || normalized.startsWith('data:')) {
-    return normalized;
+    return { blobUrl: normalized };
   }
 
-  // Tier 3: HTTP(S) / static / /api/gift-media/* asset with automatic Railway fallback for cross-env uploads
+  // Tier 2: Permanent Cloud Firestore chunked gift media
+  if (isFirestoreGiftMediaUrl(normalized)) {
+    const { blob, mimeType } = await fetchFirestoreGiftChunksAsBlob(normalized);
+    const blobUrl = registerBlobInRam(normalized, blob, mimeType, false, rawUrl);
+    void writeAssetToDeviceCache({
+      key: normalized,
+      blob,
+      mimeType,
+      category: 'gift_animation',
+    });
+    return { blobUrl, blob, mimeType };
+  }
+
+  // Tier 3: HTTP(S) / static / /api/gift-media/* asset with Railway fallback
   try {
-    return await fetchHttpMediaAsBlobUrl(normalized, priority);
+    const { blob, mimeType } = await fetchHttpMediaAsBlob(normalized, priority);
+    const blobUrl = registerBlobInRam(normalized, blob, mimeType, false, rawUrl);
+    void writeAssetToDeviceCache({
+      key: normalized,
+      blob,
+      mimeType,
+      category: 'gift_animation',
+    });
+    return { blobUrl, blob, mimeType };
   } catch (primaryErr) {
     const fallbackUrl = getGiftMediaFallbackUrl(normalized);
     if (fallbackUrl && fallbackUrl !== normalized) {
-      return await fetchHttpMediaAsBlobUrl(fallbackUrl, priority);
+      const { blob, mimeType } = await fetchHttpMediaAsBlob(fallbackUrl, priority);
+      const blobUrl = registerBlobInRam(normalized, blob, mimeType, false, rawUrl);
+      void writeAssetToDeviceCache({
+        key: normalized,
+        blob,
+        mimeType,
+        category: 'gift_animation',
+      });
+      return { blobUrl, blob, mimeType };
     }
     throw primaryErr;
   }
 }
 
 /**
- * Resolves any gift animation URL (Firestore chunked, /api/gift-media/*, /assets/*, or https://*)
- * into a validated, in-memory `blob:` URL so both `<video>` and `SVGA.Parser` play reliably
- * with zero CORS or Android WebView relative-path failures.
+ * Resolves any gift animation URL (Device Cache, Firestore chunked, /api/gift-media/*, /assets/*, or https://*)
+ * into a validated, in-memory `blob:` URL backed by persistent Device Storage.
  */
 export async function resolveGiftMediaToBlobUrl(
   url?: string | null,
@@ -313,7 +445,7 @@ export async function resolveGiftMediaToBlobUrl(
   }
 
   const task = fetchGiftMediaBlobStrictly(normalized, priority)
-    .then((blobUrl) => {
+    .then(({ blobUrl }) => {
       videoBlobUrlCache.set(normalized, blobUrl);
       if (url && url !== normalized) {
         videoBlobUrlCache.set(url, blobUrl);
@@ -330,9 +462,6 @@ export async function resolveGiftMediaToBlobUrl(
 
 /**
  * Returns a cached in-memory `blob:` URL synchronously if available (0ms playback start).
- * - For `firestore_gift_media://` URLs not yet cached, kicks off high-priority async loading and
- *   returns `undefined` so `<video>` waits for the blob URL instead of throwing on a custom protocol.
- * - For HTTP/relative URLs not yet cached, returns the `resolveMediaUrl()`-normalized URL and warms RAM cache.
  */
 export function getInstantGiftVideoSrc(url?: string | null): string | undefined {
   const normalized = resolveGiftMediaUrl(url);
@@ -341,7 +470,7 @@ export function getInstantGiftVideoSrc(url?: string | null): string | undefined 
   const cached = videoBlobUrlCache.get(normalized) || (url ? videoBlobUrlCache.get(url) : undefined);
   if (cached) return cached;
 
-  // Trigger background fetch without blocking current playback
+  // Trigger high-priority check (Device Cache -> Network) without blocking
   void preloadGiftVideo(normalized, 'high');
 
   if (isFirestoreGiftMediaUrl(normalized)) {
@@ -350,9 +479,6 @@ export function getInstantGiftVideoSrc(url?: string | null): string | undefined 
   return normalized;
 }
 
-/**
- * Returns true if the given WebM/MP4/SVGA animation URL is already cached in RAM as a blob URL.
- */
 export function isGiftVideoCached(url?: string | null): boolean {
   const normalized = resolveGiftMediaUrl(url);
   if (!normalized) return false;
@@ -360,7 +486,7 @@ export function isGiftVideoCached(url?: string | null): boolean {
 }
 
 /**
- * Preloads a single gift animation (WebM, MP4, or SVGA) into an in-memory Blob URL (deduplicated).
+ * Preloads a single gift animation (WebM, MP4, or SVGA) into Device Storage + RAM (deduplicated).
  */
 export function preloadGiftVideo(
   url?: string | null,
@@ -375,21 +501,61 @@ export function preloadGiftVideo(
 }
 
 /**
- * Preloads a PNG/WebP thumbnail into browser image cache.
+ * Preloads & persists a PNG/WebP/GIF gift thumbnail into Device Storage + RAM cache.
  */
 export function preloadGiftThumbnail(url?: string | null): void {
   const normalized = resolveGiftMediaUrl(url);
-  if (!normalized || typeof window === 'undefined' || preloadedThumbnails.has(normalized)) return;
+  if (!normalized || typeof window === 'undefined') return;
   if (isFirestoreGiftMediaUrl(normalized)) return;
-  preloadedThumbnails.add(normalized);
-  const img = new Image();
-  img.decoding = 'async';
-  img.src = normalized;
+  if (thumbnailBlobUrlCache.has(normalized) || inFlightThumbnailFetches.has(normalized)) return;
+
+  if (!preloadedThumbnails.has(normalized)) {
+    preloadedThumbnails.add(normalized);
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = normalized;
+  }
+
+  if (normalized.startsWith('blob:') || normalized.startsWith('data:')) return;
+
+  const task = (async () => {
+    try {
+      const stored = await readAssetFromDeviceCache(normalized);
+      if (stored && stored.blob.size > 0) {
+        return registerBlobInRam(normalized, stored.blob, stored.mimeType, true, url || undefined);
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return normalized;
+      }
+      const res = await fetch(normalized, { method: 'GET', cache: 'force-cache' });
+      if (!res.ok) return normalized;
+      const blob = await res.blob();
+      if (!blob || blob.size === 0) return normalized;
+      const mime = blob.type || 'image/png';
+      const blobUrl = registerBlobInRam(normalized, blob, mime, true, url || undefined);
+      void writeAssetToDeviceCache({
+        key: normalized,
+        blob,
+        mimeType: mime,
+        category: 'gift_thumbnail',
+      });
+      return blobUrl;
+    } catch {
+      return normalized;
+    } finally {
+      inFlightThumbnailFetches.delete(normalized);
+    }
+  })();
+
+  inFlightThumbnailFetches.set(normalized, task);
 }
 
 /**
- * Gently warms all animated gift assets (both WebM/MP4 and SVGA, including Super Admin custom gifts)
- * in the background (concurrency = 2) so every gift plays instantly in real time.
+ * TikTok-Style Background Gift Installer:
+ * 1) Immediately hydrates all already-cached gifts from Device Storage into RAM (0ms ready).
+ * 2) Silently installs ALL remaining built-in & custom Admin gift animations + thumbnails
+ *    into Device Storage in the background with adaptive network pacing (never blocks UI/voice).
+ * 3) Auto-resumes if the device reconnects after being offline.
  */
 export function preloadAllGiftAssets(
   gifts: GiftItem[] = PREMIUM_ANIMATED_GIFTS,
@@ -397,59 +563,184 @@ export function preloadAllGiftAssets(
 ): void {
   if (typeof window === 'undefined') return;
 
-  const netTier = getEffectiveNetworkTier();
-  // On 2G/3G/Save-Data connections, warm lightweight thumbnails only and load full-screen gift
-  // animations strictly on-demand so live voice audio stays smooth and mobile data is conserved.
-  gifts.forEach((g) => {
-    if (g.thumbnailUrl) preloadGiftThumbnail(g.thumbnailUrl);
-  });
+  // Merge new gifts into the persistent background install list
+  const mergedMap = new Map<string, GiftItem>();
+  for (const g of pendingGiftsForBackgroundSync) {
+    if (g?.id) mergedMap.set(g.id, g);
+  }
+  for (const g of gifts) {
+    if (g?.id) mergedMap.set(g.id, g);
+  }
+  pendingGiftsForBackgroundSync = Array.from(mergedMap.values());
 
-  if (!options?.force && isLowBandwidthNetwork()) {
-    return;
+  if (!onlineListenerRegistered) {
+    onlineListenerRegistered = true;
+    window.addEventListener('online', () => {
+      if (pendingGiftsForBackgroundSync.length > 0 && !backgroundSyncRunning) {
+        void runBackgroundGiftInstallQueue();
+      }
+    });
   }
 
-  const mediaUrls = Array.from(
-    new Set(
-      gifts
-        .flatMap((g) => [g.videoUrl, g.svgaUrl])
-        .map((u) => resolveGiftMediaUrl(u))
-        .filter(
-          (u): u is string =>
-            typeof u === 'string' &&
-            u.length > 0 &&
-            !videoBlobUrlCache.has(u) &&
-            !inFlightVideoFetches.has(u)
-        )
-    )
-  );
-
-  if (mediaUrls.length === 0) return;
-
-  // On medium mobile networks, pre-warm only top 4 gifts sequentially to avoid saturating downlink
-  const urlsToWarm = netTier === 'medium' ? mediaUrls.slice(0, 4) : mediaUrls;
-  const concurrency = netTier === 'medium' ? 1 : 2;
-
-  const runQueue = () => {
-    let cursor = 0;
-
-    const worker = async () => {
-      while (cursor < urlsToWarm.length) {
-        if (!options?.force && isLowBandwidthNetwork()) return;
-        const nextUrl = urlsToWarm[cursor++];
-        if (!nextUrl || videoBlobUrlCache.has(nextUrl)) continue;
-        await preloadGiftVideo(nextUrl, 'low');
+  const startSync = () => {
+    void hydrateGiftCacheFromDeviceStorage().then(() => {
+      // Always warm lightweight thumbnails (from Device Cache or network)
+      pendingGiftsForBackgroundSync.forEach((g) => {
+        if (g.thumbnailUrl) preloadGiftThumbnail(g.thumbnailUrl);
+      });
+      if (!backgroundSyncRunning) {
+        void runBackgroundGiftInstallQueue();
       }
-    };
+    });
+  };
 
-    for (let i = 0; i < Math.min(concurrency, urlsToWarm.length); i++) {
-      void worker();
+  const delayMs = typeof options?.delayMs === 'number' ? options.delayMs : 300;
+  if (delayMs > 0) {
+    window.setTimeout(startSync, delayMs);
+  } else {
+    startSync();
+  }
+}
+
+async function runBackgroundGiftInstallQueue(): Promise<void> {
+  if (backgroundSyncRunning || typeof window === 'undefined') return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+  backgroundSyncRunning = true;
+  try {
+    // Re-check queue in a loop in case Super Admin catalog updates arrived while syncing
+    let passCount = 0;
+    while (passCount < 3) {
+      passCount += 1;
+      const snapshot = [...pendingGiftsForBackgroundSync];
+      const mediaUrls = Array.from(
+        new Set(
+          snapshot
+            .flatMap((g) => [g.svgaUrl, g.videoUrl])
+            .map((u) => resolveGiftMediaUrl(u))
+            .filter(
+              (u): u is string =>
+                typeof u === 'string' &&
+                u.length > 0 &&
+                !videoBlobUrlCache.has(u) &&
+                !inFlightVideoFetches.has(u)
+            )
+        )
+      );
+
+      if (mediaUrls.length === 0) break;
+
+      const netTier = getEffectiveNetworkTier();
+      // Adaptive concurrency & pacing: install ALL gifts cleanly without starving voice or UI
+      const concurrency = netTier === 'fast' ? 2 : 1;
+      const paceMs = netTier === 'fast' ? 40 : netTier === 'medium' ? 220 : 700;
+
+      let cursor = 0;
+      const worker = async () => {
+        while (cursor < mediaUrls.length) {
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+          const nextUrl = mediaUrls[cursor++];
+          if (!nextUrl || videoBlobUrlCache.has(nextUrl)) continue;
+          await preloadGiftVideo(nextUrl, 'low');
+          if (paceMs > 0) {
+            await new Promise((r) => setTimeout(r, paceMs));
+          }
+        }
+      };
+
+      const workers = Array.from(
+        { length: Math.min(concurrency, mediaUrls.length) },
+        () => worker()
+      );
+      await Promise.all(workers);
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) break;
+    }
+  } finally {
+    backgroundSyncRunning = false;
+  }
+}
+
+/**
+ * TikTok-Style Dynamic Feature Module Pre-Warmer:
+ * Silently pre-loads lazy app feature chunks (Party Room, Live Stream, Wallet, Store, VIP/Level,
+ * Messages, Profile, Rankings, Settings) into browser/WebView cache right after startup
+ * so tapping any feature opens instantaneously without loading spinners.
+ */
+export function warmAppFeatureModules(): void {
+  if (featureModulesWarmed || typeof window === 'undefined') return;
+  featureModulesWarmed = true;
+
+  const featureLoaders: Array<() => Promise<unknown>> = [
+    () => import('../components/screens/PartyRoomScreen'),
+    () => import('../components/screens/ActiveLiveScreen'),
+    () => import('../components/screens/WalletModal'),
+    () => import('../components/screens/StoreScreen'),
+    () => import('../components/screens/LevelAndVIPModal'),
+    () => import('../components/screens/MessagesScreen'),
+    () => import('../components/screens/ProfileScreen'),
+    () => import('../components/screens/RankingsScreen'),
+    () => import('../components/screens/SettingsScreen'),
+    () => import('../components/screens/CreatePartyRoomScreen'),
+    () => import('../components/screens/CreateLiveScreen'),
+  ];
+
+  const scheduleNext = (idx: number) => {
+    if (idx >= featureLoaders.length) return;
+    const run = () => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      void featureLoaders[idx]()
+        .catch(() => {})
+        .finally(() => {
+          window.setTimeout(() => scheduleNext(idx + 1), 350);
+        });
+    };
+    const ric = (window as any).requestIdleCallback;
+    if (typeof ric === 'function') {
+      ric(run, { timeout: 2000 });
+    } else {
+      window.setTimeout(run, 250);
     }
   };
 
-  const delayMs = typeof options?.delayMs === 'number' ? options.delayMs : 500;
-  if (delayMs > 0) {
-    window.setTimeout(runQueue, delayMs);
-  } else {
-    runQueue();
-  }
+  window.setTimeout(() => scheduleNext(0), 1400);
+}
+
+/**
+ * Exposes real device cache stats and a clean reset helper for Settings -> Clear Cache.
+ */
+export async function getInstalledGiftCacheStats(): Promise<DeviceCacheStats> {
+  return getDeviceCacheStats();
+}
+
+export async function clearInstalledGiftCache(): Promise<{
+  clearedBytes: number;
+  formattedFreed: string;
+}> {
+  // Revoke RAM blob URLs cleanly
+  videoBlobUrlCache.forEach((blobUrl) => {
+    if (blobUrl.startsWith('blob:')) {
+      try {
+        URL.revokeObjectURL(blobUrl);
+      } catch {
+        // ignore
+      }
+    }
+  });
+  thumbnailBlobUrlCache.forEach((blobUrl) => {
+    if (blobUrl.startsWith('blob:')) {
+      try {
+        URL.revokeObjectURL(blobUrl);
+      } catch {
+        // ignore
+      }
+    }
+  });
+  videoBlobUrlCache.clear();
+  videoBlobMimeCache.clear();
+  thumbnailBlobUrlCache.clear();
+  preloadedThumbnails.clear();
+  deviceHydrationPromise = null;
+
+  return clearDeviceAssetCache();
 }

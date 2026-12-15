@@ -90,6 +90,7 @@ interface WalletModalProps {
   onClose: () => void;
   currentUser: UserProfile;
   onRechargeSuccess?: (addedCoins: number) => void;
+  onBalancesSynced?: (nextCoins: number, nextDiamonds: number) => void;
   initialTab?: 'wallet' | 'earnings';
   onSendMessage?: (user: UserProfile) => void;
 }
@@ -99,6 +100,7 @@ export const WalletModal: React.FC<WalletModalProps> = ({
   onClose,
   currentUser,
   onRechargeSuccess,
+  onBalancesSynced,
   initialTab = 'wallet',
   onSendMessage,
 }) => {
@@ -484,10 +486,30 @@ export const WalletModal: React.FC<WalletModalProps> = ({
     const res = await convertEarningsToWallet(currentUser.id, num, settings);
     setIsExchangingDiamonds(false);
     if (res.success) {
+      const nextCoins =
+        typeof res.newCoins === 'number'
+          ? res.newCoins
+          : walletData.walletPurchasedCoins + res.walletCoinsReceived;
+      const nextDiamonds =
+        typeof res.newDiamonds === 'number'
+          ? res.newDiamonds
+          : Math.max(0, earningsData.availableEarningsCoins - num);
+
+      setWalletData((prev) => ({
+        ...prev,
+        walletPurchasedCoins: nextCoins,
+      }));
+      setEarningsData((prev) => ({
+        ...prev,
+        availableEarningsCoins: nextDiamonds,
+        totalConvertedToWallet: (prev.totalConvertedToWallet || 0) + num,
+      }));
+      onBalancesSynced?.(nextCoins, nextDiamonds);
+
       setIsExchangeModalOpen(false);
       setExchangeDiamondsInput('');
       showToast(
-        `Exchanged 💎 ${num.toLocaleString()} Diamonds → +🪙 ${res.walletCoinsReceived.toLocaleString()} Gifting Coins (1:1)!`
+        `Exchanged 💎 ${num.toLocaleString()} Diamonds → +🪙 ${res.walletCoinsReceived.toLocaleString()} Gifting Coins (1:1)! Ready to gift.`
       );
     } else {
       showError(res.error || 'Failed to exchange Diamonds to Coins.');

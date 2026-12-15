@@ -29,14 +29,25 @@ import {
   Search,
   UserPlus,
   Loader2,
+  Ghost,
 } from 'lucide-react';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   HostModeratorRecord,
   NotificationPreferences,
+  PlatformStaffRecord,
   ScreenType,
   UserProfile,
 } from '../../types';
+import {
+  getEffectiveStaffPermissions,
+  toggleMyGhostPrivateMode,
+} from '../../services/platformModerationService';
+import {
+  clearInstalledGiftCache,
+  getInstalledGiftCacheStats,
+  installAllGiftsToDeviceCache,
+} from '../../services/giftCacheService';
 import { Capacitor } from '@capacitor/core';
 import {
   PushPermissionState,
@@ -82,6 +93,7 @@ interface SettingsScreenProps {
   onAddModerator?: (targetUser: UserProfile) => Promise<{ success: boolean; error?: string } | void>;
   onRemoveModerator?: (moderatorUserId: string, moderatorName?: string) => Promise<void> | void;
   onUpdateProfile?: (updated: UserProfile) => void;
+  myPlatformStaff?: PlatformStaffRecord | null;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -98,6 +110,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onAddModerator,
   onRemoveModerator,
   onUpdateProfile,
+  myPlatformStaff = null,
 }) => {
   const [notifications, setNotifications] = useState(true);
   const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences>({
@@ -110,8 +123,18 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [darkMode, setDarkMode] = useState(true);
   const [showOnlineStatus, setShowOnlineStatus] = useState(true);
   const [allowDirectMessages, setAllowDirectMessages] = useState<'everyone' | 'followers' | 'nobody'>('everyone');
-  const [cacheSize, setCacheSize] = useState('12.5MB');
+  const [cacheSize, setCacheSize] = useState('Calculating...');
   const [language, setLanguage] = useState('English');
+
+  useEffect(() => {
+    let active = true;
+    void getInstalledGiftCacheStats().then((stats) => {
+      if (active) setCacheSize(stats.formattedSize);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Modals
   const [showLanguageModal, setShowLanguageModal] = useState(false);
@@ -132,6 +155,21 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [addingModId, setAddingModId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [runtimeVersion, setRuntimeVersion] = useState<RuntimeClientVersionInfo | null>(null);
+  const [togglingGhost, setTogglingGhost] = useState(false);
+  const [optimisticGhost, setOptimisticGhost] = useState<boolean | null>(null);
+
+  const effectiveStaff = getEffectiveStaffPermissions(myPlatformStaff, currentUser.email);
+  const canUseGhostMode = Boolean(
+    myPlatformStaff?.active && myPlatformStaff.permissions?.canPrivateMode
+  );
+  const ghostEnabled =
+    optimisticGhost !== null
+      ? optimisticGhost
+      : Boolean(canUseGhostMode && myPlatformStaff?.ghostPrivateEnabled);
+
+  useEffect(() => {
+    setOptimisticGhost(null);
+  }, [myPlatformStaff?.ghostPrivateEnabled, myPlatformStaff?.active]);
 
   const savedAccountsCount = getSavedDeviceAccounts().length;
 
@@ -213,9 +251,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setTimeout(() => setToastMessage(null), 2800);
   };
 
-  const handleClearCache = () => {
-    setCacheSize('0.0MB');
-    showToast('App cache successfully cleared! 12.5MB freed.');
+  const handleClearCache = async () => {
+    const res = await clearInstalledGiftCache();
+    setCacheSize('0.0 MB');
+    showToast(`App cache cleared! ${res.formattedFreed} freed. Gifts will re-cache smoothly in background.`);
+    installAllGiftsToDeviceCache(undefined, { delayMs: 2500 });
+  };
+
+  const handleToggleGhostMode = async () => {
+    if (!canUseGhostMode || togglingGhost) return;
+    const next = !ghostEnabled;
+    setTogglingGhost(true);
+    setOptimisticGhost(next);
+    try {
+      const res = await toggleMyGhostPrivateMode(next);
+      if (!res.success) {
+        setOptimisticGhost(null);
+        showToast(res.error || 'Could not update Ghost ID Mode.');
+      } else {
+        showToast(
+          next
+            ? 'Ghost ID Mode ON — Private silent entry & direct seat access active.'
+            : 'Ghost ID Mode OFF — Standard visibility restored.'
+        );
+      }
+    } finally {
+      setTogglingGhost(false);
+    }
   };
 
   const handleLinkGoogle = async () => {
@@ -945,6 +1007,84 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               />
             </button>
           </div>
+
+          {/* Ghost ID Mode (Visible ONLY to users granted Ghost / Private ID access) */}
+          {canUseGhostMode && (
+            <div className="p-4 rounded-2xl bg-gradient-to-br from-fuchsia-950/60 via-[#190D2B] to-violet-950/50 border border-fuchsia-400/40 shadow-lg space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                      ghostEnabled
+                        ? 'bg-fuchsia-500/25 border-fuchsia-400/60 text-fuchsia-200'
+                        : 'bg-white/10 border-white/15 text-white/70'
+                    }`}
+                  >
+                    <Ghost className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="text-sm font-black text-white">Ghost ID Mode</span>
+                      <span
+                        className={`text-[9px] px-1.5 py-0.5 rounded font-black uppercase ${
+                          ghostEnabled
+                            ? 'bg-fuchsia-500/25 text-fuchsia-200 border border-fuchsia-400/45'
+                            : 'bg-white/10 text-[#B9AECF]'
+                        }`}
+                      >
+                        {ghostEnabled ? 'Private ON' : 'OFF'}
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-[#C5B9DE] block mt-0.5 leading-snug">
+                      {ghostEnabled
+                        ? 'Your ID is private — silent entry/exit, enter locked broadcasts & direct seat sitting active.'
+                        : 'Turn ON to hide room entry/leave alerts and browse broadcasts privately.'}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={togglingGhost}
+                  onClick={() => void handleToggleGhostMode()}
+                  aria-label="Toggle Ghost ID Mode"
+                  className={`w-12 h-6.5 rounded-full transition-colors relative p-0.5 shrink-0 disabled:opacity-60 ${
+                    ghostEnabled ? 'bg-gradient-to-r from-[#8B20FF] to-[#F328D5]' : 'bg-[#211333] border border-white/15'
+                  }`}
+                >
+                  <div
+                    className={`w-5.5 h-5.5 rounded-full bg-white shadow transition-transform ${
+                      ghostEnabled ? 'translate-x-5.5' : 'translate-x-0'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 pt-1 border-t border-white/10">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/30 text-fuchsia-200">
+                  Silent Entry &amp; Exit
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-violet-500/15 border border-violet-400/30 text-violet-200">
+                  Locked / Private Broadcasts
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-cyan-500/15 border border-cyan-400/30 text-cyan-200">
+                  Direct Seat Sit (No Invite)
+                </span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-200">
+                  Kick &amp; Block Protected
+                </span>
+                {effectiveStaff.canDropBroadcast && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-orange-500/15 border border-orange-400/30 text-orange-200">
+                    Drop Broadcast
+                  </span>
+                )}
+                {effectiveStaff.canBanId && (
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-rose-500/15 border border-rose-400/30 text-rose-200">
+                    Suspend / Ban ID
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Privacy Settings */}
           <div

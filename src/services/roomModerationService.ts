@@ -13,6 +13,7 @@ import {
 import { auth, db } from '../firebase';
 import { sendPushNotification } from './pushNotificationService';
 import { HostModeratorRecord, RoomKickDuration, RoomKickRecord, UserProfile } from '../types';
+import { isVisiblyProtectedStaff } from './platformModerationService';
 
 const VALID_ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
 
@@ -204,6 +205,12 @@ export async function kickUserFromRoom(params: {
   if (hostId === targetUser.id) {
     return { success: false, error: 'Room owner cannot be kicked.' };
   }
+  if (isVisiblyProtectedStaff(targetUser.id)) {
+    return {
+      success: false,
+      error: 'Official Moderators and Official IDs are protected and cannot be kicked.',
+    };
+  }
 
   // Authoritative Room Owner check against Firestore room document so even moderators or spoofed params can NEVER kick the owner
   if (auth.currentUser) {
@@ -256,6 +263,13 @@ export async function kickUserFromRoom(params: {
       }
       await setDoc(doc(db, 'room_kicks', kickId), payload);
     } catch (err: any) {
+      const errMsg = String(err?.message || '').toLowerCase();
+      if (err?.code === 'permission-denied' || errMsg.includes('permission')) {
+        return {
+          success: false,
+          error: 'This account is protected and cannot be kicked.',
+        };
+      }
       console.warn('[RoomModeration] Firestore kick write failed:', err);
       return {
         success: false,

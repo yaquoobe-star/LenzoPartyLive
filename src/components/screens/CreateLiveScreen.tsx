@@ -9,10 +9,12 @@ import {
   Lock, 
   RefreshCw,
   Mic,
-  MicOff
+  MicOff,
+  Ban
 } from 'lucide-react';
 import { auth } from '../../firebase';
 import { LiveStream, UserProfile } from '../../types';
+import { formatBanCountdown } from '../../services/platformModerationService';
 import { 
   acquireRealDeviceCamera, 
   acquireRealMicrophone,
@@ -240,9 +242,24 @@ export const CreateLiveScreen: React.FC<CreateLiveScreenProps> = ({
     setTimeout(() => setIsFlippingCamera(false), 400);
   };
 
+  const isLiveBanned = Boolean(
+    currentUser.liveBannedUntil && currentUser.liveBannedUntil > Date.now()
+  );
+  const liveBanRemaining = isLiveBanned
+    ? formatBanCountdown(currentUser.liveBannedUntil)
+    : '';
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isStartingLiveRef.current) return;
+    if (currentUser.liveBannedUntil && currentUser.liveBannedUntil > Date.now()) {
+      setError(
+        `Your Live Stream is banned (${formatBanCountdown(currentUser.liveBannedUntil)}). ${
+          currentUser.liveBanReason || 'Please wait until the ban expires.'
+        }`
+      );
+      return;
+    }
     if (!auth.currentUser || !currentUser.id || currentUser.id === 'guest') {
       setError('Please sign in first to start a live broadcast.');
       return;
@@ -415,6 +432,20 @@ export const CreateLiveScreen: React.FC<CreateLiveScreenProps> = ({
             <span>Video</span>
           </button>
         </div>
+
+        {isLiveBanned && (
+          <div className="bg-rose-950/75 border border-rose-500/50 text-rose-100 text-xs p-3.5 rounded-2xl mb-4 flex items-start gap-2.5">
+            <Ban className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+            <div className="space-y-1 min-w-0">
+              <div className="font-extrabold text-rose-200">
+                Live Stream Temporarily Banned ({liveBanRemaining})
+              </div>
+              <p className="text-[11px] text-rose-100/85 leading-relaxed">
+                {currentUser.liveBanReason || 'Your Live Stream access was restricted by Lenzo Party Moderation for 24 hours.'}
+              </p>
+            </div>
+          </div>
+        )}
 
         {error && (
           <div className="bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs py-2 px-3 rounded-xl mb-4">
@@ -659,13 +690,19 @@ export const CreateLiveScreen: React.FC<CreateLiveScreenProps> = ({
           <div className="pt-4">
             <button
               type="submit"
-              disabled={isStartingLive}
+              disabled={isStartingLive || isLiveBanned}
               className={`w-full py-4 rounded-xl bg-gradient-to-r from-[#8B20FF] via-[#F328D5] to-[#FFC84A] text-white font-extrabold text-sm shadow-xl shadow-[#F328D5]/30 transition-all flex items-center justify-center gap-2 ${
-                isStartingLive ? 'opacity-70 cursor-not-allowed' : 'hover:opacity-95 active:scale-98'
+                isStartingLive || isLiveBanned ? 'opacity-50 cursor-not-allowed' : 'hover:opacity-95 active:scale-98'
               }`}
             >
-              <span>{isStartingLive ? 'Starting Live...' : 'Start Live'}</span>
-              <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping" />
+              <span>
+                {isLiveBanned
+                  ? `Live Banned (${liveBanRemaining})`
+                  : isStartingLive
+                    ? 'Starting Live...'
+                    : 'Start Live'}
+              </span>
+              {!isLiveBanned && <span className="w-2.5 h-2.5 rounded-full bg-white animate-ping" />}
             </button>
           </div>
         </form>
