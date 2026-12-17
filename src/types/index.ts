@@ -51,6 +51,28 @@ export type LevelTier =
 
 export type VerificationTier = 'none' | 'blue' | 'gold';
 
+export type KycStatus = 'none' | 'pending' | 'approved' | 'rejected';
+
+export interface KycRequestRecord {
+  uid: string;
+  displayId: string;
+  userName: string;
+  username: string;
+  userEmail?: string;
+  userAvatar: string;
+  fullName: string;
+  phoneNumber: string;
+  accountNumber: string;
+  idCardFrontUrl: string;
+  idCardBackUrl: string;
+  status: Exclude<KycStatus, 'none'>;
+  submittedAt: string;
+  submittedAtMillis: number;
+  reviewedAt?: string;
+  reviewedBy?: string;
+  rejectionReason?: string;
+}
+
 export interface UserProfile {
   id: string;
   displayId: string;
@@ -94,6 +116,9 @@ export interface UserProfile {
   isVerified?: boolean;
   verificationTier?: VerificationTier;
   verifiedTag?: string;
+  kycVerified?: boolean;
+  kycStatus?: KycStatus;
+  kycVerifiedAt?: string;
   equippedBadges?: string[]; // max 3 achievement badge IDs
   earnedAchievements?: Array<{ badgeId: string; earnedAt: string; source?: string }>;
   agencyId?: string;
@@ -283,7 +308,7 @@ export interface LiveStream {
 }
 
 export type PartySofaTheme = 'default' | 'gold' | 'green';
-export type PartySeatDesign = 'throne' | 'crystal' | 'cyber';
+export type PartySeatDesign = 'star' | 'mic_square' | 'mic_round' | 'throne' | 'crystal' | 'cyber';
 
 export type RoomKickDuration = 'session' | '24h' | '7d' | '15d' | '30d';
 

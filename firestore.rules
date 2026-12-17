@@ -253,6 +253,9 @@ service cloud.firestore {
         && (!('isVerified' in data) || data.isVerified is bool)
         && (!('verificationTier' in data) || data.verificationTier in ['none', 'blue', 'gold'])
         && (!('verifiedTag' in data) || (data.verifiedTag is string && data.verifiedTag.size() <= 32))
+        && (!('kycVerified' in data) || data.kycVerified is bool)
+        && (!('kycStatus' in data) || data.kycStatus in ['none', 'pending', 'approved', 'rejected'])
+        && (!('kycVerifiedAt' in data) || (data.kycVerifiedAt is string && data.kycVerifiedAt.size() <= 64))
         && (!('isBlocked' in data) || data.isBlocked is bool)
         && (!('blockReason' in data) || (data.blockReason is string && data.blockReason.size() <= 300))
         && (!('blockedAt' in data) || (data.blockedAt is string && data.blockedAt.size() <= 64))
@@ -279,6 +282,8 @@ service cloud.firestore {
         && (!('isVerified' in data) || data.isVerified == false)
         && (!('verificationTier' in data) || data.verificationTier == 'none')
         && (!('verifiedTag' in data) || data.verifiedTag == '')
+        && (!('kycVerified' in data) || data.kycVerified == false)
+        && (!('kycStatus' in data) || data.kycStatus == 'none')
         && (!('publicStaffBadge' in data) || data.publicStaffBadge == 'none')
         && (!('liveBannedUntil' in data) || data.liveBannedUntil == 0)
         && (!('partyBannedUntil' in data) || data.partyBannedUntil == 0)
@@ -341,6 +346,73 @@ service cloud.firestore {
         && afterData.diamonds == getAfter(/databases/$(database)/documents/earnings/$(uid)).data.availableEarningsCoins;
     }
 
+    function isValidOwnerProfileEdit(uid, beforeData, afterData) {
+      let keys = afterData.diff(beforeData).affectedKeys();
+      return isOwner(uid)
+        && keys.hasOnly([
+          'fullName',
+          'username',
+          'profileImage',
+          'coverImage',
+          'bio',
+          'gender',
+          'country',
+          'birthday',
+          'showGender',
+          'showAge',
+          'showOnlineStatus',
+          'isOnline',
+          'lastLogin',
+          'lastActiveAt',
+          'lastDeviceId',
+          'lastDeviceInfo',
+          'phoneNumber',
+          'equippedBadges',
+          'agencyId',
+          'agencyName',
+          'agencyCode',
+          'agencyLogo',
+          'agencyRole',
+          'agencyStatus',
+          'crewName',
+          'crewBadge',
+          'savedVideoIds',
+          'likedVideoIds',
+          'followingCount',
+          'kycStatus'
+        ])
+        && (!keys.hasAny(['fullName']) || (afterData.fullName is string && afterData.fullName.size() >= 1 && afterData.fullName.size() <= 60))
+        && (!keys.hasAny(['username']) || (afterData.username is string && afterData.username.size() <= 40))
+        && (!keys.hasAny(['profileImage']) || (afterData.profileImage is string && afterData.profileImage.size() <= 180000))
+        && (!keys.hasAny(['coverImage']) || (afterData.coverImage is string && afterData.coverImage.size() <= 180000))
+        && (!keys.hasAny(['bio']) || (afterData.bio is string && afterData.bio.size() <= 300))
+        && (!keys.hasAny(['gender']) || (afterData.gender is string && afterData.gender.size() <= 24))
+        && (!keys.hasAny(['country']) || (afterData.country is string && afterData.country.size() <= 64))
+        && (!keys.hasAny(['birthday']) || (afterData.birthday is string && afterData.birthday.size() <= 32))
+        && (!keys.hasAny(['showGender']) || afterData.showGender is bool)
+        && (!keys.hasAny(['showAge']) || afterData.showAge is bool)
+        && (!keys.hasAny(['showOnlineStatus']) || afterData.showOnlineStatus is bool)
+        && (!keys.hasAny(['isOnline']) || afterData.isOnline is bool)
+        && (!keys.hasAny(['lastLogin']) || (afterData.lastLogin is string && afterData.lastLogin.size() <= 64))
+        && (!keys.hasAny(['lastActiveAt']) || (afterData.lastActiveAt is string && afterData.lastActiveAt.size() <= 64))
+        && (!keys.hasAny(['lastDeviceId']) || (afterData.lastDeviceId is string && afterData.lastDeviceId.size() <= 128))
+        && (!keys.hasAny(['lastDeviceInfo']) || (afterData.lastDeviceInfo is string && afterData.lastDeviceInfo.size() <= 200))
+        && (!keys.hasAny(['phoneNumber']) || (afterData.phoneNumber is string && afterData.phoneNumber.size() <= 32))
+        && (!keys.hasAny(['equippedBadges']) || (afterData.equippedBadges is list && afterData.equippedBadges.size() <= 3))
+        && (!keys.hasAny(['agencyId']) || (afterData.agencyId is string && afterData.agencyId.size() <= 128))
+        && (!keys.hasAny(['agencyName']) || (afterData.agencyName is string && afterData.agencyName.size() <= 120))
+        && (!keys.hasAny(['agencyCode']) || (afterData.agencyCode is string && afterData.agencyCode.size() <= 64))
+        && (!keys.hasAny(['agencyLogo']) || (afterData.agencyLogo is string && afterData.agencyLogo.size() <= 512))
+        && (!keys.hasAny(['agencyRole']) || (afterData.agencyRole is string && afterData.agencyRole.size() <= 40))
+        && (!keys.hasAny(['agencyStatus']) || (afterData.agencyStatus is string && afterData.agencyStatus.size() <= 40))
+        && (!keys.hasAny(['crewName']) || (afterData.crewName is string && afterData.crewName.size() <= 80))
+        && (!keys.hasAny(['crewBadge']) || (afterData.crewBadge is string && afterData.crewBadge.size() <= 40))
+        && (!keys.hasAny(['savedVideoIds']) || (afterData.savedVideoIds is list && afterData.savedVideoIds.size() <= 200))
+        && (!keys.hasAny(['likedVideoIds']) || (afterData.likedVideoIds is list && afterData.likedVideoIds.size() <= 200))
+        && (!keys.hasAny(['followingCount']) || (afterData.followingCount is number && afterData.followingCount >= 0))
+        && (!keys.hasAny(['kycStatus']) || (afterData.kycStatus == 'pending' && (!('kycVerified' in beforeData) || beforeData.kycVerified == false)));
+    }
+
     function isValidAdminUserUpdate(data) {
       return (!('coins' in data) || (data.coins is number && data.coins >= 0))
         && (!('diamonds' in data) || (data.diamonds is number && data.diamonds >= 0))
@@ -378,11 +450,13 @@ service cloud.firestore {
 
       // Action-partitioned updates:
       // 1) Admin override (validated economy/moderation fields so legacy profiles never block one-time economy reset)
-      // 2) Owner updating their own profile with immutable core identity, privileged fields & non-self-creditable coins
-      // 3) Authenticated gifter crediting recipient's diamonds balance upward only
-      // 4) Verified active Coin Seller Agency crediting recipient's coins atomically against its own deducted agency coinBalance
+      // 2) Owner editing their own safe profile/presence fields (strictly bounded, immune to legacy doc fields)
+      // 3) Owner syncing financial/level fields from authoritative ledgers
+      // 4) Authenticated gifter crediting recipient's diamonds balance upward only
+      // 5) Verified active Coin Seller Agency crediting recipient's coins atomically against its own deducted agency coinBalance
       allow update: if isSignedIn() && isValidId(uid) && (
                       (isAdmin() && isValidAdminUserUpdate(incoming()))
+                      || isValidOwnerProfileEdit(uid, existing(), incoming())
                       || isValidOwnerFinancialSync(uid, existing(), incoming())
                       || isValidRecipientDiamondsSync(uid, existing(), incoming())
                       || (
@@ -581,7 +655,7 @@ service cloud.firestore {
                       && incoming().coinsRequested is number && incoming().coinsRequested >= 100000;
         allow update: if isAdmin()
                       && isValidId(withdrawalId)
-                      && !(existing().status in ['paid', 'rejected', 'cancelled']);
+                      && !(existing().status in ['paid', 'objection', 'rejected', 'cancelled']);
         allow delete: if false;
       }
     }
@@ -674,13 +748,13 @@ service cloud.firestore {
                     && incoming().host.id == request.auth.uid
                     && !isPartyBanned(request.auth.uid)
                     && (!('seatTheme' in incoming()) || incoming().seatTheme in ['default', 'gold', 'green'])
-                    && (!('seatDesign' in incoming()) || incoming().seatDesign in ['throne', 'crystal', 'cyber'])
+                    && (!('seatDesign' in incoming()) || incoming().seatDesign in ['star', 'mic_square', 'mic_round', 'throne', 'crystal', 'cyber'])
                     && (!('roomSchemaVersion' in incoming()) || (incoming().roomSchemaVersion is number && incoming().roomSchemaVersion >= 1 && incoming().roomSchemaVersion <= 10))
                     && isValidPartyRoomSeatConfig(incoming(), request.auth.uid);
       allow update: if isSignedIn()
                     && isValidId(roomId)
                     && (!('seatTheme' in incoming()) || incoming().seatTheme in ['default', 'gold', 'green'])
-                    && (!('seatDesign' in incoming()) || incoming().seatDesign in ['throne', 'crystal', 'cyber'])
+                    && (!('seatDesign' in incoming()) || incoming().seatDesign in ['star', 'mic_square', 'mic_round', 'throne', 'crystal', 'cyber'])
                     && (!('roomSchemaVersion' in incoming()) || (incoming().roomSchemaVersion is number && incoming().roomSchemaVersion >= 1 && incoming().roomSchemaVersion <= 10))
                     && (!('seatInvites' in incoming()) || (incoming().seatInvites is list && incoming().seatInvites.size() <= 20))
                     && (!('seatCoinsReceived' in incoming()) || (incoming().seatCoinsReceived is map && incoming().seatCoinsReceived.size() <= 100))
@@ -988,6 +1062,11 @@ service cloud.firestore {
           'avatar',
           'level',
           'vipLevel',
+          'isVerified',
+          'verificationTier',
+          'verifiedTag',
+          'kycVerified',
+          'kycStatus',
           'isOnline',
           'updatedAtMillis'
         ])
@@ -998,8 +1077,21 @@ service cloud.firestore {
         && (!('avatar' in data) || (data.avatar is string && data.avatar.size() <= 200000))
         && (!('level' in data) || (data.level is number && data.level >= 0 && data.level <= 100))
         && (!('vipLevel' in data) || (data.vipLevel is number && data.vipLevel >= 0 && data.vipLevel <= 12))
+        && (!('isVerified' in data) || data.isVerified is bool)
+        && (!('verificationTier' in data) || data.verificationTier in ['none', 'blue', 'gold'])
+        && (!('verifiedTag' in data) || (data.verifiedTag is string && data.verifiedTag.size() <= 32))
+        && (!('kycVerified' in data) || data.kycVerified is bool)
+        && (!('kycStatus' in data) || data.kycStatus in ['none', 'pending', 'approved', 'rejected'])
         && (!('isOnline' in data) || data.isOnline is bool)
         && (!('updatedAtMillis' in data) || (data.updatedAtMillis is number && data.updatedAtMillis >= 0));
+    }
+
+    function hasNoSelfGrantedPublicVerification(data) {
+      return (!('isVerified' in data) || data.isVerified == false)
+        && (!('verificationTier' in data) || data.verificationTier == 'none')
+        && (!('verifiedTag' in data) || data.verifiedTag == '')
+        && (!('kycVerified' in data) || data.kycVerified == false)
+        && (!('kycStatus' in data) || data.kycStatus == 'none');
     }
 
     match /public_profiles/{uid} {
@@ -1008,19 +1100,32 @@ service cloud.firestore {
       allow create: if isSignedIn()
                     && isValidId(uid)
                     && isValidPublicProfile(incoming())
-                    && (isAdmin() || (isOwner(uid) && incoming().uid == request.auth.uid));
+                    && (
+                      isAdmin()
+                      || (
+                        isOwner(uid)
+                        && incoming().uid == request.auth.uid
+                        && hasNoSelfGrantedPublicVerification(incoming())
+                      )
+                    );
       allow update: if isSignedIn()
                     && isValidId(uid)
                     && (
                       (
                         isAdmin()
-                        && (!('level' in incoming()) || (incoming().level is number && incoming().level >= 0 && incoming().level <= 100))
-                        && (!('vipLevel' in incoming()) || (incoming().vipLevel is number && incoming().vipLevel >= 0 && incoming().vipLevel <= 12))
+                        && isValidPublicProfile(incoming())
                       )
                       || (
                         isValidPublicProfile(incoming())
                         && isOwner(uid)
                         && incoming().uid == existing().uid
+                        && !incoming().diff(existing()).affectedKeys().hasAny([
+                          'isVerified',
+                          'verificationTier',
+                          'verifiedTag',
+                          'kycVerified',
+                          'kycStatus'
+                        ])
                       )
                     );
       allow delete: if isAdmin() && isValidId(uid);
@@ -1067,6 +1172,19 @@ service cloud.firestore {
         && coinIncrease <= (beforeEarnings.availableEarningsCoins - afterEarnings.availableEarningsCoins);
     }
 
+    function isVerifiedUserProfileWalletSync(uid, targetCoins) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.coins is number
+        && get(/databases/$(database)/documents/users/$(uid)).data.coins >= 0
+        && targetCoins <= get(/databases/$(database)/documents/users/$(uid)).data.coins;
+    }
+
+    function isUninitializedZeroWallet(data) {
+      return data.walletPurchasedCoins == 0
+        && (!('totalCoinsPurchased' in data) || data.totalCoinsPurchased == 0)
+        && (!('totalCoinsSpent' in data) || data.totalCoinsSpent == 0);
+    }
+
     match /wallets/{uid} {
       allow get: if (isAdmin() || isOwner(uid) || isActiveCoinSellerOwner()) && isValidId(uid);
       allow list: if isAdmin() || isOwner(uid);
@@ -1077,11 +1195,16 @@ service cloud.firestore {
                       || (
                         isOwner(uid)
                         && incoming().userId == request.auth.uid
-                        && (!('totalCoinsPurchased' in incoming()) || incoming().totalCoinsPurchased == 0)
-                        && (!('totalCoinsSpent' in incoming()) || incoming().totalCoinsSpent == 0)
                         && (
-                          incoming().walletPurchasedCoins == 0
-                          || isVerifiedEarningsConversion(uid, incoming().walletPurchasedCoins)
+                          (
+                            (!('totalCoinsPurchased' in incoming()) || incoming().totalCoinsPurchased == 0)
+                            && (!('totalCoinsSpent' in incoming()) || incoming().totalCoinsSpent == 0)
+                            && (
+                              incoming().walletPurchasedCoins == 0
+                              || isVerifiedEarningsConversion(uid, incoming().walletPurchasedCoins)
+                            )
+                          )
+                          || isVerifiedUserProfileWalletSync(uid, incoming().walletPurchasedCoins)
                         )
                       )
                       || (
@@ -1098,10 +1221,18 @@ service cloud.firestore {
                       || (
                         isOwner(uid)
                         && incoming().userId == existing().userId
-                        && (!('totalCoinsPurchased' in incoming()) || !('totalCoinsPurchased' in existing()) || incoming().totalCoinsPurchased == existing().totalCoinsPurchased)
                         && (
-                          incoming().walletPurchasedCoins <= existing().walletPurchasedCoins
-                          || isVerifiedEarningsConversion(uid, incoming().walletPurchasedCoins - existing().walletPurchasedCoins)
+                          (
+                            (!('totalCoinsPurchased' in incoming()) || !('totalCoinsPurchased' in existing()) || incoming().totalCoinsPurchased == existing().totalCoinsPurchased)
+                            && (
+                              incoming().walletPurchasedCoins <= existing().walletPurchasedCoins
+                              || isVerifiedEarningsConversion(uid, incoming().walletPurchasedCoins - existing().walletPurchasedCoins)
+                            )
+                          )
+                          || (
+                            isUninitializedZeroWallet(existing())
+                            && isVerifiedUserProfileWalletSync(uid, incoming().walletPurchasedCoins)
+                          )
                         )
                       )
                       || (
@@ -1159,6 +1290,22 @@ service cloud.firestore {
         && (!('totalEarnedDiamonds' in afterData) || (afterData.totalEarnedDiamonds is number && (!('totalEarnedDiamonds' in beforeData) || afterData.totalEarnedDiamonds >= beforeData.totalEarnedDiamonds)));
     }
 
+    function isVerifiedUserProfileEarningsSync(uid, targetDiamonds) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.diamonds is number
+        && get(/databases/$(database)/documents/users/$(uid)).data.diamonds >= 0
+        && targetDiamonds <= get(/databases/$(database)/documents/users/$(uid)).data.diamonds;
+    }
+
+    function isUninitializedZeroEarnings(data) {
+      return (!('availableEarningsCoins' in data) || data.availableEarningsCoins == 0)
+        && (!('pendingWithdrawalCoins' in data) || data.pendingWithdrawalCoins == 0)
+        && (!('totalWithdrawnCoins' in data) || data.totalWithdrawnCoins == 0)
+        && (!('grossGiftCoinsReceived' in data) || data.grossGiftCoinsReceived == 0)
+        && (!('totalConvertedToWallet' in data) || data.totalConvertedToWallet == 0)
+        && (!('totalGiftsCount' in data) || data.totalGiftsCount == 0);
+    }
+
     match /earnings/{uid} {
       // Signed-in get allowed for atomic gift credit runTransaction; list restricted to owner/admin
       allow get: if isSignedIn() && isValidId(uid);
@@ -1176,6 +1323,7 @@ service cloud.firestore {
                           !('availableEarningsCoins' in incoming())
                           || incoming().availableEarningsCoins == 0
                           || isVerifiedGiftCredit(incoming().availableEarningsCoins)
+                          || isVerifiedUserProfileEarningsSync(uid, incoming().availableEarningsCoins)
                         )
                       )
                       || (
@@ -1195,11 +1343,27 @@ service cloud.firestore {
       allow update: if isSignedIn() && isValidId(uid) && isValidEarnings(incoming()) && (
                       isAdmin()
                       || (
-                        // Owner reserving pending withdrawal or exchanging Diamonds -> Coins (cannot inflate available or modify withdrawn)
+                        // Owner reserving pending withdrawal, exchanging Diamonds -> Coins (ONLY when pending == 0), or self-healing zero stub
                         isOwner(uid)
                         && incoming().userId == existing().userId
                         && (!('totalWithdrawnCoins' in existing()) || incoming().totalWithdrawnCoins == existing().totalWithdrawnCoins)
-                        && incoming().availableEarningsCoins <= existing().availableEarningsCoins
+                        && (!('pendingWithdrawalCoins' in existing()) || incoming().pendingWithdrawalCoins >= existing().pendingWithdrawalCoins)
+                        && (
+                          !('pendingWithdrawalCoins' in existing())
+                          || existing().pendingWithdrawalCoins == 0
+                          || !('totalConvertedToWallet' in incoming())
+                          || (
+                            ('totalConvertedToWallet' in existing())
+                            && incoming().totalConvertedToWallet == existing().totalConvertedToWallet
+                          )
+                        )
+                        && (
+                          incoming().availableEarningsCoins <= existing().availableEarningsCoins
+                          || (
+                            isUninitializedZeroEarnings(existing())
+                            && isVerifiedUserProfileEarningsSync(uid, incoming().availableEarningsCoins)
+                          )
+                        )
                       )
                       || isValidGiftEarningsUpdate(existing(), incoming())
                     );
@@ -1271,7 +1435,15 @@ service cloud.firestore {
         && data.userId is string && data.userId.size() <= 128
         && data.coinsRequested is number && data.coinsRequested > 0
         && data.paymentMethod in ['bank_transfer', 'jazzcash', 'easypaisa', 'cash_pickup']
-        && data.status in ['pending', 'under_review', 'approved', 'processing', 'paid', 'rejected', 'cancelled'];
+        && data.status in ['pending', 'under_review', 'approved', 'processing', 'paid', 'objection', 'rejected', 'cancelled']
+        && (!('kycVerifiedAtSubmit' in data) || data.kycVerifiedAtSubmit is bool)
+        && (!('kycStatusAtSubmit' in data) || data.kycStatusAtSubmit in ['none', 'pending', 'approved', 'rejected'])
+        && (!('kycSubmittedName' in data) || (data.kycSubmittedName is string && data.kycSubmittedName.size() <= 120))
+        && (!('kycSubmittedAccountNumber' in data) || (data.kycSubmittedAccountNumber is string && data.kycSubmittedAccountNumber.size() <= 80))
+        && (!('complianceIssues' in data) || (data.complianceIssues is list && data.complianceIssues.size() <= 15))
+        && (!('objectionIssues' in data) || (data.objectionIssues is list && data.objectionIssues.size() <= 15))
+        && (!('objectionMessage' in data) || (data.objectionMessage is string && data.objectionMessage.size() <= 1000))
+        && (!('objectionSentAt' in data) || (data.objectionSentAt is string && data.objectionSentAt.size() <= 64));
     }
 
     match /withdrawal_requests/{reqId} {
@@ -1284,12 +1456,12 @@ service cloud.firestore {
                     && incoming().coinsRequested is number
                     && incoming().coinsRequested >= 100000
                     && isValidWithdrawalRequest(incoming());
-      // Terminal-state lock: once paid, rejected, or cancelled, a withdrawal can NEVER be mutated or paid twice!
+      // Terminal-state lock: once paid, objection, rejected, or cancelled, a withdrawal can NEVER be mutated or paid/refunded twice!
       allow update: if isSignedIn()
                     && isValidId(reqId)
                     && isValidWithdrawalRequest(incoming())
                     && isAdmin()
-                    && !(existing().status in ['paid', 'rejected', 'cancelled'])
+                    && !(existing().status in ['paid', 'objection', 'rejected', 'cancelled'])
                     && incoming().userId == existing().userId
                     && incoming().coinsRequested == existing().coinsRequested;
       allow delete: if false;
@@ -2854,6 +3026,88 @@ service cloud.firestore {
                     && incoming().id == actionId
                     && isValidModerationAction(incoming());
       allow update, delete: if false;
+    }
+
+    // ========================================================
+    // 32. KYC IDENTITY & PAYOUT VERIFICATION (/kyc_requests/{uid})
+    //     Strictly private PII: only owner (get/submit) & Super Admin (review)
+    // ========================================================
+    function isValidKycRequest(data, uid) {
+      return data.keys().hasAll([
+        'uid',
+        'fullName',
+        'phoneNumber',
+        'accountNumber',
+        'idCardFrontUrl',
+        'idCardBackUrl',
+        'status',
+        'submittedAt',
+        'submittedAtMillis'
+      ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayId',
+          'userName',
+          'username',
+          'userEmail',
+          'userAvatar',
+          'fullName',
+          'phoneNumber',
+          'accountNumber',
+          'idCardFrontUrl',
+          'idCardBackUrl',
+          'status',
+          'submittedAt',
+          'submittedAtMillis',
+          'reviewedAt',
+          'reviewedBy',
+          'rejectionReason'
+        ])
+        && data.uid == uid
+        && (!('displayId' in data) || (data.displayId is string && data.displayId.size() <= 32))
+        && (!('userName' in data) || (data.userName is string && data.userName.size() <= 80))
+        && (!('username' in data) || (data.username is string && data.username.size() <= 50))
+        && (!('userEmail' in data) || (data.userEmail is string && data.userEmail.size() <= 120))
+        && (!('userAvatar' in data) || (data.userAvatar is string && data.userAvatar.size() <= 1500))
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80
+        && data.phoneNumber is string && data.phoneNumber.size() >= 7 && data.phoneNumber.size() <= 32
+        && data.accountNumber is string && data.accountNumber.size() >= 4 && data.accountNumber.size() <= 64
+        && data.idCardFrontUrl is string && data.idCardFrontUrl.size() >= 20 && data.idCardFrontUrl.size() <= 350000
+        && data.idCardBackUrl is string && data.idCardBackUrl.size() >= 20 && data.idCardBackUrl.size() <= 350000
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.submittedAt is string && data.submittedAt.size() <= 64
+        && data.submittedAtMillis is number && data.submittedAtMillis > 0
+        && (!('reviewedAt' in data) || (data.reviewedAt is string && data.reviewedAt.size() <= 64))
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 120))
+        && (!('rejectionReason' in data) || (data.rejectionReason is string && data.rejectionReason.size() <= 300));
+    }
+
+    match /kyc_requests/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || isOwner(uid));
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+                    && isOwner(uid)
+                    && incoming().uid == request.auth.uid
+                    && incoming().status == 'pending'
+                    && (!('reviewedBy' in incoming()) || incoming().reviewedBy == '')
+                    && (!('reviewedAt' in incoming()) || incoming().reviewedAt == '')
+                    && (!('rejectionReason' in incoming()) || incoming().rejectionReason == '')
+                    && isValidKycRequest(incoming(), uid);
+      allow update: if isValidId(uid)
+                    && isValidKycRequest(incoming(), uid)
+                    && (
+                      isAdmin()
+                      || (
+                        isOwner(uid)
+                        && incoming().uid == existing().uid
+                        && existing().status != 'approved'
+                        && incoming().status == 'pending'
+                        && (!('reviewedBy' in incoming()) || incoming().reviewedBy == '')
+                        && (!('reviewedAt' in incoming()) || incoming().reviewedAt == '')
+                        && (!('rejectionReason' in incoming()) || incoming().rejectionReason == '')
+                      )
+                    );
+      allow delete: if false;
     }
   }
 }

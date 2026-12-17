@@ -48,6 +48,7 @@ import type {
   GiftCelebrationEvent,
   GiftItem,
   HostModeratorRecord,
+  PartySeatDesign,
   RoomKickDuration,
   SeatInviteEntry,
   SeatedGiftRecipient,
@@ -107,6 +108,7 @@ import {
   type PartyYouTubeAudioSyncHandle,
 } from '../party/PartyYouTubeMusicPlayer';
 import {
+  AnimatedMicSeatEmblem,
   SpeakingWaveBars,
   StarburstAvatarFrame,
   StarSeatEmblem,
@@ -450,6 +452,12 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
     () => normalizeGuestSeatCount(room.guestSeatCount ?? room.maxSeats ?? 8),
     [room.guestSeatCount, room.maxSeats]
   );
+
+  const activeSeatDesign: 'star' | 'mic_square' | 'mic_round' = useMemo(() => {
+    if (room.seatDesign === 'mic_square') return 'mic_square';
+    if (room.seatDesign === 'mic_round') return 'mic_round';
+    return 'star';
+  }, [room.seatDesign]);
 
   const guestSeats = useMemo<(UserProfile | null)[]>(() => {
     const out: (UserProfile | null)[] = Array(guestSeatCount).fill(null);
@@ -1521,6 +1529,26 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
       );
     } catch (err: any) {
       showToast(err?.message || 'Could not update room theme.');
+    } finally {
+      setThemeBusy(false);
+    }
+  };
+
+  const handleUpdateSeatDesign = async (seatDesign: PartySeatDesign) => {
+    if (themeBusy) return;
+    setThemeBusy(true);
+    try {
+      const res = await partyRoomService.updateSettings(roomId, currentUser.id, { seatDesign });
+      setRoom(res.room);
+      showToast(
+        seatDesign === 'mic_square'
+          ? 'Tilted Mic (Square) seats applied!'
+          : seatDesign === 'mic_round'
+            ? 'Tilted Mic (Circle) seats applied!'
+            : 'Classic Star seats applied!'
+      );
+    } catch (err: any) {
+      showToast(err?.message || 'Could not update seat design.');
     } finally {
       setThemeBusy(false);
     }
@@ -2667,7 +2695,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                     </div>
                   )}
                 </StarburstAvatarFrame>
-              ) : (
+              ) : activeSeatDesign === 'star' ? (
                 <StarSeatEmblem
                   idKey="vip-open"
                   sizeClass="w-[74px] h-[74px] sm:w-[82px] sm:h-[82px]"
@@ -2675,6 +2703,13 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                 >
                   <Plus className="w-6 h-6 text-amber-200 group-hover:text-white transition-colors" />
                 </StarSeatEmblem>
+              ) : (
+                <AnimatedMicSeatEmblem
+                  idKey="vip-open"
+                  shape={activeSeatDesign === 'mic_square' ? 'square' : 'round'}
+                  sizeClass="w-[74px] h-[74px] sm:w-[82px] sm:h-[82px]"
+                  accent="vip"
+                />
               )}
 
               {/* VIP Sparkle Badge (bottom-right) */}
@@ -2752,7 +2787,7 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
           aria-label="Guest Seats"
           data-testid="party-guest-seat-grid"
           data-seat-count={guestSeatCount}
-          data-seat-shape="star"
+          data-seat-shape={activeSeatDesign}
           className={`shrink-0 grid grid-cols-4 ${seatDensity.gap} px-1`}
         >
           {guestSeats.map((occupant, idx) => {
@@ -2802,51 +2837,87 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                 }}
                 className="group relative flex flex-col items-center justify-center transition-transform duration-150 active:scale-[0.95] focus:outline-none"
               >
-                {/* Star-Type Glassmorphism Seat Emblem (NOT square!) */}
+                {/* Dynamic Seat Emblem: Classic Stars OR Animated Tilted Mic (Square / Circle) */}
                 <div className="relative">
-                  <StarSeatEmblem
-                    idKey={`guest-${idx}`}
-                    sizeClass={seatDensity.starSize}
-                    occupied={Boolean(occupant)}
-                    speaking={speaking}
-                    speakingLevel={speakingLevel}
-                    locked={isSeatLocked}
-                  >
-                    {occupant ? (
-                      <div
-                        className={`${seatDensity.avatarSize} rounded-full overflow-hidden flex items-center justify-center ring-[1.5px] transition-shadow duration-200 ${
-                          speaking
-                            ? 'ring-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.85)]'
-                            : 'ring-amber-200/90 shadow-md'
-                        }`}
-                      >
-                        {occupant.avatar ? (
-                          <img
-                            src={occupant.avatar}
-                            alt={occupant.name}
-                            referrerPolicy="no-referrer"
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full bg-gradient-to-br from-[#8B20FF] to-[#FA26A0] flex items-center justify-center text-[11px] font-black">
-                            {getInitial(occupant.name)}
-                          </div>
-                        )}
-                      </div>
-                    ) : isSeatLocked ? (
-                      <Lock className={`${seatDensity.plusIcon} text-purple-200/60`} />
-                    ) : !canManage ? (
-                      <Hand
-                        className={`${seatDensity.plusIcon} ${
-                          isMyRequestedSeat
-                            ? 'text-emerald-300 animate-pulse'
-                            : 'text-amber-200/90 group-hover:text-white'
-                        }`}
-                      />
-                    ) : (
-                      <Plus className={`${seatDensity.plusIcon} text-amber-100 group-hover:text-white`} />
-                    )}
-                  </StarSeatEmblem>
+                  {activeSeatDesign === 'star' ? (
+                    <StarSeatEmblem
+                      idKey={`guest-${idx}`}
+                      sizeClass={seatDensity.starSize}
+                      occupied={Boolean(occupant)}
+                      speaking={speaking}
+                      speakingLevel={speakingLevel}
+                      locked={isSeatLocked}
+                    >
+                      {occupant ? (
+                        <div
+                          className={`${seatDensity.avatarSize} rounded-full overflow-hidden flex items-center justify-center ring-[1.5px] transition-shadow duration-200 ${
+                            speaking
+                              ? 'ring-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.85)]'
+                              : 'ring-amber-200/90 shadow-md'
+                          }`}
+                        >
+                          {occupant.avatar ? (
+                            <img
+                              src={occupant.avatar}
+                              alt={occupant.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-[#8B20FF] to-[#FA26A0] flex items-center justify-center text-[11px] font-black">
+                              {getInitial(occupant.name)}
+                            </div>
+                          )}
+                        </div>
+                      ) : isSeatLocked ? (
+                        <Lock className={`${seatDensity.plusIcon} text-purple-200/60`} />
+                      ) : !canManage ? (
+                        <Hand
+                          className={`${seatDensity.plusIcon} ${
+                            isMyRequestedSeat
+                              ? 'text-emerald-300 animate-pulse'
+                              : 'text-amber-200/90 group-hover:text-white'
+                          }`}
+                        />
+                      ) : (
+                        <Plus className={`${seatDensity.plusIcon} text-amber-100 group-hover:text-white`} />
+                      )}
+                    </StarSeatEmblem>
+                  ) : (
+                    <AnimatedMicSeatEmblem
+                      idKey={`guest-mic-${idx}`}
+                      shape={activeSeatDesign === 'mic_square' ? 'square' : 'round'}
+                      sizeClass={seatDensity.starSize}
+                      occupied={Boolean(occupant)}
+                      speaking={speaking}
+                      speakingLevel={speakingLevel}
+                      locked={isSeatLocked}
+                      requested={isMyRequestedSeat}
+                    >
+                      {occupant ? (
+                        <div
+                          className={`w-full h-full overflow-hidden flex items-center justify-center ${
+                            activeSeatDesign === 'mic_square' ? 'rounded-[15px]' : 'rounded-full'
+                          }`}
+                        >
+                          {occupant.avatar ? (
+                            <img
+                              src={occupant.avatar}
+                              alt={occupant.name}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full bg-gradient-to-br from-[#8B20FF] to-[#FA26A0] flex items-center justify-center text-[11px] font-black">
+                              {getInitial(occupant.name)}
+                            </div>
+                          )}
+                        </div>
+                      ) : isSeatLocked ? (
+                        <Lock className={`${seatDensity.plusIcon} text-purple-200/60`} />
+                      ) : null}
+                    </AnimatedMicSeatEmblem>
+                  )}
 
                   {/* Live Mic Status Indicator when Occupied */}
                   {occupant && (
@@ -3509,6 +3580,62 @@ export const PartyRoomScreen: React.FC<PartyRoomScreenProps> = ({
                         </button>
                       );
                     })}
+                  </div>
+
+                  {/* Seat Emblem Style Switcher: Classic Stars OR Animated Tilted Mic (Square / Circle) */}
+                  <div className="pt-3 border-t border-white/10 space-y-2.5">
+                    <div>
+                      <p className="text-xs font-extrabold text-white">Seat Icon Design</p>
+                      <p className="text-[11px] text-purple-200/70 mt-0.5">
+                        Switch live between classic glowing Stars and Animated Tilted Mic seats for everyone in the room.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(
+                        [
+                          { id: 'star', label: 'Stars', sub: 'Classic' },
+                          { id: 'mic_square', label: 'Tilted Mic', sub: 'Square' },
+                          { id: 'mic_round', label: 'Tilted Mic', sub: 'Circle' },
+                        ] as const
+                      ).map((opt) => {
+                        const selected = activeSeatDesign === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            disabled={themeBusy}
+                            data-testid={`manage-seat-design-${opt.id}`}
+                            onClick={() => void handleUpdateSeatDesign(opt.id)}
+                            className={`flex flex-col items-center gap-1.5 p-2.5 rounded-2xl border transition-all active:scale-[0.97] disabled:opacity-50 ${
+                              selected
+                                ? 'bg-[#8B20FF]/35 border-[#C084FC] text-white shadow-[0_0_14px_rgba(192,132,252,0.3)]'
+                                : 'bg-white/[0.05] border-purple-300/20 text-white/85 hover:bg-white/[0.1]'
+                            }`}
+                          >
+                            {opt.id === 'star' ? (
+                              <StarSeatEmblem idKey="preview-star" sizeClass="w-11 h-11">
+                                <Plus className="w-3.5 h-3.5 text-amber-200" />
+                              </StarSeatEmblem>
+                            ) : (
+                              <AnimatedMicSeatEmblem
+                                idKey={`preview-${opt.id}`}
+                                shape={opt.id === 'mic_square' ? 'square' : 'round'}
+                                sizeClass="w-11 h-11"
+                              />
+                            )}
+                            <div className="text-center leading-tight">
+                              <p className="text-[11px] font-black">{opt.label}</p>
+                              <p className="text-[9px] text-purple-200/75">{opt.sub}</p>
+                            </div>
+                            {selected && (
+                              <span className="inline-flex items-center gap-0.5 text-[9px] font-black text-emerald-300">
+                                <Check className="w-3 h-3" /> Active
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
 
                   {/* Conflict Resolution Workflow (NEVER auto-removes guests!) */}

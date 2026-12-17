@@ -424,6 +424,37 @@
   }
 }
 
+@keyframes tiltedMicFloat {
+  0%, 100% {
+    transform: rotate(-16deg) translateY(0px) scale(1);
+  }
+  50% {
+    transform: rotate(-9deg) translateY(-2.5px) scale(1.06);
+  }
+}
+
+@keyframes micSoundArcPulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.94);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+
+.animate-tilted-mic-float {
+  animation: tiltedMicFloat 2.6s ease-in-out infinite;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+.animate-mic-arc-pulse {
+  animation: micSoundArcPulse 2s ease-in-out infinite;
+  transform-origin: center center;
+}
+
 .animate-sofa-breathe,
 .animate-sofa-speak,
 .animate-sofa-floor,

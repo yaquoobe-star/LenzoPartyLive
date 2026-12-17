@@ -224,6 +224,7 @@ interface InternalPartyRoom {
   coverImage: string;
   themeId: string;
   customBackgroundImage: string;
+  seatDesign: 'star' | 'mic_square' | 'mic_round' | 'throne' | 'crystal' | 'cyber';
   iconType: 'mic' | 'game' | 'heart' | 'chat' | 'lips' | 'music' | 'dance';
   roomType: 'public' | 'private';
   guestSeatCount: GuestSeatCount;
@@ -1128,6 +1129,7 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       coverImage: room.coverImage,
       themeId: room.themeId,
       customBackgroundImage: room.customBackgroundImage,
+      seatDesign: room.seatDesign || 'star',
       iconType: room.iconType,
       participantCount: formatParticipantCount(numericParticipants),
       numericParticipants,
@@ -1733,6 +1735,15 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       coverImage,
       themeId,
       customBackgroundImage: themeId === 'custom' ? customBackgroundImage : '',
+      seatDesign:
+        body.seatDesign === 'mic_square' ||
+        body.seatDesign === 'mic_round' ||
+        body.seatDesign === 'star' ||
+        body.seatDesign === 'throne' ||
+        body.seatDesign === 'crystal' ||
+        body.seatDesign === 'cyber'
+          ? body.seatDesign
+          : 'star',
       iconType,
       roomType,
       guestSeatCount,
@@ -3173,6 +3184,16 @@ export function createPartyRoomEngine(deps: PartyRoomEngineDeps) {
       } else if (room.themeId === 'custom') {
         room.themeId = 'royal_violet';
       }
+    }
+    if (
+      body.seatDesign === 'star' ||
+      body.seatDesign === 'mic_square' ||
+      body.seatDesign === 'mic_round' ||
+      body.seatDesign === 'throne' ||
+      body.seatDesign === 'crystal' ||
+      body.seatDesign === 'cyber'
+    ) {
+      room.seatDesign = body.seatDesign;
     }
 
     room.updatedAt = Date.now();

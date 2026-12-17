@@ -42,6 +42,7 @@ import {
   fetchCurrentFirestoreProfile,
   mapFirestoreUserToProfile,
   needsGooglePasswordRegistration,
+  syncUserInFirestore,
   FirestoreUserData,
 } from './services/authService';
 import {
@@ -1690,6 +1691,7 @@ export default function App() {
     if (!authenticatedUid) return;
 
     let walletAuthoritativeLoaded = false;
+    let earningsAuthoritativeLoaded = false;
     let levelAuthoritativeLoaded = false;
 
     const unsubUserDoc = onSnapshot(
@@ -1705,8 +1707,9 @@ export default function App() {
             const merged = {
               ...prev,
               ...mapped,
-              // Never allow a lagging users/{uid} snapshot to clobber authoritative wallets/{uid} or user_levels/{uid}
+              // Never allow a lagging users/{uid} snapshot to clobber authoritative wallets/{uid}, earnings/{uid}, or user_levels/{uid}
               ...(walletAuthoritativeLoaded ? { coins: prev.coins } : {}),
+              ...(earningsAuthoritativeLoaded ? { diamonds: prev.diamonds } : {}),
               ...(levelAuthoritativeLoaded
                 ? {
                     level: prev.level,
@@ -1716,6 +1719,10 @@ export default function App() {
               email: resolvedEmail || prev.email,
               isAdmin: isAuthorizedAdminEmail(resolvedEmail),
             };
+            if (!walletAuthoritativeLoaded && pendingOptimisticCoinsRef.current === 0) {
+              authoritativeCoinsRef.current = Math.max(0, Math.floor(Number(merged.coins) || 0));
+              liveCoinsGuardRef.current = authoritativeCoinsRef.current;
+            }
             saveStoredUserProfile(merged);
             return merged;
           });
@@ -1744,9 +1751,11 @@ export default function App() {
     });
 
     const unsubEarnings = subscribeUserEarnings(authenticatedUid, (earnings) => {
+      earningsAuthoritativeLoaded = true;
+      const availableDiamonds = Math.max(0, Math.floor(Number(earnings.availableEarningsCoins) || 0));
       setCurrentUser((prev) => {
-        if (prev.diamonds === earnings.availableEarningsCoins) return prev;
-        const next = { ...prev, diamonds: earnings.availableEarningsCoins };
+        if (prev.diamonds === availableDiamonds) return prev;
+        const next = { ...prev, diamonds: availableDiamonds };
         saveStoredUserProfile(next);
         return next;
       });
@@ -2371,7 +2380,10 @@ export default function App() {
   };
 
   // Handler: Update User Profile (Immediate UI update + permanent Firestore & Account Switcher persistence)
-  const handleUpdateProfile = async (updated: UserProfile) => {
+  const handleUpdateProfile = async (
+    updated: UserProfile,
+    options?: { skipFirestoreWrite?: boolean }
+  ) => {
     setCurrentUser(updated);
     saveStoredUserProfile(updated);
     liveAndRoomService.syncUser(updated);
@@ -2380,27 +2392,31 @@ export default function App() {
       const isGoogleProvider = auth.currentUser.providerData.some((p) => p.providerId === 'google.com');
       rememberAuthenticatedAccount(updated, isGoogleProvider ? 'google' : 'password');
 
+      if (options?.skipFirestoreWrite) {
+        return;
+      }
+
       try {
         const userRef = doc(db, 'users', auth.currentUser.uid);
         const payload: Record<string, any> = {
-          fullName: updated.name.slice(0, 60),
-          username: (updated.username || '').slice(0, 40),
-          bio: (updated.bio || '').slice(0, 300),
-          gender: updated.gender || 'unspecified',
+          fullName: (updated.name || 'Lenzo User').trim().slice(0, 60),
+          username: (updated.username || '').trim().slice(0, 40),
+          bio: (updated.bio || '').trim().slice(0, 300),
+          gender: (updated.gender || 'unspecified').slice(0, 24),
           country: (updated.country || 'Global').slice(0, 64),
           birthday: (updated.birthday || '').slice(0, 32),
           showGender: updated.showGender ?? true,
           showAge: updated.showAge ?? true,
           showOnlineStatus: updated.showOnlineStatus ?? true,
           equippedBadges: Array.isArray(updated.equippedBadges) ? updated.equippedBadges.slice(0, 3) : [],
-          agencyId: updated.agencyId || '',
-          agencyName: updated.agencyName || '',
-          agencyCode: updated.agencyCode || '',
-          agencyLogo: updated.agencyLogo || '',
-          agencyRole: updated.agencyRole || '',
-          agencyStatus: updated.agencyStatus || 'none',
-          crewName: updated.crewName || '',
-          crewBadge: updated.crewBadge || '',
+          agencyId: (updated.agencyId || '').slice(0, 128),
+          agencyName: (updated.agencyName || '').slice(0, 120),
+          agencyCode: (updated.agencyCode || '').slice(0, 64),
+          agencyLogo: (updated.agencyLogo || '').slice(0, 512),
+          agencyRole: (updated.agencyRole || '').slice(0, 40),
+          agencyStatus: (updated.agencyStatus || 'none').slice(0, 40),
+          crewName: (updated.crewName || '').slice(0, 80),
+          crewBadge: (updated.crewBadge || '').slice(0, 40),
         };
         const safeAvatar = updated.avatar?.trim() || '';
         const isPersistableMediaUrl = (u: string) =>
@@ -2414,7 +2430,20 @@ export default function App() {
         if (safeCover === '' || isPersistableMediaUrl(safeCover)) {
           payload.coverImage = safeCover;
         }
-        await updateDoc(userRef, payload);
+        try {
+          await updateDoc(userRef, payload);
+        } catch (writeErr: any) {
+          const code = String(writeErr?.code || '').toLowerCase();
+          if (code.includes('not-found')) {
+            await syncUserInFirestore(auth.currentUser, isGoogleProvider ? 'google' : 'password', {
+              fullName: payload.fullName,
+              profileImage: payload.profileImage,
+            });
+            await updateDoc(userRef, payload);
+          } else {
+            throw writeErr;
+          }
+        }
       } catch (err) {
         console.warn('[Firestore] Profile update notice:', err);
       }

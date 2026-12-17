@@ -1,7 +1,6 @@
 import React, { useId, useState } from 'react';
 import { X, CheckCircle2, Sparkles, Crown, ShieldCheck } from 'lucide-react';
 import { UserProfile, VerificationTier } from '../../types';
-import { isAuthorizedAdminEmail } from '../../utils/adminAuth';
 
 export interface ResolvedVerification {
   tier: VerificationTier;
@@ -14,6 +13,12 @@ export interface ResolvedVerification {
   reason: string;
 }
 
+/**
+ * STRICT ADMIN-CONTROLLED VERIFICATION TICKS:
+ * Blue Tick and Golden Tick are NEVER auto-granted on account creation, level-ups, VIP,
+ * followers, or agency membership. They ONLY appear when explicitly enabled by Super Admin
+ * (`verificationTier === 'blue'` or `verificationTier === 'gold'`).
+ */
 export function resolveVerificationStatus(params: {
   user?: Partial<UserProfile> | null;
   level?: number;
@@ -21,57 +26,17 @@ export function resolveVerificationStatus(params: {
   superVipLevel?: number;
 }): ResolvedVerification {
   const user = params.user;
-  const level = params.level ?? user?.level ?? 0;
-  const vipLevel = params.vipLevel ?? user?.vipLevel ?? 0;
-  const superVipLevel = params.superVipLevel ?? user?.superVipLevel ?? 0;
-  const followers = user?.followersCount ?? 0;
-  const isAdminAccount = isAuthorizedAdminEmail(user?.email);
   const customTag = user?.verifiedTag?.trim();
 
   let tier: VerificationTier = 'none';
-  let reason = 'Reach Lv.8, unlock VIP 1, join a verified agency, or receive Admin verification.';
+  let reason = 'Blue Tick and Golden Tick are granted exclusively by Lenzo Party Admin.';
 
   if (user?.verificationTier === 'gold') {
     tier = 'gold';
-    reason = 'Awarded Official Legend Verification.';
+    reason = 'Awarded Official Golden Tick by Lenzo Party Admin.';
   } else if (user?.verificationTier === 'blue') {
     tier = 'blue';
-    reason = 'Awarded Official Respect Verification.';
-  } else if (user?.verificationTier === 'none') {
-    tier = 'none';
-  } else {
-    // Automatic progression & authority tier derivation
-    if (isAdminAccount || level >= 50 || superVipLevel >= 3 || vipLevel >= 6) {
-      tier = 'gold';
-      if (isAdminAccount) {
-        reason = 'Official Lenzo Party Founder & Legend.';
-      } else if (level >= 50) {
-        reason = `Earned at Level ${level} (Legend Tier Lv.50+).`;
-      } else if (superVipLevel >= 3) {
-        reason = `Earned via Super VIP ${superVipLevel} Legend status.`;
-      } else {
-        reason = `Earned via VIP ${vipLevel} Legend status.`;
-      }
-    } else if (
-      user?.isVerified ||
-      level >= 8 ||
-      vipLevel >= 1 ||
-      followers >= 1000 ||
-      user?.agencyStatus === 'active'
-    ) {
-      tier = 'blue';
-      if (user?.isVerified) {
-        reason = 'Verified Respected Creator on Lenzo Party.';
-      } else if (level >= 8) {
-        reason = `Earned at Level ${level} (Respected Member Lv.8+).`;
-      } else if (vipLevel >= 1) {
-        reason = `Earned via VIP ${vipLevel} Membership.`;
-      } else if (followers >= 1000) {
-        reason = 'Earned with 1,000+ community followers.';
-      } else {
-        reason = 'Earned as an active verified Agency member.';
-      }
-    }
+    reason = 'Awarded Official Blue Tick by Lenzo Party Admin.';
   }
 
   if (tier === 'gold') {
@@ -424,7 +389,7 @@ export const VerifiedNameTag: React.FC<VerifiedNameTagProps> = ({
                       Honors respected creators, trusted hosts, and valued community members across Lenzo Party.
                     </p>
                     <p className="text-[11px] text-[#7DD3FC] font-semibold mt-2">
-                      Unlock: Level 8+, VIP 1+, Verified Agency, 1,000+ Followers, or Admin Grant.
+                      Awarded by: Lenzo Party Admin Panel (Explicit Admin Toggle Only).
                     </p>
                   </div>
                 </div>
@@ -457,7 +422,7 @@ export const VerifiedNameTag: React.FC<VerifiedNameTagProps> = ({
                       Reserved for Lenzo Party Legends — elite high-tier icons, top royalty, and official VIP legends.
                     </p>
                     <p className="text-[11px] text-[#FBBF24] font-semibold mt-2">
-                      Unlock: Level 50+ (Ruby–Royal), VIP 6+, Super VIP 3+, or Official Legend Grant.
+                      Awarded by: Lenzo Party Admin Panel (Explicit Admin Toggle Only).
                     </p>
                   </div>
                 </div>
@@ -477,3 +442,46 @@ export const VerifiedNameTag: React.FC<VerifiedNameTagProps> = ({
     </>
   );
 };
+
+interface KycVerifiedTagProps {
+  verified?: boolean;
+  variant?: 'dp' | 'inline';
+  className?: string;
+}
+
+/**
+ * Distinct Emerald-Teal KYC Verified identity badge displayed on the user's DP & profile
+ * after Admin approves their KYC Verification submission (separate from Blue/Golden Ticks).
+ */
+export const KycVerifiedTag: React.FC<KycVerifiedTagProps> = ({
+  verified = false,
+  variant = 'dp',
+  className = '',
+}) => {
+  if (!verified) return null;
+
+  if (variant === 'dp') {
+    return (
+      <span
+        data-testid="kyc-verified-dp-tag"
+        title="KYC Verified Identity"
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-[#031B13] border border-emerald-200/80 shadow-[0_2px_10px_rgba(16,185,129,0.55)] text-[9px] font-black tracking-wide whitespace-nowrap ${className}`}
+      >
+        <ShieldCheck className="w-3 h-3 stroke-[2.6] shrink-0" />
+        <span>KYC</span>
+      </span>
+    );
+  }
+
+  return (
+    <span
+      data-testid="kyc-verified-inline-tag"
+      title="KYC Verified Identity"
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-emerald-300 text-[10px] font-extrabold tracking-wide whitespace-nowrap ${className}`}
+    >
+      <ShieldCheck className="w-3 h-3 text-emerald-400 shrink-0" />
+      <span>KYC Verified</span>
+    </span>
+  );
+};
+

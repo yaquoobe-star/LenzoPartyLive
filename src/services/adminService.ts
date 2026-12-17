@@ -33,6 +33,8 @@ export interface AdminUserRecord {
   isVerified: boolean;
   verificationTier: VerificationTier;
   verifiedTag: string;
+  kycVerified: boolean;
+  kycStatus: 'none' | 'pending' | 'approved' | 'rejected';
   isOnline: boolean;
   accountStatus: 'active' | 'suspended' | 'pending' | 'blocked';
   isBlocked: boolean;
@@ -153,6 +155,13 @@ function mapDocToAdminUser(id: string, data: Record<string, any>): AdminUserReco
         ? data.verificationTier
         : 'none',
     verifiedTag: String(data.verifiedTag || ''),
+    kycVerified: Boolean(data.kycVerified === true || data.kycStatus === 'approved'),
+    kycStatus:
+      data.kycStatus === 'approved' || data.kycStatus === 'pending' || data.kycStatus === 'rejected'
+        ? data.kycStatus
+        : data.kycVerified === true
+          ? 'approved'
+          : 'none',
     isOnline: Boolean(data.isOnline),
     accountStatus,
     isBlocked: Boolean(data.isBlocked || accountStatus === 'blocked'),
@@ -545,6 +554,31 @@ export async function adminEditUserProfileAndProgression(params: {
       }
     });
 
+    // Keep public_profiles/{targetUid} in sync so ALL visitors immediately see updated name/level/VIP & Admin ticks
+    try {
+      const targetUserSnap = await getDoc(userRef);
+      const uData = targetUserSnap.exists() ? (targetUserSnap.data() as Record<string, any>) : {};
+      await setDoc(
+        doc(db, 'public_profiles', targetUid),
+        {
+          uid: targetUid,
+          displayId: String(uData.displayId || `LP${targetUid.slice(0, 6).toUpperCase()}`),
+          name: cleanName,
+          username: cleanUsername,
+          avatar: String(uData.profileImage || ''),
+          level: safeLevel,
+          vipLevel: safeVip,
+          isVerified: safeVerificationTier !== 'none',
+          verificationTier: safeVerificationTier,
+          verifiedTag: cleanVerifiedTag,
+          updatedAtMillis: Date.now(),
+        },
+        { merge: true }
+      );
+    } catch {
+      // Non-fatal: users/{uid} is already updated
+    }
+
     await writeAdminAuditLog({
       adminUid: admin.uid,
       adminEmail: admin.email,
@@ -570,6 +604,102 @@ export async function adminEditUserProfileAndProgression(params: {
     return { success: true };
   } catch (err: any) {
     return { success: false, error: err?.message || 'Failed to save user changes.' };
+  }
+}
+
+/**
+ * One-tap Admin-only Blue Tick / Golden Tick toggle.
+ * Strictly updates BOTH users/{targetUid} and public_profiles/{targetUid} so all visitors see the tick live.
+ */
+export async function adminSetUserVerificationTick(params: {
+  targetUid: string;
+  tier: VerificationTier;
+  verifiedTag?: string;
+  reason?: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const admin = assertAuthorizedAdmin();
+    const targetUid = params.targetUid.trim();
+    if (!targetUid) return { success: false, error: 'Missing target user ID.' };
+
+    const safeTier: VerificationTier =
+      params.tier === 'gold' || params.tier === 'blue' ? params.tier : 'none';
+    const cleanTag =
+      safeTier === 'none'
+        ? ''
+        : (params.verifiedTag || '').trim().slice(0, 32);
+
+    const userRef = doc(db, 'users', targetUid);
+    const userSnap = await getDoc(userRef);
+    if (!userSnap.exists()) {
+      return { success: false, error: 'User account not found.' };
+    }
+    const uData = userSnap.data() as Record<string, any>;
+    const displayName = String(uData.fullName || 'Lenzo User');
+    const displayId = String(uData.displayId || `LP${targetUid.slice(0, 6).toUpperCase()}`);
+    const username = String(uData.username || `@${displayId.toLowerCase()}`);
+
+    await updateDoc(userRef, {
+      isVerified: safeTier !== 'none',
+      verificationTier: safeTier,
+      verifiedTag: cleanTag,
+    });
+
+    try {
+      await setDoc(
+        doc(db, 'public_profiles', targetUid),
+        {
+          uid: targetUid,
+          displayId,
+          name: displayName,
+          username,
+          avatar: String(uData.profileImage || ''),
+          level: Math.max(0, Math.min(100, Math.floor(Number(uData.level || 0)))),
+          vipLevel: Math.max(0, Math.min(12, Math.floor(Number(uData.vipLevel || 0)))),
+          isVerified: safeTier !== 'none',
+          verificationTier: safeTier,
+          verifiedTag: cleanTag,
+          updatedAtMillis: Date.now(),
+        },
+        { merge: true }
+      );
+    } catch {
+      // Non-fatal
+    }
+
+    const tierLabel =
+      safeTier === 'gold' ? 'Golden Tick' : safeTier === 'blue' ? 'Blue Tick' : 'Removed (None)';
+
+    await writeAdminAuditLog({
+      adminUid: admin.uid,
+      adminEmail: admin.email,
+      action: 'admin_verification_tick_updated',
+      targetUid,
+      targetLabel: `${displayName} (${displayId})`,
+      summary: `Set verification tick for ${displayName} (${displayId}) → ${tierLabel}`,
+      reason: params.reason?.trim() || `Admin verification tick: ${tierLabel}`,
+    });
+
+    if (safeTier !== 'none') {
+      void sendPushNotification({
+        targetUserId: targetUid,
+        type: 'progression',
+        title: safeTier === 'gold' ? '👑 Golden Tick Granted!' : '✅ Blue Tick Granted!',
+        message:
+          safeTier === 'gold'
+            ? 'Lenzo Party Admin has awarded your account an Official Golden Verification Tick!'
+            : 'Lenzo Party Admin has awarded your account an Official Blue Verification Tick!',
+        actionType: 'open_profile',
+        targetId: targetUid,
+        priority: 'high',
+        allowSelf: true,
+        eventKey: 'admin_tick',
+      });
+    }
+
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Failed to update verification tick.' };
   }
 }
 

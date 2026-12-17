@@ -13,6 +13,7 @@ import {
   CheckCircle2, 
   Clock, 
   AlertCircle, 
+  AlertTriangle,
   ChevronRight, 
   ArrowRightLeft, 
   Sliders, 
@@ -29,7 +30,8 @@ import {
   BadgeCheck,
   Plus,
   Trash2,
-  Edit3
+  Edit3,
+  RotateCcw
 } from 'lucide-react';
 import { 
   UserProfile, 
@@ -40,7 +42,8 @@ import {
   FinancialTransaction, 
   WithdrawalRequest,
   WithdrawalStatus,
-  CoinSellerAgency
+  CoinSellerAgency,
+  KycRequestRecord
 } from '../../types';
 import { 
   subscribeWalletSettings, 
@@ -60,10 +63,12 @@ import {
   updateWalletSettings,
   walletSettingsToEconomyConfig,
   adminAdjustBalance,
+  evaluateWithdrawalCompliance,
   DEFAULT_WALLET_SETTINGS,
   DEFAULT_COIN_PACKAGES,
   DEFAULT_PAYOUT_METHODS
 } from '../../services/walletService';
+import { subscribeMyKycRequest } from '../../services/kycService';
 import { calculateWithdrawalWaterfall, roundPkr } from '../../shared/financialEngine';
 import { auth } from '../../firebase';
 import { isVerifiedAdminSession } from '../../utils/adminAuth';
@@ -162,6 +167,7 @@ export const WalletModal: React.FC<WalletModalProps> = ({
   const [bankOrProviderName, setBankOrProviderName] = useState('Meezan Bank');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [isSubmittingWithdrawal, setIsSubmittingWithdrawal] = useState(false);
+  const [myKycRecord, setMyKycRecord] = useState<KycRequestRecord | null>(null);
 
   // 1:1 Diamonds -> Gifting Coins Exchange Sub-Modal
   const [isExchangeModalOpen, setIsExchangeModalOpen] = useState(false);
@@ -238,6 +244,14 @@ export const WalletModal: React.FC<WalletModalProps> = ({
     const unsubWalletTx = subscribeTransactions(currentUser.id, 'wallet', (txs) => setWalletTransactions(txs));
     const unsubEarningsTx = subscribeTransactions(currentUser.id, 'earnings', (txs) => setEarningsTransactions(txs));
     const unsubUserWithdrawals = subscribeUserWithdrawalRequests(currentUser.id, (reqs) => setUserWithdrawals(reqs));
+    const unsubMyKyc = subscribeMyKycRequest(currentUser.id, (rec) => {
+      setMyKycRecord(rec);
+      if (rec) {
+        setAccountTitle((prev) => (prev.trim() ? prev : rec.fullName || prev));
+        setAccountNumber((prev) => (prev.trim() ? prev : rec.accountNumber || prev));
+        setPhoneNumber((prev) => (prev.trim() ? prev : rec.phoneNumber || prev));
+      }
+    });
     const unsubAllReqs = isAdminUser
       ? subscribeAllWithdrawalRequests((reqs) => setAdminRequests(reqs))
       : () => {};
@@ -254,6 +268,7 @@ export const WalletModal: React.FC<WalletModalProps> = ({
       unsubWalletTx();
       unsubEarningsTx();
       unsubUserWithdrawals();
+      unsubMyKyc();
       unsubAllReqs();
     };
   }, [isOpen, currentUser.id, isAdminUser]);
@@ -471,7 +486,27 @@ export const WalletModal: React.FC<WalletModalProps> = ({
     }
   };
 
+  const activePendingWithdrawal = useMemo(
+    () =>
+      userWithdrawals.find(
+        (w) => !['paid', 'objection', 'rejected', 'cancelled'].includes(w.status)
+      ) || null,
+    [userWithdrawals]
+  );
+  const heldWithdrawalDiamonds = Math.max(
+    0,
+    Math.floor(Number(earningsData.pendingWithdrawalCoins || 0)),
+    activePendingWithdrawal ? Number(activePendingWithdrawal.coinsRequested || 0) : 0
+  );
+  const hasHeldWithdrawal = heldWithdrawalDiamonds > 0 || Boolean(activePendingWithdrawal);
+
   const handleExchangeDiamondsToCoins = async () => {
+    if (hasHeldWithdrawal) {
+      showError(
+        `Exchange locked: 💎 ${heldWithdrawalDiamonds.toLocaleString()} Diamonds are currently held for your pending withdrawal request. Wait until Admin approves or returns your withdrawal.`
+      );
+      return;
+    }
     const num = Math.floor(Number(exchangeDiamondsInput || 0));
     if (!Number.isFinite(num) || num < 1) {
       showError('Enter at least 1 Diamond to exchange into Gifting Coins.');
@@ -1075,11 +1110,36 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                         </div>
                       </div>
 
+                      {/* Active Held Withdrawal / Exchange Lock Banner */}
+                      {hasHeldWithdrawal && (
+                        <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-[11px] text-amber-100 flex items-start gap-2.5">
+                          <Lock className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                          <div className="space-y-0.5">
+                            <p className="font-black text-amber-200">
+                              Diamonds Held ({heldWithdrawalDiamonds.toLocaleString()} 💎) — Exchange Locked
+                            </p>
+                            <p className="text-[10px] text-amber-100/85 leading-relaxed">
+                              Your withdrawal request
+                              {activePendingWithdrawal ? ` #${activePendingWithdrawal.id.slice(-6).toUpperCase()}` : ''} is{' '}
+                              <span className="font-bold uppercase text-amber-200">
+                                {activePendingWithdrawal ? activePendingWithdrawal.status.replace('_', ' ') : 'PENDING'}
+                              </span>
+                              . Diamonds are on hold and cannot be exchanged into Coins until Admin approves or returns your request.
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Dual Actions: Exchange to Gifting Coins (1:1) & Withdraw to PKR (100k Min) */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                         <button
                           type="button"
+                          disabled={hasHeldWithdrawal}
                           onClick={() => {
+                            if (hasHeldWithdrawal) {
+                              showError('Diamond-to-Coin exchange is locked while your withdrawal request is pending.');
+                              return;
+                            }
                             setExchangeDiamondsInput(
                               earningsData.availableEarningsCoins > 0
                                 ? String(earningsData.availableEarningsCoins)
@@ -1087,38 +1147,63 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                             );
                             setIsExchangeModalOpen(true);
                           }}
-                          className="w-full min-h-[46px] py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 hover:brightness-105 text-[#1F1202] text-xs font-black shadow-[0_4px_16px_rgba(251,191,36,0.3)] flex items-center justify-center gap-2 active:scale-95 transition-all whitespace-nowrap"
+                          className={`w-full min-h-[46px] py-2.5 px-3.5 rounded-2xl text-xs font-black flex items-center justify-center gap-2 transition-all whitespace-nowrap ${
+                            hasHeldWithdrawal
+                              ? 'bg-white/10 border border-amber-400/30 text-amber-200/75 cursor-not-allowed opacity-75'
+                              : 'bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 hover:brightness-105 text-[#1F1202] shadow-[0_4px_16px_rgba(251,191,36,0.3)] active:scale-95'
+                          }`}
                         >
-                          <ArrowRightLeft className="w-4 h-4 shrink-0" />
-                          <span>Exchange to Coins (1:1)</span>
+                          {hasHeldWithdrawal ? (
+                            <Lock className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                          ) : (
+                            <ArrowRightLeft className="w-4 h-4 shrink-0" />
+                          )}
+                          <span>{hasHeldWithdrawal ? 'Exchange Locked (Pending)' : 'Exchange to Coins (1:1)'}</span>
                         </button>
 
                         <button
                           type="button"
+                          disabled={hasHeldWithdrawal}
                           onClick={() => {
+                            if (hasHeldWithdrawal) {
+                              showError('You already have a pending withdrawal request awaiting Admin review.');
+                              return;
+                            }
                             const suggested = unlocked
                               ? Math.min(earningsData.availableEarningsCoins, economyCfg.maxWithdrawalDiamonds)
                               : minWd;
                             setWithdrawCoinsInput(String(suggested));
                             setIsWithdrawModalOpen(true);
                           }}
-                          className={`w-full min-h-[46px] py-2.5 px-3.5 rounded-2xl text-xs font-black flex items-center justify-center gap-2 active:scale-95 transition-all whitespace-nowrap ${
-                            unlocked
-                              ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-105 text-[#041B10] shadow-[0_4px_16px_rgba(16,185,129,0.35)]'
-                              : 'bg-white/10 hover:bg-white/15 border border-white/15 text-white/85'
+                          className={`w-full min-h-[46px] py-2.5 px-3.5 rounded-2xl text-xs font-black flex items-center justify-center gap-2 transition-all whitespace-nowrap ${
+                            hasHeldWithdrawal
+                              ? 'bg-amber-500/15 border border-amber-400/35 text-amber-200 cursor-not-allowed'
+                              : unlocked
+                                ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-105 text-[#041B10] shadow-[0_4px_16px_rgba(16,185,129,0.35)] active:scale-95'
+                                : 'bg-white/10 hover:bg-white/15 border border-white/15 text-white/85 active:scale-95'
                           }`}
                         >
-                          {unlocked ? (
+                          {hasHeldWithdrawal ? (
+                            <Clock className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                          ) : unlocked ? (
                             <DollarSign className="w-4 h-4 shrink-0" />
                           ) : (
                             <Lock className="w-3.5 h-3.5 shrink-0 text-amber-300" />
                           )}
-                          <span>{unlocked ? 'Withdraw to PKR' : 'Withdraw (100K Min)'}</span>
+                          <span>
+                            {hasHeldWithdrawal
+                              ? 'Withdrawal Pending...'
+                              : unlocked
+                                ? 'Withdraw to PKR'
+                                : 'Withdraw (100K Min)'}
+                          </span>
                         </button>
                       </div>
 
                       <p className="text-[10px] text-cyan-200/80 text-center">
-                        Exchange any Diamonds 1:1 into Gifting Coins anytime · Cash withdrawal unlocks at {minWd.toLocaleString()} 💎.
+                        {hasHeldWithdrawal
+                          ? 'Check Withdrawals tab or Chat Inbox for live Admin approval / objection updates.'
+                          : `Exchange any Diamonds 1:1 into Gifting Coins anytime · Cash withdrawal unlocks at ${minWd.toLocaleString()} 💎.`}
                       </p>
                     </div>
                   );
@@ -1246,39 +1331,134 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                         </p>
                       </div>
                     ) : (
-                      userWithdrawals.map((req) => (
-                        <div
-                          key={req.id}
-                          className="p-3 rounded-2xl bg-[#140a24] border border-white/10 space-y-1.5 text-xs"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-mono font-black text-white">
-                              WD #{req.id.slice(-8).toUpperCase()} · 💎 {req.coinsRequested.toLocaleString()}
-                            </span>
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
-                                req.status === 'paid'
-                                  ? 'bg-emerald-500/20 text-emerald-300'
-                                  : req.status === 'rejected' || req.status === 'cancelled'
-                                    ? 'bg-rose-500/20 text-rose-300'
-                                    : 'bg-amber-500/20 text-amber-300'
-                              }`}
-                            >
-                              {req.status.replace('_', ' ')}
-                            </span>
+                      userWithdrawals.map((req) => {
+                        const isObjection = req.status === 'objection';
+                        const isPaid = req.status === 'paid';
+                        const isPendingState = !['paid', 'objection', 'rejected', 'cancelled'].includes(req.status);
+                        const objectionList = req.objectionIssues || [];
+                        return (
+                          <div
+                            key={req.id}
+                            className={`p-3.5 rounded-2xl space-y-2 text-xs border ${
+                              isObjection
+                                ? 'bg-amber-950/35 border-amber-400/45'
+                                : isPaid
+                                  ? 'bg-emerald-950/20 border-emerald-500/25'
+                                  : 'bg-[#140a24] border-white/10'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono font-black text-white">
+                                WD #{req.id.slice(-8).toUpperCase()} · 💎 {req.coinsRequested.toLocaleString()}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                                  isPaid
+                                    ? 'bg-emerald-500/20 text-emerald-300'
+                                    : isObjection
+                                      ? 'bg-amber-500/25 text-amber-200 border border-amber-400/40'
+                                      : req.status === 'rejected' || req.status === 'cancelled'
+                                        ? 'bg-rose-500/20 text-rose-300'
+                                        : 'bg-cyan-500/20 text-cyan-200'
+                                }`}
+                              >
+                                {isPaid
+                                  ? 'Approved & Paid'
+                                  : isObjection
+                                    ? 'Objection — Fix & Resubmit'
+                                    : isPendingState
+                                      ? `${req.status.replace('_', ' ')} (Held)`
+                                      : req.status.replace('_', ' ')}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center justify-between text-[11px] text-[#A59AB8]">
+                              <span>
+                                {req.paymentDetails.bankOrProviderName} · {req.paymentDetails.accountNumber}
+                              </span>
+                              <span className="font-mono font-bold text-emerald-400">
+                                Net PKR {req.finalPayablePkr.toLocaleString()}
+                              </span>
+                            </div>
+
+                            {isPaid && (
+                              <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[10px] text-emerald-200">
+                                ✅ Approved! 💎 {req.coinsRequested.toLocaleString()} Diamonds deducted from Earnings. Official receipt sent to your Inbox.
+                              </div>
+                            )}
+
+                            {isPendingState && (
+                              <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-400/25 text-[10px] text-amber-200">
+                                ⏳ Diamonds held in Pending Payout. Exchange is locked until Admin approves or responds.
+                              </div>
+                            )}
+
+                            {isObjection && (
+                              <div className="p-2.5 rounded-xl bg-[#1a0d2e] border border-amber-400/35 space-y-2">
+                                <div className="flex items-center gap-1.5 text-[11px] font-black text-amber-300">
+                                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                  <span>Admin Objection — Complete Requirements & Request Again</span>
+                                </div>
+                                {objectionList.length > 0 && (
+                                  <ul className="space-y-1 text-[10px] text-amber-100/90 list-disc pl-4">
+                                    {objectionList.map((issue, idx) => (
+                                      <li key={idx}>{issue}</li>
+                                    ))}
+                                  </ul>
+                                )}
+                                {(req.objectionMessage || req.adminRemarks) && (
+                                  <p className="text-[10px] text-white/90 bg-white/5 rounded-lg p-2">
+                                    {req.objectionMessage || req.adminRemarks}
+                                  </p>
+                                )}
+                                <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                                  <span className="text-[10px] text-emerald-300 font-semibold">
+                                    💎 {req.coinsRequested.toLocaleString()} Diamonds returned to Earnings Wallet
+                                  </span>
+                                  {!hasHeldWithdrawal && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedPayoutMethod(req.paymentMethod);
+                                        setAccountTitle(req.paymentDetails.accountTitle || myKycRecord?.fullName || '');
+                                        setAccountNumber(req.paymentDetails.accountNumber || myKycRecord?.accountNumber || '');
+                                        setBankOrProviderName(req.paymentDetails.bankOrProviderName || 'Meezan Bank');
+                                        setPhoneNumber(req.paymentDetails.phoneNumber || myKycRecord?.phoneNumber || '');
+                                        setWithdrawCoinsInput(
+                                          String(
+                                            Math.min(
+                                              Math.max(100000, earningsData.availableEarningsCoins),
+                                              economyCfg.maxWithdrawalDiamonds
+                                            )
+                                          )
+                                        );
+                                        setIsWithdrawModalOpen(true);
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg bg-amber-400 text-[#1F1202] text-[10px] font-black flex items-center gap-1"
+                                    >
+                                      <RotateCcw className="w-3 h-3" />
+                                      <span>Fix & Request Again</span>
+                                    </button>
+                                  )}
+                                </div>
+                              </div>
+                            )}
+
+                            {req.status === 'rejected' && req.adminRemarks && (
+                              <div className="p-2 rounded-xl bg-rose-500/10 border border-rose-500/25 text-[10px] text-rose-200">
+                                Reason: {req.adminRemarks}
+                              </div>
+                            )}
+
+                            <div className="text-[10px] text-gray-500 flex items-center justify-between">
+                              <span>{req.requestedAt}</span>
+                              {req.paymentReference && (
+                                <span className="font-mono text-cyan-300">Ref: {req.paymentReference}</span>
+                              )}
+                            </div>
                           </div>
-                          <div className="flex items-center justify-between text-[11px] text-[#A59AB8]">
-                            <span>{req.paymentDetails.bankOrProviderName} · {req.paymentDetails.accountNumber}</span>
-                            <span className="font-mono font-bold text-emerald-400">
-                              Net PKR {req.finalPayablePkr.toLocaleString()}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-gray-500 flex items-center justify-between">
-                            <span>{req.requestedAt}</span>
-                            {req.paymentReference && <span className="font-mono text-cyan-300">Ref: {req.paymentReference}</span>}
-                          </div>
-                        </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 )}
@@ -1327,6 +1507,72 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                 </div>
               </div>
 
+              {/* Live Criteria & KYC Compliance Check */}
+              {(() => {
+                const liveCompliance = evaluateWithdrawalCompliance(
+                  selectedPayoutMethod,
+                  {
+                    accountTitle: accountTitle.trim(),
+                    accountNumber: accountNumber.trim(),
+                    bankOrProviderName:
+                      selectedPayoutMethod === 'easypaisa'
+                        ? 'EasyPaisa'
+                        : selectedPayoutMethod === 'jazzcash'
+                          ? 'JazzCash'
+                          : bankOrProviderName.trim(),
+                    phoneNumber: phoneNumber.trim(),
+                  },
+                  myKycRecord,
+                  {
+                    kycVerified: currentUser.kycVerified,
+                    kycStatus: currentUser.kycStatus,
+                  }
+                );
+                return (
+                  <div
+                    className={`p-3 rounded-2xl border text-[11px] space-y-1.5 ${
+                      !liveCompliance.hasIssues
+                        ? 'bg-emerald-950/35 border-emerald-500/35 text-emerald-100'
+                        : 'bg-amber-950/30 border-amber-400/35 text-amber-100'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-black flex items-center gap-1.5">
+                        {liveCompliance.kycVerified ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        ) : (
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                        )}
+                        <span>
+                          KYC Status:{' '}
+                          {liveCompliance.kycStatus === 'approved'
+                            ? 'Verified ✅'
+                            : liveCompliance.kycStatus === 'pending'
+                              ? 'Pending Admin Review'
+                              : liveCompliance.kycStatus === 'rejected'
+                                ? 'Rejected — Update in Settings → KYC'
+                                : 'Not Submitted (Settings → KYC)'}
+                        </span>
+                      </span>
+                    </div>
+                    {liveCompliance.hasIssues ? (
+                      <div className="space-y-0.5 text-[10px] text-amber-100/90">
+                        {liveCompliance.issues.map((issue, idx) => (
+                          <div key={idx}>• {issue}</div>
+                        ))}
+                        <p className="text-[10px] text-amber-200/80 pt-1">
+                          Note: Once submitted, Diamonds will be held in Pending & Exchange will be locked. If KYC or payout details have issues, Admin can send an Objection to your Inbox.
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-[10px] text-emerald-200/85">
+                        All KYC & payout account criteria matched! Once submitted, Diamonds will be held until Admin approves & pays.
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+
               {earningsData.availableEarningsCoins < Math.max(100000, economyCfg.minWithdrawalDiamonds) && (
                 <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-400/35 text-xs text-amber-100 flex items-start gap-2.5">
                   <Lock className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
@@ -1339,7 +1585,7 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                       <span className="font-mono font-bold text-white tabular-nums">
                         {(Math.max(100000, economyCfg.minWithdrawalDiamonds) - earningsData.availableEarningsCoins).toLocaleString()} 💎
                       </span>{' '}
-                      more to withdraw cash. You can still exchange your Diamonds 1:1 into Gifting Coins right now.
+                      more to withdraw cash.
                     </p>
                   </div>
                 </div>
@@ -1617,7 +1863,16 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                   </div>
                 </div>
 
-                {available < 1 && (
+                {hasHeldWithdrawal && (
+                  <div className="p-3 rounded-2xl bg-amber-500/15 border border-amber-400/40 text-xs text-amber-100 flex items-start gap-2">
+                    <Lock className="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+                    <span>
+                      Exchange is locked while 💎 {heldWithdrawalDiamonds.toLocaleString()} Diamonds are held in your pending withdrawal request.
+                    </span>
+                  </div>
+                )}
+
+                {available < 1 && !hasHeldWithdrawal && (
                   <p className="text-[11px] text-amber-200/85 text-center">
                     Receive gifts in Party Rooms or Live Streams to earn Diamonds first.
                   </p>
@@ -1633,11 +1888,15 @@ export const WalletModal: React.FC<WalletModalProps> = ({
                   </button>
                   <button
                     type="button"
-                    disabled={isExchangingDiamonds || !isValid}
+                    disabled={isExchangingDiamonds || !isValid || hasHeldWithdrawal}
                     onClick={handleExchangeDiamondsToCoins}
                     className="flex-1 min-h-[44px] py-2.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-[#1F1202] text-xs font-black shadow-lg disabled:opacity-45 active:scale-95 transition-all"
                   >
-                    {isExchangingDiamonds ? 'Exchanging...' : 'Exchange Now'}
+                    {hasHeldWithdrawal
+                      ? 'Exchange Locked'
+                      : isExchangingDiamonds
+                        ? 'Exchanging...'
+                        : 'Exchange Now'}
                   </button>
                 </div>
               </div>

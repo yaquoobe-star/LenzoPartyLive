@@ -30,15 +30,26 @@ import {
   UserPlus,
   Loader2,
   Ghost,
+  IdCard,
+  Upload,
+  Clock,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react';
 import {
   DEFAULT_NOTIFICATION_PREFERENCES,
   HostModeratorRecord,
+  KycRequestRecord,
   NotificationPreferences,
   PlatformStaffRecord,
   ScreenType,
   UserProfile,
 } from '../../types';
+import {
+  compressKycIdCardImage,
+  submitKycRequest,
+  subscribeMyKycRequest,
+} from '../../services/kycService';
 import {
   getEffectiveStaffPermissions,
   toggleMyGhostPrivateMode,
@@ -157,6 +168,76 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   const [runtimeVersion, setRuntimeVersion] = useState<RuntimeClientVersionInfo | null>(null);
   const [togglingGhost, setTogglingGhost] = useState(false);
   const [optimisticGhost, setOptimisticGhost] = useState<boolean | null>(null);
+
+  // KYC Verification state
+  const [showKycModal, setShowKycModal] = useState(false);
+  const [myKycRecord, setMyKycRecord] = useState<KycRequestRecord | null>(null);
+  const [kycFullName, setKycFullName] = useState(currentUser.name || '');
+  const [kycPhone, setKycPhone] = useState('');
+  const [kycAccountNumber, setKycAccountNumber] = useState('');
+  const [kycFrontUrl, setKycFrontUrl] = useState('');
+  const [kycBackUrl, setKycBackUrl] = useState('');
+  const [kycUploadingSide, setKycUploadingSide] = useState<'front' | 'back' | null>(null);
+  const [kycSubmitting, setKycSubmitting] = useState(false);
+  const [kycError, setKycError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const uid = auth.currentUser?.uid || currentUser.id;
+    if (!uid || uid === 'user_current_01') return;
+    const unsub = subscribeMyKycRequest(uid, (rec) => {
+      setMyKycRecord(rec);
+      if (rec) {
+        setKycFullName((prev) => prev || rec.fullName);
+        setKycPhone((prev) => prev || rec.phoneNumber);
+        setKycAccountNumber((prev) => prev || rec.accountNumber);
+        setKycFrontUrl((prev) => prev || rec.idCardFrontUrl);
+        setKycBackUrl((prev) => prev || rec.idCardBackUrl);
+      }
+    });
+    return () => unsub();
+  }, [currentUser.id]);
+
+  const effectiveKycStatus: 'none' | 'pending' | 'approved' | 'rejected' =
+    myKycRecord?.status ||
+    (currentUser.kycVerified ? 'approved' : currentUser.kycStatus || 'none');
+
+  const handleKycPhotoSelect = async (side: 'front' | 'back', e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setKycError(null);
+    setKycUploadingSide(side);
+    try {
+      const compressed = await compressKycIdCardImage(file);
+      if (side === 'front') setKycFrontUrl(compressed);
+      else setKycBackUrl(compressed);
+    } catch (err: any) {
+      setKycError(err?.message || 'Could not process ID card photo.');
+    } finally {
+      setKycUploadingSide(null);
+    }
+  };
+
+  const handleSubmitKyc = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (kycSubmitting) return;
+    setKycError(null);
+    setKycSubmitting(true);
+    const res = await submitKycRequest(currentUser, {
+      fullName: kycFullName,
+      phoneNumber: kycPhone,
+      accountNumber: kycAccountNumber,
+      idCardFrontUrl: kycFrontUrl,
+      idCardBackUrl: kycBackUrl,
+    });
+    setKycSubmitting(false);
+    if (res.success) {
+      showToast('KYC submitted! Admin will review within 24 hours.');
+      setShowKycModal(false);
+    } else {
+      setKycError(res.error || 'Could not submit KYC verification.');
+    }
+  };
 
   const effectiveStaff = getEffectiveStaffPermissions(myPlatformStaff, currentUser.email);
   const canUseGhostMode = Boolean(
@@ -1082,6 +1163,275 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                     Suspend / Ban ID
                   </span>
                 )}
+              </div>
+            </div>
+          )}
+
+          {/* KYC Identity Verification */}
+          <div
+            data-testid="settings-kyc-row"
+            onClick={() => {
+              setKycError(null);
+              setShowKycModal(true);
+            }}
+            className="flex items-center justify-between p-4 rounded-2xl bg-[#160C25] hover:bg-[#211333] border border-emerald-500/25 hover:border-emerald-400/45 transition-all cursor-pointer group"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <IdCard className="w-5 h-5 text-emerald-400 shrink-0" />
+              <div className="min-w-0">
+                <span className="text-sm font-semibold text-white block">KYC Verification</span>
+                <span className="text-[10px] text-[#B9AECF] block truncate">
+                  {effectiveKycStatus === 'approved'
+                    ? 'Verified · KYC Verified badge is active on your profile DP'
+                    : effectiveKycStatus === 'pending'
+                      ? 'Under Admin review · Approval usually takes within 24 hours'
+                      : effectiveKycStatus === 'rejected'
+                        ? 'Action required · Tap to update details and resubmit'
+                        : 'Verify your identity & payout account for KYC Verified DP tag'}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {effectiveKycStatus === 'approved' ? (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-extrabold text-emerald-300">
+                  Verified
+                </span>
+              ) : effectiveKycStatus === 'pending' ? (
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-300">
+                  Pending
+                </span>
+              ) : effectiveKycStatus === 'rejected' ? (
+                <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-[10px] font-extrabold text-rose-300">
+                  Rejected
+                </span>
+              ) : (
+                <span className="px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-[#D7CEEB]">
+                  Verify
+                </span>
+              )}
+              <ChevronRight className="w-4 h-4 text-[#B9AECF]" />
+            </div>
+          </div>
+
+          {/* KYC Verification Submission & Status Modal */}
+          {showKycModal && (
+            <div
+              className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md"
+              onClick={() => !kycSubmitting && setShowKycModal(false)}
+            >
+              <div
+                className="w-full max-w-md max-h-[88dvh] bg-[#160C25] border border-emerald-500/30 rounded-3xl shadow-2xl overflow-hidden flex flex-col"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between bg-gradient-to-r from-emerald-950/60 via-[#1A0D30] to-teal-950/60">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center">
+                      <IdCard className="w-5 h-5 text-emerald-300" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-black text-white">KYC Identity Verification</h3>
+                      <p className="text-[11px] text-emerald-200/80">
+                        Get your official KYC Verified tag on your profile DP
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowKycModal(false)}
+                    className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                  {/* Status Banner */}
+                  {effectiveKycStatus === 'approved' && (
+                    <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-start gap-2.5">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+                      <div className="text-xs text-emerald-100 leading-relaxed">
+                        <p className="font-extrabold text-emerald-300">KYC Verified Account</p>
+                        <p className="mt-0.5">
+                          Your identity and payout account are verified. Your official KYC Verified tag is visible on your profile DP for everyone.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {effectiveKycStatus === 'pending' && (
+                    <div className="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-400/40 flex items-start gap-2.5">
+                      <Clock className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+                      <div className="text-xs text-amber-100 leading-relaxed">
+                        <p className="font-extrabold text-amber-300">KYC Submitted — Under Review</p>
+                        <p className="mt-0.5">
+                          Admin is reviewing your details. Once approved (within 24 hours), you will receive an Inbox confirmation message and your KYC Verified tag on your profile DP.
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {effectiveKycStatus === 'rejected' && (
+                    <div className="p-3.5 rounded-2xl bg-rose-500/15 border border-rose-400/40 flex items-start gap-2.5">
+                      <XCircle className="w-5 h-5 text-rose-400 shrink-0 mt-0.5" />
+                      <div className="text-xs text-rose-100 leading-relaxed">
+                        <p className="font-extrabold text-rose-300">KYC Needs Resubmission</p>
+                        <p className="mt-0.5">
+                          {myKycRecord?.rejectionReason ||
+                            'Please verify your name, account number, and upload clear front & back ID card photos.'}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {effectiveKycStatus !== 'approved' ? (
+                    <form onSubmit={handleSubmitKyc} className="space-y-3.5">
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-white block">
+                          Full Name (Same as Bank / JazzCash / Easypaisa Account)
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={kycFullName}
+                          onChange={(e) => setKycFullName(e.target.value)}
+                          placeholder="Enter your legal full name"
+                          className="w-full h-10 px-3 rounded-xl bg-white/[0.06] border border-white/15 focus:border-emerald-400 text-xs text-white placeholder:text-white/40 outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-white block">Phone Number</label>
+                        <input
+                          type="tel"
+                          required
+                          value={kycPhone}
+                          onChange={(e) => setKycPhone(e.target.value)}
+                          placeholder="e.g. +92 300 1234567"
+                          className="w-full h-10 px-3 rounded-xl bg-white/[0.06] border border-white/15 focus:border-emerald-400 text-xs text-white placeholder:text-white/40 outline-none"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <label className="text-xs font-bold text-white block">
+                          Account Number (Bank IBAN / JazzCash / Easypaisa)
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={kycAccountNumber}
+                          onChange={(e) => setKycAccountNumber(e.target.value)}
+                          placeholder="Enter your payout account number"
+                          className="w-full h-10 px-3 rounded-xl bg-white/[0.06] border border-white/15 focus:border-emerald-400 text-xs text-white placeholder:text-white/40 outline-none font-mono"
+                        />
+                      </div>
+
+                      {/* ID Card Photos Front & Back */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-white block">
+                          CNIC / National ID Card Photos (Front &amp; Back)
+                        </label>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          <label className="relative rounded-2xl border border-dashed border-emerald-400/40 bg-white/[0.04] hover:bg-white/[0.08] aspect-[16/10] flex flex-col items-center justify-center gap-1 cursor-pointer overflow-hidden transition-colors">
+                            {kycFrontUrl ? (
+                              <>
+                                <img
+                                  src={kycFrontUrl}
+                                  alt="ID Card Front"
+                                  className="w-full h-full object-cover"
+                                />
+                                <span className="absolute bottom-1 left-1 right-1 text-center text-[10px] font-bold bg-black/75 text-emerald-300 rounded-md py-0.5">
+                                  Front · Tap to change
+                                </span>
+                              </>
+                            ) : kycUploadingSide === 'front' ? (
+                              <Loader2 className="w-5 h-5 text-emerald-300 animate-spin" />
+                            ) : (
+                              <>
+                                <Upload className="w-5 h-5 text-emerald-300" />
+                                <span className="text-[11px] font-bold text-white">ID Card Front</span>
+                                <span className="text-[9px] text-[#B9AECF]">Tap to upload</span>
+                              </>
+                            )}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => void handleKycPhotoSelect('front', e)}
+                            />
+                          </label>
+
+                          <label className="relative rounded-2xl border border-dashed border-emerald-400/40 bg-white/[0.04] hover:bg-white/[0.08] aspect-[16/10] flex flex-col items-center justify-center gap-1 cursor-pointer overflow-hidden transition-colors">
+                            {kycBackUrl ? (
+                              <>
+                                <img
+                                  src={kycBackUrl}
+                                  alt="ID Card Back"
+                                  className="w-full h-full object-cover"
+                                />
+                                <span className="absolute bottom-1 left-1 right-1 text-center text-[10px] font-bold bg-black/75 text-emerald-300 rounded-md py-0.5">
+                                  Back · Tap to change
+                                </span>
+                              </>
+                            ) : kycUploadingSide === 'back' ? (
+                              <Loader2 className="w-5 h-5 text-emerald-300 animate-spin" />
+                            ) : (
+                              <>
+                                <Upload className="w-5 h-5 text-emerald-300" />
+                                <span className="text-[11px] font-bold text-white">ID Card Back</span>
+                                <span className="text-[9px] text-[#B9AECF]">Tap to upload</span>
+                              </>
+                            )}
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={(e) => void handleKycPhotoSelect('back', e)}
+                            />
+                          </label>
+                        </div>
+                      </div>
+
+                      {kycError && (
+                        <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-[11px] text-rose-200 font-semibold">
+                          {kycError}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={kycSubmitting || kycUploadingSide !== null}
+                        className="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 disabled:opacity-50 text-[#041A12] text-xs font-black shadow-lg transition-all"
+                      >
+                        {kycSubmitting
+                          ? 'Submitting KYC...'
+                          : effectiveKycStatus === 'pending'
+                            ? 'Update Submitted KYC Details'
+                            : effectiveKycStatus === 'rejected'
+                              ? 'Resubmit KYC Verification'
+                              : 'Submit KYC Verification'}
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-3.5 space-y-2 text-xs">
+                      <div className="flex justify-between gap-2">
+                        <span className="text-[#B9AECF]">Verified Name</span>
+                        <span className="font-bold text-white">{myKycRecord?.fullName || currentUser.name}</span>
+                      </div>
+                      {myKycRecord?.phoneNumber && (
+                        <div className="flex justify-between gap-2">
+                          <span className="text-[#B9AECF]">Phone</span>
+                          <span className="font-mono font-bold text-white">{myKycRecord.phoneNumber}</span>
+                        </div>
+                      )}
+                      {myKycRecord?.accountNumber && (
+                        <div className="flex justify-between gap-2">
+                          <span className="text-[#B9AECF]">Payout Account</span>
+                          <span className="font-mono font-bold text-emerald-300">{myKycRecord.accountNumber}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}

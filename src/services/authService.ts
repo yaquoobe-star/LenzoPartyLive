@@ -125,6 +125,9 @@ export interface FirestoreUserData {
   isVerified?: boolean;
   verificationTier?: 'none' | 'blue' | 'gold';
   verifiedTag?: string;
+  kycVerified?: boolean;
+  kycStatus?: 'none' | 'pending' | 'approved' | 'rejected';
+  kycVerifiedAt?: string;
   publicStaffBadge?: 'none' | 'official_moderator' | 'official_id';
   liveBannedUntil?: number;
   liveBanReason?: string;
@@ -225,6 +228,14 @@ export function mapFirestoreUserToProfile(
     isVerified: data.isVerified,
     verificationTier: data.verificationTier,
     verifiedTag: data.verifiedTag || '',
+    kycVerified: Boolean(data.kycVerified === true || data.kycStatus === 'approved'),
+    kycStatus:
+      data.kycStatus === 'approved' || data.kycStatus === 'pending' || data.kycStatus === 'rejected'
+        ? data.kycStatus
+        : data.kycVerified === true
+          ? 'approved'
+          : 'none',
+    kycVerifiedAt: data.kycVerifiedAt || '',
     equippedBadges: Array.isArray(data.equippedBadges) ? data.equippedBadges.slice(0, 3) : [],
     agencyId: data.agencyId || '',
     agencyName: data.agencyName || '',
@@ -258,6 +269,17 @@ function normalizeDisplayName(rawName?: string | null, fallback: string = 'Lenzo
   const cleaned = (rawName || fallback).trim().replace(/\s+/g, ' ');
   if (cleaned.length < 2) return fallback;
   return cleaned.slice(0, 60);
+}
+
+function buildSafeDefaultUsername(email?: string | null, uid?: string): string {
+  const rawEmailName = (email || 'user').split('@')[0];
+  let base = rawEmailName.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase();
+  if (!base) base = 'lenzouser';
+  if (base.length < 3) {
+    const suffix = (uid || '001').replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 4) || '001';
+    base = `${base}_${suffix}`;
+  }
+  return `@${base.slice(0, 20)}`;
 }
 
 /**
@@ -302,8 +324,7 @@ export async function syncUserInFirestore(
         updatePayload.displayId = `LP${user.uid.substring(0, 6).toUpperCase()}`;
       }
       if (!existingData.username) {
-        const rawEmailName = (existingData.email || user.email || 'user').split('@')[0];
-        updatePayload.username = `@${rawEmailName.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase() || 'lenzouser'}`;
+        updatePayload.username = buildSafeDefaultUsername(existingData.email || user.email, user.uid);
       }
       if (user.phoneNumber && !existingData.phoneNumber) {
         updatePayload.phoneNumber = user.phoneNumber;
@@ -339,8 +360,7 @@ export async function syncUserInFirestore(
     } else {
       // New user: create permanent Firestore user record bound to Firebase UID
       const safeFullName = normalizeDisplayName(extra?.fullName || user.displayName, 'Lenzo User');
-      const rawEmailName = (user.email || 'user').split('@')[0];
-      const generatedUsername = `@${rawEmailName.replace(/[^a-zA-Z0-9_]/g, '').toLowerCase() || 'lenzouser'}`;
+      const generatedUsername = buildSafeDefaultUsername(user.email, user.uid);
       const providerIds = Array.from(
         new Set(user.providerData.map((p) => p.providerId).filter(Boolean))
       );

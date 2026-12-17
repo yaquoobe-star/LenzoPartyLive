@@ -115,6 +115,7 @@ export type WithdrawalStatus =
   | 'approved'
   | 'processing'
   | 'paid'
+  | 'objection'
   | 'rejected'
   | 'cancelled';
 
@@ -154,6 +155,15 @@ export interface WithdrawalRequest {
   processedByAdmin?: string;
   adminRemarks?: string;
   paymentReference?: string; // Bank UTR or Transaction ID
+  // KYC & Policy Compliance Snapshot + Admin Objection Fields
+  kycVerifiedAtSubmit?: boolean;
+  kycStatusAtSubmit?: 'none' | 'pending' | 'approved' | 'rejected';
+  kycSubmittedName?: string;
+  kycSubmittedAccountNumber?: string;
+  complianceIssues?: string[];
+  objectionIssues?: string[];
+  objectionMessage?: string;
+  objectionSentAt?: string;
 }
 
 export interface PlatformRevenueSummary {

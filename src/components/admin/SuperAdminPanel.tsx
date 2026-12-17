@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  Banknote,
   Building2,
   CheckCircle2,
   Cpu,
@@ -9,6 +10,7 @@ import {
   Flag,
   Ghost,
   Gift,
+  IdCard,
   LayoutDashboard,
   Menu,
   Radio,
@@ -70,9 +72,13 @@ import {
 import {
   CoinPurchaseRecord,
   GiftTransactionRecord,
+  KycRequestRecord,
   ModerationActionRecord,
   PlatformStaffRecord,
+  WithdrawalRequest,
 } from '../../types';
+import { subscribeAllKycRequestsForAdmin } from '../../services/kycService';
+import { subscribeAllWithdrawalRequests } from '../../services/walletService';
 import {
   isGhostAdminEmail,
   isVerifiedGhostAdminSession,
@@ -93,6 +99,7 @@ import { AdminStoreAndProgressionSection } from './AdminStoreAndProgressionSecti
 import { AdminFinanceTab } from '../screens/AdminFinanceTab';
 import { AdminRtcEngineSection } from './AdminRtcEngineSection';
 import { AdminStaffControlSection } from './AdminStaffControlSection';
+import { AdminKycSection } from './AdminKycSection';
 
 interface SuperAdminPanelProps {
   isOpen: boolean;
@@ -129,6 +136,18 @@ const NAV_ITEMS: Array<{
     label: 'User Management',
     description: 'Accounts, status, coins & history',
     icon: Users,
+  },
+  {
+    id: 'kyc',
+    label: 'KYC Verification',
+    description: 'Review user ID cards, payout accounts & approve KYC badges',
+    icon: IdCard,
+  },
+  {
+    id: 'withdrawals',
+    label: 'Withdrawals',
+    description: 'Requested, pending, approved, remaining payouts, KYC checks & objections',
+    icon: Banknote,
   },
   {
     id: 'official_moderators',
@@ -217,6 +236,8 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
   const [banners, setBanners] = useState<AdminAppBannerRecord[]>([]);
   const [platformStaff, setPlatformStaff] = useState<PlatformStaffRecord[]>([]);
   const [recentModActions, setRecentModActions] = useState<ModerationActionRecord[]>([]);
+  const [kycRequests, setKycRequests] = useState<KycRequestRecord[]>([]);
+  const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>([]);
   const [refreshingLive, setRefreshingLive] = useState(false);
 
   const [liveAuthUser, setLiveAuthUser] = useState<FirebaseUser | null>(() => auth.currentUser);
@@ -323,6 +344,11 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
       { includeGhosts: canAccessGhostIds }
     );
     const unsubModActions = subscribeRecentModerationActions((list) => setRecentModActions(list));
+    const unsubKyc = subscribeAllKycRequestsForAdmin(
+      (list) => setKycRequests(list),
+      (err) => reportError(err)
+    );
+    const unsubWithdrawals = subscribeAllWithdrawalRequests((list) => setWithdrawalRequests(list));
 
     return () => {
       cancelled = true;
@@ -342,6 +368,8 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
       unsubBanners();
       unsubStaff();
       unsubModActions();
+      unsubKyc();
+      unsubWithdrawals();
     };
   }, [isOpen, isAuthorized, canAccessGhostIds, refreshBackendLive, reportError]);
 
@@ -380,6 +408,19 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
   const openReportsCount = useMemo(
     () => reports.filter((r) => r.status === 'open' || r.status === 'reviewing').length,
     [reports]
+  );
+
+  const pendingKycCount = useMemo(
+    () => kycRequests.filter((r) => r.status === 'pending').length,
+    [kycRequests]
+  );
+
+  const remainingWithdrawalsCount = useMemo(
+    () =>
+      withdrawalRequests.filter(
+        (w) => !['paid', 'objection', 'rejected', 'cancelled'].includes(w.status)
+      ).length,
+    [withdrawalRequests]
   );
 
   if (!isOpen) return null;
@@ -444,15 +485,19 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
             const badgeCount =
               item.id === 'rooms'
                 ? mergedActiveRooms.length + mergedActiveStreams.length
-                : item.id === 'moderation'
-                  ? openReportsCount
-                  : item.id === 'official_moderators'
-                    ? platformStaff.filter((s) => s.role === 'official_moderator' || s.role === 'private_moderator').length
-                    : item.id === 'official_ids'
-                      ? platformStaff.filter((s) => s.role === 'official_id').length
-                      : item.id === 'ghost_ids'
-                        ? platformStaff.filter((s) => s.role === 'ghost_id').length
-                        : 0;
+                : item.id === 'kyc'
+                  ? pendingKycCount
+                  : item.id === 'withdrawals'
+                    ? remainingWithdrawalsCount
+                    : item.id === 'moderation'
+                      ? openReportsCount
+                      : item.id === 'official_moderators'
+                        ? platformStaff.filter((s) => s.role === 'official_moderator' || s.role === 'private_moderator').length
+                        : item.id === 'official_ids'
+                          ? platformStaff.filter((s) => s.role === 'official_id').length
+                          : item.id === 'ghost_ids'
+                            ? platformStaff.filter((s) => s.role === 'ghost_id').length
+                            : 0;
             return (
               <button
                 key={item.id}
@@ -696,6 +741,22 @@ export const SuperAdminPanel: React.FC<SuperAdminPanelProps> = ({
             {activeSection === 'users' && (
               <AdminUsersAndActivitySection
                 users={users}
+                onNotify={notify}
+                onError={reportError}
+              />
+            )}
+
+            {activeSection === 'kyc' && (
+              <AdminKycSection
+                requests={kycRequests}
+                onNotify={notify}
+                onError={reportError}
+              />
+            )}
+
+            {activeSection === 'withdrawals' && (
+              <AdminFinanceTab
+                initialSubTab="withdrawals"
                 onNotify={notify}
                 onError={reportError}
               />

@@ -24,6 +24,7 @@ import {
   adminEditUserProfileAndProgression,
   adminSetUserBlockStatus,
   adminSetUserSuspension,
+  adminSetUserVerificationTick,
   adminUnbanDevice,
   subscribeAllUsersForAdmin,
 } from '../../services/adminService';
@@ -32,7 +33,7 @@ import { isVerifiedSetToZeroAdminSession } from '../../utils/adminAuth';
 import { VerificationTier } from '../../types';
 import { LevelBadge } from '../common/LevelBadge';
 import { SuperVipTierBadge, VipTierBadge } from '../common/AvatarWithFrame';
-import { VerifiedTick } from '../common/VerifiedBadge';
+import { KycVerifiedTag, VerifiedTick } from '../common/VerifiedBadge';
 
 interface AdminUsersControlTabProps {
   onNotify: (msg: string) => void;
@@ -456,6 +457,9 @@ export const AdminUsersControlTab: React.FC<AdminUsersControlTabProps> = ({
                           </span>
                         )}
 
+                        {u.kycVerified && (
+                          <KycVerifiedTag verified={true} variant="inline" />
+                        )}
                         {u.isBlocked && (
                           <span className="px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-black uppercase">
                             BLOCKED
@@ -691,9 +695,132 @@ export const AdminUsersControlTab: React.FC<AdminUsersControlTabProps> = ({
                           </div>
                         </div>
 
+                        <div className="sm:col-span-2 p-2.5 rounded-xl bg-white/[0.03] border border-white/10 space-y-2">
+                          <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <span className="text-[10px] font-black text-sky-300 uppercase tracking-wider">
+                              Official Verification Tick (Admin-Only · Visible to Everyone)
+                            </span>
+                            <span className="text-[10px] font-bold text-[#B9AECF]">
+                              Current:{' '}
+                              <span className="text-white">
+                                {selectedUser.verificationTier === 'gold'
+                                  ? 'Golden Tick'
+                                  : selectedUser.verificationTier === 'blue'
+                                    ? 'Blue Tick'
+                                    : 'None'}
+                              </span>
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2">
+                            <button
+                              type="button"
+                              disabled={busyAction !== null}
+                              onClick={async () => {
+                                const nextTier: VerificationTier =
+                                  selectedUser.verificationTier === 'blue' ? 'none' : 'blue';
+                                setBusyAction('tick_blue');
+                                const res = await adminSetUserVerificationTick({
+                                  targetUid: selectedUser.uid,
+                                  tier: nextTier,
+                                  verifiedTag: editVerifiedTag,
+                                });
+                                setBusyAction(null);
+                                if (res.success) {
+                                  setEditVerificationTier(nextTier);
+                                  onNotify(
+                                    nextTier === 'blue'
+                                      ? `Blue Tick turned ON for ${selectedUser.fullName}`
+                                      : `Blue Tick turned OFF for ${selectedUser.fullName}`
+                                  );
+                                } else {
+                                  onError(res.error || 'Failed to update Blue Tick.');
+                                }
+                              }}
+                              className={`py-2 px-2.5 rounded-xl text-[11px] font-black border flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 ${
+                                selectedUser.verificationTier === 'blue'
+                                  ? 'bg-sky-500 text-white border-sky-300 shadow-lg shadow-sky-500/30'
+                                  : 'bg-sky-500/10 text-sky-300 border-sky-400/30 hover:bg-sky-500/20'
+                              }`}
+                            >
+                              <VerifiedTick tier="blue" size="sm" />
+                              <span>
+                                {busyAction === 'tick_blue'
+                                  ? 'Saving...'
+                                  : selectedUser.verificationTier === 'blue'
+                                    ? 'Blue Tick: ON'
+                                    : 'Blue Tick: OFF'}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={busyAction !== null}
+                              onClick={async () => {
+                                const nextTier: VerificationTier =
+                                  selectedUser.verificationTier === 'gold' ? 'none' : 'gold';
+                                setBusyAction('tick_gold');
+                                const res = await adminSetUserVerificationTick({
+                                  targetUid: selectedUser.uid,
+                                  tier: nextTier,
+                                  verifiedTag: editVerifiedTag,
+                                });
+                                setBusyAction(null);
+                                if (res.success) {
+                                  setEditVerificationTier(nextTier);
+                                  onNotify(
+                                    nextTier === 'gold'
+                                      ? `Golden Tick turned ON for ${selectedUser.fullName}`
+                                      : `Golden Tick turned OFF for ${selectedUser.fullName}`
+                                  );
+                                } else {
+                                  onError(res.error || 'Failed to update Golden Tick.');
+                                }
+                              }}
+                              className={`py-2 px-2.5 rounded-xl text-[11px] font-black border flex items-center justify-center gap-1.5 transition-all disabled:opacity-50 ${
+                                selectedUser.verificationTier === 'gold'
+                                  ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-[#090611] border-amber-200 shadow-lg shadow-amber-500/30'
+                                  : 'bg-amber-500/10 text-amber-300 border-amber-400/30 hover:bg-amber-500/20'
+                              }`}
+                            >
+                              <VerifiedTick tier="gold" size="sm" />
+                              <span>
+                                {busyAction === 'tick_gold'
+                                  ? 'Saving...'
+                                  : selectedUser.verificationTier === 'gold'
+                                    ? 'Golden Tick: ON'
+                                    : 'Golden Tick: OFF'}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
+                              disabled={busyAction !== null || selectedUser.verificationTier === 'none'}
+                              onClick={async () => {
+                                setBusyAction('tick_off');
+                                const res = await adminSetUserVerificationTick({
+                                  targetUid: selectedUser.uid,
+                                  tier: 'none',
+                                  verifiedTag: '',
+                                });
+                                setBusyAction(null);
+                                if (res.success) {
+                                  setEditVerificationTier('none');
+                                  setEditVerifiedTag('');
+                                  onNotify(`Verification tick removed for ${selectedUser.fullName}`);
+                                } else {
+                                  onError(res.error || 'Failed to remove tick.');
+                                }
+                              }}
+                              className="py-2 px-2.5 rounded-xl text-[11px] font-bold bg-white/[0.06] hover:bg-rose-500/20 border border-white/15 text-white/80 hover:text-rose-200 disabled:opacity-40"
+                            >
+                              {busyAction === 'tick_off' ? '...' : 'Turn OFF'}
+                            </button>
+                          </div>
+                        </div>
+
                         <div>
                           <label className="text-[10px] font-bold text-[#B9AECF] block mb-1">
-                            Verification Tick
+                            Verification Tick (Form)
                           </label>
                           <select
                             value={editVerificationTier}

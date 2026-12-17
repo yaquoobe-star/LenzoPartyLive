@@ -698,6 +698,18 @@ function buildPublicUserProfile(raw: Record<string, any>, fallbackUid: string): 
   const level = Math.max(0, Math.min(100, Math.floor(Number(raw.level || 0))));
   const vipLevel = Math.max(0, Math.min(12, Math.floor(Number(raw.vipLevel || 0))));
 
+  const verificationTier: 'none' | 'blue' | 'gold' =
+    raw.verificationTier === 'gold' || raw.verificationTier === 'blue'
+      ? raw.verificationTier
+      : 'none';
+  const kycVerified = Boolean(raw.kycVerified === true || raw.kycStatus === 'approved');
+  const kycStatus: 'none' | 'pending' | 'approved' | 'rejected' =
+    raw.kycStatus === 'approved' || raw.kycStatus === 'pending' || raw.kycStatus === 'rejected'
+      ? raw.kycStatus
+      : kycVerified
+        ? 'approved'
+        : 'none';
+
   return {
     id: uid,
     displayId,
@@ -708,6 +720,11 @@ function buildPublicUserProfile(raw: Record<string, any>, fallbackUid: string): 
     level,
     vipLevel,
     isVIP: Boolean(raw.isVIP || vipLevel > 0),
+    isVerified: verificationTier === 'blue' || verificationTier === 'gold',
+    verificationTier,
+    verifiedTag: typeof raw.verifiedTag === 'string' ? raw.verifiedTag : undefined,
+    kycVerified,
+    kycStatus,
     coins: 0,
     diamonds: 0,
     followersCount: Number(raw.followersCount || 0),

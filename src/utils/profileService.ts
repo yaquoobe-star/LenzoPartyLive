@@ -12,10 +12,16 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { FirestoreUserData, mapFirestoreUserToProfile } from '../services/authService';
+import { updateProfile as updateFirebaseAuthProfile } from 'firebase/auth';
+import {
+  FirestoreUserData,
+  mapFirestoreUserToProfile,
+  syncUserInFirestore,
+} from '../services/authService';
 import {
   fetchFirestoreVideos,
   syncFirestoreFollow,
+  syncPublicProfile,
   toggleLikeVideo as toggleFirestoreLikeVideo,
 } from '../services/firestoreService';
 
@@ -179,30 +185,38 @@ class ProfileService {
   }
 
   /**
-   * Check if a unique username is available
+   * Check if a unique username is available (with 3s timeout so slow networks never stall Save)
    */
   async isUsernameAvailable(username: string, currentUserId: string): Promise<{ available: boolean; message?: string }> {
     const clean = username.trim().toLowerCase().replace(/^@/, '');
-    if (!/^[a-z0-9_]{3,20}$/.test(clean)) {
-      return { available: false, message: 'Username must be 3-20 letters, numbers or underscores.' };
+    if (!/^[a-z0-9_.]{3,30}$/.test(clean)) {
+      return { available: false, message: 'Username must be 3-30 letters, numbers, dots, or underscores.' };
     }
 
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
     try {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      if (controller) {
+        timeoutId = setTimeout(() => controller.abort(), 3000);
+      }
       const res = await apiFetch(
-        `/api/users/check_username?username=${encodeURIComponent(clean)}&userId=${encodeURIComponent(currentUserId)}`
+        `/api/users/check_username?username=${encodeURIComponent(clean)}&userId=${encodeURIComponent(currentUserId)}`,
+        controller ? { signal: controller.signal } : undefined
       );
       if (res.ok && res.headers.get('content-type')?.includes('application/json')) {
         return await res.json();
       }
     } catch {
-      // Offline
+      // Offline or timeout — do not block the user from saving their profile
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
     }
 
     return { available: true };
   }
 
   /**
-   * Update profile across Cloud Firestore (shared Web + Android), Express backend API, and local cache
+   * Update profile across Cloud Firestore (shared Web + Android), public_profiles, Firebase Auth, Express API, and local cache
    */
   async updateProfile(userId: string, updates: Partial<UserProfile>): Promise<UserProfile> {
     const targetUid = auth.currentUser?.uid || userId;
@@ -211,54 +225,117 @@ class ProfileService {
       ...current,
       ...updates,
       id: targetUid,
-      displayId: current.displayId,
+      displayId: current.displayId || updates.displayId || `LP${targetUid.slice(0, 6).toUpperCase()}`,
     };
 
-    if (auth.currentUser && auth.currentUser.uid === targetUid) {
-      try {
-        const fsUpdates: Record<string, any> = {};
-        if (typeof updates.name === 'string' && updates.name.trim().length >= 2) {
-          fsUpdates.fullName = updates.name.trim().slice(0, 60);
-        }
-        if (typeof updates.username === 'string') fsUpdates.username = updates.username.slice(0, 40);
-        if (typeof updates.avatar === 'string' && updates.avatar.trim() && updates.avatar.length <= 180000) {
-          fsUpdates.profileImage = updates.avatar.trim();
-        }
-        if (typeof updates.coverImage === 'string' && updates.coverImage.length <= 180000) {
-          fsUpdates.coverImage = updates.coverImage.trim();
-        }
-        if (typeof updates.bio === 'string') fsUpdates.bio = updates.bio.slice(0, 300);
-        if (typeof updates.gender === 'string') fsUpdates.gender = updates.gender.slice(0, 24);
-        if (typeof updates.country === 'string') fsUpdates.country = updates.country.slice(0, 64);
-        if (typeof updates.birthday === 'string') fsUpdates.birthday = updates.birthday.slice(0, 32);
-        if (typeof updates.showGender === 'boolean') fsUpdates.showGender = updates.showGender;
-        if (typeof updates.showAge === 'boolean') fsUpdates.showAge = updates.showAge;
-        if (typeof updates.showOnlineStatus === 'boolean') fsUpdates.showOnlineStatus = updates.showOnlineStatus;
-        if (Array.isArray(updates.equippedBadges)) {
-          fsUpdates.equippedBadges = updates.equippedBadges.slice(0, 3);
-        }
-        if (typeof updates.agencyId === 'string') fsUpdates.agencyId = updates.agencyId;
-        if (typeof updates.agencyName === 'string') fsUpdates.agencyName = updates.agencyName;
-        if (typeof updates.agencyCode === 'string') fsUpdates.agencyCode = updates.agencyCode;
-        if (typeof updates.agencyLogo === 'string') fsUpdates.agencyLogo = updates.agencyLogo;
-        if (typeof updates.agencyRole === 'string' || updates.agencyRole === undefined) {
-          if ('agencyRole' in updates) fsUpdates.agencyRole = updates.agencyRole || '';
-        }
-        if (typeof updates.agencyStatus === 'string') fsUpdates.agencyStatus = updates.agencyStatus;
-        if (typeof updates.crewName === 'string') fsUpdates.crewName = updates.crewName;
-        if (typeof updates.crewBadge === 'string') fsUpdates.crewBadge = updates.crewBadge;
-        if (Array.isArray(updates.savedVideoIds)) fsUpdates.savedVideoIds = updates.savedVideoIds.slice(0, 200);
-        if (Array.isArray(updates.likedVideoIds)) fsUpdates.likedVideoIds = updates.likedVideoIds.slice(0, 200);
+    const isPersistableMediaUrl = (u: string) =>
+      u.length > 0 &&
+      u.length <= 180000 &&
+      !/^(blob:|file:|javascript:|vbscript:)/i.test(u);
 
-        if (Object.keys(fsUpdates).length > 0) {
-          await updateDoc(doc(db, 'users', targetUid), fsUpdates);
-        }
-      } catch (err) {
-        console.warn('[Firestore] Profile update sync notice:', err);
-        if ('avatar' in updates || 'coverImage' in updates) {
-          throw new Error('Could not permanently save photo to cloud profile. Please try again.');
+    if (auth.currentUser && auth.currentUser.uid === targetUid) {
+      const fsUpdates: Record<string, any> = {};
+      if (typeof updates.name === 'string' && updates.name.trim().length >= 1) {
+        fsUpdates.fullName = updates.name.trim().slice(0, 60);
+      }
+      if (typeof updates.username === 'string' && updates.username.trim().length > 0) {
+        fsUpdates.username = updates.username.trim().slice(0, 40);
+      }
+      if (typeof updates.avatar === 'string') {
+        const trimmedAvatar = updates.avatar.trim();
+        const avatarChanged = trimmedAvatar !== (current.avatar || '').trim();
+        if (avatarChanged && isPersistableMediaUrl(trimmedAvatar)) {
+          fsUpdates.profileImage = trimmedAvatar;
         }
       }
+      if (typeof updates.coverImage === 'string') {
+        const trimmedCover = updates.coverImage.trim();
+        const coverChanged = trimmedCover !== (current.coverImage || '').trim();
+        if (coverChanged && (trimmedCover === '' || isPersistableMediaUrl(trimmedCover))) {
+          fsUpdates.coverImage = trimmedCover;
+        }
+      }
+      if (typeof updates.bio === 'string') fsUpdates.bio = updates.bio.trim().slice(0, 300);
+      if (typeof updates.gender === 'string') fsUpdates.gender = updates.gender.slice(0, 24);
+      if (typeof updates.country === 'string') fsUpdates.country = updates.country.slice(0, 64);
+      if (typeof updates.birthday === 'string') fsUpdates.birthday = updates.birthday.slice(0, 32);
+      if (typeof updates.showGender === 'boolean') fsUpdates.showGender = updates.showGender;
+      if (typeof updates.showAge === 'boolean') fsUpdates.showAge = updates.showAge;
+      if (typeof updates.showOnlineStatus === 'boolean') fsUpdates.showOnlineStatus = updates.showOnlineStatus;
+      if (Array.isArray(updates.equippedBadges)) {
+        fsUpdates.equippedBadges = updates.equippedBadges.slice(0, 3);
+      }
+      if (typeof updates.agencyId === 'string' && updates.agencyId !== current.agencyId) {
+        fsUpdates.agencyId = updates.agencyId.slice(0, 128);
+      }
+      if (typeof updates.agencyName === 'string' && updates.agencyName !== current.agencyName) {
+        fsUpdates.agencyName = updates.agencyName.slice(0, 120);
+      }
+      if (typeof updates.agencyCode === 'string' && updates.agencyCode !== current.agencyCode) {
+        fsUpdates.agencyCode = updates.agencyCode.slice(0, 64);
+      }
+      if (typeof updates.agencyLogo === 'string' && updates.agencyLogo !== current.agencyLogo) {
+        fsUpdates.agencyLogo = updates.agencyLogo.slice(0, 512);
+      }
+      if ('agencyRole' in updates && updates.agencyRole !== current.agencyRole) {
+        fsUpdates.agencyRole = String(updates.agencyRole || '').slice(0, 40);
+      }
+      if (typeof updates.agencyStatus === 'string' && updates.agencyStatus !== current.agencyStatus) {
+        fsUpdates.agencyStatus = updates.agencyStatus.slice(0, 40);
+      }
+      if (typeof updates.crewName === 'string' && updates.crewName !== current.crewName) {
+        fsUpdates.crewName = updates.crewName.slice(0, 80);
+      }
+      if (typeof updates.crewBadge === 'string' && updates.crewBadge !== current.crewBadge) {
+        fsUpdates.crewBadge = updates.crewBadge.slice(0, 40);
+      }
+      if (Array.isArray(updates.savedVideoIds)) fsUpdates.savedVideoIds = updates.savedVideoIds.slice(0, 200);
+      if (Array.isArray(updates.likedVideoIds)) fsUpdates.likedVideoIds = updates.likedVideoIds.slice(0, 200);
+
+      if (Object.keys(fsUpdates).length > 0) {
+        const userRef = doc(db, 'users', targetUid);
+        try {
+          await updateDoc(userRef, fsUpdates);
+        } catch (err: any) {
+          const code = String(err?.code || '').toLowerCase();
+          const msg = String(err?.message || '').toLowerCase();
+          // Brand-new account whose users/{uid} doc was not created yet: bootstrap it cleanly, then apply updates
+          if (code.includes('not-found') || msg.includes('no document to update')) {
+            const isGoogleProvider = auth.currentUser.providerData.some((p) => p.providerId === 'google.com');
+            await syncUserInFirestore(auth.currentUser, isGoogleProvider ? 'google' : 'password', {
+              fullName: fsUpdates.fullName || merged.name,
+              profileImage: fsUpdates.profileImage || merged.avatar,
+            });
+            await updateDoc(userRef, fsUpdates);
+          } else {
+            console.error('[Firestore] Profile update failed:', err);
+            throw new Error(
+              code.includes('permission-denied')
+                ? 'Could not save profile due to account permission check. Please try again.'
+                : 'Could not save profile changes to cloud. Please check your internet and try again.'
+            );
+          }
+        }
+      }
+
+      // Sync Firebase Auth displayName best-effort (never pass base64 data URLs to Auth photoURL)
+      if (fsUpdates.fullName && auth.currentUser.displayName !== fsUpdates.fullName) {
+        void updateFirebaseAuthProfile(auth.currentUser, {
+          displayName: fsUpdates.fullName,
+        }).catch(() => {});
+      }
+
+      // Keep public discovery profile immediately synchronized
+      void syncPublicProfile({
+        uid: targetUid,
+        displayId: merged.displayId,
+        name: merged.name,
+        username: merged.username,
+        avatar: merged.avatar,
+        level: merged.level,
+        vipLevel: merged.vipLevel,
+        isOnline: merged.isOnline,
+      });
     }
 
     try {
@@ -284,7 +361,11 @@ class ProfileService {
       console.warn('Backend profile sync notice:', e);
     }
 
-    localStorage.setItem(LOCAL_STORAGE_PROFILE_KEY, JSON.stringify(merged));
+    try {
+      localStorage.setItem(LOCAL_STORAGE_PROFILE_KEY, JSON.stringify(merged));
+    } catch {
+      // Ignore localStorage quota errors when base64 avatar/cover is large
+    }
     return merged;
   }
 

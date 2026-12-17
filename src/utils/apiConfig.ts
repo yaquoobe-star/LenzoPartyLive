@@ -223,6 +223,7 @@ export async function apiFetch(
   const effectiveTimeoutMs = getAdaptiveHttpTimeoutMs(timeoutMs);
   const method = String(fetchInit.method || 'GET').toUpperCase();
   const isIdempotentRead = method === 'GET' || method === 'HEAD';
+  const allowRetryForCall = isIdempotentRead || (typeof retries === 'number' && retries > 0);
   const maxRetries =
     typeof retries === 'number' ? Math.max(0, Math.min(3, retries)) : isIdempotentRead ? 2 : 0;
 
@@ -286,8 +287,8 @@ export async function apiFetch(
           );
         }
 
-        if (isIdempotentRead && isRetryableHttpStatus(response.status) && attempt < maxRetries) {
-          const backoffMs = Math.round(350 * Math.pow(2.4, attempt) + Math.random() * 150);
+        if (allowRetryForCall && isRetryableHttpStatus(response.status) && attempt < maxRetries) {
+          const backoffMs = Math.round(320 * Math.pow(2.1, attempt) + Math.random() * 140);
           await sleepWithAbort(backoffMs, fetchInit.signal);
           continue;
         }
@@ -297,8 +298,8 @@ export async function apiFetch(
         if (err?.name === 'AbortError' && !err?.isTimeout) {
           throw err;
         }
-        if (attempt < maxRetries && isIdempotentRead) {
-          const backoffMs = Math.round(350 * Math.pow(2.4, attempt) + Math.random() * 150);
+        if (attempt < maxRetries && allowRetryForCall) {
+          const backoffMs = Math.round(320 * Math.pow(2.1, attempt) + Math.random() * 140);
           await sleepWithAbort(backoffMs, fetchInit.signal);
           continue;
         }

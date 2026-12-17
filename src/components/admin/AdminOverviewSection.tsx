@@ -29,6 +29,8 @@ export type SuperAdminNavSection =
   | 'finance_reset'
   | 'rtc_engine'
   | 'users'
+  | 'kyc'
+  | 'withdrawals'
   | 'official_moderators'
   | 'official_ids'
   | 'ghost_ids'

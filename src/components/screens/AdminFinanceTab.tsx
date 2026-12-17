@@ -43,6 +43,7 @@ import {
   FailedGiftTransactionRecord,
   FinancialAuditLog,
   GiftTransactionRecord,
+  KycRequestRecord,
   PlatformBeansLedgerEntry,
   PlatformRevenueSummary,
   UserEarningsData,
@@ -73,11 +74,14 @@ import {
   subscribePlatformRevenue,
 } from '../../services/financialService';
 import {
+  WITHDRAWAL_OBJECTION_PRESETS,
   adminUpdateWithdrawalStatus,
+  evaluateWithdrawalCompliance,
   subscribeAllWithdrawalRequests,
   subscribeCoinPackages,
   subscribeFailedGiftTransactions,
 } from '../../services/walletService';
+import { subscribeAllKycRequestsForAdmin } from '../../services/kycService';
 import {
   ECONOMY_RESET_CONFIRMATION_PHRASE,
   SET_TO_ZERO_CONFIRMATION_PHRASE,
@@ -117,6 +121,7 @@ const WITHDRAWAL_STATUS_OPTIONS: WithdrawalStatus[] = [
   'approved',
   'processing',
   'paid',
+  'objection',
   'rejected',
   'cancelled',
 ];
@@ -149,6 +154,7 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
   const [auditLogs, setAuditLogs] = useState<FinancialAuditLog[]>([]);
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
   const [dualAgencies, setDualAgencies] = useState<DualAgencyRecord[]>([]);
+  const [kycRequests, setKycRequests] = useState<KycRequestRecord[]>([]);
 
   // Economy Settings Form State
   const [cfgPurchase100k, setCfgPurchase100k] = useState('3000');
@@ -192,11 +198,13 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
   // Filters & Drill-Down
   const [dateRangeFilter, setDateRangeFilter] = useState<'all' | 'today' | 'month'>('all');
   const [hostSearch, setHostSearch] = useState('');
-  const [wdFilter, setWdFilter] = useState<'all' | WithdrawalStatus>('all');
+  const [wdFilter, setWdFilter] = useState<'all' | 'remaining' | 'kyc_issues' | WithdrawalStatus>('all');
   const [wdSearch, setWdSearch] = useState('');
   const [selectedWd, setSelectedWd] = useState<WithdrawalRequest | null>(null);
   const [wdRemarks, setWdRemarks] = useState('');
   const [wdPayRef, setWdPayRef] = useState('');
+  const [wdObjectionOpenId, setWdObjectionOpenId] = useState<string | null>(null);
+  const [wdSelectedObjections, setWdSelectedObjections] = useState<string[]>([]);
   const [processingWd, setProcessingWd] = useState(false);
 
   // Agency Rule Editor
@@ -261,6 +269,7 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
       subscribeFinancialAuditLogs(setAuditLogs),
       subscribeAllUsersForAdmin(setUsers),
       subscribeAllAgenciesForAdmin(setDualAgencies),
+      subscribeAllKycRequestsForAdmin(setKycRequests),
     ];
     void getEconomyResetLockStatus().then(setResetLockStatus);
     return () => unsubs.forEach((u) => u());
@@ -271,6 +280,12 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
     users.forEach((u) => map.set(u.uid, u));
     return map;
   }, [users]);
+
+  const kycMap = useMemo(() => {
+    const map = new Map<string, KycRequestRecord>();
+    kycRequests.forEach((k) => map.set(k.uid, k));
+    return map;
+  }, [kycRequests]);
 
   const todayKey = getDayKey();
   const monthKey = getMonthKey();
@@ -292,7 +307,7 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
     const filteredGrossCoins = filteredBeans.reduce((sum, e) => sum + Number(e.grossCoins || 0), 0);
 
     const pendingWithdrawals = withdrawals.filter(
-      (w) => !['paid', 'rejected', 'cancelled'].includes(w.status)
+      (w) => !['paid', 'objection', 'rejected', 'cancelled'].includes(w.status)
     );
     const pendingWithdrawalsPkr = pendingWithdrawals.reduce((sum, w) => sum + Number(w.finalPayablePkr || 0), 0);
     const pendingWithdrawalsDiamonds = pendingWithdrawals.reduce((sum, w) => sum + Number(w.coinsRequested || 0), 0);
@@ -466,13 +481,29 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
     }
   };
 
-  const handleUpdateWithdrawal = async (req: WithdrawalRequest, status: WithdrawalStatus) => {
+  const handleUpdateWithdrawal = async (
+    req: WithdrawalRequest,
+    status: WithdrawalStatus,
+    objectionList: string[] = []
+  ) => {
+    if (status === 'objection' && objectionList.length === 0 && !wdRemarks.trim()) {
+      onError('Select at least one KYC/policy objection issue or type instructions for the user.');
+      return;
+    }
     setProcessingWd(true);
-    const res = await adminUpdateWithdrawalStatus(req, status, wdRemarks, wdPayRef);
+    const res = await adminUpdateWithdrawalStatus(req, status, wdRemarks, wdPayRef, objectionList);
     setProcessingWd(false);
     if (res.success) {
-      onNotify(`Withdrawal #${req.id.slice(-6).toUpperCase()} updated to ${status.toUpperCase()}.`);
+      onNotify(
+        status === 'paid'
+          ? `Withdrawal #${req.id.slice(-6).toUpperCase()} APPROVED & PAID — Diamonds deducted and Inbox confirmation sent!`
+          : status === 'objection'
+            ? `Objection sent to ${req.userName}'s Inbox — Held Diamonds returned so they can complete requirements and resubmit.`
+            : `Withdrawal #${req.id.slice(-6).toUpperCase()} updated to ${status.toUpperCase()}.`
+      );
       setSelectedWd(null);
+      setWdObjectionOpenId(null);
+      setWdSelectedObjections([]);
       setWdRemarks('');
       setWdPayRef('');
     } else {
@@ -518,20 +549,75 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
     });
   }, [hostEarnings, hostSearch, userMap]);
 
+  const withdrawalComplianceMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof evaluateWithdrawalCompliance>>();
+    withdrawals.forEach((w) => {
+      const kycRec = kycMap.get(w.userId) || null;
+      const uRec = userMap.get(w.userId) || null;
+      map.set(
+        w.id,
+        evaluateWithdrawalCompliance(w.paymentMethod, w.paymentDetails, kycRec, {
+          kycVerified: Boolean(uRec?.kycVerified),
+          kycStatus: uRec?.kycStatus,
+        })
+      );
+    });
+    return map;
+  }, [withdrawals, kycMap, userMap]);
+
+  const withdrawalSessionStats = useMemo(() => {
+    const totalRequestedCount = withdrawals.length;
+    const totalRequestedDiamonds = withdrawals.reduce((s, w) => s + Number(w.coinsRequested || 0), 0);
+    const totalRequestedPkr = roundPkr(withdrawals.reduce((s, w) => s + Number(w.finalPayablePkr || 0), 0));
+
+    const pendingOnly = withdrawals.filter((w) => w.status === 'pending' || w.status === 'under_review');
+    const remaining = withdrawals.filter(
+      (w) => !['paid', 'objection', 'rejected', 'cancelled'].includes(w.status)
+    );
+    const approvedPaid = withdrawals.filter((w) => w.status === 'paid');
+    const objectionsAndRejected = withdrawals.filter(
+      (w) => w.status === 'objection' || w.status === 'rejected' || w.status === 'cancelled'
+    );
+    const withKycIssues = withdrawals.filter((w) => withdrawalComplianceMap.get(w.id)?.hasIssues);
+
+    return {
+      totalRequestedCount,
+      totalRequestedDiamonds,
+      totalRequestedPkr,
+      pendingCount: pendingOnly.length,
+      pendingDiamonds: pendingOnly.reduce((s, w) => s + Number(w.coinsRequested || 0), 0),
+      remainingCount: remaining.length,
+      remainingDiamonds: remaining.reduce((s, w) => s + Number(w.coinsRequested || 0), 0),
+      remainingPkr: roundPkr(remaining.reduce((s, w) => s + Number(w.finalPayablePkr || 0), 0)),
+      approvedPaidCount: approvedPaid.length,
+      approvedPaidDiamonds: approvedPaid.reduce((s, w) => s + Number(w.coinsRequested || 0), 0),
+      approvedPaidPkr: roundPkr(approvedPaid.reduce((s, w) => s + Number(w.finalPayablePkr || 0), 0)),
+      objectionsCount: objectionsAndRejected.length,
+      kycIssuesCount: withKycIssues.length,
+    };
+  }, [withdrawals, withdrawalComplianceMap]);
+
   const filteredWithdrawals = useMemo(() => {
     const q = wdSearch.trim().toLowerCase();
     return withdrawals.filter((w) => {
-      if (wdFilter !== 'all' && w.status !== wdFilter) return false;
+      if (wdFilter === 'remaining') {
+        if (['paid', 'objection', 'rejected', 'cancelled'].includes(w.status)) return false;
+      } else if (wdFilter === 'kyc_issues') {
+        if (!withdrawalComplianceMap.get(w.id)?.hasIssues) return false;
+      } else if (wdFilter !== 'all' && w.status !== wdFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         w.id.toLowerCase().includes(q) ||
         w.userId.toLowerCase().includes(q) ||
         w.userName.toLowerCase().includes(q) ||
         (w.userDisplayId || '').toLowerCase().includes(q) ||
-        (w.paymentReference || '').toLowerCase().includes(q)
+        (w.paymentReference || '').toLowerCase().includes(q) ||
+        (w.paymentDetails.accountNumber || '').toLowerCase().includes(q)
       );
     });
-  }, [withdrawals, wdFilter, wdSearch]);
+  }, [withdrawals, wdFilter, wdSearch, withdrawalComplianceMap]);
 
   const hostAgencies = useMemo(
     () => dualAgencies.filter((a) => a.agencyType === 'host_agency'),
@@ -1506,16 +1592,104 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
       )}
 
       {/* ================================================================= */}
-      {/* 5. WITHDRAWAL MANAGEMENT (ALL 7 STATUSES + NO DOUBLE PAYOUT)      */}
+      {/* 5. WITHDRAWAL MANAGEMENT (SESSION STATS + LIVE KYC + OBJECTIONS)  */}
       {/* ================================================================= */}
       {subTab === 'withdrawals' && (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          {/* 5-Card Withdrawal Session Summary Strip */}
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
+            <div className="p-3 rounded-2xl bg-[#160B2B] border border-white/10">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#A59AB8]">
+                Total Requested
+              </div>
+              <div className="text-xl font-black text-white font-mono tabular-nums mt-0.5">
+                {withdrawalSessionStats.totalRequestedCount}
+              </div>
+              <div className="text-[10px] text-cyan-300 font-mono truncate">
+                💎 {withdrawalSessionStats.totalRequestedDiamonds.toLocaleString()} · PKR {withdrawalSessionStats.totalRequestedPkr.toLocaleString()}
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-[#160B2B] border border-amber-400/30">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                Pending Queue
+              </div>
+              <div className="text-xl font-black text-amber-300 font-mono tabular-nums mt-0.5">
+                {withdrawalSessionStats.pendingCount}
+              </div>
+              <div className="text-[10px] text-amber-200/80 font-mono truncate">
+                💎 {withdrawalSessionStats.pendingDiamonds.toLocaleString()} Held
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-[#160B2B] border border-purple-400/35">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-purple-300">
+                Remaining Requests
+              </div>
+              <div className="text-xl font-black text-purple-200 font-mono tabular-nums mt-0.5">
+                {withdrawalSessionStats.remainingCount}
+              </div>
+              <div className="text-[10px] text-purple-200/80 font-mono truncate">
+                PKR {withdrawalSessionStats.remainingPkr.toLocaleString()} Actionable
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-[#160B2B] border border-emerald-500/35">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                Approved & Paid
+              </div>
+              <div className="text-xl font-black text-emerald-400 font-mono tabular-nums mt-0.5">
+                {withdrawalSessionStats.approvedPaidCount}
+              </div>
+              <div className="text-[10px] text-emerald-200/85 font-mono truncate">
+                💎 {withdrawalSessionStats.approvedPaidDiamonds.toLocaleString()} · PKR {withdrawalSessionStats.approvedPaidPkr.toLocaleString()}
+              </div>
+            </div>
+
+            <div className="p-3 rounded-2xl bg-[#160B2B] border border-rose-500/35 col-span-2 md:col-span-1">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-rose-300">
+                KYC Errors / Objections
+              </div>
+              <div className="text-xl font-black text-rose-300 font-mono tabular-nums mt-0.5">
+                {withdrawalSessionStats.kycIssuesCount} / {withdrawalSessionStats.objectionsCount}
+              </div>
+              <div className="text-[10px] text-rose-200/80 truncate">
+                {withdrawalSessionStats.kycIssuesCount} with KYC errors · {withdrawalSessionStats.objectionsCount} returned
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Filter Bar */}
+          <div className="flex items-center gap-1.5 flex-wrap">
+            {[
+              { id: 'all', label: `All Requested (${withdrawalSessionStats.totalRequestedCount})` },
+              { id: 'remaining', label: `Remaining (${withdrawalSessionStats.remainingCount})` },
+              { id: 'pending', label: `Pending (${withdrawalSessionStats.pendingCount})` },
+              { id: 'paid', label: `Approved / Paid (${withdrawalSessionStats.approvedPaidCount})` },
+              { id: 'objection', label: `Objections (${withdrawals.filter((w) => w.status === 'objection').length})` },
+              { id: 'kyc_issues', label: `KYC / Policy Errors (${withdrawalSessionStats.kycIssuesCount})` },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setWdFilter(tab.id as any)}
+                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all ${
+                  wdFilter === tab.id
+                    ? 'bg-[#FFC84A] text-[#090611]'
+                    : 'bg-[#160B2B] border border-white/10 text-[#C5B8DF] hover:text-white'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
           <div className="flex items-center gap-2 flex-wrap">
             <input
               type="text"
               value={wdSearch}
               onChange={(e) => setWdSearch(e.target.value)}
-              placeholder="Search withdrawal ID, host name, ref..."
+              placeholder="Search withdrawal ID, host name, account number, ref..."
               className="flex-1 min-w-[180px] bg-[#160B2B] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
             />
             <select
@@ -1524,6 +1698,8 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
               className="bg-[#160B2B] border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
             >
               <option value="all">All Statuses ({withdrawals.length})</option>
+              <option value="remaining">REMAINING ({withdrawalSessionStats.remainingCount})</option>
+              <option value="kyc_issues">KYC / POLICY ERRORS ({withdrawalSessionStats.kycIssuesCount})</option>
               {WITHDRAWAL_STATUS_OPTIONS.map((st) => (
                 <option key={st} value={st}>
                   {st.replace('_', ' ').toUpperCase()}
@@ -1535,20 +1711,43 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
               onClick={() =>
                 downloadCsvReport(
                   `lenzo-withdrawals-${todayKey}.csv`,
-                  ['Withdrawal_ID', 'Host', 'Diamonds', 'Gross_PKR', 'Agency_Comm_PKR', 'Fee_PKR', 'Net_Payable_PKR', 'Method', 'Account', 'Status', 'Payment_Ref'],
-                  filteredWithdrawals.map((w) => [
-                    w.id,
-                    w.userName,
-                    w.coinsRequested,
-                    w.grossAmountPkr,
-                    w.agencyCommissionPkr || 0,
-                    w.feeAmountPkr || 0,
-                    w.finalPayablePkr,
-                    w.paymentDetails.bankOrProviderName,
-                    w.paymentDetails.accountNumber,
-                    w.status,
-                    w.paymentReference || '',
-                  ])
+                  [
+                    'Withdrawal_ID',
+                    'Host',
+                    'Display_ID',
+                    'Diamonds',
+                    'Gross_PKR',
+                    'Agency_Comm_PKR',
+                    'Fee_PKR',
+                    'Net_Payable_PKR',
+                    'Method',
+                    'Account_Title',
+                    'Account_Number',
+                    'KYC_Status',
+                    'KYC_Errors',
+                    'Status',
+                    'Payment_Ref',
+                  ],
+                  filteredWithdrawals.map((w) => {
+                    const comp = withdrawalComplianceMap.get(w.id);
+                    return [
+                      w.id,
+                      w.userName,
+                      w.userDisplayId || '',
+                      w.coinsRequested,
+                      w.grossAmountPkr,
+                      w.agencyCommissionPkr || 0,
+                      w.feeAmountPkr || 0,
+                      w.finalPayablePkr,
+                      w.paymentDetails.bankOrProviderName,
+                      w.paymentDetails.accountTitle,
+                      w.paymentDetails.accountNumber,
+                      comp?.kycStatus || w.kycStatusAtSubmit || 'none',
+                      (comp?.issues || w.complianceIssues || []).join(' | '),
+                      w.status,
+                      w.paymentReference || '',
+                    ];
+                  })
                 )
               }
               className="px-3 py-2 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-black flex items-center gap-1"
@@ -1557,28 +1756,48 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
             </button>
           </div>
 
-          <div className="space-y-2.5">
+          <div className="space-y-3">
             {filteredWithdrawals.length === 0 ? (
               <div className="p-8 text-center rounded-2xl bg-[#160B2B] border border-white/10 text-xs text-[#A59AB8]">
                 No withdrawal requests match the current filter.
               </div>
             ) : (
               filteredWithdrawals.map((w) => {
-                const isFinal = ['paid', 'rejected', 'cancelled'].includes(w.status);
+                const isFinal = ['paid', 'objection', 'rejected', 'cancelled'].includes(w.status);
                 const isOpen = selectedWd?.id === w.id;
+                const isObjectionOpen = wdObjectionOpenId === w.id;
+                const compliance = withdrawalComplianceMap.get(w.id);
+                const kycRec = kycMap.get(w.userId);
                 return (
                   <div
                     key={w.id}
-                    className="p-3.5 rounded-2xl bg-[#160B2B] border border-white/10 space-y-2 text-xs"
+                    className={`p-4 rounded-2xl bg-[#160B2B] border space-y-2.5 text-xs ${
+                      compliance?.hasIssues && !isFinal
+                        ? 'border-rose-500/45'
+                        : w.status === 'paid'
+                          ? 'border-emerald-500/30'
+                          : w.status === 'objection'
+                            ? 'border-amber-400/40'
+                            : 'border-white/10'
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-2 flex-wrap">
-                      <div>
-                        <div className="font-black text-white">
-                          {w.userName} <span className="font-mono text-[10px] text-[#A59AB8]">#{w.id.slice(-8).toUpperCase()}</span>
+                      <div className="space-y-0.5">
+                        <div className="font-black text-white flex items-center gap-2 flex-wrap">
+                          <span>{w.userName}</span>
+                          {w.userDisplayId && (
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-cyan-200">
+                              ID: {w.userDisplayId}
+                            </span>
+                          )}
+                          <span className="font-mono text-[10px] text-[#A59AB8]">
+                            #{w.id.slice(-8).toUpperCase()}
+                          </span>
                         </div>
                         <div className="text-[11px] text-[#B9AECF]">
-                          {w.paymentDetails.bankOrProviderName} · {w.paymentDetails.accountTitle} ·{' '}
+                          {w.paymentDetails.bankOrProviderName} · <strong>{w.paymentDetails.accountTitle}</strong> ·{' '}
                           <span className="font-mono text-white">{w.paymentDetails.accountNumber}</span>
+                          {w.paymentDetails.phoneNumber ? ` · 📞 ${w.paymentDetails.phoneNumber}` : ''}
                         </div>
                         <div className="text-[10px] text-[#A59AB8] font-mono">
                           💎 {w.coinsRequested.toLocaleString()} → Gross PKR {w.grossAmountPkr.toLocaleString()}
@@ -1586,6 +1805,7 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
                           {' '}− Fee PKR {(w.feeAmountPkr || 0).toLocaleString()}
                           {' '}= <strong className="text-emerald-400">Net PKR {w.finalPayablePkr.toLocaleString()}</strong>
                         </div>
+                        <div className="text-[10px] text-[#8E83B0]">Requested: {w.requestedAt}</div>
                       </div>
 
                       <div className="flex items-center gap-2">
@@ -1593,28 +1813,102 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
                           className={`px-2.5 py-1 rounded-full text-[10px] font-black uppercase ${
                             w.status === 'paid'
                               ? 'bg-emerald-500/20 text-emerald-300'
-                              : w.status === 'rejected' || w.status === 'cancelled'
-                                ? 'bg-rose-500/20 text-rose-300'
-                                : 'bg-amber-500/20 text-amber-300'
+                              : w.status === 'objection'
+                                ? 'bg-amber-500/25 text-amber-200 border border-amber-400/40'
+                                : w.status === 'rejected' || w.status === 'cancelled'
+                                  ? 'bg-rose-500/20 text-rose-300'
+                                  : 'bg-cyan-500/20 text-cyan-200'
                           }`}
                         >
-                          {w.status.replace('_', ' ')}
+                          {w.status === 'paid'
+                            ? 'Approved & Paid'
+                            : w.status === 'objection'
+                              ? 'Objection Sent'
+                              : w.status.replace('_', ' ')}
                         </span>
                         {!isFinal && (
                           <button
                             type="button"
                             onClick={() => {
-                              setSelectedWd(isOpen ? null : w);
-                              setWdRemarks(w.adminRemarks || '');
-                              setWdPayRef(w.paymentReference || '');
+                              if (isOpen) {
+                                setSelectedWd(null);
+                                setWdObjectionOpenId(null);
+                              } else {
+                                setSelectedWd(w);
+                                setWdObjectionOpenId(null);
+                                setWdRemarks(w.adminRemarks || '');
+                                setWdPayRef(w.paymentReference || '');
+                              }
                             }}
-                            className="px-3 py-1 rounded-lg bg-[#FFC84A] text-[#090611] text-[10px] font-black"
+                            className="px-3 py-1.5 rounded-lg bg-[#FFC84A] text-[#090611] text-[10px] font-black"
                           >
-                            {isOpen ? 'Close' : 'Process'}
+                            {isOpen ? 'Close' : 'Review / Action'}
                           </button>
                         )}
                       </div>
                     </div>
+
+                    {/* Live KYC & Policy Compliance Diagnostics */}
+                    {compliance && (
+                      <div
+                        className={`p-2.5 rounded-xl border text-[11px] space-y-1 ${
+                          compliance.hasIssues
+                            ? 'bg-rose-950/30 border-rose-500/35 text-rose-100'
+                            : 'bg-emerald-950/25 border-emerald-500/30 text-emerald-100'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="font-black flex items-center gap-1.5">
+                            {compliance.hasIssues ? (
+                              <AlertTriangle className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                            ) : (
+                              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                            )}
+                            <span>
+                              {compliance.hasIssues
+                                ? `KYC / Policy Issues Detected (${compliance.issues.length})`
+                                : 'KYC Verified & Payout Account Matched ✅'}
+                            </span>
+                          </span>
+                          <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-black/30">
+                            KYC: {compliance.kycStatus}
+                          </span>
+                        </div>
+                        {kycRec && (
+                          <div className="text-[10px] text-white/80 font-mono">
+                            KYC Profile: {kycRec.fullName} · Acc: {kycRec.accountNumber} · Phone: {kycRec.phoneNumber}
+                          </div>
+                        )}
+                        {compliance.hasIssues && (
+                          <ul className="list-disc pl-4 space-y-0.5 text-[10px] text-rose-200">
+                            {compliance.issues.map((issue, idx) => (
+                              <li key={idx}>{issue}</li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Already Sent Objection Record */}
+                    {w.status === 'objection' && (
+                      <div className="p-2.5 rounded-xl bg-amber-950/30 border border-amber-400/35 space-y-1 text-[11px] text-amber-100">
+                        <div className="font-black text-amber-300">
+                          Objection Sent to User Inbox (Diamonds Returned)
+                        </div>
+                        {(w.objectionIssues || []).length > 0 && (
+                          <ul className="list-disc pl-4 text-[10px] text-amber-100/90 space-y-0.5">
+                            {(w.objectionIssues || []).map((item, idx) => (
+                              <li key={idx}>{item}</li>
+                            ))}
+                          </ul>
+                        )}
+                        {(w.objectionMessage || w.adminRemarks) && (
+                          <div className="text-[10px] text-white/85">
+                            Note: {w.objectionMessage || w.adminRemarks}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {w.paymentReference && (
                       <div className="text-[10px] font-mono text-cyan-300">
@@ -1623,44 +1917,137 @@ export const AdminFinanceTab: React.FC<AdminFinanceTabProps> = ({
                     )}
 
                     {isOpen && !isFinal && (
-                      <div className="pt-2 border-t border-white/10 space-y-2">
+                      <div className="pt-2.5 border-t border-white/10 space-y-3">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <input
                             type="text"
                             value={wdPayRef}
                             onChange={(e) => setWdPayRef(e.target.value)}
-                            placeholder="Bank UTR / EasyPaisa / JazzCash TX ID"
+                            placeholder="Bank UTR / EasyPaisa / JazzCash TX ID (for Approval)"
                             className="bg-[#0F071E] border border-white/15 rounded-xl px-3 py-2 text-white font-mono"
                           />
                           <input
                             type="text"
                             value={wdRemarks}
                             onChange={(e) => setWdRemarks(e.target.value)}
-                            placeholder="Admin remarks / verification note"
+                            placeholder="Admin message / payout note / objection instructions"
                             className="bg-[#0F071E] border border-white/15 rounded-xl px-3 py-2 text-white"
                           />
                         </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {(['under_review', 'approved', 'processing', 'paid', 'rejected', 'cancelled'] as WithdrawalStatus[]).map(
-                            (st) => (
+
+                        {/* Primary Decision Buttons */}
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={processingWd}
+                            onClick={() => handleUpdateWithdrawal(w, 'paid')}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#041B10] text-[11px] font-black flex items-center gap-1.5 disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>Approve & Cut Diamonds (Paid + Inbox DM)</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={processingWd}
+                            onClick={() => {
+                              if (isObjectionOpen) {
+                                setWdObjectionOpenId(null);
+                              } else {
+                                setWdObjectionOpenId(w.id);
+                                setWdSelectedObjections(
+                                  compliance && compliance.issues.length > 0 ? [...compliance.issues] : []
+                                );
+                              }
+                            }}
+                            className="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-[11px] font-black flex items-center gap-1.5"
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            <span>{isObjectionOpen ? 'Hide Objection Builder' : 'Raise Objection (Return 💎 + Inbox)'}</span>
+                          </button>
+
+                          {(['under_review', 'processing', 'rejected'] as WithdrawalStatus[]).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              disabled={processingWd}
+                              onClick={() => handleUpdateWithdrawal(w, st)}
+                              className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase disabled:opacity-50 ${
+                                st === 'rejected'
+                                  ? 'bg-rose-500/20 text-rose-200 border border-rose-400/40'
+                                  : 'bg-white/10 text-white hover:bg-white/20'
+                              }`}
+                            >
+                              {st === 'rejected' ? 'Reject (Refund 💎)' : `Mark ${st.replace('_', ' ')}`}
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Admin Objection Checklist Panel */}
+                        {isObjectionOpen && (
+                          <div className="p-3.5 rounded-2xl bg-[#100620] border border-amber-400/45 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-black text-amber-300">
+                                Select Objections to Send to {w.userName}&apos;s Inbox
+                              </span>
+                              <span className="text-[10px] text-amber-200/80">
+                                Held 💎 {w.coinsRequested.toLocaleString()} will be returned for resubmission
+                              </span>
+                            </div>
+
+                            <div className="space-y-1.5">
+                              {Array.from(
+                                new Set([...(compliance?.issues || []), ...WITHDRAWAL_OBJECTION_PRESETS])
+                              ).map((preset, idx) => {
+                                const checked = wdSelectedObjections.includes(preset);
+                                return (
+                                  <label
+                                    key={idx}
+                                    className={`flex items-start gap-2 p-2 rounded-xl border cursor-pointer text-[11px] transition-colors ${
+                                      checked
+                                        ? 'bg-amber-500/15 border-amber-400/50 text-white'
+                                        : 'bg-white/[0.03] border-white/10 text-[#C5B8DF] hover:bg-white/[0.06]'
+                                    }`}
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          setWdSelectedObjections((prev) =>
+                                            prev.includes(preset) ? prev : [...prev, preset]
+                                          );
+                                        } else {
+                                          setWdSelectedObjections((prev) => prev.filter((x) => x !== preset));
+                                        }
+                                      }}
+                                      className="mt-0.5 accent-amber-400"
+                                    />
+                                    <span>{preset}</span>
+                                  </label>
+                                );
+                              })}
+                            </div>
+
+                            <div className="flex items-center justify-end gap-2 pt-1">
                               <button
-                                key={st}
+                                type="button"
+                                onClick={() => setWdObjectionOpenId(null)}
+                                className="px-3 py-1.5 rounded-xl bg-white/10 text-white text-[11px] font-bold"
+                              >
+                                Cancel
+                              </button>
+                              <button
                                 type="button"
                                 disabled={processingWd}
-                                onClick={() => handleUpdateWithdrawal(w, st)}
-                                className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase ${
-                                  st === 'paid'
-                                    ? 'bg-emerald-500 text-[#041B10]'
-                                    : st === 'rejected' || st === 'cancelled'
-                                      ? 'bg-rose-500/25 text-rose-200 border border-rose-400/40'
-                                      : 'bg-white/10 text-white hover:bg-white/20'
-                                }`}
+                                onClick={() => handleUpdateWithdrawal(w, 'objection', wdSelectedObjections)}
+                                className="px-4 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1F1202] text-[11px] font-black disabled:opacity-50"
                               >
-                                Mark {st.replace('_', ' ')}
+                                {processingWd ? 'Sending...' : 'Send Objection & Return Diamonds'}
                               </button>
-                            )
-                          )}
-                        </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

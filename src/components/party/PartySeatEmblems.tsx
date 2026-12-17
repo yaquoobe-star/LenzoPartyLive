@@ -357,3 +357,172 @@ export const StarSeatEmblem: React.FC<StarSeatEmblemProps> = ({
     </div>
   );
 };
+
+interface AnimatedMicSeatEmblemProps {
+  idKey: string;
+  shape: 'square' | 'round';
+  sizeClass: string;
+  occupied?: boolean;
+  speaking?: boolean;
+  speakingLevel?: number;
+  locked?: boolean;
+  requested?: boolean;
+  accent?: 'gold' | 'vip';
+  children?: React.ReactNode;
+}
+
+/**
+ * Animated Tilted Mic seat emblem (selectable in Square or Round frame) alongside the classic Star seats.
+ * Empty seats display a glowing tilted studio condenser microphone with smooth floating tilt + sound-arc pulse.
+ */
+export const AnimatedMicSeatEmblem: React.FC<AnimatedMicSeatEmblemProps> = ({
+  idKey,
+  shape,
+  sizeClass,
+  occupied = false,
+  speaking = false,
+  speakingLevel = 0,
+  locked = false,
+  requested = false,
+  accent = 'gold',
+  children,
+}) => {
+  const isSquare = shape === 'square';
+  const radiusClass = isSquare ? 'rounded-[18px]' : 'rounded-full';
+  const micGradId = `tilted-mic-grad-${idKey}`;
+
+  const frameStyleClass = speaking
+    ? 'border-emerald-300 bg-gradient-to-br from-emerald-400/25 via-[#251149]/80 to-[#120726]/90 shadow-[0_0_18px_rgba(52,211,153,0.55)]'
+    : locked
+      ? 'border-purple-200/25 bg-[#190B33]/65 shadow-inner'
+      : requested
+        ? 'border-emerald-300/80 bg-gradient-to-br from-emerald-500/20 via-purple-800/45 to-[#16092D]/85 shadow-[0_0_14px_rgba(52,211,153,0.4)]'
+        : accent === 'vip'
+          ? 'border-fuchsia-300/80 bg-gradient-to-br from-amber-300/22 via-fuchsia-600/25 to-[#250D48]/85 shadow-[0_4px_14px_rgba(217,70,239,0.3)]'
+          : occupied
+            ? 'border-amber-200/85 bg-gradient-to-br from-amber-300/25 via-purple-600/30 to-[#1A0A36]/90 shadow-[0_4px_14px_rgba(139,32,255,0.32)]'
+            : 'border-amber-300/65 bg-gradient-to-br from-amber-300/20 via-purple-600/24 to-[#16082E]/82 shadow-[0_4px_12px_rgba(12,4,28,0.55)]';
+
+  return (
+    <div
+      data-speaking={speaking ? 'true' : 'false'}
+      data-seat-design={isSquare ? 'mic_square' : 'mic_round'}
+      className={`relative ${sizeClass} flex items-center justify-center shrink-0`}
+    >
+      {/* Concentric Voice Wave Ripples when Talking */}
+      {speaking && (
+        <SpeakingWaveRings
+          tone={accent === 'vip' ? 'vip' : 'emerald'}
+          level={speakingLevel}
+          compact={true}
+        />
+      )}
+
+      {speaking && (
+        <div
+          className={`pointer-events-none absolute inset-0 ${radiusClass} bg-emerald-400/40 blur-md scale-110`}
+        />
+      )}
+
+      {/* Luminous Glassmorphism Square / Round Seat Container */}
+      <div
+        className={`relative z-10 w-[86%] h-[86%] ${radiusClass} border-[2px] backdrop-blur-md flex items-center justify-center overflow-hidden transition-transform duration-150 ${frameStyleClass} ${
+          speaking ? 'scale-[1.05]' : 'group-hover:scale-[1.04]'
+        }`}
+      >
+        {/* Subtle top glossy sheen */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-1/2 bg-gradient-to-b from-white/20 to-transparent"
+        />
+
+        {/* If occupied or locked, render occupant DP or lock icon passed as children */}
+        {occupied || locked ? (
+          <div className="relative z-10 flex items-center justify-center w-full h-full">
+            {children}
+          </div>
+        ) : (
+          /* Empty Seat: Animated Tilted Studio Microphone Emblem */
+          <div className="relative z-10 flex items-center justify-center w-full h-full">
+            <svg
+              viewBox="0 0 64 64"
+              aria-hidden="true"
+              className="w-[72%] h-[72%] animate-tilted-mic-float drop-shadow-[0_2px_6px_rgba(251,191,36,0.45)]"
+            >
+              <defs>
+                <linearGradient id={micGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+                  {requested ? (
+                    <>
+                      <stop offset="0%" stopColor="#6EE7B7" />
+                      <stop offset="100%" stopColor="#10B981" />
+                    </>
+                  ) : accent === 'vip' ? (
+                    <>
+                      <stop offset="0%" stopColor="#FEF08A" />
+                      <stop offset="55%" stopColor="#F0ABFC" />
+                      <stop offset="100%" stopColor="#C026D3" />
+                    </>
+                  ) : (
+                    <>
+                      <stop offset="0%" stopColor="#FEF08A" />
+                      <stop offset="52%" stopColor="#F472B6" />
+                      <stop offset="100%" stopColor="#A855F7" />
+                    </>
+                  )}
+                </linearGradient>
+              </defs>
+
+              {/* Pulsing Sound Waves around tilted mic head */}
+              <path
+                d="M 15 18 Q 10 24 15 30"
+                fill="none"
+                stroke={`url(#${micGradId})`}
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                className="animate-mic-arc-pulse"
+              />
+              <path
+                d="M 49 18 Q 54 24 49 30"
+                fill="none"
+                stroke={`url(#${micGradId})`}
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                className="animate-mic-arc-pulse"
+              />
+
+              {/* Condenser Mic Capsule */}
+              <rect
+                x="23"
+                y="11"
+                width="18"
+                height="26"
+                rx="9"
+                fill={`url(#${micGradId})`}
+                stroke="#FFFFFF"
+                strokeOpacity="0.6"
+                strokeWidth="1.4"
+              />
+              {/* Capsule Acoustic Grille Lines */}
+              <line x1="27" y1="18" x2="37" y2="18" stroke="#1A0A36" strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" />
+              <line x1="26" y1="23" x2="38" y2="23" stroke="#1A0A36" strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" />
+              <line x1="27" y1="28" x2="37" y2="28" stroke="#1A0A36" strokeOpacity="0.55" strokeWidth="1.6" strokeLinecap="round" />
+
+              {/* Mic Cradle Arc */}
+              <path
+                d="M 17 29 A 15 15 0 0 0 47 29"
+                fill="none"
+                stroke={`url(#${micGradId})`}
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
+              {/* Stand Stem & Base */}
+              <line x1="32" y1="44" x2="32" y2="52" stroke={`url(#${micGradId})`} strokeWidth="3" strokeLinecap="round" />
+              <line x1="24" y1="53" x2="40" y2="53" stroke={`url(#${micGradId})`} strokeWidth="3.2" strokeLinecap="round" />
+            </svg>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+

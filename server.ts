@@ -599,7 +599,7 @@ interface ServerPartyRoom {
   backgroundId: string;
   backgroundImage: string;
   seatTheme?: 'default' | 'gold' | 'green';
-  seatDesign?: 'throne' | 'crystal' | 'cyber';
+  seatDesign?: 'star' | 'mic_square' | 'mic_round' | 'throne' | 'crystal' | 'cyber';
   musicState?: ServerPartyMusicState;
   rtcEngine?: RtcEngineId;
   rtcProvider?: RtcProviderSlug;
@@ -1099,9 +1099,14 @@ function serializePartyRoom(room: ServerPartyRoom) {
     backgroundImage: room.backgroundImage || '',
     seatTheme: room.seatTheme || 'default',
     seatDesign:
-      room.seatDesign === 'crystal' || room.seatDesign === 'cyber'
+      room.seatDesign === 'star' ||
+      room.seatDesign === 'mic_square' ||
+      room.seatDesign === 'mic_round' ||
+      room.seatDesign === 'crystal' ||
+      room.seatDesign === 'cyber' ||
+      room.seatDesign === 'throne'
         ? room.seatDesign
-        : 'throne',
+        : 'star',
     musicState: serializePartyMusicState(room),
     rtcEngine: room.rtcEngine || 'AGORA',
     rtcProvider: room.rtcProvider || 'agora',
@@ -4180,8 +4185,8 @@ app.get('/api/users/check_username', (req: Request, res: Response) => {
   const username = String(req.query.username || '').toLowerCase().trim().replace(/^@/, '');
   const userId = String(req.query.userId || '');
 
-  if (!/^[a-z0-9_]{3,20}$/.test(username)) {
-    return res.json({ available: false, message: 'Username must be 3-20 letters, numbers, or underscores.' });
+  if (!/^[a-z0-9_.]{3,30}$/.test(username)) {
+    return res.json({ available: false, message: 'Username must be 3-30 letters, numbers, dots, or underscores.' });
   }
 
   for (const [id, user] of serverUsers.entries()) {

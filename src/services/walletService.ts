@@ -20,6 +20,7 @@ import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { isVerifiedAdminSession } from '../utils/adminAuth';
 import { apiUrl } from '../utils/apiConfig';
 import { notifyAdminsOfEvent, sendPushNotification } from './pushNotificationService';
+import { buildDirectChatId, sendChatMessage } from './firestoreService';
 import {
   INSUFFICIENT_COINS_COMBO_STOPPED_MESSAGE,
   OFFICIAL_DEFAULT_COIN_PACKAGES,
@@ -60,6 +61,7 @@ import {
   CoinSellerAgency,
   UserProfile,
   GiftItem,
+  KycRequestRecord,
 } from '../types';
 
 function economyToWalletSettings(cfg: PlatformEconomyConfig): WalletSettings {
@@ -163,7 +165,112 @@ const LEGACY_PLACEHOLDER_AGENCY_IDS = new Set([
   'agency_gulf_international',
 ]);
 
-const TERMINAL_WITHDRAWAL_STATUSES = new Set<WithdrawalStatus>(['paid', 'rejected', 'cancelled']);
+const TERMINAL_WITHDRAWAL_STATUSES = new Set<WithdrawalStatus>([
+  'paid',
+  'objection',
+  'rejected',
+  'cancelled',
+]);
+
+export const WITHDRAWAL_OBJECTION_PRESETS: string[] = [
+  'KYC Verification Not Completed — Please submit your ID Card & Details in Settings → KYC Verification',
+  'KYC Verification Rejected — Re-upload clear Front & Back ID Card photos in Settings → KYC',
+  'Account Title Does Not Match KYC Full Name — Payout account must match your verified ID name',
+  'Account Number / IBAN Invalid or Mismatched — Update payout account number to match your KYC account',
+  'Active Host / Policy Requirement Incomplete — Complete platform policy criteria before requesting payout',
+];
+
+function normalizeCompareText(val?: string | null): string {
+  return String(val || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
+}
+
+function normalizeAccountDigits(val?: string | null): string {
+  return String(val || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+}
+
+export interface WithdrawalComplianceReport {
+  kycStatus: 'none' | 'pending' | 'approved' | 'rejected';
+  kycVerified: boolean;
+  kycFullName: string;
+  kycAccountNumber: string;
+  kycPhoneNumber: string;
+  issues: string[];
+  hasIssues: boolean;
+}
+
+/**
+ * Evaluates live KYC & Payout Policy compliance for a withdrawal request.
+ * Shared by both user submission (snapshot) and Admin Withdrawal Panel (live diagnostics).
+ */
+export function evaluateWithdrawalCompliance(
+  paymentMethod: WithdrawalRequest['paymentMethod'],
+  paymentDetails: WithdrawalRequest['paymentDetails'],
+  kyc?: KycRequestRecord | null,
+  userProfileKyc?: { kycVerified?: boolean; kycStatus?: 'none' | 'pending' | 'approved' | 'rejected' } | null
+): WithdrawalComplianceReport {
+  const issues: string[] = [];
+  const kycStatus: 'none' | 'pending' | 'approved' | 'rejected' =
+    kyc?.status ||
+    userProfileKyc?.kycStatus ||
+    (userProfileKyc?.kycVerified ? 'approved' : 'none');
+  const kycVerified = kycStatus === 'approved' || Boolean(userProfileKyc?.kycVerified);
+  const kycFullName = String(kyc?.fullName || '').trim();
+  const kycAccountNumber = String(kyc?.accountNumber || '').trim();
+  const kycPhoneNumber = String(kyc?.phoneNumber || '').trim();
+
+  if (kycStatus === 'none') {
+    issues.push('KYC Not Submitted — User has not submitted ID verification in Settings → KYC');
+  } else if (kycStatus === 'pending') {
+    issues.push('KYC Pending Approval — ID Card & KYC details are awaiting Admin verification');
+  } else if (kycStatus === 'rejected') {
+    issues.push(
+      `KYC Rejected${kyc?.rejectionReason ? `: ${kyc.rejectionReason}` : ' — User must re-submit valid KYC documents'}`
+    );
+  }
+
+  const reqTitle = String(paymentDetails?.accountTitle || '').trim();
+  const reqAccount = String(paymentDetails?.accountNumber || '').trim();
+  const reqDigits = reqAccount.replace(/[^0-9]/g, '');
+
+  if (kycFullName && reqTitle && normalizeCompareText(kycFullName) !== normalizeCompareText(reqTitle)) {
+    issues.push(`Account Title Mismatch — Request "${reqTitle}" ≠ KYC Name "${kycFullName}"`);
+  }
+  if (
+    kycAccountNumber &&
+    reqAccount &&
+    normalizeAccountDigits(kycAccountNumber) !== normalizeAccountDigits(reqAccount)
+  ) {
+    issues.push(`Account Number Mismatch — Request "${reqAccount}" ≠ KYC Account "${kycAccountNumber}"`);
+  }
+
+  if (paymentMethod === 'easypaisa' || paymentMethod === 'jazzcash') {
+    if (reqDigits.length !== 11) {
+      issues.push(
+        `Invalid ${paymentMethod === 'easypaisa' ? 'EasyPaisa' : 'JazzCash'} Number — Must be 11 digits (got ${reqDigits.length})`
+      );
+    }
+  } else if (paymentMethod === 'bank_transfer') {
+    if (normalizeAccountDigits(reqAccount).length < 8) {
+      issues.push('Incomplete Bank Account / IBAN — Must be at least 8 characters');
+    }
+  }
+
+  return {
+    kycStatus,
+    kycVerified,
+    kycFullName,
+    kycAccountNumber,
+    kycPhoneNumber,
+    issues,
+    hasIssues: issues.length > 0,
+  };
+}
 
 function generateIdempotencyId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 10);
@@ -381,125 +488,263 @@ export async function deleteCoinSellerAgency(agencyId: string): Promise<{ succes
   }
 }
 
+function isUninitializedZeroWalletStub(data: Record<string, any> | undefined): boolean {
+  if (!data) return true;
+  const coins = Math.max(0, Math.floor(Number(data.walletPurchasedCoins ?? 0)));
+  const purchased = Math.max(0, Math.floor(Number(data.totalCoinsPurchased ?? 0)));
+  const spent = Math.max(0, Math.floor(Number(data.totalCoinsSpent ?? 0)));
+  const refunded = Math.max(0, Math.floor(Number(data.totalRefundedCoins ?? 0)));
+  return coins === 0 && purchased === 0 && spent === 0 && refunded === 0;
+}
+
+function isUninitializedZeroEarningsStub(data: Record<string, any> | undefined): boolean {
+  if (!data) return true;
+  const available = Math.max(0, Math.floor(Number(data.availableEarningsCoins ?? 0)));
+  const pending = Math.max(0, Math.floor(Number(data.pendingWithdrawalCoins ?? 0)));
+  const withdrawn = Math.max(0, Math.floor(Number(data.totalWithdrawnCoins ?? 0)));
+  const converted = Math.max(0, Math.floor(Number(data.totalConvertedToWallet ?? 0)));
+  const giftsCount = Math.max(0, Math.floor(Number(data.totalGiftsCount ?? 0)));
+  const gross = Math.max(0, Math.floor(Number(data.grossGiftCoinsReceived ?? 0)));
+  return (
+    available === 0 &&
+    pending === 0 &&
+    withdrawn === 0 &&
+    converted === 0 &&
+    giftsCount === 0 &&
+    gross === 0
+  );
+}
+
 /**
  * 3. REAL USER COIN WALLET (PURCHASED COINS + TRACKED BONUS COINS)
+ *    Self-healing persistence: NEVER overwrites or zeroes out a user's balance on app updates,
+ *    refreshes, session expiry, or device switches. If wallets/{uid} is missing or an uninitialized
+ *    zero stub while users/{uid}.coins holds the authoritative balance, automatically reconciles
+ *    from users/{uid}.coins.
  */
 export function subscribeUserWallet(
   userId: string,
   onUpdate: (wallet: UserWalletData) => void
 ) {
+  let cancelled = false;
+  let checkedUserRecovery = false;
   const docRef = doc(db, 'wallets', userId);
-  return onSnapshot(
+  const userDocRef = doc(db, 'users', userId);
+
+  const buildWalletPayload = (data: Record<string, any> | undefined, overrideCoins?: number): UserWalletData => {
+    const coins =
+      typeof overrideCoins === 'number'
+        ? Math.max(0, Math.floor(overrideCoins))
+        : Math.max(0, Math.floor(Number(data?.walletPurchasedCoins ?? 0)));
+    return {
+      userId,
+      walletPurchasedCoins: coins,
+      bonusCoinsBalance: Math.max(0, Math.floor(Number(data?.bonusCoinsBalance ?? 0))),
+      totalCoinsPurchased: Math.max(0, Math.floor(Number(data?.totalCoinsPurchased ?? 0))),
+      totalBonusCoinsReceived: Math.max(0, Math.floor(Number(data?.totalBonusCoinsReceived ?? 0))),
+      totalCoinsSpent: Math.max(0, Math.floor(Number(data?.totalCoinsSpent ?? 0))),
+      totalRefundedCoins: Math.max(0, Math.floor(Number(data?.totalRefundedCoins ?? 0))),
+      updatedAt:
+        data?.updatedAt && typeof (data.updatedAt as Timestamp).toDate === 'function'
+          ? (data.updatedAt as Timestamp).toDate().toISOString()
+          : typeof data?.updatedAt === 'string'
+            ? data.updatedAt
+            : new Date().toISOString(),
+    };
+  };
+
+  const unsub = onSnapshot(
     docRef,
     (snap) => {
-      if (snap.exists()) {
-        const data = snap.data();
-        onUpdate({
-          userId,
-          walletPurchasedCoins: Number(data.walletPurchasedCoins ?? 0),
-          bonusCoinsBalance: Number(data.bonusCoinsBalance ?? 0),
-          totalCoinsPurchased: Number(data.totalCoinsPurchased ?? 0),
-          totalBonusCoinsReceived: Number(data.totalBonusCoinsReceived ?? 0),
-          totalCoinsSpent: Number(data.totalCoinsSpent ?? 0),
-          totalRefundedCoins: Number(data.totalRefundedCoins ?? 0),
-          updatedAt:
-            data.updatedAt && typeof (data.updatedAt as Timestamp).toDate === 'function'
-              ? (data.updatedAt as Timestamp).toDate().toISOString()
-              : typeof data.updatedAt === 'string'
-                ? data.updatedAt
-                : new Date().toISOString(),
-        });
-      } else {
-        const initial: UserWalletData = {
-          userId,
-          walletPurchasedCoins: 0,
-          bonusCoinsBalance: 0,
-          totalCoinsPurchased: 0,
-          totalBonusCoinsReceived: 0,
-          totalCoinsSpent: 0,
-          totalRefundedCoins: 0,
-          updatedAt: new Date().toISOString(),
-        };
-        setDoc(docRef, { ...initial, updatedAt: serverTimestamp() }, { merge: true }).catch(console.warn);
-        onUpdate(initial);
+      if (cancelled) return;
+      const exists = snap.exists();
+      const data = exists ? (snap.data() as Record<string, any>) : undefined;
+
+      // Fast path: wallet doc exists and has real balance or transaction history
+      if (exists && !isUninitializedZeroWalletStub(data)) {
+        onUpdate(buildWalletPayload(data));
+        return;
+      }
+
+      // Missing doc or uninitialized zero stub: verify users/{uid}.coins BEFORE emitting 0
+      if (!checkedUserRecovery) {
+        checkedUserRecovery = true;
+        void getDoc(userDocRef)
+          .then((userSnap) => {
+            if (cancelled) return;
+            const userDocCoins = userSnap.exists()
+              ? Math.max(0, Math.floor(Number(userSnap.data()?.coins ?? 0)))
+              : 0;
+            const recovered = buildWalletPayload(data, userDocCoins);
+            onUpdate(recovered);
+
+            // Persist self-healed balance back into wallets/{uid} so all future sessions & devices read it instantly
+            if (!exists || userDocCoins > 0) {
+              setDoc(
+                docRef,
+                {
+                  userId,
+                  walletPurchasedCoins: userDocCoins,
+                  bonusCoinsBalance: recovered.bonusCoinsBalance,
+                  totalCoinsPurchased: recovered.totalCoinsPurchased,
+                  totalBonusCoinsReceived: recovered.totalBonusCoinsReceived,
+                  totalCoinsSpent: recovered.totalCoinsSpent,
+                  totalRefundedCoins: recovered.totalRefundedCoins,
+                  updatedAt: serverTimestamp(),
+                },
+                { merge: true }
+              ).catch((err) => {
+                console.warn('Wallet self-heal sync notice:', err);
+              });
+            }
+          })
+          .catch((err) => {
+            console.warn('Wallet recovery read notice:', err);
+            // Do NOT blindly emit 0 on transient network errors if doc didn't exist yet
+            if (!cancelled && exists) {
+              onUpdate(buildWalletPayload(data));
+            }
+          });
+      } else if (exists) {
+        onUpdate(buildWalletPayload(data));
       }
     },
     (err) => {
       console.warn('Wallet listener notice:', err);
     }
   );
+
+  return () => {
+    cancelled = true;
+    unsub();
+  };
 }
 
 /**
  * 4. REAL HOST DIAMOND EARNINGS WALLET (60% GIFT SHARE -> DIAMONDS ONLY)
+ *    Self-healing persistence: NEVER overwrites or zeroes out a user's Earnings Wallet on updates,
+ *    refreshes, session expiry, or device switches. Reconciles from users/{uid}.diamonds when
+ *    earnings/{uid} is missing or an uninitialized zero stub.
  */
 export function subscribeUserEarnings(
   userId: string,
   onUpdate: (earnings: UserEarningsData) => void
 ) {
+  let cancelled = false;
+  let checkedUserRecovery = false;
   const docRef = doc(db, 'earnings', userId);
-  return onSnapshot(
+  const userDocRef = doc(db, 'users', userId);
+
+  const buildEarningsPayload = (
+    data: Record<string, any> | undefined,
+    overrideDiamonds?: number
+  ): UserEarningsData => {
+    const todayKey = getDayKey();
+    const monthKey = getMonthKey();
+    const available =
+      typeof overrideDiamonds === 'number'
+        ? Math.max(0, Math.floor(overrideDiamonds))
+        : Math.max(0, Math.floor(Number(data?.availableEarningsCoins ?? 0)));
+    const pending = Math.max(0, Math.floor(Number(data?.pendingWithdrawalCoins ?? 0)));
+    const withdrawn = Math.max(0, Math.floor(Number(data?.totalWithdrawnCoins ?? 0)));
+    const computedTotalEarned = Math.max(
+      Math.max(0, Math.floor(Number(data?.totalEarnedDiamonds ?? 0))),
+      available + pending + withdrawn
+    );
+    return {
+      userId,
+      availableEarningsCoins: available,
+      pendingWithdrawalCoins: pending,
+      totalWithdrawnCoins: withdrawn,
+      totalEarnedDiamonds: computedTotalEarned,
+      dailyEarnedDiamonds:
+        data?.lastEarnedDayKey === todayKey ? Math.max(0, Math.floor(Number(data?.dailyEarnedDiamonds ?? 0))) : 0,
+      monthlyEarnedDiamonds:
+        data?.lastEarnedMonthKey === monthKey ? Math.max(0, Math.floor(Number(data?.monthlyEarnedDiamonds ?? 0))) : 0,
+      lastEarnedDayKey: data?.lastEarnedDayKey || todayKey,
+      lastEarnedMonthKey: data?.lastEarnedMonthKey || monthKey,
+      grossGiftCoinsReceived: Math.max(0, Math.floor(Number(data?.grossGiftCoinsReceived ?? 0))),
+      totalCommissionDeducted: Math.max(0, Math.floor(Number(data?.totalCommissionDeducted ?? 0))),
+      totalConvertedToWallet: Math.max(0, Math.floor(Number(data?.totalConvertedToWallet ?? 0))),
+      totalGiftsCount: Math.max(0, Math.floor(Number(data?.totalGiftsCount ?? 0))),
+      updatedAt:
+        data?.updatedAt && typeof (data.updatedAt as Timestamp).toDate === 'function'
+          ? (data.updatedAt as Timestamp).toDate().toISOString()
+          : typeof data?.updatedAt === 'string'
+            ? data.updatedAt
+            : new Date().toISOString(),
+    };
+  };
+
+  const unsub = onSnapshot(
     docRef,
     (snap) => {
-      if (snap.exists()) {
-        const data = snap.data();
-        const todayKey = getDayKey();
-        const monthKey = getMonthKey();
-        const available = Number(data.availableEarningsCoins ?? 0);
-        const pending = Number(data.pendingWithdrawalCoins ?? 0);
-        const withdrawn = Number(data.totalWithdrawnCoins ?? 0);
-        const computedTotalEarned = Math.max(
-          Number(data.totalEarnedDiamonds ?? 0),
-          available + pending + withdrawn
-        );
-        onUpdate({
-          userId,
-          availableEarningsCoins: available,
-          pendingWithdrawalCoins: pending,
-          totalWithdrawnCoins: withdrawn,
-          totalEarnedDiamonds: computedTotalEarned,
-          dailyEarnedDiamonds:
-            data.lastEarnedDayKey === todayKey ? Number(data.dailyEarnedDiamonds ?? 0) : 0,
-          monthlyEarnedDiamonds:
-            data.lastEarnedMonthKey === monthKey ? Number(data.monthlyEarnedDiamonds ?? 0) : 0,
-          lastEarnedDayKey: data.lastEarnedDayKey || todayKey,
-          lastEarnedMonthKey: data.lastEarnedMonthKey || monthKey,
-          grossGiftCoinsReceived: Number(data.grossGiftCoinsReceived ?? 0),
-          totalCommissionDeducted: Number(data.totalCommissionDeducted ?? 0),
-          totalConvertedToWallet: Number(data.totalConvertedToWallet ?? 0),
-          totalGiftsCount: Number(data.totalGiftsCount ?? 0),
-          updatedAt:
-            data.updatedAt && typeof (data.updatedAt as Timestamp).toDate === 'function'
-              ? (data.updatedAt as Timestamp).toDate().toISOString()
-              : typeof data.updatedAt === 'string'
-                ? data.updatedAt
-                : new Date().toISOString(),
-        });
-      } else {
-        const initial: UserEarningsData = {
-          userId,
-          availableEarningsCoins: 0,
-          pendingWithdrawalCoins: 0,
-          totalWithdrawnCoins: 0,
-          totalEarnedDiamonds: 0,
-          dailyEarnedDiamonds: 0,
-          monthlyEarnedDiamonds: 0,
-          lastEarnedDayKey: getDayKey(),
-          lastEarnedMonthKey: getMonthKey(),
-          grossGiftCoinsReceived: 0,
-          totalCommissionDeducted: 0,
-          totalConvertedToWallet: 0,
-          totalGiftsCount: 0,
-          updatedAt: new Date().toISOString(),
-        };
-        setDoc(docRef, { ...initial, updatedAt: serverTimestamp() }, { merge: true }).catch(console.warn);
-        onUpdate(initial);
+      if (cancelled) return;
+      const exists = snap.exists();
+      const data = exists ? (snap.data() as Record<string, any>) : undefined;
+
+      // Fast path: earnings doc exists and has real balance or history
+      if (exists && !isUninitializedZeroEarningsStub(data)) {
+        onUpdate(buildEarningsPayload(data));
+        return;
+      }
+
+      // Missing doc or uninitialized zero stub: verify users/{uid}.diamonds BEFORE emitting 0
+      if (!checkedUserRecovery) {
+        checkedUserRecovery = true;
+        void getDoc(userDocRef)
+          .then((userSnap) => {
+            if (cancelled) return;
+            const userDocDiamonds = userSnap.exists()
+              ? Math.max(0, Math.floor(Number(userSnap.data()?.diamonds ?? 0)))
+              : 0;
+            const recovered = buildEarningsPayload(data, userDocDiamonds);
+            onUpdate(recovered);
+
+            if (!exists || userDocDiamonds > 0) {
+              setDoc(
+                docRef,
+                {
+                  userId,
+                  availableEarningsCoins: userDocDiamonds,
+                  pendingWithdrawalCoins: recovered.pendingWithdrawalCoins,
+                  totalWithdrawnCoins: recovered.totalWithdrawnCoins,
+                  totalEarnedDiamonds: recovered.totalEarnedDiamonds,
+                  dailyEarnedDiamonds: recovered.dailyEarnedDiamonds,
+                  monthlyEarnedDiamonds: recovered.monthlyEarnedDiamonds,
+                  lastEarnedDayKey: recovered.lastEarnedDayKey,
+                  lastEarnedMonthKey: recovered.lastEarnedMonthKey,
+                  grossGiftCoinsReceived: recovered.grossGiftCoinsReceived,
+                  totalCommissionDeducted: recovered.totalCommissionDeducted,
+                  totalConvertedToWallet: recovered.totalConvertedToWallet,
+                  totalGiftsCount: recovered.totalGiftsCount,
+                  updatedAt: serverTimestamp(),
+                },
+                { merge: true }
+              ).catch((err) => {
+                console.warn('Earnings self-heal sync notice:', err);
+              });
+            }
+          })
+          .catch((err) => {
+            console.warn('Earnings recovery read notice:', err);
+            if (!cancelled && exists) {
+              onUpdate(buildEarningsPayload(data));
+            }
+          });
+      } else if (exists) {
+        onUpdate(buildEarningsPayload(data));
       }
     },
     (err) => {
       console.warn('Earnings listener notice:', err);
     }
   );
+
+  return () => {
+    cancelled = true;
+    unsub();
+  };
 }
 
 /**
@@ -713,10 +958,17 @@ export async function processBatchGiftTransaction(
     let txOutcome: BatchGiftSettlementResult | null = null;
     let failedAuditPayload: Omit<FailedGiftTransactionRecord, 'id' | 'createdAt' | 'createdAtMillis'> | null = null;
     let deferredRecipientProfileSyncs: Array<{ uid: string; diamonds: number }> = [];
+    let postCommitRevenueIncrement: {
+      totalAppBeans: number;
+      totalDeduction: number;
+      totalHostDiamonds: number;
+      actualGiftsSent: number;
+    } | null = null;
 
-    try {
+    const executeAtomicGiftTx = async () => {
       await runTransaction(db, async (tx) => {
         deferredRecipientProfileSyncs = [];
+        postCommitRevenueIncrement = null;
         // Execute ALL transactional reads in parallel first (Firestore rule: all reads before writes)
         const recipientEarningsRefs = uniqueRecipients.map((r) => doc(db, 'earnings', r.id));
         const otherRecipientIds = uniqueRecipients
@@ -750,12 +1002,17 @@ export async function processBatchGiftTransaction(
           recipientUserExistsMap.set(uid, Boolean(otherRecipientUserSnaps[i]?.exists()));
         });
 
-        // 1. Authoritative sender wallet balance (STRICT — zero ghost-balance fallback!)
-        const authoritativeSenderBalance = senderSnap.exists()
+        // 1. Authoritative sender wallet balance (self-heals uninitialized zero wallet stubs from users/{uid}.coins)
+        const walletDocCoins = senderSnap.exists()
           ? Math.max(0, Math.floor(Number(senderSnap.data().walletPurchasedCoins ?? 0)))
-          : senderUserSnap.exists()
-            ? Math.max(0, Math.floor(Number(senderUserSnap.data().coins ?? 0)))
-            : 0;
+          : 0;
+        const userDocCoins = senderUserSnap.exists()
+          ? Math.max(0, Math.floor(Number(senderUserSnap.data().coins ?? 0)))
+          : 0;
+        const authoritativeSenderBalance =
+          !senderSnap.exists() || isUninitializedZeroWalletStub(senderSnap.data())
+            ? Math.max(walletDocCoins, userDocCoins)
+            : walletDocCoins;
 
         // 2. Idempotency check: if already processed, return existing settled record cleanly without double-deducting or double-leveling
         if (existingGiftSnap.exists()) {
@@ -1187,19 +1444,14 @@ export async function processBatchGiftTransaction(
           );
         }
 
-        // 7. Credit 40% App Share to App Beans / Revenue Wallet
-        tx.set(
-          platformRevenueRef,
-          {
-            id: 'global',
-            totalBeansEarned: increment(totalAppBeans),
-            totalGiftingCoinsProcessed: increment(plan.totalDeduction),
-            totalHostDiamondsIssued: increment(totalHostDiamonds),
-            totalGiftCount: increment(plan.actualGiftsSent),
-            updatedAt: nowIso,
-          },
-          { merge: true }
-        );
+        // 7. Queue atomic post-commit 40% App Share increment on platform_revenue/global
+        //    (Kept outside runTransaction to completely eliminate global single-doc contention & timeouts during combos)
+        postCommitRevenueIncrement = {
+          totalAppBeans,
+          totalDeduction: plan.totalDeduction,
+          totalHostDiamonds,
+          actualGiftsSent: plan.actualGiftsSent,
+        };
 
         const receiverLabel =
           recipientCount > 1 ? `All Seated (${recipientCount})` : primaryRecipient.name || 'Host';
@@ -1345,6 +1597,67 @@ export async function processBatchGiftTransaction(
           levelUpEvent: settledLevelUpEvent,
         };
       });
+    };
+
+    try {
+      const maxAttempts = 3;
+      let lastTxErr: any = null;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          await executeAtomicGiftTx();
+          lastTxErr = null;
+          break;
+        } catch (attemptErr: any) {
+          lastTxErr = attemptErr;
+          const code = String(attemptErr?.code || '').toLowerCase();
+          const msg = String(attemptErr?.message || '').toLowerCase();
+          const isBusinessErr =
+            attemptErr?.message === 'GIFT_DISABLED' ||
+            attemptErr?.message === 'INVALID_GIFT_PRICE' ||
+            attemptErr?.message === 'INSUFFICIENT_COINS';
+          const isRetryable =
+            !isBusinessErr &&
+            (code.includes('aborted') ||
+              code.includes('unavailable') ||
+              code.includes('deadline') ||
+              code.includes('resource-exhausted') ||
+              code.includes('internal') ||
+              msg.includes('aborted') ||
+              msg.includes('timeout') ||
+              msg.includes('deadline') ||
+              msg.includes('unavailable') ||
+              msg.includes('contention'));
+          if (!isRetryable || attempt >= maxAttempts) {
+            throw attemptErr;
+          }
+          await new Promise((resolve) =>
+            setTimeout(resolve, attempt * 180 + Math.floor(Math.random() * 110))
+          );
+        }
+      }
+      if (lastTxErr) throw lastTxErr;
+
+      // Credit 40% App Beans aggregate counter asynchronously after atomic user settlement succeeds
+      const revenueInc = postCommitRevenueIncrement as {
+        totalAppBeans: number;
+        totalDeduction: number;
+        totalHostDiamonds: number;
+        actualGiftsSent: number;
+      } | null;
+      if (revenueInc && revenueInc.totalDeduction > 0) {
+        setDoc(
+          platformRevenueRef,
+          {
+            id: 'global',
+            totalBeansEarned: increment(revenueInc.totalAppBeans),
+            totalGiftingCoinsProcessed: increment(revenueInc.totalDeduction),
+            totalHostDiamondsIssued: increment(revenueInc.totalHostDiamonds),
+            totalGiftCount: increment(revenueInc.actualGiftsSent),
+            updatedAt: nowIso,
+          },
+          { merge: true }
+        ).catch(() => {});
+      }
 
       // Sync recipient profile diamond counters for large (>5) multi-recipient Select All batches
       if (deferredRecipientProfileSyncs.length > 0) {
@@ -1606,9 +1919,25 @@ export async function convertEarningsToWallet(
         tx.get(userRef),
       ]);
 
-      const availableDiamonds = earningsSnap.exists()
-        ? Number(earningsSnap.data().availableEarningsCoins ?? 0)
+      const earningsDocDiamonds = earningsSnap.exists()
+        ? Math.max(0, Math.floor(Number(earningsSnap.data().availableEarningsCoins ?? 0)))
         : 0;
+      const userDocDiamonds = userSnap.exists()
+        ? Math.max(0, Math.floor(Number(userSnap.data().diamonds ?? 0)))
+        : 0;
+      const pendingWithdrawalDiamonds = earningsSnap.exists()
+        ? Math.max(0, Math.floor(Number(earningsSnap.data().pendingWithdrawalCoins ?? 0)))
+        : 0;
+      if (pendingWithdrawalDiamonds > 0) {
+        throw new Error(
+          `Exchange locked: ${pendingWithdrawalDiamonds.toLocaleString()} Diamonds are currently held for your pending withdrawal request. Diamond-to-Coin exchange unlocks once Admin approves or returns your request.`
+        );
+      }
+
+      const availableDiamonds =
+        !earningsSnap.exists() || isUninitializedZeroEarningsStub(earningsSnap.data())
+          ? Math.max(earningsDocDiamonds, userDocDiamonds)
+          : earningsDocDiamonds;
       if (availableDiamonds < amount) {
         throw new Error(
           `Insufficient available Diamonds. You have ${availableDiamonds.toLocaleString()} Diamonds.`
@@ -1618,9 +1947,16 @@ export async function convertEarningsToWallet(
       const prevConverted = earningsSnap.exists()
         ? Number(earningsSnap.data().totalConvertedToWallet ?? 0)
         : 0;
-      const existingWalletCoins = walletSnap.exists()
+      const walletDocCoins = walletSnap.exists()
         ? Math.max(0, Math.floor(Number(walletSnap.data().walletPurchasedCoins ?? 0)))
         : 0;
+      const userDocCoins = userSnap.exists()
+        ? Math.max(0, Math.floor(Number(userSnap.data().coins ?? 0)))
+        : 0;
+      const existingWalletCoins =
+        !walletSnap.exists() || isUninitializedZeroWalletStub(walletSnap.data())
+          ? Math.max(walletDocCoins, userDocCoins)
+          : walletDocCoins;
 
       const coinsReceived = amount; // Exact 1:1 Diamonds -> Gifting Coins
       finalDiamonds = availableDiamonds - amount;
@@ -1875,6 +2211,20 @@ export async function requestWithdrawal(
       // Fallback to identical shared engine
     }
 
+    // Best-effort read of user's KYC record for compliance snapshot shown to Admin
+    let liveKycRecord: KycRequestRecord | null = null;
+    try {
+      const kycSnap = await getDoc(doc(db, 'kyc_requests', userId));
+      if (kycSnap.exists()) {
+        liveKycRecord = {
+          ...(kycSnap.data() as KycRequestRecord),
+          uid: kycSnap.id,
+        };
+      }
+    } catch {
+      // Non-fatal: Admin panel also performs live KYC diagnostics
+    }
+
     const nowMillis = Date.now();
     const nowDisplay = new Date(nowMillis).toLocaleString();
     const earningsRef = doc(db, 'earnings', userId);
@@ -1885,12 +2235,30 @@ export async function requestWithdrawal(
     await runTransaction(db, async (tx) => {
       const earningsSnap = await tx.get(earningsRef);
       const userSnap = await tx.get(userRef);
-      const available = earningsSnap.exists() ? Number(earningsSnap.data().availableEarningsCoins || 0) : 0;
-      const pending = earningsSnap.exists() ? Number(earningsSnap.data().pendingWithdrawalCoins || 0) : 0;
+      const eData = earningsSnap.exists() ? (earningsSnap.data() as Record<string, any>) : null;
+      const uData = userSnap.exists() ? (userSnap.data() as Record<string, any>) : null;
+      const userProfileDiamonds = uData ? Math.max(0, Math.floor(Number(uData.diamonds || 0))) : 0;
+      const available =
+        !eData || isUninitializedZeroEarningsStub(eData)
+          ? userProfileDiamonds
+          : Math.max(0, Math.floor(Number(eData.availableEarningsCoins || 0)));
+      const pending = eData ? Math.max(0, Math.floor(Number(eData.pendingWithdrawalCoins || 0))) : 0;
+      const prevTotalEarned = eData ? Math.max(0, Math.floor(Number(eData.totalEarnedCoins || 0))) : 0;
+
+      if (pending > 0) {
+        throw new Error(
+          `You already have a pending withdrawal (${pending.toLocaleString()} Diamonds held). Please wait for Admin approval or response before submitting another request.`
+        );
+      }
 
       if (available < diamondsReq) {
         throw new Error(`Insufficient available Diamonds. Available: ${available.toLocaleString()} Diamonds.`);
       }
+
+      const compliance = evaluateWithdrawalCompliance(paymentMethod, paymentDetails, liveKycRecord, {
+        kycVerified: Boolean(uData?.kycVerified),
+        kycStatus: (uData?.kycStatus as 'none' | 'pending' | 'approved' | 'rejected') || undefined,
+      });
 
       const newAvailable = available - diamondsReq;
       const newPending = pending + diamondsReq;
@@ -1901,13 +2269,14 @@ export async function requestWithdrawal(
           userId,
           availableEarningsCoins: newAvailable,
           pendingWithdrawalCoins: newPending,
+          totalEarnedCoins: Math.max(prevTotalEarned, available),
           updatedAt: serverTimestamp(),
         },
         { merge: true }
       );
       tx.set(userRef, { diamonds: newAvailable }, { merge: true });
 
-      const userDisplayId = userSnap.exists() ? String(userSnap.data().displayId || '') : '';
+      const userDisplayId = uData ? String(uData.displayId || '') : '';
       const reqData: WithdrawalRequest = {
         id: idempotencyKey,
         userId,
@@ -1937,6 +2306,11 @@ export async function requestWithdrawal(
         requestedAt: nowDisplay,
         requestedAtMillis: nowMillis,
         updatedAt: nowDisplay,
+        kycVerifiedAtSubmit: compliance.kycVerified,
+        kycStatusAtSubmit: compliance.kycStatus,
+        ...(compliance.kycFullName ? { kycSubmittedName: compliance.kycFullName } : {}),
+        ...(compliance.kycAccountNumber ? { kycSubmittedAccountNumber: compliance.kycAccountNumber } : {}),
+        complianceIssues: compliance.issues,
       };
 
       tx.set(reqDocRef, reqData);
@@ -2000,7 +2374,8 @@ export async function adminUpdateWithdrawalStatus(
   request: WithdrawalRequest,
   newStatus: WithdrawalStatus,
   adminRemarks: string = '',
-  paymentReference: string = ''
+  paymentReference: string = '',
+  objectionIssues: string[] = []
 ): Promise<{ success: boolean; error?: string }> {
   try {
     if (!isVerifiedAdminSession()) {
@@ -2153,8 +2528,8 @@ export async function adminUpdateWithdrawalStatus(
             );
           }
         }
-      } else if (newStatus === 'rejected' || newStatus === 'cancelled') {
-        // Atomically return reserved Diamonds to Host's available Diamond Earnings Wallet
+      } else if (newStatus === 'objection' || newStatus === 'rejected' || newStatus === 'cancelled') {
+        // Atomically return held Diamonds to Host's available Diamond Earnings Wallet (unlocks exchange & re-request)
         const newPending = Math.max(0, pending - liveReq.coinsRequested);
         const newAvailable = available + liveReq.coinsRequested;
 
@@ -2170,12 +2545,27 @@ export async function adminUpdateWithdrawalStatus(
         );
         tx.set(userRef, { diamonds: newAvailable }, { merge: true });
 
-        const reqPatch = {
+        const cleanObjectionIssues = Array.isArray(objectionIssues)
+          ? objectionIssues.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 10)
+          : [];
+        const defaultRemarks =
+          newStatus === 'objection'
+            ? cleanObjectionIssues.length > 0
+              ? `Objection raised: ${cleanObjectionIssues.join('; ')}. Please complete requirements and submit a new withdrawal request.`
+              : 'Withdrawal returned with Admin Objection. Please complete KYC / policy requirements and submit again.'
+            : `Request ${newStatus}. Diamonds returned to your Earnings Wallet.`;
+
+        const reqPatch: Record<string, any> = {
           status: newStatus,
-          adminRemarks: adminRemarks.trim() || `Request ${newStatus}. Diamonds returned to your Earnings Wallet.`,
+          adminRemarks: adminRemarks.trim() || defaultRemarks,
           processedByAdmin: adminEmail,
           updatedAt: nowDisplay,
         };
+        if (newStatus === 'objection') {
+          reqPatch.objectionIssues = cleanObjectionIssues;
+          reqPatch.objectionMessage = adminRemarks.trim() || defaultRemarks;
+          reqPatch.objectionSentAt = nowIso;
+        }
         tx.update(reqRef, reqPatch);
         if (userWithdrawSnap.exists()) {
           tx.update(userWithdrawRef, reqPatch);
@@ -2190,7 +2580,10 @@ export async function adminUpdateWithdrawalStatus(
           amount: liveReq.coinsRequested,
           pkrAmount: liveReq.finalPayablePkr,
           status: 'completed',
-          description: `Withdrawal #${liveReq.id.slice(-6).toUpperCase()} ${newStatus}: +${liveReq.coinsRequested.toLocaleString()} Diamonds restored`,
+          description:
+            newStatus === 'objection'
+              ? `Withdrawal #${liveReq.id.slice(-6).toUpperCase()} returned (Admin Objection): +${liveReq.coinsRequested.toLocaleString()} Diamonds restored`
+              : `Withdrawal #${liveReq.id.slice(-6).toUpperCase()} ${newStatus}: +${liveReq.coinsRequested.toLocaleString()} Diamonds restored`,
           timestamp: nowDisplay,
           timestampMillis: nowMillis,
           referenceId: liveReq.id,
@@ -2222,39 +2615,124 @@ export async function adminUpdateWithdrawalStatus(
         targetId: liveReq.id,
         targetLabel: `${liveReq.userName} (${liveReq.coinsRequested.toLocaleString()} 💎 -> PKR ${liveReq.finalPayablePkr.toLocaleString()})`,
         previousValue: { status: liveReq.status },
-        newValue: { status: newStatus, paymentReference: resolvedRef },
+        newValue: {
+          status: newStatus,
+          paymentReference: resolvedRef,
+          ...(objectionIssues.length > 0 ? { objectionIssues } : {}),
+        },
         reason: adminRemarks.trim() || `Updated withdrawal status to ${newStatus}`,
         createdAt: nowIso,
         createdAtMillis: nowMillis,
       });
     });
 
-    // Notify host in real time of withdrawal lifecycle update
+    // Notify host in real time of withdrawal lifecycle update (Push Notification + Official Inbox Message)
     const statusLabelMap: Record<WithdrawalStatus, string> = {
       pending: 'Pending',
       under_review: 'Under Review',
       approved: 'Approved',
       processing: 'Processing',
-      paid: 'Paid ✅',
+      paid: 'Approved & Paid ✅',
+      objection: 'Objection — Action Required ⚠️',
       rejected: 'Rejected (Diamonds Refunded)',
       cancelled: 'Cancelled (Diamonds Refunded)',
     };
     const statusLabel = statusLabelMap[newStatus] || newStatus;
+    const cleanObjectionList = Array.isArray(objectionIssues)
+      ? objectionIssues.map((s) => String(s || '').trim()).filter(Boolean)
+      : [];
+    const reqShort = `#${request.id.slice(-6).toUpperCase()}`;
+
     void sendPushNotification({
       targetUserId: request.userId,
       type: 'wallet',
       title: `💸 Withdrawal ${statusLabel}`,
       message:
         newStatus === 'paid'
-          ? `PKR ${request.finalPayablePkr.toLocaleString()} has been paid out for ${request.coinsRequested.toLocaleString()} Diamonds.${paymentReference ? ` Ref: ${paymentReference}` : ''}`
-          : newStatus === 'rejected' || newStatus === 'cancelled'
-            ? `Your ${request.coinsRequested.toLocaleString()} Diamonds have been returned to your available balance.${adminRemarks ? ` Note: ${adminRemarks}` : ''}`
-            : `Your withdrawal of PKR ${request.finalPayablePkr.toLocaleString()} is now ${statusLabel}.${adminRemarks ? ` ${adminRemarks}` : ''}`,
+          ? `Approved & Paid! 💎 ${request.coinsRequested.toLocaleString()} Diamonds deducted from Earnings. Net PKR ${request.finalPayablePkr.toLocaleString()} sent via ${request.paymentDetails.bankOrProviderName}.${paymentReference ? ` Ref: ${paymentReference}` : ''}`
+          : newStatus === 'objection'
+            ? `Admin raised an objection on withdrawal ${reqShort}. Your 💎 ${request.coinsRequested.toLocaleString()} Diamonds have been returned. Check your Inbox to complete requirements and submit again.`
+            : newStatus === 'rejected' || newStatus === 'cancelled'
+              ? `Your ${request.coinsRequested.toLocaleString()} Diamonds have been returned to your available balance.${adminRemarks ? ` Note: ${adminRemarks}` : ''}`
+              : `Your withdrawal of PKR ${request.finalPayablePkr.toLocaleString()} is now ${statusLabel}.${adminRemarks ? ` ${adminRemarks}` : ''}`,
       actionType: 'open_wallet',
       targetId: request.id,
-      priority: newStatus === 'paid' || newStatus === 'rejected' ? 'high' : 'normal',
+      priority:
+        newStatus === 'paid' || newStatus === 'objection' || newStatus === 'rejected' ? 'high' : 'normal',
       eventKey: `wd_${newStatus}`,
     });
+
+    // Send Official Inbox Direct Message so the user sees exact approval / objection / policy details in Chat Inbox
+    if (
+      adminUid &&
+      adminUid !== request.userId &&
+      (newStatus === 'paid' || newStatus === 'approved' || newStatus === 'objection' || newStatus === 'rejected')
+    ) {
+      try {
+        const chatId = buildDirectChatId(adminUid, request.userId);
+        let inboxText = '';
+        if (newStatus === 'paid') {
+          inboxText = [
+            `✅ Withdrawal Approved & Paid (${reqShort})`,
+            `Your withdrawal request has been approved and processed by Lenzo Party Official.`,
+            `• Diamonds Deducted: 💎 ${request.coinsRequested.toLocaleString()} Diamonds (cut from Diamond Earnings)`,
+            `• Net Payout: PKR ${request.finalPayablePkr.toLocaleString()}`,
+            `• Payout Account: ${request.paymentDetails.bankOrProviderName} — ${request.paymentDetails.accountTitle} (${request.paymentDetails.accountNumber})`,
+            paymentReference.trim() ? `• Payment Reference: ${paymentReference.trim()}` : '',
+            adminRemarks.trim() ? `• Admin Note: ${adminRemarks.trim()}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n');
+        } else if (newStatus === 'objection') {
+          const issuesLines =
+            cleanObjectionList.length > 0
+              ? cleanObjectionList.map((item) => `• ${item}`).join('\n')
+              : '• Required KYC / Payout Policy criteria incomplete';
+          inboxText = [
+            `⚠️ Withdrawal Objection — Action Required (${reqShort})`,
+            `Your withdrawal request for 💎 ${request.coinsRequested.toLocaleString()} Diamonds (Net PKR ${request.finalPayablePkr.toLocaleString()}) has been returned with the following objections:`,
+            issuesLines,
+            adminRemarks.trim() ? `\nAdmin Instructions: ${adminRemarks.trim()}` : '',
+            `\n💎 Your ${request.coinsRequested.toLocaleString()} Diamonds have been returned to your Earnings Wallet. Please complete the required KYC / policy steps above and submit a new withdrawal request.`,
+          ]
+            .filter(Boolean)
+            .join('\n');
+        } else if (newStatus === 'rejected') {
+          inboxText = [
+            `❌ Withdrawal Request Rejected (${reqShort})`,
+            `Your withdrawal request for 💎 ${request.coinsRequested.toLocaleString()} Diamonds could not be approved.`,
+            adminRemarks.trim() ? `Reason: ${adminRemarks.trim()}` : '',
+            `💎 Your ${request.coinsRequested.toLocaleString()} Diamonds have been restored to your Earnings Wallet.`,
+          ]
+            .filter(Boolean)
+            .join('\n');
+        } else if (newStatus === 'approved') {
+          inboxText = [
+            `✅ Withdrawal Approved (${reqShort})`,
+            `Your withdrawal request for 💎 ${request.coinsRequested.toLocaleString()} Diamonds (Net PKR ${request.finalPayablePkr.toLocaleString()}) has been approved and is queued for final transfer.`,
+            adminRemarks.trim() ? `Admin Note: ${adminRemarks.trim()}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n');
+        }
+
+        if (inboxText) {
+          await sendChatMessage(chatId, {
+            senderId: adminUid,
+            senderName: 'Lenzo Party Official',
+            senderAvatar: '',
+            recipientId: request.userId,
+            recipientName: request.userName || 'Host',
+            recipientAvatar: '',
+            recipientDisplayId: request.userDisplayId || '',
+            type: 'text',
+            text: inboxText,
+          });
+        }
+      } catch {
+        // Non-fatal: financial transaction already committed atomically
+      }
+    }
 
     // If paid and linked to a Host Agency with commission > 0, notify the Agency owner too
     if (newStatus === 'paid' && request.agencyOwnerUid && (request.agencyCommissionPkr || 0) > 0) {

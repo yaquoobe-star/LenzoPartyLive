@@ -136,11 +136,22 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const wasOpenRef = useRef<boolean>(false);
 
+  // Hydrate form ONLY when modal opens (false -> true), never wiping user edits or staged photos
+  // when Firestore onSnapshot refreshes currentUser in the background or when Android resumes from gallery picker!
   useEffect(() => {
-    if (isOpen) {
+    if (isOpen && !wasOpenRef.current) {
+      wasOpenRef.current = true;
       setDisplayName(currentUser.name || '');
-      setUsername(currentUser.username || '');
+      const initialHandle = (currentUser.username || '').trim();
+      setUsername(
+        initialHandle
+          ? initialHandle.startsWith('@')
+            ? initialHandle
+            : `@${initialHandle}`
+          : `@${(currentUser.displayId || 'lenzouser').toLowerCase().replace(/[^a-z0-9_]/g, '')}`
+      );
       setBio(currentUser.bio || '');
       setAvatarUrl(currentUser.avatar || '');
       setCoverUrl(currentUser.coverImage || '');
@@ -152,37 +163,48 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       setShowOnlineStatus(currentUser.showOnlineStatus ?? true);
       setStagedAvatarFile(null);
       setStagedCoverFile(null);
-      setUsernameStatus('idle');
+      setStagedPhotoUrl(null);
+      setIsCroppingOpen(false);
+      setUsernameStatus('available');
       setUsernameErrorText(null);
       setErrorMessage(null);
       setSuccessMessage(null);
       setUploadProgressText(null);
+      setIsLoading(false);
+    } else if (!isOpen && wasOpenRef.current) {
+      wasOpenRef.current = false;
     }
   }, [isOpen, currentUser]);
 
-  // Live username uniqueness check
+  // Live username uniqueness check (only when user actually edits their username)
   useEffect(() => {
+    if (!isOpen) return;
     const clean = username.trim().toLowerCase().replace(/^@/, '');
+    const originalClean = (currentUser.username || '').trim().toLowerCase().replace(/^@/, '');
+
     if (!clean) {
       setUsernameStatus('idle');
+      setUsernameErrorText(null);
       return;
     }
 
-    if (clean === (currentUser.username || '').toLowerCase().replace(/^@/, '')) {
+    if (clean === originalClean) {
       setUsernameStatus('available');
       setUsernameErrorText(null);
       return;
     }
 
-    if (!/^[a-z0-9_]{3,20}$/.test(clean)) {
+    if (!/^[a-z0-9_.]{3,30}$/.test(clean)) {
       setUsernameStatus('invalid');
-      setUsernameErrorText('Must be 3-20 letters, numbers, or underscores.');
+      setUsernameErrorText('Must be 3-30 letters, numbers, dots, or underscores.');
       return;
     }
 
+    let cancelled = false;
     setUsernameStatus('checking');
     const timer = setTimeout(async () => {
       const res = await profileService.isUsernameAvailable(clean, currentUser.id);
+      if (cancelled) return;
       if (res.available) {
         setUsernameStatus('available');
         setUsernameErrorText(null);
@@ -192,8 +214,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       }
     }, 350);
 
-    return () => clearTimeout(timer);
-  }, [username, currentUser.id, currentUser.username]);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isOpen, username, currentUser.id, currentUser.username]);
 
   if (!isOpen) return null;
 
@@ -202,11 +227,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMessage('Profile photo must be 5MB or smaller.');
+    if (file.size > 20 * 1024 * 1024) {
+      setErrorMessage('Profile photo must be 20MB or smaller.');
       return;
     }
-    if (!file.type.startsWith('image/')) {
+    if (file.type && !file.type.startsWith('image/')) {
       setErrorMessage('Please select a valid image (PNG, JPG, WEBP).');
       return;
     }
@@ -228,11 +253,11 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
   const handleCoverFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMessage('Cover photo must be 5MB or smaller.');
+    if (file.size > 20 * 1024 * 1024) {
+      setErrorMessage('Cover photo must be 20MB or smaller.');
       return;
     }
-    if (!file.type.startsWith('image/')) {
+    if (file.type && !file.type.startsWith('image/')) {
       setErrorMessage('Please select a valid image (PNG, JPG, WEBP).');
       return;
     }
@@ -249,36 +274,84 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     e.target.value = '';
   };
 
+  const handleCancelCrop = () => {
+    setIsCroppingOpen(false);
+    setStagedPhotoUrl(null);
+    setStagedAvatarFile(null);
+    setPhotoZoom(1);
+  };
+
   const handleConfirmCroppedPhoto = () => {
-    if (stagedPhotoUrl) {
-      setAvatarUrl(stagedPhotoUrl);
-      setIsCroppingOpen(false);
-      setStagedPhotoUrl(null);
+    if (!stagedPhotoUrl) return;
+    const srcUrl = stagedPhotoUrl;
+    const zoom = Math.max(1, Math.min(2, photoZoom));
+
+    // Render cropped/zoomed square avatar into a clean JPEG blob when zoomed so zoom is preserved
+    if (zoom > 1.02 && typeof Image !== 'undefined' && typeof document !== 'undefined') {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const outSize = 360;
+          const canvas = document.createElement('canvas');
+          canvas.width = outSize;
+          canvas.height = outSize;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            const minSide = Math.min(img.width || outSize, img.height || outSize);
+            const cropSize = minSide / zoom;
+            const sx = ((img.width || outSize) - cropSize) / 2;
+            const sy = ((img.height || outSize) - cropSize) / 2;
+            ctx.drawImage(img, sx, sy, cropSize, cropSize, 0, 0, outSize, outSize);
+            const previewUrl = canvas.toDataURL('image/jpeg', 0.85);
+            setAvatarUrl(previewUrl);
+            canvas.toBlob(
+              (blob) => {
+                if (blob) setStagedAvatarFile(blob);
+              },
+              'image/jpeg',
+              0.85
+            );
+          } else {
+            setAvatarUrl(srcUrl);
+          }
+        } catch {
+          setAvatarUrl(srcUrl);
+        }
+      };
+      img.onerror = () => setAvatarUrl(srcUrl);
+      img.src = srcUrl;
+    } else {
+      setAvatarUrl(srcUrl);
     }
+
+    setIsCroppingOpen(false);
+    setStagedPhotoUrl(null);
   };
 
   const validateInputs = async (): Promise<boolean> => {
     setErrorMessage(null);
 
     const trimmedName = displayName.trim();
-    if (trimmedName.length < 2 || trimmedName.length > 30) {
-      setErrorMessage('Display Name must be between 2 and 30 characters.');
+    if (trimmedName.length < 2 || trimmedName.length > 60) {
+      setErrorMessage('Display Name must be between 2 and 60 characters.');
       return false;
     }
 
+    const originalClean = (currentUser.username || '').trim().toLowerCase().replace(/^@/, '');
     const cleanUsername = username.trim().replace(/^@/, '');
-    if (!/^[a-zA-Z0-9_]{3,20}$/.test(cleanUsername)) {
-      setErrorMessage('Username must be 3-20 characters using only letters, numbers, or underscores.');
-      return false;
-    }
+    const usernameChanged = cleanUsername.toLowerCase() !== originalClean;
 
-    const check = await profileService.isUsernameAvailable(cleanUsername, currentUser.id);
-    if (
-      !check.available &&
-      cleanUsername.toLowerCase() !== (currentUser.username || '').toLowerCase().replace(/^@/, '')
-    ) {
-      setErrorMessage(check.message || 'Username already taken. Please choose another.');
-      return false;
+    if (usernameChanged) {
+      if (!/^[a-zA-Z0-9_.]{3,30}$/.test(cleanUsername)) {
+        setErrorMessage('Username must be 3-30 characters using only letters, numbers, dots, or underscores.');
+        return false;
+      }
+
+      const check = await profileService.isUsernameAvailable(cleanUsername, currentUser.id);
+      if (!check.available) {
+        setErrorMessage(check.message || 'Username already taken. Please choose another.');
+        return false;
+      }
     }
 
     if (bio.length > 200) {
@@ -291,38 +364,49 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const isValid = await validateInputs();
-    if (!isValid) return;
+    if (isLoading) return;
 
     setIsLoading(true);
     setErrorMessage(null);
-    setUploadProgressText(null);
+    setSuccessMessage(null);
+    setUploadProgressText('Validating changes...');
 
     try {
+      const isValid = await validateInputs();
+      if (!isValid) {
+        setIsLoading(false);
+        setUploadProgressText(null);
+        return;
+      }
+
       let finalAvatarUrl = avatarUrl || currentUser.avatar;
       let finalCoverUrl = coverUrl;
 
       if (stagedAvatarFile) {
-        setUploadProgressText('Uploading profile photo...');
+        setUploadProgressText('Optimizing & uploading profile photo...');
         finalAvatarUrl = await uploadUserImage(stagedAvatarFile, 'avatars', (pct) => {
           setUploadProgressText(`Uploading profile photo (${pct}%)...`);
         });
       }
 
       if (stagedCoverFile) {
-        setUploadProgressText('Uploading cover banner...');
+        setUploadProgressText('Optimizing & uploading cover banner...');
         finalCoverUrl = await uploadUserImage(stagedCoverFile, 'covers', (pct) => {
           setUploadProgressText(`Uploading cover banner (${pct}%)...`);
         });
       }
 
-      setUploadProgressText('Saving profile...');
-      const cleanHandle = username.trim().replace(/^@/, '');
+      setUploadProgressText('Saving profile to cloud...');
+      const cleanHandle =
+        username.trim().replace(/^@/, '') ||
+        (currentUser.username || '').trim().replace(/^@/, '') ||
+        (currentUser.displayId || 'lenzouser').toLowerCase();
+
       const updatedProfile: UserProfile = {
         ...currentUser,
-        name: displayName.trim(),
-        username: `@${cleanHandle}`,
-        bio: bio.trim(),
+        name: displayName.trim().slice(0, 60),
+        username: `@${cleanHandle.slice(0, 30)}`,
+        bio: bio.trim().slice(0, 200),
         avatar: finalAvatarUrl,
         coverImage: finalCoverUrl,
         gender,
@@ -334,6 +418,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
       };
 
       await onSaveProfile(updatedProfile);
+      setStagedAvatarFile(null);
+      setStagedCoverFile(null);
       setIsLoading(false);
       setUploadProgressText(null);
       setSuccessMessage('Profile saved and synced!');
@@ -345,7 +431,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
     } catch (err: any) {
       setIsLoading(false);
       setUploadProgressText(null);
-      setErrorMessage(err?.message || 'Failed to save profile changes.');
+      setErrorMessage(err?.message || 'Failed to save profile changes. Please try again.');
     }
   };
 
@@ -403,7 +489,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={() => setIsCroppingOpen(false)}
+                  onClick={handleCancelCrop}
                   className="w-8 h-8 rounded-full bg-white/10 text-white flex items-center justify-center"
                 >
                   <X className="w-4 h-4" />
@@ -441,7 +527,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsCroppingOpen(false)}
+                  onClick={handleCancelCrop}
                   className="flex-1 py-2.5 rounded-xl bg-white/10 text-white text-xs font-bold"
                 >
                   Cancel
@@ -624,7 +710,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
             <input
               type="text"
               value={displayName}
-              maxLength={30}
+              maxLength={60}
               onChange={(e) => setDisplayName(e.target.value)}
               placeholder="Your public display name"
               className="w-full bg-[#090611] border border-white/10 focus:border-[#FA26A0] rounded-xl px-4 py-2.5 text-sm text-white outline-none"
@@ -651,7 +737,7 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
             <input
               type="text"
               value={username}
-              maxLength={21}
+              maxLength={31}
               onChange={(e) => {
                 let val = e.target.value;
                 if (val && !val.startsWith('@')) val = `@${val}`;
@@ -784,37 +870,45 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({
         </form>
 
         {/* Footer CTA */}
-        <div className="p-4 bg-[#140B24] border-t border-white/[0.08] flex items-center justify-between gap-3">
-          <span className="text-[11px] text-[#B9AECF] truncate">
-            {uploadProgressText || 'Changes sync instantly to your account'}
-          </span>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={isLoading}
-              className="px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-white text-xs font-bold"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={isLoading || usernameStatus === 'taken' || usernameStatus === 'checking'}
-              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] text-white text-xs font-extrabold shadow-lg shadow-[#8B20FF]/25 active:scale-95 transition-transform flex items-center gap-1.5 disabled:opacity-50"
-            >
-              {isLoading ? (
-                <>
-                  <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Saving...</span>
-                </>
-              ) : (
-                <>
-                  <Check className="w-4 h-4" />
-                  <span>Save Changes</span>
-                </>
-              )}
-            </button>
+        <div className="p-4 bg-[#140B24] border-t border-white/[0.08] space-y-2.5">
+          {errorMessage && (
+            <div className="p-2.5 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-200 text-[11px] font-semibold flex items-center gap-2">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[11px] text-[#B9AECF] truncate">
+              {uploadProgressText || 'Changes sync instantly to your account'}
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={isLoading}
+                className="px-4 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] text-white text-xs font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={isLoading || usernameStatus === 'taken'}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#8B20FF] to-[#FA26A0] text-white text-xs font-extrabold shadow-lg shadow-[#8B20FF]/25 active:scale-95 transition-transform flex items-center gap-1.5 disabled:opacity-50"
+              >
+                {isLoading ? (
+                  <>
+                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-4 h-4" />
+                    <span>Save Changes</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       </div>

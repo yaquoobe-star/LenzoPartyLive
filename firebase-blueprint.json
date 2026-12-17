@@ -118,6 +118,20 @@
           "description": "Up to 3 equipped independent achievement badge IDs",
           "items": { "type": "string" }
         },
+        "kycVerified": {
+          "type": "boolean",
+          "description": "Whether Admin has approved user's KYC identity & payout account verification"
+        },
+        "kycStatus": {
+          "type": "string",
+          "enum": ["none", "pending", "approved", "rejected"],
+          "description": "Current KYC review status for this account"
+        },
+        "kycVerifiedAt": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "ISO timestamp when Admin approved user's KYC verification"
+        },
         "isVIP": {
           "type": "boolean",
           "description": "Whether user has unlocked VIP status (Lv 8+)"
@@ -492,7 +506,7 @@
     },
     "WithdrawalRequest": {
       "title": "WithdrawalRequest",
-      "description": "Payout request submitted by a creator",
+      "description": "Payout request submitted by a creator with KYC compliance snapshot and Admin objection workflow",
       "type": "object",
       "properties": {
         "userId": { "type": "string", "maxLength": 128 },
@@ -503,8 +517,16 @@
         "feeAmountPkr": { "type": "number" },
         "finalPayablePkr": { "type": "number" },
         "paymentMethod": { "type": "string", "enum": ["bank_transfer", "jazzcash", "easypaisa", "cash_pickup"] },
-        "status": { "type": "string", "enum": ["pending", "under_review", "approved", "processing", "paid", "rejected", "cancelled"] },
-        "requestedAt": { "type": "string" }
+        "status": { "type": "string", "enum": ["pending", "under_review", "approved", "processing", "paid", "objection", "rejected", "cancelled"] },
+        "requestedAt": { "type": "string" },
+        "kycVerifiedAtSubmit": { "type": "boolean" },
+        "kycStatusAtSubmit": { "type": "string", "enum": ["none", "pending", "approved", "rejected"] },
+        "kycSubmittedName": { "type": "string", "maxLength": 120 },
+        "kycSubmittedAccountNumber": { "type": "string", "maxLength": 80 },
+        "complianceIssues": { "type": "array", "items": { "type": "string" } },
+        "objectionIssues": { "type": "array", "items": { "type": "string" } },
+        "objectionMessage": { "type": "string", "maxLength": 1000 },
+        "objectionSentAt": { "type": "string" }
       },
       "required": ["userId", "coinsRequested", "paymentMethod", "status"]
     },
@@ -1533,6 +1555,31 @@
         "createdAtMillis": { "type": "number" }
       },
       "required": ["id", "actorUid", "actorName", "actorRole", "targetUid", "targetName", "actionType", "reason", "createdAt", "createdAtMillis"]
+    },
+    "KycRequest": {
+      "title": "KycRequest",
+      "description": "User KYC identity & payout account verification submission reviewed by Super Admin",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayId": { "type": "string", "maxLength": 32 },
+        "userName": { "type": "string", "maxLength": 80 },
+        "username": { "type": "string", "maxLength": 50 },
+        "userEmail": { "type": "string", "maxLength": 120 },
+        "userAvatar": { "type": "string", "maxLength": 1500 },
+        "fullName": { "type": "string", "maxLength": 80 },
+        "phoneNumber": { "type": "string", "maxLength": 32 },
+        "accountNumber": { "type": "string", "maxLength": 64 },
+        "idCardFrontUrl": { "type": "string", "maxLength": 350000 },
+        "idCardBackUrl": { "type": "string", "maxLength": 350000 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "submittedAt": { "type": "string", "maxLength": 64 },
+        "submittedAtMillis": { "type": "number" },
+        "reviewedAt": { "type": "string", "maxLength": 64 },
+        "reviewedBy": { "type": "string", "maxLength": 120 },
+        "rejectionReason": { "type": "string", "maxLength": 300 }
+      },
+      "required": ["uid", "fullName", "phoneNumber", "accountNumber", "idCardFrontUrl", "idCardBackUrl", "status", "submittedAt", "submittedAtMillis"]
     }
   },
   "firestore": {
@@ -1839,6 +1886,10 @@
     "/moderation_actions/{actionId}": {
       "schema": "ModerationAction",
       "description": "Immutable log of on-broadcast moderation actions (suspensions, ID blocks, 24h live/party bans & unbans)"
+    },
+    "/kyc_requests/{uid}": {
+      "schema": "KycRequest",
+      "description": "Private user KYC identity & payout verification requests with Front/Back ID Card photos reviewed by Super Admin"
     }
   }
 }

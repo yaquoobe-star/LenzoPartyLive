@@ -71,13 +71,13 @@ async function isFirebaseStorageBucketReady(): Promise<boolean> {
       `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o?maxResults=1`,
       { method: 'GET', signal: controller.signal }
     );
-    // 404 means the bucket itself does not exist / Firebase Storage is not enabled.
-    // 200, 401, or 403 means the bucket exists and is reachable.
-    const available = resp.status !== 404;
+    // Treat only HTTP 200 as ready for browser uploads; 404/401/403 means bucket is unprovisioned or locked,
+    // so route avatars/covers straight to compact permanent Firestore JPEG storage without a 12s stall.
+    const available = resp.status === 200;
     firebaseStorageProbeCache = { available, checkedAt: now };
     if (!available) {
       console.info(
-        `[Storage] Firebase Storage bucket "${bucket}" is not provisioned (404); routing media uploads to Lenzo persistent server storage.`
+        `[Storage] Firebase Storage bucket "${bucket}" unavailable (${resp.status}); routing media uploads to Lenzo persistent storage.`
       );
     }
     return available;
@@ -102,21 +102,31 @@ async function compressImageToDataUrl(file: File | Blob, maxDimension: number, q
       }
       const img = new Image();
       img.onload = () => {
-        const scale = Math.min(1, maxDimension / Math.max(img.width || 1, img.height || 1));
-        const width = Math.max(1, Math.round((img.width || maxDimension) * scale));
-        const height = Math.max(1, Math.round((img.height || maxDimension) * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(src);
-          return;
+        try {
+          const scale = Math.min(1, maxDimension / Math.max(img.width || 1, img.height || 1));
+          const width = Math.max(1, Math.round((img.width || maxDimension) * scale));
+          const height = Math.max(1, Math.round((img.height || maxDimension) * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(src);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        } catch {
+          reject(new Error('Could not process this photo. Please try a JPG, PNG, or WEBP image.'));
         }
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', quality));
       };
-      img.onerror = () => resolve(src);
+      img.onerror = () => {
+        if (src.length <= 175000) {
+          resolve(src);
+        } else {
+          reject(new Error('Unsupported image format or file too large. Please pick a JPG, PNG, or WEBP image.'));
+        }
+      };
       img.src = src;
     };
     reader.readAsDataURL(file);
@@ -181,7 +191,7 @@ export async function uploadUserImage(
 
       if (storageUrl) return storageUrl;
     } catch (storageErr) {
-      console.warn('[Firebase Storage] Falling back to backend media upload:', storageErr);
+      console.warn('[Firebase Storage] Falling back to compact cloud image storage:', storageErr);
     }
   }
 
@@ -200,12 +210,14 @@ export async function uploadUserImage(
             { dim: 680, quality: 0.68 },
             { dim: 540, quality: 0.58 },
             { dim: 420, quality: 0.5 },
+            { dim: 320, quality: 0.45 },
           ]
         : [
             { dim: 360, quality: 0.82 },
             { dim: 300, quality: 0.74 },
             { dim: 240, quality: 0.64 },
             { dim: 180, quality: 0.55 },
+            { dim: 140, quality: 0.48 },
           ];
 
     let dataUrl = '';
@@ -217,7 +229,10 @@ export async function uploadUserImage(
     }
 
     if (dataUrl.length > 175000) {
-      dataUrl = await compressImageToDataUrl(file, 160, 0.45);
+      dataUrl = await compressImageToDataUrl(file, 128, 0.42);
+    }
+    if (!dataUrl || dataUrl.length > 179000) {
+      throw new Error('Image is still too large after compression. Please pick a smaller photo.');
     }
 
     onProgress?.(100, {} as UploadTaskSnapshot);

@@ -38,11 +38,13 @@ import {
   ArrowRightLeft,
 } from 'lucide-react';
 
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../../firebase';
 import { UserProfile, ScreenType, VideoItem, Conversation } from '../../types';
 import { AvatarWithFrame, SuperVipTierBadge, VipTierBadge } from '../common/AvatarWithFrame';
 import { LevelBadge } from '../common/LevelBadge';
 import { LevelEmblemBadge } from '../common/LevelEmblemBadge';
-import { VerifiedNameTag } from '../common/VerifiedBadge';
+import { KycVerifiedTag, VerifiedNameTag } from '../common/VerifiedBadge';
 import { StaffRoleTag, usePublicStaffBadge } from '../common/StaffRoleTag';
 import { ModeratorActionPanel } from '../common/ModeratorActionPanel';
 import { isCurrentAuthAdmin } from '../../utils/adminAuth';
@@ -85,7 +87,7 @@ interface ProfileScreenProps {
   blockedByUserIds?: string[];
   onBlockUser?: (target: UserProfile) => Promise<{ success?: boolean; error?: string } | void> | void;
   onUnblockUser?: (targetUserId: string, targetName?: string) => Promise<void> | void;
-  onUpdateProfile: (updated: UserProfile) => void;
+  onUpdateProfile: (updated: UserProfile, options?: { skipFirestoreWrite?: boolean }) => Promise<void> | void;
   onNavigate: (screen: ScreenType) => void;
   onOpenWallet: () => void;
   onOpenVIP: () => void;
@@ -140,7 +142,109 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onOpenAccountSwitcher,
 }) => {
   const isOwner = !viewingUser || viewingUser.id === currentUser.id;
-  const activeUser = isOwner ? currentUser : viewingUser;
+  const [liveVisitorPatch, setLiveVisitorPatch] = useState<Partial<UserProfile> | null>(null);
+
+  useEffect(() => {
+    setLiveVisitorPatch(null);
+    if (isOwner || !viewingUser?.id) return;
+    const targetUid = viewingUser.id;
+    let unsubPublic: (() => void) | null = null;
+
+    const applyPublicData = (p: Record<string, any>) => {
+      const nextTier =
+        p.verificationTier === 'gold' || p.verificationTier === 'blue' || p.verificationTier === 'none'
+          ? p.verificationTier
+          : undefined;
+      setLiveVisitorPatch((prev) => ({
+        ...prev,
+        ...(typeof p.name === 'string' && p.name.trim() ? { name: p.name.trim() } : {}),
+        ...(typeof p.username === 'string' && p.username.trim() ? { username: p.username.trim() } : {}),
+        ...(typeof p.avatar === 'string' && p.avatar.trim() ? { avatar: p.avatar.trim() } : {}),
+        ...(typeof p.level === 'number' ? { level: Math.max(0, Math.min(100, Math.floor(p.level))) } : {}),
+        ...(typeof p.vipLevel === 'number' ? { vipLevel: Math.max(0, Math.min(12, Math.floor(p.vipLevel))) } : {}),
+        ...(nextTier !== undefined ? { verificationTier: nextTier, isVerified: nextTier !== 'none' } : {}),
+        ...(typeof p.verifiedTag === 'string' ? { verifiedTag: p.verifiedTag } : {}),
+        ...(typeof p.kycVerified === 'boolean' ? { kycVerified: p.kycVerified } : {}),
+        ...(p.kycStatus === 'approved' || p.kycStatus === 'pending' || p.kycStatus === 'rejected' || p.kycStatus === 'none'
+          ? { kycStatus: p.kycStatus, kycVerified: p.kycStatus === 'approved' || Boolean(p.kycVerified) }
+          : {}),
+      }));
+    };
+
+    const unsubUser = onSnapshot(
+      doc(db, 'users', targetUid),
+      (snap) => {
+        if (!snap.exists()) return;
+        const d = snap.data() as Record<string, any>;
+        const nextTier =
+          d.verificationTier === 'gold' || d.verificationTier === 'blue' || d.verificationTier === 'none'
+            ? d.verificationTier
+            : 'none';
+        setLiveVisitorPatch((prev) => ({
+          ...prev,
+          ...(typeof d.fullName === 'string' && d.fullName.trim() ? { name: d.fullName.trim() } : {}),
+          ...(typeof d.username === 'string' && d.username.trim() ? { username: d.username.trim() } : {}),
+          ...(typeof d.profileImage === 'string' && d.profileImage.trim() ? { avatar: d.profileImage.trim() } : {}),
+          ...(typeof d.coverImage === 'string' ? { coverImage: d.coverImage } : {}),
+          ...(typeof d.bio === 'string' ? { bio: d.bio } : {}),
+          ...(typeof d.level === 'number' ? { level: Math.max(0, Math.min(100, Math.floor(d.level))) } : {}),
+          ...(typeof d.vipLevel === 'number' ? { vipLevel: Math.max(0, Math.min(12, Math.floor(d.vipLevel))) } : {}),
+          ...(typeof d.superVipLevel === 'number'
+            ? { superVipLevel: Math.max(0, Math.min(6, Math.floor(d.superVipLevel))) }
+            : {}),
+          verificationTier: nextTier,
+          isVerified: nextTier !== 'none',
+          verifiedTag: typeof d.verifiedTag === 'string' ? d.verifiedTag : '',
+          kycVerified: Boolean(d.kycVerified === true || d.kycStatus === 'approved'),
+          kycStatus:
+            d.kycStatus === 'approved' || d.kycStatus === 'pending' || d.kycStatus === 'rejected'
+              ? d.kycStatus
+              : d.kycVerified === true
+                ? 'approved'
+                : 'none',
+        }));
+      },
+      () => {
+        // Fallback for restricted read contexts: subscribe to public_profiles/{targetUid}
+        if (!unsubPublic) {
+          unsubPublic = onSnapshot(
+            doc(db, 'public_profiles', targetUid),
+            (pubSnap) => {
+              if (pubSnap.exists()) {
+                applyPublicData(pubSnap.data() as Record<string, any>);
+              }
+            },
+            () => {}
+          );
+        }
+      }
+    );
+
+    // Also subscribe to public_profiles in parallel so admin-pushed ticks/KYC updates are guaranteed instant
+    unsubPublic = onSnapshot(
+      doc(db, 'public_profiles', targetUid),
+      (pubSnap) => {
+        if (pubSnap.exists()) {
+          applyPublicData(pubSnap.data() as Record<string, any>);
+        }
+      },
+      () => {}
+    );
+
+    return () => {
+      unsubUser();
+      if (unsubPublic) unsubPublic();
+    };
+  }, [isOwner, viewingUser?.id]);
+
+  const activeUser = useMemo<UserProfile>(() => {
+    if (isOwner) return currentUser;
+    return liveVisitorPatch ? { ...viewingUser, ...liveVisitorPatch } : viewingUser;
+  }, [isOwner, currentUser, viewingUser, liveVisitorPatch]);
+
+  const isActiveUserKycVerified = Boolean(
+    activeUser.kycVerified === true || activeUser.kycStatus === 'approved'
+  );
   const activeUserPublicBadge = usePublicStaffBadge(activeUser.id, activeUser.publicStaffBadge);
   const isActiveUserProtectedVisibly =
     activeUserPublicBadge === 'official_moderator' || activeUserPublicBadge === 'official_id';
@@ -395,11 +499,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     e.target.value = '';
     if (!file || !isOwner) return;
 
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Image must be 5MB or smaller.');
+    if (file.size > 20 * 1024 * 1024) {
+      showToast('Image must be 20MB or smaller.');
       return;
     }
-    if (!file.type.startsWith('image/')) {
+    if (file.type && !file.type.startsWith('image/')) {
       showToast('Please select a PNG, JPG, or WEBP image.');
       return;
     }
@@ -416,7 +520,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         currentUser.id,
         kind === 'cover' ? { coverImage: uploadedUrl } : { avatar: uploadedUrl }
       );
-      await onUpdateProfile(updated);
+      await onUpdateProfile(updated, { skipFirestoreWrite: true });
       showToast(kind === 'cover' ? 'Cover photo saved permanently' : 'Profile picture saved permanently');
     } catch (err: any) {
       showToast(err?.message || 'Upload failed. Please try again.');
@@ -510,7 +614,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     const updated = await profileService.updateProfile(currentUser.id, {
       equippedBadges: nextBadges,
     });
-    onUpdateProfile(updated);
+    await onUpdateProfile(updated, { skipFirestoreWrite: true });
     showToast(current.has(badgeId) ? 'Achievement badge equipped to profile' : 'Badge unequipped');
   };
 
@@ -743,7 +847,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           currentUser={currentUser}
           onSaveProfile={async (updated) => {
             const saved = await profileService.updateProfile(currentUser.id, updated);
-            await onUpdateProfile(saved);
+            await onUpdateProfile(saved, { skipFirestoreWrite: true });
             showToast('Profile saved permanently');
           }}
         />
@@ -1181,6 +1285,15 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                 />
               )}
 
+              {/* KYC Verified DP Badge (distinct from Admin Blue/Golden Ticks) */}
+              {isActiveUserKycVerified && (
+                <KycVerifiedTag
+                  verified={true}
+                  variant="dp"
+                  className="absolute -bottom-1 -left-1 z-20"
+                />
+              )}
+
               {/* Direct Avatar Upload Trigger */}
               {isOwner && (
                 <button
@@ -1351,6 +1464,9 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       superVipLevel={superVipTier}
                       showUnverifiedHint={isOwner}
                     />
+                    {isActiveUserKycVerified && (
+                      <KycVerifiedTag verified={true} variant="inline" />
+                    )}
                   </div>
 
                   {/* Row 2: @username + Copyable Lenzo Party ID */}

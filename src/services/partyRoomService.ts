@@ -15,6 +15,7 @@ import type {
   HostModeratorRecord,
   PartyMusicState,
   PartyRoom,
+  PartySeatDesign,
   RoomKickDuration,
   RoomKickRecord,
   SeatInviteEntry,
@@ -231,6 +232,7 @@ async function mirrorRoomCardToFirestore(room: PartyRoomState): Promise<void> {
         numericParticipants: room.numericParticipants || 1,
         isAudioRoom: true,
         maxSeats: room.maxSeats || 8,
+        seatDesign: room.seatDesign || 'star',
         roomType: room.roomType || 'public',
         announcement: room.announcement || '',
         seats: cleanSeats,
@@ -292,13 +294,15 @@ export const partyRoomService = {
     coverImage?: string;
     themeId?: string;
     customBackgroundImage?: string;
+    seatDesign?: PartySeatDesign;
     rtcEngine?: RtcEngineId;
   }): Promise<PartyRoomJoinPayload> {
     const chosenGuestSeats = params.guestSeatCount ?? params.maxSeats ?? 8;
     const res = await apiFetch('/api/party-rooms', {
       method: 'POST',
       headers: buildHeaders(params.host.id),
-      timeoutMs: 9000,
+      timeoutMs: 15000,
+      retries: 1,
       body: JSON.stringify({
         host: toUserPayload(params.host),
         userId: params.host.id,
@@ -313,6 +317,7 @@ export const partyRoomService = {
         ...(params.customBackgroundImage
           ? { customBackgroundImage: params.customBackgroundImage }
           : {}),
+        ...(params.seatDesign ? { seatDesign: params.seatDesign } : {}),
         ...(params.rtcEngine ? { rtcEngine: params.rtcEngine } : {}),
       }),
     });
@@ -440,7 +445,8 @@ export const partyRoomService = {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/seats/take`, {
       method: 'POST',
       headers: buildHeaders(user.id),
-      timeoutMs: 7000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({
         userId: user.id,
         user: toUserPayload(user),
@@ -461,7 +467,8 @@ export const partyRoomService = {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/seats/leave`, {
       method: 'POST',
       headers: buildHeaders(userId),
-      timeoutMs: 6000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({ userId }),
     });
     return parseJsonOrThrow(res, 'Could not leave seat');
@@ -476,7 +483,8 @@ export const partyRoomService = {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/seats/request`, {
       method: 'POST',
       headers: buildHeaders(user.id),
-      timeoutMs: 6000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({
         userId: user.id,
         user: toUserPayload(user),
@@ -497,7 +505,8 @@ export const partyRoomService = {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/seats/invite`, {
       method: 'POST',
       headers: buildHeaders(hostId),
-      timeoutMs: 6000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({
         userId: hostId,
         targetUserId,
@@ -522,7 +531,8 @@ export const partyRoomService = {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/seats/respond`, {
       method: 'POST',
       headers: buildHeaders(user.id),
-      timeoutMs: 7000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({
         userId: user.id,
         user: toUserPayload(user),
@@ -541,7 +551,8 @@ export const partyRoomService = {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/seats/remove`, {
       method: 'POST',
       headers: buildHeaders(hostId),
-      timeoutMs: 6000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({ userId: hostId, targetUserId }),
     });
     return parseJsonOrThrow(res, 'Could not remove guest from seat');
@@ -556,7 +567,8 @@ export const partyRoomService = {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/seats/lock`, {
       method: 'POST',
       headers: buildHeaders(hostId),
-      timeoutMs: 6000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({ userId: hostId, seatIndex, locked }),
     });
     return parseJsonOrThrow(res, 'Could not update seat lock');
@@ -571,7 +583,8 @@ export const partyRoomService = {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/seats/mute`, {
       method: 'POST',
       headers: buildHeaders(hostId),
-      timeoutMs: 6000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({ userId: hostId, targetUserId, muted }),
     });
     return parseJsonOrThrow(res, 'Could not update guest microphone');
@@ -585,7 +598,8 @@ export const partyRoomService = {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/seats/mute-all`, {
       method: 'POST',
       headers: buildHeaders(actorId),
-      timeoutMs: 6000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({ userId: actorId, muted }),
     });
     return parseJsonOrThrow(res, 'Could not update speaker microphones');
@@ -613,7 +627,8 @@ export const partyRoomService = {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/seat-layout`, {
       method: 'POST',
       headers: buildHeaders(actorId),
-      timeoutMs: 6000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({ userId: actorId, guestSeatCount }),
     });
     const data = await res.json().catch(() => ({}));
@@ -712,12 +727,14 @@ export const partyRoomService = {
       category?: PartyRoom['category'];
       themeId?: string;
       customBackgroundImage?: string;
+      seatDesign?: PartySeatDesign;
     }
   ): Promise<{ room: PartyRoomState }> {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/settings`, {
       method: 'PATCH',
       headers: buildHeaders(hostId),
-      timeoutMs: 6000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({ userId: hostId, ...patch }),
     });
     const data = await parseJsonOrThrow<{ room: PartyRoomState }>(res, 'Could not update settings');
@@ -910,7 +927,8 @@ export const partyRoomService = {
     const res = await apiFetch(`/api/party-rooms/${encodeURIComponent(roomId)}/gift`, {
       method: 'POST',
       headers: buildHeaders(params.sender.id),
-      timeoutMs: 6000,
+      timeoutMs: 15000,
+      retries: 2,
       body: JSON.stringify({
         eventId: params.eventId,
         userId: params.sender.id,
